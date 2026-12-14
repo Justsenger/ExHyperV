@@ -60,12 +60,21 @@ public sealed class GatewayTests
                 .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Select(verb => verb + " " +
                     endpoint.RoutePattern.RawText!.Replace(":guid", ""))).ToArray();
             CollectionAssert.AreEquivalent(routes, documented);
-            foreach (var (path, resource) in new[] { ("meta/guide", "Core.API.md"), ("meta/field-help", "Core.FieldHelp.json") })
+            foreach (var (path, resource, mediaType) in new[] { ("meta/guide", "Core.API.md", "text/markdown"), ("meta/field-help", "Core.FieldHelp.json", "application/json") })
             {
-                using var stream = typeof(ApiCatalog).Assembly.GetManifestResourceStream(resource)!;
+                using var stream = ApiCatalog.OpenResource(resource);
                 using var memory = new MemoryStream();
                 await stream.CopyToAsync(memory);
-                CollectionAssert.AreEqual(memory.ToArray(), await client.GetByteArrayAsync(path));
+                using var response = await client.GetAsync(path);
+                Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+                Assert.AreEqual(mediaType, response.Content.Headers.ContentType?.MediaType);
+                byte[] actual = await response.Content.ReadAsByteArrayAsync();
+                CollectionAssert.AreEqual(memory.ToArray(), actual);
+                if (mediaType == "application/json")
+                {
+                    using var doc = JsonDocument.Parse(actual);
+                    Assert.AreEqual(JsonValueKind.Object, doc.RootElement.ValueKind);
+                }
             }
 
             var execution = app.Services.GetRequiredService<ApiExecution>();

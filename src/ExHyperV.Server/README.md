@@ -6,14 +6,14 @@ ExHyperV.Server provides an HTTP management API, live telemetry, and native VM c
 
 ## Deployment and Running
 
-On a Windows development machine with Visual Studio 2026 MSBuild and the .NET 11 SDK installed, run the following commands from the repository root. Publishing is self-contained by default. Copy the **entire publish directory** for the target architecture to the host.
+On a Windows development machine with Visual Studio 2026 MSBuild and the .NET 11 SDK installed, run the following commands from the repository root. Publishing produces a trimmed, self-contained single-file executable by default (`-FrameworkDependent` uses an installed .NET runtime instead). Keep the guide and license files alongside `ExHyperV.Server.exe` when distributing.
 
 ```powershell
 .\src\ExHyperV.Server\Build.ps1 -Runtime win-arm64
 .\src\ExHyperV.Server\Build.ps1 -Runtime win-x64
 ```
 
-Outputs are written to `.cache/server/win-arm64` and `.cache/server/win-x64`. For interactive use, run `.\ExHyperV.Server.exe` from the publish directory and connect WoW or your own frontend to the default address `http://127.0.0.1:5191`. Deploy the frontend separately. Press `Ctrl+C` to stop the server, or send a single line `shutdown` when standard input is redirected.
+Outputs are written to `.cache/server/win-arm64` and `.cache/server/win-x64` (`ExHyperV.Server.exe`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt`). For interactive use, run `.\ExHyperV.Server.exe` and connect WoW or your own frontend to the default address `http://127.0.0.1:5191`. Deploy the frontend separately. Press `Ctrl+C` to stop the server, or send a single line `shutdown` when standard input is redirected.
 
 For headless operation, run the same executable directly or register a Windows service from an Administrator PowerShell window. The example below saves a local listen configuration and allows browser requests from a specific HTTPS origin. Set an access password on the host first.
 

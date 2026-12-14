@@ -201,8 +201,8 @@ internal static class HostBrowseEndpoints
         GrantHostRequest? body;
         try
         {
-            body = await JsonSerializer.DeserializeAsync<GrantHostRequest>(
-                context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), context.RequestAborted);
+            body = await JsonSerializer.DeserializeAsync(
+                context.Request.Body, ServerWebJsonContext.Default.GrantHostRequest, context.RequestAborted);
         }
         catch (JsonException)
         {
@@ -291,19 +291,17 @@ internal static class HostBrowseEndpoints
             ApiErrorKind.InvalidState or ApiErrorKind.Conflict => 409,
             _ => 200
         };
-        var payload = new
-        {
-            success = false,
-            errorKind = presented.ErrorKind,
-            error = summary,
-            errorDetail = detail,
-            diagnosticCode = presented.DiagnosticCode.ToString(),
-            diagnosticArgs = result.DiagnosticArgs,
-            code = result.Code,
-            errorSource = result.ErrorSource.ToString()
-        };
+        var payload = new CoreFailureReply(
+            false,
+            presented.ErrorKind,
+            summary,
+            detail,
+            presented.DiagnosticCode.ToString(),
+            result.DiagnosticArgs,
+            result.Code,
+            result.ErrorSource.ToString());
         if (status == 200)
-            return Results.Json(payload);
-        return Results.Json(payload, statusCode: status);
+            return Results.Json(payload, ServerWebJsonContext.Default.CoreFailureReply);
+        return Results.Json(payload, ServerWebJsonContext.Default.CoreFailureReply, statusCode: status);
     }
 }

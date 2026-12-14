@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using ExHyperV.Tools;
 
@@ -7,6 +8,7 @@ internal static class ApiExceptionDetails
 {
     // Keep Core's public diagnostics (archive reason, limits and retained paths),
     // while leaving native Exception internals out of protocol serialization.
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Only exceptions declared in the rooted ExHyperV.Core assembly are inspected for public properties.")]
     public static Dictionary<string, object?> Capture(Exception error)
     {
         var presented = CoreErrorPresenter.PresentException(error, culture: DisplayText.ResolveUiCulture());

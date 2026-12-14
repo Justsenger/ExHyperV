@@ -15,13 +15,35 @@ internal sealed record AccessRequest(string ApiId, Guid? TargetObjectId, JsonEle
 internal sealed record SubscribeRequest(string ApiId, Guid? TargetObjectId);
 internal sealed record ReplyRequest(Guid RequestId, JsonElement Value);
 
+internal sealed record CallOperationReply(
+    Guid OperationId,
+    bool Success,
+    object? Result,
+    string? ErrorKind,
+    string? Error,
+    string? ErrorDetail,
+    string? DiagnosticCode,
+    IReadOnlyList<string>? DiagnosticArgs,
+    int? Code,
+    string? ErrorSource);
+
+internal sealed record CoreFailureReply(
+    bool Success,
+    string? ErrorKind,
+    string Error,
+    string ErrorDetail,
+    string DiagnosticCode,
+    IReadOnlyList<string>? DiagnosticArgs,
+    int? Code,
+    string ErrorSource);
+
 internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjects objects, ApiCodec codec, ApiExecution execution)
 {
     private sealed record Entry(string Group, string Kind, bool Auxiliary, bool ReadOnly, string Search, JsonElement Summary);
     private readonly ConcurrentDictionary<string, Entry[]> entriesByLang = new(StringComparer.Ordinal);
     private Entry[] GetEntries() => entriesByLang.GetOrAdd(L.CurrentLanguageCode, _ => catalog.Members.Values.Where(policy.Visible).Select(member =>
     {
-        var summary = JsonSerializer.SerializeToElement(catalog.Describe(member, detail: false));
+        var summary = ServerJson.SerializeToElement(catalog.Describe(member, detail: false));
         string text = string.Join("\n", new[] { "apiId", "category", "description" }.Select(key => summary.GetProperty(key).GetString()));
         return new Entry(catalog.Group(member), member is Type ? "Type" : member.MemberType.ToString(),
             ApiValuePolicy.IsHelper(member), catalog.IsReadOnly(member), text, summary);
@@ -59,9 +81,8 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         if (request.Background) return Results.Accepted($"/api/v1/operations/{operation.Id}", new { operationId = operation.Id });
         using var registration = abort.Register(() => execution.CancelIfRunning(operation.Id));
         var result = await operation.Task;
-        return Results.Json(new
-            {
-                operationId = operation.Id,
+        return ServerJson.JsonResult(new CallOperationReply(
+                operation.Id,
                 result.Success,
                 result.Result,
                 result.ErrorKind,
@@ -70,8 +91,7 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
                 result.DiagnosticCode,
                 result.DiagnosticArgs,
                 result.Code,
-                result.ErrorSource
-            },
+                result.ErrorSource),
             statusCode: result.ErrorKind switch { "InvalidArgument" => 400, "AccessDenied" => 403, "NotFound" => 404,
                 "InvalidState" or "Conflict" => 409, _ => 200 });
     }

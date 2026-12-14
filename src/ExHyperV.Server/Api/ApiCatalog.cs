@@ -1,9 +1,13 @@
+using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
+using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using System.Text.Json;
 using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
@@ -14,30 +18,38 @@ internal sealed class ApiCatalog
 {
     public static readonly Assembly Core = typeof(VmQueryService).Assembly;
     internal const BindingFlags PublicMembers = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
-    public IReadOnlyDictionary<string, Type> Types { get; }
-    public IReadOnlyDictionary<string, MemberInfo> Members { get; }
-    private readonly Dictionary<string, XElement> comments;
-    private readonly Dictionary<string, string> categories = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> groups = new(StringComparer.Ordinal);
-    private readonly HashSet<string> readOnlyMembers = new(StringComparer.Ordinal);
-    public string? ReferenceFingerprint { get; }
-    private string? contractFingerprint;
-    public string ContractFingerprint => contractFingerprint ??= Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-        string.Join("\n", Members.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => System.Text.Json.JsonSerializer.Serialize(new
-        {
-            id = pair.Key,
-            metadata = ContractMetadata(pair.Value),
-            parameters = pair.Value is MethodBase method ? method.GetParameters().Select(parameter => new
-                { parameter.Name, type = TypeName(parameter.ParameterType), parameter.IsOut, parameter.HasDefaultValue,
-                    defaultValue = parameter.HasDefaultValue ? Convert.ToString(parameter.DefaultValue, System.Globalization.CultureInfo.InvariantCulture) : null }).ToArray() : null
-        })))))).ToLowerInvariant();
-    private object ContractMetadata(MemberInfo member)
-        => JsonSerializer.SerializeToElement(Describe(member, detail: false)).EnumerateObject()
-            .Where(property => property.Name is not ("description" or "category"))
-            .ToDictionary(property => property.Name, property => property.Value.Clone());
+    private readonly Lazy<Index> index;
+    private readonly Lazy<string> fingerprint;
+    private readonly Lazy<bool> reviewed;
 
-    private bool? reviewed;
-    public bool ContractReviewed => reviewed ??= CheckFingerprint();
+    public ApiCatalog() : this(new Lazy<Index>(() =>
+    {
+        using var stream = OpenResource("Core.API.json");
+        using var metadata = JsonDocument.Parse(stream);
+        return new Index(metadata.RootElement);
+    })) { }
+
+    internal ApiCatalog(string metadata) : this(new Lazy<Index>(() =>
+    {
+        using var model = JsonDocument.Parse(metadata);
+        return new Index(model.RootElement);
+    })) { }
+
+    private ApiCatalog(Lazy<Index> index)
+    {
+        this.index = index;
+        fingerprint = new(ComputeFingerprint);
+        reviewed = new(CheckFingerprint);
+    }
+
+    internal bool IsIndexLoaded => index.IsValueCreated;
+    internal bool AreCommentsLoaded => index.IsValueCreated && index.Value.comments.IsValueCreated;
+    public IReadOnlyDictionary<string, Type> Types => index.Value.Types;
+    public IReadOnlyDictionary<string, MemberInfo> Members => index.Value.Members;
+    public string? ReferenceFingerprint => index.Value.ReferenceFingerprint;
+    public string ContractFingerprint => fingerprint.Value;
+    public bool ContractReviewed => reviewed.Value;
+
     private bool CheckFingerprint()
     {
         using var source = typeof(ApiCatalog).Assembly.GetManifestResourceStream("Core.Contracts.sha256");
@@ -46,93 +58,197 @@ internal sealed class ApiCatalog
         return reader.ReadToEnd().Trim() == ContractFingerprint;
     }
 
-    public ApiCatalog() : this(ReadResource("Core.API.json")) { }
-
-    internal ApiCatalog(string metadata)
+    // The reviewed contract is sorted JSON records separated by a single LF.
+    // Serialize the existing description once, excluding only its two prose fields.
+    private static readonly JsonSerializerOptions ContractJson = new()
     {
-        string xml = Path.ChangeExtension(Core.Location, ".xml");
-        comments = File.Exists(xml) ? XDocument.Load(xml).Descendants("member")
-            .ToDictionary(node => (string)node.Attribute("name")!, node => node) : [];
-        using var model = JsonDocument.Parse(metadata);
-        if (model.RootElement.GetProperty("schemaVersion").GetInt32() != 1)
-            throw new InvalidDataException(L.Get("Api_UnsupportedMetadataVersion"));
-        ReferenceFingerprint = model.RootElement.GetProperty("source").GetProperty("contentSha256").GetString();
-        foreach (var type in model.RootElement.GetProperty("types").EnumerateArray())
+        TypeInfoResolver = ServerJson.ModelResolver.WithAddedModifier(info =>
         {
-            string id = type.GetProperty("uid").GetString()!;
-            categories[id] = type.GetProperty("area").GetString()!;
-            groups[id] = type.GetProperty("toolGroup").GetString()!;
-            foreach (var member in type.GetProperty("members").EnumerateArray())
+            if (!info.Properties.Any(p => p.Name == "apiId")) return;
+            foreach (var property in info.Properties)
+                if (property.Name is "description" or "category") property.ShouldSerialize = static (_, _) => false;
+        })
+    };
+
+    private string ComputeFingerprint()
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new ArrayBufferWriter<byte>();
+        using var writer = new Utf8JsonWriter(buffer);
+        bool first = true;
+        foreach (var (id, member) in Members.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (!first) hash.AppendData("\n"u8);
+            first = false;
+            var row = new
             {
-                string memberId = member.GetProperty("uid").GetString()!;
-                categories[memberId] = string.Join(" / ", member.GetProperty("navigationPath").EnumerateArray().Select(part => part.GetString()));
-                groups[memberId] = member.GetProperty("toolGroup").GetString()!;
-                if (member.GetProperty("readOnly").GetBoolean()) readOnlyMembers.Add(memberId);
-            }
+                id,
+                metadata = Describe(member, detail: false, contract: true),
+                parameters = member is MethodBase method ? method.GetParameters().Select(parameter => new
+                {
+                    parameter.Name,
+                    type = TypeName(parameter.ParameterType),
+                    parameter.IsOut,
+                    parameter.HasDefaultValue,
+                    defaultValue = parameter.HasDefaultValue ? Convert.ToString(parameter.DefaultValue, System.Globalization.CultureInfo.InvariantCulture) : null
+                }).ToArray() : null
+            };
+            JsonSerializer.Serialize(writer, row, ContractJson.GetTypeInfo(row.GetType()));
+            writer.Flush();
+            hash.AppendData(buffer.WrittenSpan);
+            buffer.Clear();
+            writer.Reset(buffer);
         }
-        Types = Core.GetExportedTypes().Where(type => type.Namespace?.StartsWith("ExHyperV.", StringComparison.Ordinal) == true && type.Namespace != "ExHyperV.Properties")
-            .OrderBy(type => type.FullName, StringComparer.Ordinal).ToDictionary(type => TypeName(type));
-        var members = new Dictionary<string, MemberInfo>(StringComparer.Ordinal);
-        foreach (var type in Types.Values)
-        {
-            members[Id(type)] = type;
-            foreach (var member in type.GetMembers(PublicMembers | BindingFlags.DeclaredOnly))
-                if (member is ConstructorInfo or PropertyInfo or EventInfo
-                    || member is FieldInfo field && !field.IsSpecialName
-                    || member is MethodInfo method && (!method.IsSpecialName || method.Name.StartsWith("op_")))
-                    members[Id(member)] = member;
-        }
-        Members = members;
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private static string ReadResource(string name)
+    private sealed class Index
     {
-        using var stream = typeof(ApiCatalog).Assembly.GetManifestResourceStream(name)
+        internal IReadOnlyDictionary<string, Type> Types { get; }
+        internal IReadOnlyDictionary<string, MemberInfo> Members { get; }
+        internal readonly Lazy<Dictionary<string, XElement>> comments = new(LoadComments);
+        internal readonly Dictionary<MemberInfo, string> ids = new(ReferenceEqualityComparer.Instance);
+        internal readonly Dictionary<string, string> categories = new(StringComparer.Ordinal);
+        internal readonly Dictionary<string, string> groups = new(StringComparer.Ordinal);
+        internal readonly HashSet<string> readOnlyMembers = new(StringComparer.Ordinal);
+        internal string? ReferenceFingerprint { get; }
+
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Only the fully rooted Core assembly is enumerated.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Every Core member is rooted and checked against the untrimmed catalog.")]
+        internal Index(JsonElement root)
+        {
+            if (root.GetProperty("schemaVersion").GetInt32() != 1)
+                throw new InvalidDataException(L.Get("Api_UnsupportedMetadataVersion"));
+            ReferenceFingerprint = root.GetProperty("source").GetProperty("contentSha256").GetString();
+            foreach (var type in root.GetProperty("types").EnumerateArray())
+            {
+                string id = type.GetProperty("uid").GetString()!;
+                categories[id] = type.GetProperty("area").GetString()!;
+                groups[id] = type.GetProperty("toolGroup").GetString()!;
+                foreach (var member in type.GetProperty("members").EnumerateArray())
+                {
+                    string memberId = member.GetProperty("uid").GetString()!;
+                    categories[memberId] = string.Join(" / ", member.GetProperty("navigationPath").EnumerateArray().Select(part => part.GetString()));
+                    groups[memberId] = member.GetProperty("toolGroup").GetString()!;
+                    if (member.GetProperty("readOnly").GetBoolean()) readOnlyMembers.Add(memberId);
+                }
+            }
+            Types = Core.GetExportedTypes().Where(type => type.Namespace?.StartsWith("ExHyperV.", StringComparison.Ordinal) == true && type.Namespace != "ExHyperV.Properties")
+                .OrderBy(type => type.FullName, StringComparer.Ordinal).ToDictionary(type => TypeName(type));
+            var members = new Dictionary<string, MemberInfo>(StringComparer.Ordinal);
+            foreach (var type in Types.Values)
+            {
+                members[Id(type)] = type;
+                foreach (var member in type.GetMembers(PublicMembers | BindingFlags.DeclaredOnly))
+                    if (member is ConstructorInfo or PropertyInfo or EventInfo
+                        || member is FieldInfo field && !field.IsSpecialName
+                        || member is MethodInfo method && (!method.IsSpecialName || method.Name.StartsWith("op_")))
+                        members[Id(member)] = member;
+            }
+            Members = members;
+            foreach (var (id, member) in members) ids.Add(member, id);
+        }
+    }
+
+    internal static Stream OpenResource(string name)
+    {
+        var assembly = typeof(ApiCatalog).Assembly;
+        if (assembly.GetManifestResourceStream(name + ".br") is { } packed)
+            return new BrotliStream(packed, CompressionMode.Decompress);
+        return assembly.GetManifestResourceStream(name)
             ?? throw new InvalidDataException(L.Format("Api_MissingResource", name));
-        using var reader = new StreamReader(stream);
+    }
+
+    internal static string ReadResource(string name)
+    {
+        using var stream = OpenResource(name);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    private static Dictionary<string, XElement> LoadComments()
+    {
+        XDocument? document = null;
+        var assembly = typeof(ApiCatalog).Assembly;
+        if (assembly.GetManifestResourceStream("Core.XML.br") is { } packed)
+        {
+            using (packed)
+            using (var decompressed = new BrotliStream(packed, CompressionMode.Decompress))
+                document = XDocument.Load(decompressed);
+        }
+        else if (assembly.GetManifestResourceStream("Core.XML") is { } plain)
+        {
+            using (plain)
+                document = XDocument.Load(plain);
+        }
+        else
+        {
+#pragma warning disable IL3000
+            string? xml = !string.IsNullOrEmpty(Core.Location) ? Path.ChangeExtension(Core.Location, ".xml") : null;
+#pragma warning restore IL3000
+            if (string.IsNullOrEmpty(xml) || !File.Exists(xml))
+                xml = Path.Combine(AppContext.BaseDirectory, "ExHyperV.Core.xml");
+            if (File.Exists(xml))
+                document = XDocument.Load(xml);
+        }
+        return document?.Descendants("member")
+            .ToDictionary(node => (string)node.Attribute("name")!, node => node) ?? [];
     }
 
     public MemberInfo Find(string id) => Members.TryGetValue(id, out var member) ? member
         : throw new ArgumentException(L.Get("Api_IdNotFound"));
 
-    public string Category(MemberInfo member) => categories.GetValueOrDefault(Id(member))
-        ?? categories.GetValueOrDefault(Id(member as Type ?? member.DeclaringType!), "Core");
+    internal string MemberId(MemberInfo member) => index.Value.ids.TryGetValue(member, out var id) ? id : Id(member);
 
-    public string Group(MemberInfo member) => groups.GetValueOrDefault(Id(member))
-        ?? groups.GetValueOrDefault(Id(member as Type ?? member.DeclaringType!), "core");
+    public string Category(MemberInfo member) => index.Value.categories.GetValueOrDefault(MemberId(member))
+        ?? index.Value.categories.GetValueOrDefault(MemberId(member as Type ?? member.DeclaringType!), "Core");
 
-    public bool IsClassified(MemberInfo member) => groups.ContainsKey(Id(member))
-        || groups.ContainsKey(Id(member as Type ?? member.DeclaringType!));
+    public string Group(MemberInfo member) => index.Value.groups.GetValueOrDefault(MemberId(member))
+        ?? index.Value.groups.GetValueOrDefault(MemberId(member as Type ?? member.DeclaringType!), "core");
+
+    public bool IsClassified(MemberInfo member) => index.Value.groups.ContainsKey(MemberId(member))
+        || index.Value.groups.ContainsKey(MemberId(member as Type ?? member.DeclaringType!));
 
     internal void RegisterTestMember(MemberInfo member, string group = "core")
     {
+        var current = index.Value;
         string id = Id(member);
-        ((IDictionary<string, MemberInfo>)Members)[id] = member;
-        groups[id] = group;
+        ((IDictionary<string, MemberInfo>)current.Members)[id] = member;
+        current.ids[member] = id;
+        current.groups[id] = group;
     }
 
-    public bool IsReadOnly(MemberInfo member) => readOnlyMembers.Contains(Id(member)) && !ApiValuePolicy.IsHelper(member);
+    public bool IsReadOnly(MemberInfo member) => index.Value.readOnlyMembers.Contains(MemberId(member)) && !ApiValuePolicy.IsHelper(member);
+
+    private const int MaxTypeDepth = 16;
 
     public Type ResolveType(string name)
     {
         if (string.IsNullOrEmpty(name) || name.Length > 1024) throw new ArgumentException(L.Get("Api_InvalidTypeOrDepth"));
+        return ResolveType(name, 0);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2055", Justification = "Definitions and arguments come from rooted Core types or the explicit framework list below.")]
+    private Type ResolveType(string name, int depth)
+    {
+        if (depth > MaxTypeDepth) throw new ArgumentException(L.Get("Api_InvalidTypeOrDepth"));
         if (Types.TryGetValue(name, out var type)) return type;
-        if (name.EndsWith("[]", StringComparison.Ordinal)) return ResolveType(name[..^2]).MakeArrayType();
+        if (name.EndsWith("[]", StringComparison.Ordinal)) return ResolveType(name[..^2], depth + 1).MakeArrayType();
         int bracket = name.IndexOf('[');
         if (bracket > 0 && name.EndsWith(']'))
         {
-            Type definition = ResolveType(name[..bracket]);
+            Type definition = ResolveType(name[..bracket], depth + 1);
             var arguments = new List<string>();
-            int depth = 0, start = bracket + 1;
+            int nesting = 0, start = bracket + 1;
             for (int i = start; i < name.Length - 1; i++)
             {
-                if (name[i] == '[') depth++;
-                else if (name[i] == ']') depth--;
-                else if (name[i] == ',' && depth == 0) { arguments.Add(name[start..i].Trim()); start = i + 1; }
+                if (name[i] == '[') nesting++;
+                else if (name[i] == ']') { if (--nesting < 0) throw new ArgumentException(L.Format("Api_InvalidTypeName", name)); }
+                else if (name[i] == ',' && nesting == 0) { arguments.Add(name[start..i].Trim()); start = i + 1; }
             }
+            if (nesting != 0) throw new ArgumentException(L.Format("Api_InvalidTypeName", name));
             arguments.Add(name[start..^1].Trim());
-            return definition.MakeGenericType(arguments.Select(ResolveType).ToArray());
+            return definition.MakeGenericType(arguments.Select(argument => ResolveType(argument, depth + 1)).ToArray());
         }
         return name switch
         {
@@ -152,6 +268,9 @@ internal sealed class ApiCatalog
         };
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2055", Justification = "The declaring generic definition and its constructors belong to the rooted Core catalog.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "Only cataloged Core methods are closed. ResolveType limits arguments to the preserved contract types.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Members of closed Core types come from the preserved generic definition.")]
     public MemberInfo Close(MemberInfo member, string[]? typeArguments, string[]? methodArguments, object? target)
     {
         var declaring = member.DeclaringType;
@@ -159,26 +278,28 @@ internal sealed class ApiCatalog
         {
             Type? closed = target?.GetType();
             if (closed?.IsGenericType == true && closed.GetGenericTypeDefinition() == declaring) { }
-            else closed = declaring.MakeGenericType((typeArguments ?? []).Select(ResolveType).ToArray());
+            else closed = declaring.MakeGenericType((typeArguments ?? []).Select(name => ResolveType(name)).ToArray());
             member = closed.GetMembers(PublicMembers).Single(item => item.MetadataToken == member.MetadataToken && item.Module == member.Module);
         }
         if (member is MethodInfo { IsGenericMethodDefinition: true } method)
-            return method.MakeGenericMethod((methodArguments ?? []).Select(ResolveType).ToArray());
+            return method.MakeGenericMethod((methodArguments ?? []).Select(name => ResolveType(name)).ToArray());
         return member;
     }
 
-    public object Describe(MemberInfo member, bool detail = true)
+    public object Describe(MemberInfo member, bool detail = true) => Describe(member, detail, contract: false);
+
+    private object Describe(MemberInfo member, bool detail, bool contract)
     {
-        string id = Id(member);
-        comments.TryGetValue(id, out var doc);
+        string id = MemberId(member);
+        var doc = contract ? null : index.Value.comments.Value.GetValueOrDefault(id);
         var modification = doc?.Element("fielddoc")?.Element("modification");
         var declaring = member as Type ?? member.DeclaringType!;
         var parameters = member switch { MethodBase method => method.GetParameters(), PropertyInfo property => property.GetIndexParameters(), _ => [] };
         return new
         {
             apiId = id, name = member.Name, type = TypeName(declaring), kind = member.MemberType.ToString(),
-            category = Category(member), group = Group(member), readOnly = IsReadOnly(member), auxiliary = ApiValuePolicy.IsHelper(member),
-            description = Text(doc?.Element("summary")) is { Length: > 0 } summary ? summary
+            category = contract ? null : Category(member), group = Group(member), readOnly = IsReadOnly(member), auxiliary = ApiValuePolicy.IsHelper(member),
+            description = contract ? null : Text(doc?.Element("summary")) is { Length: > 0 } summary ? summary
                 : L.Format(member is ConstructorInfo ? "Api_PublicCtorFallback" : member is MethodInfo ? "Api_PublicMethodFallback" : "Api_PublicMemberFallback", declaring.Name, member.Name),
             details = detail ? Text(doc?.Element("remarks")) : null,
             returns = detail ? Text(doc?.Element("returns")) : null,
@@ -223,7 +344,7 @@ internal sealed class ApiCatalog
         referenceFingerprint = ReferenceFingerprint,
         contractFingerprint = ContractFingerprint, contractReviewed = ContractReviewed,
         types = Types.Count, members = Members.Count,
-        unclassifiedTypes = Types.Values.Where(type => !categories.ContainsKey(Id(type))).Select(Id).ToArray(),
+        unclassifiedTypes = Types.Values.Where(type => !index.Value.categories.ContainsKey(Id(type))).Select(Id).ToArray(),
         byKind = Members.Values.GroupBy(member => member is Type ? "Type" : member.MemberType.ToString()).ToDictionary(group => group.Key, group => group.Count()),
         transportGaps = Members.Values.Where(member => member switch
         {

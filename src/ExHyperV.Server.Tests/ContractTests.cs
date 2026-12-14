@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Text.Json;
+using System.Xml.Linq;
 using ExHyperV.Services;
 using ExHyperV.Server.Api;
 using ExHyperV.Server.Hosting;
@@ -9,6 +11,55 @@ namespace ExHyperV.Server.Tests;
 [TestClass]
 public sealed class ContractTests
 {
+    [TestMethod]
+    public async Task CoreIndexLoadsOnceOnDemandWithoutLoadingComments()
+    {
+        var catalog = new ApiCatalog();
+        Assert.IsFalse(catalog.IsIndexLoaded);
+        Assert.IsFalse(catalog.AreCommentsLoaded);
+        var readers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+            (Members: catalog.Members, Reviewed: catalog.ContractReviewed, Fingerprint: catalog.ContractFingerprint))));
+        Assert.IsTrue(catalog.IsIndexLoaded);
+        Assert.IsFalse(catalog.AreCommentsLoaded);
+        foreach (var (id, member) in catalog.Members)
+            Assert.AreEqual(id, catalog.MemberId(member));
+        _ = catalog.Describe(catalog.Members.Values.First());
+        Assert.IsTrue(catalog.AreCommentsLoaded);
+        foreach (var result in readers)
+        {
+            Assert.AreSame(readers[0].Members, result.Members);
+            Assert.AreSame(readers[0].Fingerprint, result.Fingerprint);
+            Assert.IsTrue(result.Reviewed);
+        }
+    }
+
+    [TestMethod]
+    public void EmbeddedCoreBrotliResourcesAndContractHashAreValid()
+    {
+        var assembly = typeof(ApiCatalog).Assembly;
+        foreach (string name in new[] { "Core.API.md.br", "Core.API.json.br", "Core.FieldHelp.json.br", "Core.XML.br", "Core.Contracts.sha256" })
+        {
+            using var stream = assembly.GetManifestResourceStream(name);
+            Assert.IsNotNull(stream, $"Missing embedded resource: {name}");
+            Assert.IsTrue(stream.Length > 0, $"Embedded resource is empty: {name}");
+        }
+
+        using (var xmlBr = assembly.GetManifestResourceStream("Core.XML.br")!)
+        using (var brotli = new BrotliStream(xmlBr, CompressionMode.Decompress))
+        {
+            var doc = XDocument.Load(brotli);
+            Assert.AreEqual("doc", doc.Root?.Name.LocalName);
+            var vmQueryDoc = doc.Descendants("member")
+                .FirstOrDefault(m => string.Equals((string?)m.Attribute("name"), "T:ExHyperV.Services.VmQueryService", StringComparison.Ordinal));
+            Assert.IsNotNull(vmQueryDoc, "Decompressed Core.XML.br must contain real Core XML documentation members.");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(vmQueryDoc.Element("summary")?.Value));
+        }
+
+        using var fieldHelp = JsonDocument.Parse(ApiCatalog.ReadResource("Core.FieldHelp.json"));
+        Assert.AreEqual(JsonValueKind.Object, fieldHelp.RootElement.ValueKind);
+        Assert.IsTrue(ApiCatalog.ReadResource("Core.API.md").Length > 0);
+    }
+
     [TestMethod]
     public void CorePublicContractHasBeenReviewed()
     {
@@ -100,9 +151,7 @@ public sealed class ContractTests
     public void DocumentationProseDoesNotChangeExecutionPolicyOrContractFingerprint()
     {
         var original = new ApiCatalog();
-        using var stream = typeof(ApiCatalog).Assembly.GetManifestResourceStream("Core.API.json")!;
-        using var reader = new StreamReader(stream);
-        var data = System.Text.Json.Nodes.JsonNode.Parse(reader.ReadToEnd())!;
+        var data = System.Text.Json.Nodes.JsonNode.Parse(ApiCatalog.ReadResource("Core.API.json"))!;
         foreach (var type in data["types"]!.AsArray())
         {
             type!["area"] = "改写后的分类标题";

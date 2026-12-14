@@ -34,7 +34,7 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
         try
         {
             using var file = OpenVerifiedRead(FilePath);
-            if (file.Length <= 4096 && JsonSerializer.Deserialize<PasswordHash>(file) is
+            if (file.Length <= 4096 && JsonSerializer.Deserialize(file, ServerStoreJsonContext.Default.PasswordHash) is
                 { Iterations: >= 100_000 and <= 2_000_000, Salt.Length: 32, Hash.Length: 32 } hash) return hash;
             throw new InvalidDataException(L.Get("State_InvalidAuthFile"));
         }
@@ -44,7 +44,7 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
 
     internal void Save(PasswordHash hash)
     {
-        Write(FilePath, file => JsonSerializer.Serialize(file, hash));
+        Write(FilePath, file => JsonSerializer.Serialize(file, hash, ServerStoreJsonContext.Default.PasswordHash));
     }
 
     internal void Clear()

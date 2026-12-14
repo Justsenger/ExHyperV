@@ -1,0 +1,44 @@
+ExHyperV.Server distributes or embeds the following third-party software components
+(including components carried by the embedded ExHyperV.Core library).
+
+1. Microsoft.Extensions.Hosting.WindowsServices (MIT)
+   Version: 9.0.9
+   Repository: https://github.com/dotnet/runtime
+   Package: https://www.nuget.org/packages/Microsoft.Extensions.Hosting.WindowsServices/9.0.9
+   Windows Service Control Manager hosting integration for .NET.
+
+2. SharpZipLib (MIT)
+   Version: 1.4.2
+   Repository: https://github.com/icsharpcode/SharpZipLib
+   Package: https://www.nuget.org/packages/SharpZipLib/1.4.2
+   License text is reproduced in licenses/SharpZipLib.txt.
+
+3. FreeRDP 3 (Apache-2.0)
+   Version: 3.32.2
+   Repository: https://github.com/FreeRDP/FreeRDP
+   Native console runtime libraries (libfreerdp3, libfreerdp-client3, libwinpr3) are
+   bundled in the embedded ExHyperV.Core console-native archive along with LICENSE-FreeRDP.txt.
+
+4. OpenSSL 3 (Apache-2.0)
+   Version: 3.5.9
+   Repository: https://github.com/openssl/openssl
+   Native cryptographic and TLS libraries (libcrypto-3, libssl-3) used by FreeRDP are
+   bundled in the embedded ExHyperV.Core console-native archive along with LICENSE-OpenSSL.txt.
+
+5. IronRDP (MIT)
+   Repository: https://github.com/Devolutions/IronRDP
+   VMConnect framebuffer protocol reference adapted from crates/ironrdp-vmconnect/src/framebuffer.rs.
+   License text is reproduced in licenses/LICENSE-IronRDP-MIT.txt and bundled in the
+   embedded ExHyperV.Core console-native archive as LICENSE-IronRDP-MIT.txt.
+
+6. zlib (zlib License)
+   Homepage: https://zlib.net/
+   Compression library linked by the embedded native console runtime.
+   License text is bundled in the embedded ExHyperV.Core console-native archive as LICENSE-zlib.txt.
+
+7. pci.ids (BSD-3-Clause / GPL-2.0+)
+   Homepage: https://pci-ids.ucw.cz/
+   PCI vendor identification table embedded in ExHyperV.Core (Assets/pci.ids),
+   dual-licensed under the 3-Clause BSD License or GNU General Public License v2.0 or later.
+
+All NuGet SDK and runtime dependencies retain their respective upstream licenses.

@@ -158,7 +158,7 @@ internal static class ConsoleDeviceEndpoints
             else
             {
                 CameraFilePathRequest? body = null;
-                try { body = await JsonSerializer.DeserializeAsync<CameraFilePathRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), request.Token); }
+                try { body = await JsonSerializer.DeserializeAsync(context.Request.Body, ServerWebJsonContext.Default.CameraFilePathRequest, request.Token); }
                 catch (JsonException) { throw new ArgumentException(L.Get("Device_CameraPathRequired")); }
                 string rawPath = (body?.Path ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(rawPath))

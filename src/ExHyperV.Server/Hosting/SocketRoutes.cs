@@ -56,7 +56,7 @@ internal static class SocketRoutes
         if (!slots.Available.Wait(0))
         {
             ctx.Response.StatusCode = 429;
-            await ctx.Response.WriteAsJsonAsync(new { error = L.Get("Socket_MaxConsolesReached") });
+            await ctx.Response.WriteAsJsonAsync(new ErrorReply(L.Get("Socket_MaxConsolesReached")), ServerWebJsonContext.Default.ErrorReply);
             return;
         }
         try
@@ -73,7 +73,7 @@ internal static class SocketRoutes
         if (registration == null)
         {
             context.Response.StatusCode = 503;
-            await context.Response.WriteAsJsonAsync(new { error = L.Get("Common_ServiceStopping") });
+            await context.Response.WriteAsJsonAsync(new ErrorReply(L.Get("Common_ServiceStopping")), ServerWebJsonContext.Default.ErrorReply);
             return;
         }
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted,
@@ -113,12 +113,11 @@ internal class ConsoleTransport
 internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifetime, ActiveSocket? active = null,
     Func<ReadOnlyMemory<byte>, WebSocketMessageType, CancellationToken, ValueTask>? send = null)
 {
-    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-        { Converters = { new JsonStringEnumConverter() } };
+    internal static readonly JsonSerializerOptions Json = ServerJson.Socket;
     private readonly SemaphoreSlim writer = new(1);
     internal CancellationToken Token => lifetime.Token;
     internal void Stop() => lifetime.Cancel();
-    internal Task Send(object message) => Write(JsonSerializer.SerializeToUtf8Bytes(message, Json), WebSocketMessageType.Text);
+    internal Task Send(object message) => Write(ServerJson.SerializeToUtf8Bytes(message, Json), WebSocketMessageType.Text);
     internal Task Error(string message) => Send(new { type = "error", error = DisplayText.Clean(message) });
     internal ValueTask AdmitCommand(Func<ValueTask> write) => active == null ? write() : active.Deliver(write, video: false);
 

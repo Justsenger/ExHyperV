@@ -133,6 +133,6 @@ internal static class HttpAccess
     private static Task Error(HttpContext context, int status, string message)
     {
         context.Response.StatusCode = status;
-        return context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
+        return context.Response.WriteAsJsonAsync(new ErrorReply(message), ServerWebJsonContext.Default.ErrorReply, cancellationToken: context.RequestAborted);
     }
 }

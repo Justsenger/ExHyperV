@@ -18,6 +18,9 @@ $start.CreateNoWindow = $true
 $start.RedirectStandardInput = $true
 $start.RedirectStandardOutput = $true
 $start.RedirectStandardError = $true
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
+$start.StandardOutputEncoding = $utf8NoBom
+$start.StandardErrorEncoding = $utf8NoBom
 $child = [Diagnostics.Process]::Start($start)
 try {
     $output = $child.StandardOutput.ReadToEndAsync()

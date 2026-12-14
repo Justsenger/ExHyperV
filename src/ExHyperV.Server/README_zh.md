@@ -6,14 +6,14 @@ ExHyperV.Server 在 Windows Hyper-V 宿主机上提供 HTTP 管理 API、实时�
 
 ## 部署与运行
 
-在安装有 VS 2026 MSBuild 和 .NET 11 SDK 的 Windows 开发机上，从仓库根目录运行以下命令。默认发布包含运行时。将对应架构的**整个发布目录**复制到宿主机。
+在安装有 VS 2026 MSBuild 和 .NET 11 SDK 的 Windows 开发机上，从仓库根目录运行以下命令。默认产出全量裁剪的自包含单文件可执行程序（传入 `-FrameworkDependent` 则复用宿主机已安装的 .NET 运行时）。分发时保留同目录中的说明与许可文件。
 
 ```powershell
 .\src\ExHyperV.Server\Build.ps1 -Runtime win-arm64
 .\src\ExHyperV.Server\Build.ps1 -Runtime win-x64
 ```
 
-产物位于 `.cache/server/win-arm64` 和 `.cache/server/win-x64`。交互使用时，在发布目录运行 `.\ExHyperV.Server.exe`，用 WoW 或自己的前端连接默认地址 `http://127.0.0.1:5191`。前端自行部署。Ctrl+C 会停止服务，重定向标准输入时也可以单独发送一行 `shutdown`。
+产物位于 `.cache/server/win-arm64` 和 `.cache/server/win-x64`（包含 `ExHyperV.Server.exe`、`README.md`、`LICENSE`、`THIRD-PARTY-NOTICES.txt`）。交互使用时直接运行 `.\ExHyperV.Server.exe`，用 WoW 或自己的前端连接默认地址 `http://127.0.0.1:5191`。前端自行部署。Ctrl+C 会停止服务，重定向标准输入时也可以单独发送一行 `shutdown`。
 
 无头使用时可以直接运行同一程序，或在管理员 PowerShell 中注册服务。以下示例保存本机监听配置，并允许来自指定 HTTPS 站点的前端访问。先在宿主机设置访问口令。
 

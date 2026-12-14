@@ -10,17 +10,58 @@
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <SatelliteResourceLanguages>en;zh-Hans;zh-CN</SatelliteResourceLanguages>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions>.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SelfContained)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.trimmed.lock.json</NuGetLockFilePath>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <!-- Core members are discovered by API id; Server endpoints, telemetry and sockets project DTOs. -->
+    <TrimmerRootAssembly Include="ExHyperV.Core;ExHyperV.Server" />
+    <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
+  </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj" />
+    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj">
+      <AdditionalProperties Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
+    </ProjectReference>
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.9" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../ExHyperV.Core/Contracts/API.md" LogicalName="Core.API.md" />
-    <EmbeddedResource Include="../ExHyperV.Core/Contracts/API.json" LogicalName="Core.API.json" />
-    <EmbeddedResource Include="../ExHyperV.Core/Contracts/FieldHelp.json" LogicalName="Core.FieldHelp.json" />
-    <EmbeddedResource Include="LICENSE" LogicalName="LICENSE" />
+    <BrotliResource Include="../ExHyperV.Core/Contracts/API.md" LogicalName="Core.API.md.br" Kind="raw" />
+    <BrotliResource Include="../ExHyperV.Core/Contracts/API.json" LogicalName="Core.API.json.br" Kind="json" />
+    <BrotliResource Include="../ExHyperV.Core/Contracts/FieldHelp.json" LogicalName="Core.FieldHelp.json.br" Kind="json" />
     <EmbeddedResource Include="Api/Contracts.sha256" LogicalName="Core.Contracts.sha256" />
     <InternalsVisibleTo Include="ExHyperV.Server.Tests" />
+    <None Update="README.md;README_zh.md;LICENSE;THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../ExHyperV.Core/ThirdPartyNotices/SharpZipLib.txt" Link="licenses\SharpZipLib.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../ExHyperV.Core/external/freerdp/LICENSE-IronRDP-MIT.txt" Link="licenses\LICENSE-IronRDP-MIT.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="AddCoreDocumentationBrotliResource" AfterTargets="ResolveReferences" BeforeTargets="CompressDesktopResources;CollectCompressedDesktopResources;AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_CoreDocFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)%(Extension)' == 'ExHyperV.Core.xml'" />
+      <_CoreDocFile Include="@(_ResolvedProjectReferencePaths->'%(RootDir)%(Directory)ExHyperV.Core.xml')" Condition="'@(_CoreDocFile)' == '' And '%(_ResolvedProjectReferencePaths.Filename)' == 'ExHyperV.Core' And Exists('%(_ResolvedProjectReferencePaths.RootDir)%(_ResolvedProjectReferencePaths.Directory)ExHyperV.Core.xml')" />
+    </ItemGroup>
+    <Error Condition="'@(_CoreDocFile)' == ''" Text="Missing ExHyperV.Core.xml for Core.XML.br embedding." />
+    <ItemGroup>
+      <BrotliResource Include="@(_CoreDocFile)" Kind="raw" LogicalName="Core.XML.br" />
+    </ItemGroup>
+  </Target>
+  <Import Project="../../.github/build/winui-publish/CompressedResources.targets" />
 </Project>

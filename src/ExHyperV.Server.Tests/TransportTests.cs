@@ -12,7 +12,8 @@ namespace ExHyperV.Server.Tests;
 public sealed class TransportTests
 {
     private string directory = null!;
-    private static string Exe => Path.ChangeExtension(typeof(ApiCatalog).Assembly.Location, ".exe");
+    private static string Exe => Environment.GetEnvironmentVariable("EXHYPERV_TEST_SERVER_PACKAGE")
+        ?? Path.ChangeExtension(typeof(ApiCatalog).Assembly.Location, ".exe");
     [TestInitialize] public void Setup() => directory = TestStorage.CreatePath();
     [TestCleanup] public void Cleanup() => TestStorage.Delete(directory);
 
@@ -60,10 +61,20 @@ public sealed class TransportTests
     public async Task CliPersistsPasswordVerifiesFingerprintAndRejectsUnprotectedRemoteBinding()
     {
         Assert.AreEqual("2.0.0-Alpha", (await Command(null, "--version")).Output.Trim());
+        Assert.AreEqual("2.0.0-Alpha", (await Command(null, "-v")).Output.Trim());
+        Assert.AreEqual("2.0.0-Alpha", (await Command(null, "-V")).Output.Trim());
         StringAssert.Contains((await Command(null, "-h")).Output, "--cors-origins");
         var verified = await Command(null, "--verify-contracts");
         Assert.AreEqual(0, verified.Code, verified.Errors);
         Assert.AreEqual(new ApiCatalog().ContractFingerprint, verified.Output.Trim());
+        var catalogDump = await Command(null, "--api-catalog");
+        Assert.AreEqual(0, catalogDump.Code, catalogDump.Errors);
+        using (var dumpDoc = JsonDocument.Parse(catalogDump.Output))
+        {
+            Assert.IsTrue(dumpDoc.RootElement.GetProperty("members").GetInt32() > 0);
+            Assert.IsTrue(dumpDoc.RootElement.GetProperty("entries").EnumerateArray().Any(e =>
+                !string.IsNullOrWhiteSpace(e.GetProperty("returns").GetString()) || !string.IsNullOrWhiteSpace(e.GetProperty("details").GetString())));
+        }
         Assert.AreNotEqual(0, (await Command(null, "--url", "http://0.0.0.0:5191")).Code);
         Assert.AreEqual(0, (await Command("secret from stdin", "--set-password")).Code);
         Assert.IsTrue(new Hosting.PasswordStore(directory).Load()!.Verify("secret from stdin"));
@@ -174,6 +185,19 @@ public sealed class TransportTests
         Assert.AreEqual("token+password", settings.GetProperty("authenticationMode").GetString());
         var spec = await http.GetFromJsonAsync<JsonElement>("openapi.json");
         Assert.AreEqual("3.0.3", spec.GetProperty("openapi").GetString());
+        using (var guideResp = await http.GetAsync("meta/guide"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, guideResp.StatusCode);
+            Assert.AreEqual("text/markdown", guideResp.Content.Headers.ContentType?.MediaType);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(await guideResp.Content.ReadAsStringAsync()));
+        }
+        using (var fieldHelpResp = await http.GetAsync("meta/field-help"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, fieldHelpResp.StatusCode);
+            Assert.AreEqual("application/json", fieldHelpResp.Content.Headers.ContentType?.MediaType);
+            using var fieldHelpDoc = JsonDocument.Parse(await fieldHelpResp.Content.ReadAsByteArrayAsync());
+            Assert.AreEqual(JsonValueKind.Object, fieldHelpDoc.RootElement.ValueKind);
+        }
         var catalog = await http.GetFromJsonAsync<JsonElement>("core/catalog?group=console&kind=Method&search=GetBackends&readOnlyOnly=true&limit=1");
         Assert.AreEqual(1, catalog.GetProperty("total").GetInt32());
         var apiId = catalog.GetProperty("entries")[0].GetProperty("apiId").GetString();

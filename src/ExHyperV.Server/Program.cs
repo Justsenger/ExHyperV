@@ -22,6 +22,7 @@ internal static class Program
 
     internal static async Task<int> Main(string[] args)
     {
+        try { Console.OutputEncoding = new System.Text.UTF8Encoding(false); } catch (IOException) { }
         L.TryApplyEarlyFromArgs(args);
         try
         {
@@ -34,8 +35,8 @@ internal static class Program
                 case Command.Fingerprint: case Command.Verify: case Command.Catalog:
                     var catalog = new ApiCatalog();
                     if (options.Command == Command.Catalog)
-                        JsonSerializer.Serialize(Console.OpenStandardOutput(), new { types = catalog.Types.Count, members = catalog.Members.Count,
-                            coverage = catalog.Coverage(), entries = catalog.Members.Values.Select(m => catalog.Describe(m)) });
+                        ServerJson.Serialize(Console.OpenStandardOutput(), new { types = catalog.Types.Count, members = catalog.Members.Count,
+                            coverage = catalog.Coverage(), entries = catalog.Members.Values.Select(m => catalog.Describe(m)) }, ServerJson.Default);
                     else Console.WriteLine(catalog.ContractFingerprint);
                     if (options.Command == Command.Verify && !catalog.ContractReviewed)
                     { Console.Error.WriteLine(L.Get("Cli_ContractChanged")); return 1; }
@@ -110,6 +111,11 @@ internal static class Program
             }
             if (options.Url.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) server.ListenLocalhost(options.Url.Port, Configure);
             else server.Listen(IPAddress.Parse(options.Url.DnsSafeHost), options.Url.Port, Configure);
+        });
+        builder.Services.ConfigureHttpJsonOptions(json =>
+        {
+            json.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerWebJsonContext.Default);
+            json.SerializerOptions.TypeInfoResolverChain.Add(ServerJson.ModelResolver);
         });
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(auth);

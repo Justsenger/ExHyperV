@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -29,6 +30,7 @@ internal sealed record OperationResult(
     int? Code = null,
     string? ErrorSource = null)
 {
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Generic ApiResponse<T>.WithError belongs to the rooted ExHyperV.Core assembly.")]
     internal static object? PrepareCoreValue(object? original)
     {
         if (original == null || !ApiCodec.Failed(original))
@@ -114,7 +116,7 @@ internal sealed record OperationResult(
                 info.ErrorSource.ToString());
         }
 
-        JsonElement data = JsonSerializer.SerializeToElement(packed);
+        JsonElement data = ServerJson.SerializeToElement(packed);
         string? rawKind = ReadStringField(data, "errorKind");
         string? rawError = ReadStringField(data, "error");
         string? rawDiagCode = ReadStringField(data, "diagnosticCode");
@@ -216,6 +218,7 @@ internal sealed record OperationResult(
         int Code,
         ApiErrorSource ErrorSource);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Generic ApiResponse<T> properties belong to the rooted ExHyperV.Core assembly.")]
     private static ApiResponseInfo ExtractApiResponseInfo(object instance)
     {
         var type = instance.GetType();

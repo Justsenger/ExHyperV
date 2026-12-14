@@ -149,7 +149,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: publish-build-${{ matrix.architecture }}-nuget-${{ hashFiles('**/packages.lock.json', 'src/**/*.csproj', '.github/build/**/*.csproj') }}
+          key: publish-build-${{ matrix.architecture }}-nuget-${{ hashFiles('**/packages*.lock.json', 'src/**/*.csproj', '.github/build/**/*.csproj') }}
           restore-keys: |
             publish-build-${{ matrix.architecture }}-nuget-
       - name: Ensure VS ARM64 C++ tools
@@ -393,8 +393,59 @@ jobs:
               }
             }
           }
-          & 'verify-extract/ExHyperV.Server/ExHyperV.Server.exe' --verify-contracts
+          $serverExtract = 'verify-extract/ExHyperV.Server'
+          $serverExe = Join-Path $serverExtract 'ExHyperV.Server.exe'
+          $serverRoot = [IO.Path]::GetFullPath($serverExtract)
+          foreach ($required in @('ExHyperV.Server.exe', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $serverExtract $required))) {
+              throw "Signed Server package is missing required file: $required"
+            }
+          }
+          $allowedServerPattern = '^(ExHyperV\.Server\.exe|README\.md|LICENSE|THIRD-PARTY-NOTICES\.txt)$'
+          $unexpectedServer = @(Get-ChildItem -LiteralPath $serverRoot -Recurse -File | ForEach-Object {
+            [IO.Path]::GetRelativePath($serverRoot, $_.FullName).Replace('\', '/')
+          } | Where-Object { $_ -notmatch $allowedServerPattern })
+          if ($unexpectedServer.Count -gt 0) {
+            throw "Unexpected files in signed Server package: $($unexpectedServer -join ', ')"
+          }
+
+          $env:EXHYPERV_SERVER_TOKEN = $null
+          & $serverExe --verify-contracts
           if ($LASTEXITCODE -ne 0) { throw "Signed Server contract check failed: $LASTEXITCODE" }
+
+          $serverVersion = (& $serverExe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $serverVersion -ne $version) {
+            throw "Unexpected signed Server --version output ($LASTEXITCODE): $serverVersion"
+          }
+
+          $serverHelp = (& $serverExe --help --lang zh-CN | Out-String)
+          if ($LASTEXITCODE -ne 0 -or $serverHelp -notmatch '--cors-origins') {
+            throw "Unexpected signed Server zh-CN --help output ($LASTEXITCODE): $serverHelp"
+          }
+
+          $serverCatalogJson = (& $serverExe --api-catalog | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "Signed Server --api-catalog failed: $LASTEXITCODE" }
+          $serverCatalog = $serverCatalogJson | ConvertFrom-Json
+          if ($serverCatalog.members -le 0) { throw 'Signed Server --api-catalog returned zero members' }
+          $serverDocumented = @($serverCatalog.entries | Where-Object {
+            -not [string]::IsNullOrWhiteSpace($_.returns) -or -not [string]::IsNullOrWhiteSpace($_.details)
+          })
+          if ($serverDocumented.Count -eq 0) {
+            throw 'Signed Server --api-catalog has no embedded Core XML documentation comments'
+          }
+
+          $prevServerEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            & $serverExe --url http://0.0.0.0:5191 2>$null
+            $serverLanExit = $LASTEXITCODE
+            $global:LASTEXITCODE = 0
+          } finally {
+            $ErrorActionPreference = $prevServerEap
+          }
+          if ($serverLanExit -ne 2) {
+            throw "Expected exit code 2 for unauthenticated Server LAN bind, got $serverLanExit"
+          }
 
           $mcpExtract = 'verify-extract/ExHyperV.Mcp'
           $mcpExe = Join-Path $mcpExtract 'ExHyperV.Mcp.exe'

@@ -188,7 +188,7 @@ internal static class OpenApiDocument
             messages = new[] { "state", "control(hasControl,canTake,generation)", "capabilities(modes)", "cursor", "cursorState(state)",
                 "displayMode(result)", "transport(transportKind,surfaceEpoch)", "clipboard", "resizeRejected", "encodingChanged", "error" }
         };
-        return JsonSerializer.SerializeToElement(new { openapi = "3.0.3", info = new { title = "ExHyperV.Server", version = Program.Version }, paths,
+        return ServerJson.SerializeToElement(new { openapi = "3.0.3", info = new { title = "ExHyperV.Server", version = Program.Version }, paths,
             security = new[] { new { bearer = Array.Empty<string>() } },
             components = new { schemas, securitySchemes = new { wsTicket = new { type = "apiKey", @in = "query", name = "ticket" }, bearer = new { type = "http", scheme = "bearer",
                 description = L.Get("OpenApi_BearerDescription") } } } });

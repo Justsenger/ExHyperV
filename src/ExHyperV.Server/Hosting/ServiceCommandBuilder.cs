@@ -24,7 +24,13 @@ internal static class ServiceCommandBuilder
         if (options.Command != Command.Install) throw new ArgumentException(L.Get("Service_CommandRequired"));
         var command = new List<string> { Path.GetFullPath(executable) };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            command.Add(typeof(Program).Assembly.Location);
+        {
+#pragma warning disable IL3000
+            string location = typeof(Program).Assembly.Location;
+#pragma warning restore IL3000
+            if (!string.IsNullOrEmpty(location))
+                command.Add(location);
+        }
         command.AddRange(["--service", "--service-name", name, "--state-dir", options.StateDirectory]);
         for (int index = 0; index < args.Length; index++)
         {

@@ -3,12 +3,39 @@ using System.Security.Principal;
 using ExHyperV.Server.Api;
 using ExHyperV.Extensions;
 using ExHyperV.Server.Localization;
+using ExHyperV.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
 namespace ExHyperV.Server.Hosting;
 
 internal sealed record PasswordRequest(string Password, string? CurrentPassword = null, string? Token = null);
+internal sealed record HealthReply(string Status, string Version, bool AuthRequired);
+internal sealed record SessionsReply(SessionInfo[] Sessions);
+internal sealed record ConsoleBackendEntry(string BackendId, string[] Rights, ConsoleExtensionSnapshot? Extension, IReadOnlyList<ConsoleDisplayMode> Modes);
+internal sealed record ConsoleBackendsReply(Guid VmId, ConsoleBackendEntry[] Backends);
+internal sealed record ConsoleCapabilitiesReply(bool ScopedTickets, bool ViewOnly, bool DirtyRegions, bool MoveRegions, bool IndependentCursor, bool DisplayModes);
+internal sealed record ServerInfoReply(
+    string Version,
+    bool IsAdministrator,
+    string AuthenticationMode,
+    bool ReadOnly,
+    IReadOnlySet<string> Toolsets,
+    string Url,
+    string ContractFingerprint,
+    bool ContractReviewed,
+    string OsArchitecture,
+    int ProcessId,
+    int[] ConsoleProtocolVersions,
+    string[] ConsoleBackends,
+    ConsoleCapabilitiesReply ConsoleCapabilities,
+    string[] SupportedConsoleEncodings,
+    string H264VideoProcessorStatus,
+    bool H264VideoProcessorAvailable,
+    bool H264HardwareAvailable);
+internal sealed record ObjectsReply(object Objects);
+internal sealed record OperationsReply(object Operations);
+internal sealed record CancelOperationReply(Guid OperationId, bool CancellationRequested);
 
 internal static class Endpoints
 {
@@ -18,10 +45,10 @@ internal static class Endpoints
         var api = app.MapGroup("/api/v1");
         ConsoleDeviceEndpoints.Map(api, options);
         HostBrowseEndpoints.Map(api, options);
-        api.MapGet("/health", () => new { status = "ok", version = Program.Version, authRequired = auth.Required }).AllowAnonymous();
+        api.MapGet("/health", () => new HealthReply("ok", Program.Version, auth.Required)).AllowAnonymous();
         api.MapPost("/auth/login", (LoginRequest body, HttpContext context) =>
             auth.Login(body, context.Connection.RemoteIpAddress!.ToString())).WithMetadata(new LoginEndpoint()).AllowAnonymous();
-        api.MapGet("/auth/sessions", () => new { sessions = auth.List() });
+        api.MapGet("/auth/sessions", () => new SessionsReply(auth.List()));
         api.MapDelete("/auth/sessions/{sessionId:guid}", async (Guid sessionId) => await auth.RevokeAsync(sessionId) ? Results.NoContent() : Results.NotFound());
         api.MapPost("/auth/logout", async (HttpContext context) =>
         {
@@ -55,12 +82,15 @@ internal static class Endpoints
             var viewer = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
             if (viewer.Subject == "loopback") throw new UnauthorizedAccessException(L.Get("Endpoints_LoginRequiredForConsole"));
             var target = await directory.InspectVm(vmId, context.RequestAborted);
-            return new { vmId, backends = directory.Backends.Select(backendId =>
+            return new ConsoleBackendsReply(vmId, directory.Backends.Select(backendId =>
             {
                 var rights = directory.Allowed(backendId, vmId, viewer, options, target, HttpAccess.SecureConsole(context), out var access);
-                return new { backendId, rights = Enum.GetValues<ConsoleRights>().Where(r => r is not (ConsoleRights.None or ConsoleRights.All) && rights.HasFlag(r)).Select(r => r.ToString()),
-                    extension = access?.Snapshot, modes = access?.Modes ?? [] };
-            }) };
+                return new ConsoleBackendEntry(
+                    backendId,
+                    Enum.GetValues<ConsoleRights>().Where(r => r is not (ConsoleRights.None or ConsoleRights.All) && rights.HasFlag(r)).Select(r => r.ToString()).ToArray(),
+                    access?.Snapshot,
+                    access?.Modes ?? []);
+            }).ToArray());
         });
         string ExtensionSubject(HttpContext context)
         {
@@ -86,13 +116,24 @@ internal static class Endpoints
         {
             using var identity = WindowsIdentity.GetCurrent();
             var h264 = ConsoleH264Encoder.Probe;
-            return new { version = Program.Version, isAdministrator = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator),
-                authenticationMode = auth.Mode, readOnly = options.ReadOnly, toolsets = options.Toolsets, url = options.Url.GetLeftPart(UriPartial.Authority),
-                catalog.ContractFingerprint, catalog.ContractReviewed, osArchitecture = RuntimeInformation.OSArchitecture.ToString(), processId = Environment.ProcessId,
-                consoleProtocolVersions = new[] { 1, 2 }, consoleBackends = directory.Backends,
-                consoleCapabilities = new { scopedTickets = true, viewOnly = true, dirtyRegions = true,
-                    moveRegions = true, independentCursor = true, displayModes = true },
-                supportedConsoleEncodings = h264.SupportedEncodings, h264VideoProcessorStatus = h264.VideoProcessorStatus, h264VideoProcessorAvailable = h264.VideoProcessorAvailable, h264HardwareAvailable = h264.HardwareAvailable };
+            return new ServerInfoReply(
+                Program.Version,
+                new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator),
+                auth.Mode,
+                options.ReadOnly,
+                options.Toolsets,
+                options.Url.GetLeftPart(UriPartial.Authority),
+                catalog.ContractFingerprint,
+                catalog.ContractReviewed,
+                RuntimeInformation.OSArchitecture.ToString(),
+                Environment.ProcessId,
+                [1, 2],
+                directory.Backends,
+                new ConsoleCapabilitiesReply(true, true, true, true, true, true),
+                h264.SupportedEncodings,
+                h264.VideoProcessorStatus,
+                h264.VideoProcessorAvailable,
+                h264.HardwareAvailable);
         });
         api.MapGet("/openapi.json", () => OpenApiDocument.GetDocument());
         api.MapGet("/meta/field-help", () => Resource("Core.FieldHelp.json", "application/json"));
@@ -103,14 +144,14 @@ internal static class Endpoints
         api.MapPost("/core/call", (CallRequest body, CoreGateway core, CancellationToken token) => core.Call(body, token));
         api.MapPost("/core/get", (AccessRequest body, CoreGateway core, CancellationToken token) => core.Access(body, false, token));
         api.MapPost("/core/set", (AccessRequest body, CoreGateway core, CancellationToken token) => core.Access(body, true, token));
-        api.MapGet("/objects", (ApiObjects objects) => new { objects = objects.List() });
+        api.MapGet("/objects", (ApiObjects objects) => new ObjectsReply(objects.List()));
         api.MapDelete("/objects/{objectId:guid}", (Guid objectId, ApiObjects objects) => objects.ReleaseAsync(objectId));
-        api.MapGet("/operations", (ApiExecution execution) => new { operations = execution.List() });
+        api.MapGet("/operations", (ApiExecution execution) => new OperationsReply(execution.List()));
         api.MapGet("/operations/{operationId:guid}", (Guid operationId, int? eventLimit, ApiExecution execution) => execution.Status(operationId, eventLimit ?? 30));
         api.MapPost("/operations/{operationId:guid}/cancel", (Guid operationId, ApiExecution execution) =>
         {
             execution.Cancel(operationId);
-            return new { operationId, cancellationRequested = true };
+            return new CancelOperationReply(operationId, true);
         });
         api.MapPost("/operations/{operationId:guid}/reply", (Guid operationId, ReplyRequest body, ApiExecution execution) =>
         {
@@ -126,5 +167,5 @@ internal static class Endpoints
     }
 
     private static IResult Resource(string name, string mediaType) =>
-        Results.Stream(typeof(Endpoints).Assembly.GetManifestResourceStream(name)!, mediaType);
+        Results.Stream(ApiCatalog.OpenResource(name), mediaType);
 }

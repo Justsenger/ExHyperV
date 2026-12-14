@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
@@ -9,12 +8,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
     internal sealed record Config(Uri Url, string[] Origins, bool ReadOnly, IReadOnlySet<string> Toolsets);
     private string FilePath => StatePath("server.json");
 
-    private sealed record Settings(string Url = "http://127.0.0.1:5191", string[]? CorsOrigins = null, bool ReadOnly = false, string[]? Toolsets = null);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        AllowDuplicateProperties = false, RespectNullableAnnotations = true, PropertyNameCaseInsensitive = false
-    };
+    internal sealed record Settings(string Url = "http://127.0.0.1:5191", string[]? CorsOrigins = null, bool ReadOnly = false, string[]? Toolsets = null);
 
     internal Config? Load()
     {
@@ -22,7 +16,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
         {
             using var stream = OpenVerifiedRead(FilePath);
             if (stream.Length > 65536) throw new InvalidDataException(L.Get("Config_TooLarge"));
-            var settings = JsonSerializer.Deserialize<Settings>(stream, Json) ?? throw new JsonException();
+            var settings = JsonSerializer.Deserialize(stream, ServerJson.ConfigStore.Settings) ?? throw new JsonException();
             return new(LaunchOptions.ParseUrl(settings.Url), LaunchOptions.ParseOrigins(settings.CorsOrigins ?? []),
                 settings.ReadOnly, LaunchOptions.ParseGroups(settings.Toolsets ?? LaunchOptions.Groups));
         }
@@ -37,7 +31,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
         _ = Load();
         var data = new Settings(options.Url.GetLeftPart(UriPartial.Authority), options.Origins.Order().ToArray(),
             options.ReadOnly, options.Toolsets.Order().ToArray());
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(data, Json);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(data, ServerJson.ConfigStore.Settings);
         if (bytes.Length > 65536) throw new ArgumentException(L.Get("Config_TooLarge"));
         Write(FilePath, stream => stream.Write(bytes));
     }

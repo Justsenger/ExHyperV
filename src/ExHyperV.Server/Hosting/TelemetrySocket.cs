@@ -38,7 +38,7 @@ internal static class TelemetrySocket
                 var type = body.GetProperty("type").GetString();
                 if (type == "ping") { await peer.Send(new { type = "pong" }); return; }
                 if (type is not ("subscribe" or "unsubscribe")) throw new ArgumentException(L.Get("Telemetry_UnknownCommand"));
-                var request = type == "subscribe" ? body.Deserialize<TelemetryRequest>(SocketPeer.Json)!.Validate(options) : null;
+                var request = type == "subscribe" ? body.Deserialize(ServerSocketJsonContext.Default.TelemetryRequest)!.Validate(options) : null;
                 if (worker != null) { await worker.DisposeAsync(); worker = null; }
                 if (request == null) { await peer.Send(new { type = "unsubscribed" }); return; }
                 await peer.Send(new { type = "subscribed", request.IntervalMs });
@@ -88,7 +88,7 @@ internal static class TelemetrySocket
     {
         if (value == null) return Issue(missing);
         // Finish each metric's serialization here so a bad counter cannot end the subscription.
-        try { return JsonSerializer.SerializeToElement(value, SocketPeer.Json); }
+        try { return ServerJson.SerializeToElement(value, SocketPeer.Json); }
         catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException)
         { return Issue(L.Get("Telemetry_MetricJsonError")); }
     }

@@ -48,7 +48,7 @@ internal sealed class LaunchOptions
             switch (name)
             {
                 case "-h": case "--help": Mode(Command.Help); break;
-                case "--version": Mode(Command.Version); break;
+                case "-v": case "-V": case "--version": Mode(Command.Version); break;
                 case "--contract-fingerprint": Mode(Command.Fingerprint); break;
                 case "--verify-contracts": Mode(Command.Verify); break;
                 case "--api-catalog": Mode(Command.Catalog); break;

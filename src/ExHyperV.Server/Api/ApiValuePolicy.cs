@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ExHyperV.Models;
@@ -15,6 +16,7 @@ internal static class ApiValuePolicy
         (method.IsDefined(typeof(CompilerGeneratedAttribute), false) || method.Name is "<Clone>$") &&
         method.Name is "Equals" or "GetHashCode" or "ToString" or "Deconstruct" or "<Clone>$" or "op_Equality" or "op_Inequality";
 
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Core interfaces and their methods are preserved by the ExHyperV.Core publish root.")]
     internal static bool HasIdentity(Type type) => identities.GetOrAdd(type, static candidate =>
         typeof(IDisposable).IsAssignableFrom(candidate) || typeof(IAsyncDisposable).IsAssignableFrom(candidate)
         || typeof(Delegate).IsAssignableFrom(candidate)

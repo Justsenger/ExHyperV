@@ -249,7 +249,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 audioBytes = 0;
             }
             if (value is State state) value = new { type = "state", state = state.StateName, state.ErrorCode, state.Error };
-            var json = JsonSerializer.SerializeToUtf8Bytes(value, SocketPeer.Json);
+            var json = ServerJson.SerializeToUtf8Bytes(value, SocketPeer.Json);
             if (!terminal && (controls.Count >= 32 || json.Length > MaxControlBytes - controlBytes))
             {
                 Array.Clear(json);
@@ -465,7 +465,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         JsonElement Get(string key) => message.GetProperty(key);
         T Optional<T>(string key, T fallback) where T : struct =>
-            message.TryGetProperty(key, out var value) ? value.Deserialize<T>(SocketPeer.Json) : fallback;
+            message.TryGetProperty(key, out var value) ? ServerJson.Deserialize<T>(value, SocketPeer.Json) : fallback;
         string? type = Get("type").GetString();
         var input = connection.Input;
         bool? accepted;
@@ -516,7 +516,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             case "clipboard":
                 var formats = Get("formats");
                 if (formats.GetArrayLength() > 3) throw new ArgumentException(L.Get("Console_TooManyClipboardFormats"));
-                var clipboard = new ConsoleClipboardData(formats.Deserialize<ConsoleClipboardFormat[]>(SocketPeer.Json)!);
+                var clipboard = new ConsoleClipboardData(formats.Deserialize(ServerSocketJsonContext.Default.ConsoleClipboardFormatArray)!);
                 accepted = ConsolePayload.TryWriteClipboard(clipboard, out _) && connection.Clipboard?.SetClipboard(clipboard) == true;
                 break;
             case "setMode":
