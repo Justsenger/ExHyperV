@@ -1122,14 +1122,14 @@ namespace ExHyperV.Services
                     if (!vm.HasData) return ApiResponse.Fail(SR.Pcie_AssignmentVmNotFound, kind: ApiErrorKind.NotFound);
                 }
                 if (string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase)) return ApiResponse.Ok();
-                bool configureGuestCache = false;
-                if (Guid.TryParse(targetKey, out var targetId))
+                var operations = PCIeCommands(targetKey, instanceId, path, currentKey);
+                // 仅当操作含必须关机才能修改的静态设置（如 SetGuestCache）时强制关闭目标 VM。
+                if (operations.Any(op => op.RequiresVmOff) && Guid.TryParse(targetKey, out var targetId))
                 {
-                    var state = await VmConfigurationState.ReadAsync(targetId);
-                    if (!state.HasData) return ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
-                    configureGuestCache = state.Data!.IsPoweredOff;
+                    progress?.Report(Properties.Resources.Msg_PCIe_ShuttingDownVm);
+                    var stopped = await VmPowerService.EnsureStoppedForDeviceChangeAsync(targetId);
+                    if (!stopped.Success) return stopped;
                 }
-                var operations = PCIeCommands(targetKey, instanceId, path, currentKey, configureGuestCache);
                 foreach (var operation in operations)
                 {
                     progress?.Report(operation.Message);
@@ -1194,7 +1194,8 @@ namespace ExHyperV.Services
         private record PCIeOperation(
             string Message,
             PCIeOpType Type,
-            Func<Task<ApiResponse>>? WmiAction = null);
+            Func<Task<ApiResponse>>? WmiAction = null,
+            bool RequiresVmOff = false);
 
         private static async Task<ApiResponse> ExecuteOperationAsync(PCIeOperation operation, string instanceId)
         {
@@ -1213,7 +1214,7 @@ namespace ExHyperV.Services
             }
         }
 
-        private static List<PCIeOperation> PCIeCommands(string targetKey, string instanceId, string path, string currentKey, bool configureGuestCache)
+        private static List<PCIeOperation> PCIeCommands(string targetKey, string instanceId, string path, string currentKey)
         {
             var ops = new List<PCIeOperation>();
 
@@ -1363,11 +1364,12 @@ namespace ExHyperV.Services
                     submitParamName: "SystemSettings",
                     wrapInArray: false,
                     scope: WmiScope.HyperV,
-                    serviceWql: "SELECT * FROM Msvm_VirtualSystemManagementService"));
+                    serviceWql: "SELECT * FROM Msvm_VirtualSystemManagementService"),
+                RequiresVmOff: true);
 
             // 已启用 GuestControlledCacheTypes 时无需关机或重复设置。
-            bool guestCacheAlreadySet = true;
-            if (configureGuestCache)
+            bool guestCacheAlreadySet = false;
+            if (targetKey != HostKey)
             {
                 var cacheResp = WmiApi.QueryAsync(
                     $"SELECT GuestControlledCacheTypes FROM Msvm_VirtualSystemSettingData " +

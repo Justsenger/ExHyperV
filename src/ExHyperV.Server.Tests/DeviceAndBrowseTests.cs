@@ -19,6 +19,57 @@ public sealed class DeviceAndBrowseTests
     private const string Root = "device-and-browse-root-token-value-123456";
 
     [TestMethod]
+    public async Task CameraUploadWaitsBeforeReadingThirdBody()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var multipart = new MultipartFormDataContent();
+        multipart.Add(new ByteArrayContent([1, 2, 3]), "file", "clip.mp4");
+        var bytes = await multipart.ReadAsByteArrayAsync(timeout.Token);
+        var root = TestStorage.CreatePath();
+        var temp = new StateTempDirectory(root, "tmp-camera");
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = Enumerable.Range(0, 3).Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray();
+        var uploads = entered.Select(signal =>
+        {
+            var request = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+            request.ContentType = multipart.Headers.ContentType!.ToString();
+            request.Body = new PausedUpload(new MemoryStream(bytes), signal, resume.Task, timeout.Token);
+            return ConsoleDeviceEndpoints.UploadAsync(request, temp, Guid.NewGuid(), timeout.Token);
+        }).ToArray();
+        try
+        {
+            await Task.WhenAll(entered[0].Task, entered[1].Task).WaitAsync(timeout.Token);
+            Assert.IsFalse(entered[2].Task.IsCompleted);
+        }
+        finally
+        {
+            resume.TrySetResult();
+            try
+            {
+                foreach (var path in await Task.WhenAll(uploads))
+                    Assert.AreEqual(3L, new FileInfo(path).Length);
+            }
+            finally { TestStorage.Delete(root); }
+        }
+    }
+
+    [TestMethod]
+    public void NewOutputValidatesExistingParent()
+    {
+        string path = TestStorage.CreatePath();
+        Directory.CreateDirectory(path);
+        try
+        {
+            string output = Path.Combine(path, "new", "disk.vhdx");
+            Assert.AreEqual(output, LocalFilePaths.Normalize(output));
+            var resolver = new NetworkPathResolver("unc");
+            Assert.Throws<UnauthorizedAccessException>(() => LocalFilePaths.Normalize(output, resolver));
+            Assert.AreEqual(1, resolver.ResolvedHandles);
+        }
+        finally { TestStorage.Delete(path); }
+    }
+
+    [TestMethod]
     public async Task GrantHostRejectsDtdXmlWithoutExecutingCore()
     {
         await using var host = await SocketHost.Start(args: ["--toolsets", "host,vm"], root: Root);
@@ -55,6 +106,10 @@ public sealed class DeviceAndBrowseTests
 
             var vmId = Guid.NewGuid();
 
+            var temp = new StateTempDirectory(host.App.Services.GetRequiredService<LaunchOptions>().StateDirectory, "tmp-camera", false);
+            var other = temp.CreateNewFile($"{Guid.NewGuid():N}_other.mp4");
+            other.Stream.Dispose();
+
             // 1. Multipart upload > 128 MiB default FormOptions limit (130 MiB <= 512 MiB cap)
             const long uploadBytes = 130L * 1024 * 1024;
             using (var multipart = new MultipartFormDataContent())
@@ -88,6 +143,8 @@ public sealed class DeviceAndBrowseTests
             }
             string stateDir = host.App.Services.GetRequiredService<LaunchOptions>().StateDirectory;
             string tmpCamDir = Path.Combine(stateDir, "tmp-camera");
+            Assert.IsTrue(File.Exists(other.FullPath));
+            temp.TryDelete(other.FullPath);
             Assert.IsFalse(Directory.Exists(tmpCamDir) && Directory.EnumerateFiles(tmpCamDir).Any());
 
             // 3. Invalid extension / missing file / >512 MiB checks

@@ -957,6 +957,9 @@ export const hostState = {
   gpuPvOk: true,
   iommuOk: true,
   isWindowsServer: false,
+  isGenuineServerSystem: false,
+  serverSwitchApplicable: true,
+  hostEditionId: '',
   runningScheduler: 'Core',
   nativeNvmeSupported: true,
   pendingProductSwitch: null,
@@ -1016,6 +1019,9 @@ export const DEMO_HOST_SNAPSHOT = {
   gpuPvOk: true,
   iommuOk: true,
   isWindowsServer: false,
+  isGenuineServerSystem: false,
+  serverSwitchApplicable: true,
+  hostEditionId: '',
   runningScheduler: 'Core',
   nativeNvmeSupported: true,
   pendingProductSwitch: null,
@@ -1068,6 +1074,7 @@ export function sanitizeEnvDiagnosticText(text) {
 }
 
 export function resolveEffectiveServerProductSwitch() {
+  if (hostState.isGenuineServerSystem) return true;
   const pendingSw = hostState.pendingProductSwitch;
   const isPendingConfirmed = Boolean(pendingSw && (pendingSw.isConfirmed ?? pendingSw.IsConfirmed));
   const pendingTarget = String(pendingSw?.targetType ?? pendingSw?.TargetType ?? '').trim();

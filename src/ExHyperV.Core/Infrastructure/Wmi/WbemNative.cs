@@ -20,6 +20,45 @@ internal static unsafe class WbemNative
         protected override bool ReleaseHandle() => CoDecrementMTAUsage(handle) >= 0;
     }
 
+    private const int CoENotInitialized = unchecked((int)0x800401F0);
+
+    internal static bool TryReleaseInApartment(nint comObject)
+    {
+        if (comObject == 0 || Environment.HasShutdownStarted)
+            return true;
+        try
+        {
+            GC.KeepAlive(Apartment);
+            int hr = CoGetApartmentType(out int apartment, out _);
+            if (hr == CoENotInitialized || hr < 0)
+                return true;
+            if (apartment == 1)
+            {
+                Release(comObject);
+                return true;
+            }
+            var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    if (!Environment.HasShutdownStarted && CoGetApartmentType(out int _, out int _) >= 0)
+                        Release(comObject);
+                    result.TrySetResult(true);
+                }
+                catch
+                {
+                    result.TrySetResult(true);
+                }
+            });
+            return result.Task.GetAwaiter().GetResult();
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     internal static T InApartment<T>(Func<T> action)
     {
         GC.KeepAlive(Apartment);
@@ -105,8 +144,7 @@ internal sealed class WbemHandle : SafeHandleZeroOrMinusOneIsInvalid
         finally { if (acquired) DangerousRelease(); }
     }
 
-    protected override bool ReleaseHandle() =>
-        WbemNative.InApartment(() => { WbemNative.Release(handle); return true; });
+    protected override bool ReleaseHandle() => WbemNative.TryReleaseInApartment(handle);
 }
 
 internal readonly ref struct WbemBstr(string? value)

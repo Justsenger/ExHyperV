@@ -37,6 +37,7 @@ internal partial class ServerConfigJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(GpuQuotaEndpoints.ApplyGpuQuotaRequest))]
 [JsonSerializable(typeof(GpuQuotaEndpoints.RemoveGpuQuotaRequest))]
 [JsonSerializable(typeof(GpuQuotaEndpoints.GpuQuotaItemInput))]
+[JsonSerializable(typeof(GpuCountersEndpoints.GpuCountersPartitionRequest))]
 [JsonSerializable(typeof(HostBrowseEndpoints.GrantHostRequest))]
 [JsonSerializable(typeof(ConsoleDeviceList))]
 [JsonSerializable(typeof(ExtensionSnapshot))]

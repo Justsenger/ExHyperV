@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 4d2ce417ce4130cd0eb4e4b4c7be653ea602e1ef0b4a8125f229c541be719042 -->
+<!-- source-sha256: e7e1b6936c4bd87f0519579ef813230fb93684709f317d3882ab111f305525d1 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -24668,7 +24668,10 @@ public string TargetType { get; init; }
 | [` public static HostProductTypeSwitchResult ApplySwitch(bool toServer) `](#api-b6b86ecb2adae1f9) | 准备并提交实验性 SYSTEM hive 产品类型替换，不重启宿主。 |
 | [` public static bool CanApplySwitch(HostProductTypePendingSwitch? pending) `](#api-6a0f2cd3f00229e6) | 仅根据已经成功读取的挂起信息判断是否允许尝试提交；执行仍会重新检查并获取跨进程锁。 |
 | [` public static ApiResponse<HostProductTypePendingSwitch> GetPendingSwitch() `](#api-46651c2ef821b281) | 读取此前提交的挂起标记，并检查遗留恢复文件是否仍被占用。 |
+| [` public static bool IsGenuineServerSystem() `](#api-a0f58da8c14de8b6) | 判断宿主是否为原生 Windows Server（排除企业多会话客户端 ServerRdsh）。 |
+| [` public static bool IsServerSwitchApplicable() `](#api-9558e4e3d4ec4935) | 判断当前 SKU 是否适用系统服务器标识切换（WinNT 与 ServerNT 互切）。 |
 | [` public static bool IsServerSystem() `](#api-dc41fee6c57a4513) | 读取宿主是否属于服务器产品类型。 |
+| [` public static string ReadEditionId() `](#api-f560ef53d7f0d9b8) | 读取宿主真实系统版本标识（EditionID），不受 ProductType 切换影响。 |
 
 #### 详细说明
 
@@ -24732,6 +24735,36 @@ public static ApiResponse<HostProductTypePendingSwitch> GetPendingSwitch();
 
 返回：成功空结果表示未发现挂起线索；有数据时需检查 IsConfirmed。读取错误单独返回失败。
 
+<a id="api-a0f58da8c14de8b6"></a>
+
+##### 是否为原生服务器系统（方法）
+
+```csharp
+public static bool IsGenuineServerSystem();
+```
+
+功能归属：管理层面 / 宿主 / 系统产品类型。
+
+判断宿主是否为原生 Windows Server（排除企业多会话客户端 ServerRdsh）。
+
+返回：真实 EditionID 属于原生 Windows Server 时返回 true，否则返回 false。
+
+<a id="api-9558e4e3d4ec4935"></a>
+
+##### 是否适用产品类型切换（方法）
+
+```csharp
+public static bool IsServerSwitchApplicable();
+```
+
+功能归属：管理层面 / 宿主 / 系统产品类型。
+
+判断当前 SKU 是否适用系统服务器标识切换（WinNT 与 ServerNT 互切）。
+
+返回：适用于含 Hyper-V 的衍生客户端版时返回 true；原生 Windows Server（排除 ServerRdsh）、家庭版（Core*）、标准专业版与标准企业版返回 false。
+
+调用约定：判定依据真实 EditionID 而非 ProductType，确保已切换为 ServerNT 的客户端版仍可切回 WinNT。
+
 <a id="api-dc41fee6c57a4513"></a>
 
 ##### 是否为服务器类型（方法）
@@ -24745,6 +24778,20 @@ public static bool IsServerSystem();
 读取宿主是否属于服务器产品类型。
 
 返回：ProductType 为非 WinNT 值时返回 true；工作站、未取得或读取失败时返回 false。
+
+<a id="api-f560ef53d7f0d9b8"></a>
+
+##### 读取系统版本标识（方法）
+
+```csharp
+public static string ReadEditionId();
+```
+
+功能归属：管理层面 / 宿主 / 系统产品类型。
+
+读取宿主真实系统版本标识（EditionID），不受 ProductType 切换影响。
+
+返回：64 位注册表中的 EditionID；无法读取时返回空字符串。
 
 <a id="api-9f55bd406a2d2ac3"></a>
 
@@ -34279,7 +34326,7 @@ public StaleGpuPartition SelectCandidate(string candidateId);
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / GPU，管理层面 / 工具 / 磁盘分区解析 |
-| 源文件 | ` Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuQuota.cs ` |
+| 源文件 | ` Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuCounters.cs ` |
 
 #### 成员概览
 
@@ -37927,7 +37974,7 @@ public static readonly VmQueryField<ulong> LowSizeMiB;
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static async Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId) `](#api-022f3c81cef9991f) | 比较指定虚拟机当前高 MMIO 空间与主机分配要求。 |
+| [` public static Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId) `](#api-022f3c81cef9991f) | 比较指定虚拟机当前高 MMIO 空间与主机分配要求。 |
 | [` public static async Task<ApiResponse> ConfigureMmioAsync(Guid vmId) `](#api-70b0d58283e2e77e) | 复用主机已保存的 MMIO 上限；无结果时通过目标虚拟机逐档启停探测，再写入 MMIO 方案。 |
 | [` public static VmModificationCondition GetModificationCondition(VmState state) `](#api-35766114f3e30787) | 评估 MMIO 配置的修改条件。 |
 | [` public static async Task<ApiResponse<VmMmioSettings>> GetSettingsAsync(Guid vmId) `](#api-2268d2c49ebc6f49) | 读取虚拟机 MMIO 基址和间隙大小，单位为 MiB。 |
@@ -37949,7 +37996,7 @@ public static partial class VmMmioService
 ##### MMIO 空间检查（方法）
 
 ```csharp
-public static async Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId);
+public static Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId);
 ```
 
 功能归属：管理层面 / 虚拟机 / MMIO。

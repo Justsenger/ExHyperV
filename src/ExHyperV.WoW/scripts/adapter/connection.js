@@ -27,6 +27,29 @@ export function createConnection(context) {
   const { hooks, adapterState, client } = context;
   const { runtime } = context;
 
+  let transition = 0;
+
+  function resetLiveState() {
+    runtime.networkPollGeneration++;
+    context.telemetryStream.stopLivePolling();
+    context.telemetryStream.closeTelemetrySocket();
+    runtime.desiredTelemetryArgs = null;
+    runtime.telemetryPausedByVisibility = false;
+    runtime.inflightVmPoll = null;
+    runtime.networkPoll = null;
+    adapterState.vmQueryHandle = null;
+    adapterState.vmGpuHandle = null;
+    context.handleStore.clearAllScopeHandles();
+    adapterState.serverInfo = null;
+    adapterState.liveHostSnapshot = null;
+    adapterState.liveVms = [];
+    adapterState.vmDetailsByVm = {};
+    adapterState.checkpointPendingWritesByVm = {};
+    adapterState.secureBootTemplates = null;
+    context.vmQuery.inflightVmDetails.clear();
+    adapterState.mode = 'demo';
+  }
+
   function emitStateChange(extra = {}) {
     hooks.onStatusChange?.({
       mode: adapterState.mode,
@@ -83,7 +106,11 @@ export function createConnection(context) {
 
   /** @param {import('../../types/contracts.js').ServerConnectOptions} [options] */
   async function connectToServer({ url, password = '', rootToken = '', rememberSession = false, useStoredSession = true } = {}) {
-    context.telemetryStream.closeTelemetrySocket();
+    const attempt = ++transition;
+    const check = () => {
+      if (attempt !== transition) throw new DOMException('Connection changed', 'AbortError');
+    };
+    resetLiveState();
     adapterState.serverUrl = String(url || adapterState.serverUrl || '').trim();
     adapterState.rememberSession = Boolean(rememberSession);
     adapterState.status = 'connecting';
@@ -91,6 +118,8 @@ export function createConnection(context) {
     emitStateChange();
 
     try {
+      await client.disconnect();
+      check();
       const session = await client.connect({
         url: adapterState.serverUrl,
         password,
@@ -98,6 +127,7 @@ export function createConnection(context) {
         rememberSession,
         useStoredSession
       });
+      check();
       rememberProfile(session.url);
       adapterState.mode = 'live';
       adapterState.status = 'connected';
@@ -110,7 +140,9 @@ export function createConnection(context) {
       };
 
       await context.vmQuery.refreshVmList();
+      check();
       await context.hostOps.refreshHostSnapshot();
+      check();
       runtime.lastSlowPollAt = Date.now();
       context.telemetryStream.ensureVisibilitySyncBound();
       context.telemetryStream.startLivePolling();
@@ -118,74 +150,38 @@ export function createConnection(context) {
       hooks.onModeSwitched?.('live');
       return session;
     } catch (err) {
-      context.telemetryStream.stopLivePolling();
-      runtime.desiredTelemetryArgs = null;
-      runtime.telemetryPausedByVisibility = false;
-      adapterState.mode = 'demo';
+      if (attempt !== transition) throw err;
+      resetLiveState();
+      if (client.isConnected) await client.disconnect();
+      check();
       adapterState.status = 'error';
       adapterState.serverInfo = null;
       adapterState.lastError = err.message || t('连接 ExHyperV.Server 失败');
       emitStateChange();
+      hooks.onModeSwitched?.('demo');
       throw err;
     }
   }
 
   function handleUnauthorizedSession(err) {
     if (adapterState.mode !== 'live' && adapterState.status !== 'connected') return;
-    context.telemetryStream.stopLivePolling();
-    runtime.desiredTelemetryArgs = null;
-    runtime.telemetryPausedByVisibility = false;
-    runtime.networkPollGeneration++;
-    context.telemetryStream.closeTelemetrySocket();
-    adapterState.vmQueryHandle = null;
-    adapterState.vmGpuHandle = null;
-    context.handleStore.clearAllScopeHandles();
-    if (adapterState.serverUrl) {
-      client.clearStoredSession(adapterState.serverUrl);
-    }
-    adapterState.mode = 'demo';
+    transition++;
+    resetLiveState();
     adapterState.status = 'error';
-    adapterState.serverInfo = null;
     adapterState.lastError = err?.message || t('访问口令或令牌无效，或会话已过期');
-    adapterState.liveHostSnapshot = null;
-    adapterState.liveVms = [];
-    adapterState.vmDetailsByVm = {};
-    adapterState.checkpointPendingWritesByVm = {};
-    adapterState.secureBootTemplates = null;
-    context.vmQuery.inflightVmDetails.clear();
     emitStateChange({ authExpired: true });
     hooks.onModeSwitched?.('demo', { reason: 'unauthorized', error: adapterState.lastError });
   }
 
   async function switchToDemoMode() {
-    adapterState.mode = 'demo';
+    transition++;
+    resetLiveState();
     adapterState.status = 'demo';
-    runtime.networkPollGeneration++;
-    context.telemetryStream.stopLivePolling();
-    runtime.desiredTelemetryArgs = null;
-    runtime.telemetryPausedByVisibility = false;
-    context.telemetryStream.closeTelemetrySocket();
-    const pendingInflight = [runtime.inflightVmPoll, runtime.networkPoll, ...context.vmQuery.inflightVmDetails.values()].filter(Boolean);
-    if (pendingInflight.length > 0) {
-      await Promise.race([
-        Promise.allSettled(pendingInflight),
-        new Promise((resolve) => setTimeout(resolve, 1500))
-      ]);
-    }
-    adapterState.vmQueryHandle = null;
-    adapterState.vmGpuHandle = null;
-    context.handleStore.clearAllScopeHandles();
-    await client.disconnect();
-    adapterState.serverInfo = null;
     adapterState.lastError = '';
-    adapterState.liveHostSnapshot = null;
-    adapterState.liveVms = [];
-    adapterState.vmDetailsByVm = {};
-    adapterState.checkpointPendingWritesByVm = {};
-    adapterState.secureBootTemplates = null;
-    context.vmQuery.inflightVmDetails.clear();
+    const disconnecting = client.disconnect();
     emitStateChange();
     hooks.onModeSwitched?.('demo');
+    await disconnecting;
   }
 
   return {

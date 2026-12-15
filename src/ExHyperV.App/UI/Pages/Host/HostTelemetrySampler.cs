@@ -78,6 +78,9 @@ internal sealed class HostTelemetrySampler
         bool gpuPv = baseSnap.GpuPvSupported;
         bool iommuOk = baseSnap.IommuOk;
         bool isServer = baseSnap.IsServerSystem;
+        bool isGenuineServer = baseSnap.IsGenuineServerSystem;
+        bool serverSwitchApplicable = baseSnap.ServerSwitchApplicable;
+        string editionId = baseSnap.EditionId;
         string? productSwitchReadError = baseSnap.ProductSwitchReadError;
         HostProductTypePendingSwitch? pendingSwitch = baseSnap.PendingProductSwitch;
         HyperVSchedulerType runSched = baseSnap.RunningScheduler;
@@ -97,7 +100,12 @@ internal sealed class HostTelemetrySampler
                 iommuOk = AppBackend.Current.Host.IsIommuEnabled();
             }
             if (needServerFlag)
+            {
                 isServer = AppBackend.Current.Host.IsServerSystem();
+                isGenuineServer = AppBackend.Current.Host.IsGenuineServerSystem();
+                serverSwitchApplicable = AppBackend.Current.Host.IsServerSwitchApplicable();
+                editionId = AppBackend.Current.Host.ReadEditionId();
+            }
             if (needSched)
             {
                 runSched = AppBackend.Current.Host.GetSchedulerType();
@@ -194,6 +202,9 @@ internal sealed class HostTelemetrySampler
             GpuPvSupported = gpuPv,
             IommuOk = iommuOk,
             IsServerSystem = isServer,
+            IsGenuineServerSystem = isGenuineServer,
+            ServerSwitchApplicable = serverSwitchApplicable,
+            EditionId = editionId,
             PendingProductSwitch = pendingSwitch,
             ProductSwitchReadError = productSwitchReadError,
             Diagnostics = diag,

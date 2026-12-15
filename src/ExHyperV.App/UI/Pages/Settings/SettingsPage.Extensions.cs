@@ -134,6 +134,7 @@ public sealed partial class SettingsPage
         ExtensionFeatures.Camera => L10n.Get("DevicePage_Camera"),
         ExtensionFeatures.ComputeQuota => L10n.Get("Extension_ComputeQuota"),
         ExtensionFeatures.MemoryQuota => L10n.Get("Extension_MemoryQuota"),
+        ExtensionFeatures.LegacyGpuCounters => L10n.Get("Extension_LegacyGpuCounters"),
         "storage.audit" => L10n.Get("Extension_Storage"),
         _ => key
     };

@@ -51,6 +51,7 @@ internal sealed partial class HostSettingsView : UserControl
     private HostPage? feedbackHost;
     private bool updating;
     private bool busy;
+    private bool? schedulerStacked;
 
     public event Func<Task>? InventoryRefreshRequested;
 
@@ -139,7 +140,10 @@ internal sealed partial class HostSettingsView : UserControl
         };
         sectionHost.SizeChanged += (_, _) =>
         {
-            if (activeSub == "scheduler") RenderSection();
+            if (activeSub != "scheduler" || busy) return;
+            bool stacked = sectionHost.ActualWidth > 0 && sectionHost.ActualWidth < 740;
+            if (schedulerStacked == stacked) return;
+            RenderSection();
         };
         ApplyThemeBrushes();
     }
@@ -221,6 +225,9 @@ internal sealed partial class HostSettingsView : UserControl
            a.NativeNvmeEnabled != b.NativeNvmeEnabled ||
            a.OpenHclFromFileEnabled != b.OpenHclFromFileEnabled ||
            a.IsServerSystem != b.IsServerSystem ||
+           a.IsGenuineServerSystem != b.IsGenuineServerSystem ||
+           a.ServerSwitchApplicable != b.ServerSwitchApplicable ||
+           !string.Equals(a.EditionId, b.EditionId, StringComparison.Ordinal) ||
            !string.Equals(a.ProductSwitchReadError, b.ProductSwitchReadError, StringComparison.Ordinal) ||
            !Equals(a.PendingProductSwitch, b.PendingProductSwitch) ||
            !Equals(a.HostSettings, b.HostSettings);
@@ -354,6 +361,7 @@ internal sealed partial class HostSettingsView : UserControl
         };
 
         bool stacked = sectionHost.ActualWidth > 0 && sectionHost.ActualWidth < 740;
+        schedulerStacked = stacked;
         var grid = new Grid { Padding = new Thickness(17, 16, 17, 16), ColumnSpacing = 12, RowSpacing = 12 };
         if (stacked)
         {
@@ -711,10 +719,24 @@ internal sealed partial class HostSettingsView : UserControl
 
         // ProductType Server/WinNT toggle
         var pending = inv.PendingProductSwitch;
-        bool canSwitch = inv.ProductSwitchReadError == null && AppBackend.Current.Host.CanApplySwitch(pending);
-        bool effectiveState = pending is { IsConfirmed: true }
-            ? string.Equals(pending.TargetType, "ServerNT", StringComparison.OrdinalIgnoreCase)
-            : inv.IsServerSystem;
+        bool switchApplicable = inv.ServerSwitchApplicable;
+        bool canSwitch = switchApplicable && inv.ProductSwitchReadError == null && AppBackend.Current.Host.CanApplySwitch(pending);
+        bool effectiveState = inv.IsGenuineServerSystem
+            ? true
+            : pending is { IsConfirmed: true }
+                ? string.Equals(pending.TargetType, "ServerNT", StringComparison.OrdinalIgnoreCase)
+                : inv.IsServerSystem;
+        string? serverSubNote = null;
+        if (inv.IsGenuineServerSystem)
+            serverSubNote = L10n.Get("Host_Set_ServerSpoof_GenuineServer");
+        else if (!switchApplicable)
+            serverSubNote = string.IsNullOrWhiteSpace(inv.EditionId)
+                ? L10n.Get("Host_Set_ServerSpoof_UnsupportedUnknown")
+                : L10n.Format("Host_Set_ServerSpoof_UnsupportedEdition", inv.EditionId);
+        else if (inv.ProductSwitchReadError != null)
+            serverSubNote = L10n.Format("Host_Set_ServerSpoof_ReadFailed", inv.ProductSwitchReadError);
+        else if (pending != null)
+            serverSubNote = L10n.Get("Host_Set_ServerSpoof_PendingNote");
         var serverSwitch = CreateToggle(effectiveState, canSwitch && !busy);
 
         serverSwitch.Toggled += async (_, _) => await UiEvent.RunAsync(async () =>
@@ -771,8 +793,9 @@ internal sealed partial class HostSettingsView : UserControl
 
         var serverCard = SettingCard(Row(
             L10n.Get("Host_Set_ServerSpoof_Title"),
-            string.Empty,
-            serverSwitch));
+            L10n.Get("Host_Set_ServerSpoof_Desc"),
+            serverSwitch,
+            serverSubNote ?? string.Empty));
         SettingsFieldPanel.SetSpan2(serverCard, true);
         panel.Children.Add(serverCard);
 
@@ -896,6 +919,7 @@ internal sealed partial class HostSettingsView : UserControl
     private void SetBusy(bool value)
     {
         busy = value;
+        sectionHost.IsEnabled = !value;
         busyBar.IsIndeterminate = value;
         busyBar.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }

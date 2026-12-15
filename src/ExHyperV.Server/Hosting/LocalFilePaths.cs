@@ -18,8 +18,28 @@ internal static class LocalFilePaths
             || path[2] is not ('\\' or '/') || path.IndexOf(':', 2) >= 0)
             throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
         string fullPath = Path.GetFullPath(path);
-        if (resolver.GetDriveType(Path.GetPathRoot(fullPath)!) == DriveType.Network)
+        if (!LocalPathResolver.IsLocal(resolver.GetDriveType(Path.GetPathRoot(fullPath)!)))
             throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
+        // A missing output can still be under a redirected directory. Never skip a dangling link.
+        string existing = fullPath;
+        while (true)
+        {
+            try { _ = File.GetAttributes(existing); break; }
+            catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                existing = Path.GetDirectoryName(existing)
+                    ?? throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
+            }
+        }
+        try
+        {
+            using var handle = resolver.OpenDirectory(existing);
+            resolver.RequireLocal(handle, path);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
+        }
         return fullPath;
     }
 
@@ -204,7 +224,7 @@ internal class LocalPathResolver
     internal SafeFileHandle OpenDirectory(string path)
     {
         const uint backupSemantics = 0x02000000;
-        var handle = CreateFileW(path, 0, FileShare.ReadWrite, 0, FileMode.Open, backupSemantics, 0);
+        var handle = CreateFileW(path, 0, FileShare.ReadWrite | FileShare.Delete, 0, FileMode.Open, backupSemantics, 0);
         if (!handle.IsInvalid) return handle;
         int error = Marshal.GetLastWin32Error();
         handle.Dispose();

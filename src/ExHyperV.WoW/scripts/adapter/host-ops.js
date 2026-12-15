@@ -24,6 +24,17 @@ export function createHostOps(context) {
     }
   }
 
+  function captureConnection() {
+    const { connectionGeneration, baseUrl } = client;
+    return () => adapterState.mode === 'live' && client.isConnected &&
+      client.connectionGeneration === connectionGeneration && client.baseUrl === baseUrl;
+  }
+
+  function invalidateNetworkPoll() {
+    runtime.networkPollGeneration++;
+    runtime.networkPoll = null;
+  }
+
   async function readNetworkInventory() {
     try {
       const value = await client.call('M:ExHyperV.Services.HyperVSwitchService.GetNetworkInfoAsync');
@@ -41,11 +52,14 @@ export function createHostOps(context) {
       context.handleStore.replaceScopeHandles('hostNetwork', raw?.value);
       Object.assign(snapshot, context.networkMappers.mapNetworkInventory(raw));
       hooks.onHostTelemetryTick?.(snapshot);
-    }).catch(() => {}).finally(() => { runtime.networkPoll = null; });
+    }).catch(() => {}).finally(() => {
+      if (gen === runtime.networkPollGeneration) runtime.networkPoll = null;
+    });
   }
 
   async function refreshHostSnapshot() {
-    if (adapterState.mode !== 'live' || !client.isConnected) return null;
+    const isCurrent = captureConnection();
+    if (!isCurrent()) return null;
     if (!context.connection.hasToolset('host')) return null;
 
     const readPendingProductSwitch = async () => {
@@ -104,6 +118,9 @@ export function createHostOps(context) {
       pcieInfoRes,
       vmGroupsRes,
       serverProduct,
+      genuineServerProduct,
+      serverSwitchApplicableRaw,
+      hostEditionIdRaw,
       pendingSwitchRes,
       nativeNvmeSupportedRaw,
       nativeNvmeRaw,
@@ -133,6 +150,9 @@ export function createHostOps(context) {
       safeCall('M:ExHyperV.Services.HostPcieService.GetPCIeInfoAsync', {}, null),
       safeCall('M:ExHyperV.Services.VmGroupService.ReadAsync', {}, null),
       safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSystem', {}, null),
+      safeCall('M:ExHyperV.Services.HostProductTypeService.IsGenuineServerSystem', {}, null),
+      safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSwitchApplicable', {}, null),
+      safeCall('M:ExHyperV.Services.HostProductTypeService.ReadEditionId', {}, ''),
       readPendingProductSwitch(),
       safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeSupported(System.Nullable{System.Int32})', { buildNumber: null }, null),
       safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled', {}, null),
@@ -143,6 +163,7 @@ export function createHostOps(context) {
       safeCall('M:ExHyperV.Services.HostSystemInfoService.GetMemoryDisplaySpecAsync', {}, '')
     ]);
 
+    if (!isCurrent()) return null;
     const pendingSwitchData = pendingSwitchRes?.ok ? pendingSwitchRes.data : null;
     const productSwitchReadError = pendingSwitchRes?.ok ? null : (pendingSwitchRes?.error || null);
     let canApplyProductSwitch = null;
@@ -166,6 +187,7 @@ export function createHostOps(context) {
         canApplyProductSwitch = toNullableBool(canApplyRaw);
       }
     }
+    if (!isCurrent()) return null;
     const pendingProductSwitch = pendingSwitchData
       ? {
           targetType: String(pickField(pendingSwitchData, 'TargetType', 'targetType') || ''),
@@ -527,6 +549,10 @@ export function createHostOps(context) {
       vmAllocatedVcpu: adapterState.liveVms.reduce((sum, v) => sum + (v.running ? v.cores || 0 : 0), 0)
     };
 
+    const isGenuineServerSystem = toNullableBool(genuineServerProduct);
+    const serverSwitchApplicable = toNullableBool(serverSwitchApplicableRaw);
+    const hostEditionId = String(hostEditionIdRaw ?? '').trim();
+
     const policy = {
       schedulerType,
       configuredScheduler,
@@ -540,6 +566,9 @@ export function createHostOps(context) {
       macMax: context.networkMappers.formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress')) || '',
       pciePolicyUnlocked: toNullableBool(pciePolicyRelaxed),
       serverProductTypeSpoof: toNullableBool(serverProduct),
+      isGenuineServerSystem,
+      serverSwitchApplicable,
+      hostEditionId,
       nativeNvme,
       nativeNvmeSupported,
       openHclFirmware: toNullableBool(openHcl),
@@ -558,6 +587,9 @@ export function createHostOps(context) {
       gpuPvSupported,
       iommuOk: toNullableBool(iommuEnabled),
       isWindowsServer: toNullableBool(serverProduct),
+      isGenuineServerSystem,
+      serverSwitchApplicable,
+      hostEditionId,
       runningScheduler,
       configuredScheduler,
       nativeNvmeSupported,
@@ -579,6 +611,9 @@ export function createHostOps(context) {
         macMax: policy.macMax,
         pciePolicyUnlocked: policy.pciePolicyUnlocked,
         serverProductTypeSpoof: policy.serverProductTypeSpoof,
+        isGenuineServerSystem,
+        serverSwitchApplicable,
+        hostEditionId,
         nativeNvme: policy.nativeNvme,
         nativeNvmeSupported: policy.nativeNvmeSupported,
         openHclFirmware: policy.openHclFirmware,
@@ -608,7 +643,8 @@ export function createHostOps(context) {
     });
     context.storageMappers.updateVmDiskOwnership(adapterState.liveVms, mappedDisks);
 
-    runtime.networkPollGeneration++;
+    if (!isCurrent()) return null;
+    invalidateNetworkPoll();
     context.handleStore.replaceScopeHandles('hostSnapshot', {
       gpusRaw,
       disksRaw,
@@ -623,7 +659,8 @@ export function createHostOps(context) {
   }
 
   async function executeHostAction(action, payload = {}) {
-    if (adapterState.mode !== 'live' || !client.isConnected) return false;
+    const isCurrent = captureConnection();
+    if (!isCurrent()) return false;
     switch (action) {
       case 'scheduler':
         await client.call('M:ExHyperV.Services.HyperVSchedulerService.SetSchedulerTypeAsync(ExHyperV.Models.HyperVSchedulerType)', {
@@ -634,6 +671,7 @@ export function createHostOps(context) {
         await client.call('M:ExHyperV.Services.HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(System.String)', {
           path: payload.path
         });
+        if (!isCurrent()) return false;
         await client.call('M:ExHyperV.Services.HostDiskService.SetDefaultVirtualHardDiskPathAsync(System.String)', {
           path: payload.path
         });
@@ -730,6 +768,7 @@ export function createHostOps(context) {
             { switchId: payload.id, newName: payload.name }
           );
         }
+        if (!isCurrent()) return false;
         if (payload.configChanged) {
           const modeMap = { Bridge: 'Bridge', External: 'Bridge', NAT: 'NAT', Internal: 'NAT', Isolated: 'Isolated', Private: 'Isolated' };
           const nicObj = payload.upstream || adapterState.liveHostSnapshot?.nics?.find((n) => n.id === payload.upstreamId);
@@ -786,9 +825,10 @@ export function createHostOps(context) {
       default:
         return false;
     }
-    runtime.networkPollGeneration++;
+    if (!isCurrent()) return false;
+    invalidateNetworkPoll();
     await refreshHostSnapshot();
-    return true;
+    return isCurrent();
   }
 
   return { pollNetworkInventory, refreshHostSnapshot, safeCall, executeHostAction };

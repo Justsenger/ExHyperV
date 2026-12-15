@@ -444,10 +444,13 @@ public sealed partial class VirtualMachinesPage : Page
         powerItem.Click += async (_, _) => await UiEvent.RunAsync(async () =>
         {
             if (!actionablePower) return;
-            var action = vmState == VmState.Running ? VmPowerAction.Stop : VmPowerAction.Start;
-            var powerResult = await AppBackend.Current.Lifecycle.ExecuteControlActionAsync(entry.Vm.Id, action);
+            if (Dashboard.SelectedVm?.Id != entry.Vm.Id)
+            {
+                ViewModel.Selected = entry.Vm;
+                if (!await Dashboard.SelectAsync(entry.Vm) || Dashboard.SelectedVm?.Id != entry.Vm.Id) return;
+            }
+            await Dashboard.TriggerPowerActionAsync(entry.Vm, vmState);
             await ViewModel.RefreshCommand.ExecuteAsync(null);
-            if (!powerResult.Success) ShowNotice(CoreMessageResolver.PresentError(powerResult));
         }, ShowNotice);
         flyout.Items.Add(powerItem);
 

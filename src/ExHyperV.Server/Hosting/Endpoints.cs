@@ -46,11 +46,22 @@ internal static class Endpoints
         ConsoleDeviceEndpoints.Map(api, options);
         HostBrowseEndpoints.Map(api, options);
         GpuQuotaEndpoints.Map(api, options);
+        GpuCountersEndpoints.Map(api, options);
         api.MapGet("/health", () => new HealthReply("ok", Program.Version, auth.Required)).AllowAnonymous();
         api.MapPost("/auth/login", (LoginRequest body, HttpContext context) =>
             auth.Login(body, context.Connection.RemoteIpAddress!.ToString())).WithMetadata(new LoginEndpoint()).AllowAnonymous();
-        api.MapGet("/auth/sessions", () => new SessionsReply(auth.List()));
-        api.MapDelete("/auth/sessions/{sessionId:guid}", async (Guid sessionId) => await auth.RevokeAsync(sessionId) ? Results.NoContent() : Results.NotFound());
+        bool CanManageSession(HttpContext context, Guid sessionId)
+        {
+            var caller = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
+            return caller.SessionId == sessionId || (!options.ReadOnly && caller.Subject == "root");
+        }
+        api.MapGet("/auth/sessions", (HttpContext context) =>
+            new SessionsReply(auth.List().Where(s => CanManageSession(context, s.SessionId)).ToArray()));
+        api.MapDelete("/auth/sessions/{sessionId:guid}", async (Guid sessionId, HttpContext context) =>
+        {
+            if (!CanManageSession(context, sessionId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return await auth.RevokeAsync(sessionId) ? Results.NoContent() : Results.NotFound();
+        });
         api.MapPost("/auth/logout", async (HttpContext context) =>
         {
             if (context.Items[HttpAccess.SessionKey] is SocketAuthorization { SessionId: Guid id }) await auth.RevokeAsync(id);

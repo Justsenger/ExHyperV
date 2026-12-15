@@ -77,9 +77,8 @@ internal sealed class ConsoleSources(ConsoleDirectory directory)
                             throw;
                         }
                     }
-                    var candidate = new ConsoleSocket(peer, source, request, grant);
-                    candidate.Attach();
-                    viewer = candidate;
+                    viewer = new ConsoleSocket(peer, source, request, grant);
+                    viewer.Attach();
                     source.Start();
                 }
                 finally { vmGate.Lock.Release(); }

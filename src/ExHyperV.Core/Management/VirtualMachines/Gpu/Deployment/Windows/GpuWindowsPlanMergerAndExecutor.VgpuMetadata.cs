@@ -8,7 +8,11 @@ namespace ExHyperV.Services;
 
 internal static partial class GpuWindowsPlanMergerAndExecutor
 {
+    internal const int NativeGpuNamePassthroughMinBuild = 19041;
     private const string VmbusVpciBusGuid = "{44c4f61d-4444-4400-9d52-802e27ede19f}";
+
+    internal static bool RequiresLegacyGpuDeviceNameSync(int? guestBuildNumber) =>
+        guestBuildNumber is > 0 and < NativeGpuNamePassthroughMinBuild;
     private const string DeviceDriverPropSetGuid = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6}";
     private const uint RegSzType = 1u;
     private const uint RegBinaryType = 3u;
@@ -37,10 +41,13 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         string currentControlSet,
         IReadOnlyList<GpuVgpuDriverMetadataSpec>? metadataSpecs,
         Action<string>? onWarning,
-        ref int updatedCurrentControlSetSlots)
+        ref int updatedCurrentControlSetSlots,
+        int? guestBuildNumber = null)
     {
         if (metadataSpecs is not { Count: > 0 })
             return;
+
+        bool syncLegacyDeviceName = RequiresLegacyGpuDeviceNameSync(guestBuildNumber);
 
         foreach (string cs in controlSets)
         {
@@ -110,13 +117,14 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
 
             foreach (var target in resolvedTargets)
             {
-                if (TryApplyFiveVgpuValuesAtomically(
+                if (TryApplyVgpuValuesAtomically(
                         mountedSystemRoot,
                         mountKeyName,
                         target.ClassPath,
                         target.PropertiesPath,
                         target.InstancePath,
                         target.Spec,
+                        syncLegacyDeviceName,
                         onWarning) && isCurrentCs)
                 {
                     updatedCurrentControlSetSlots++;
@@ -336,13 +344,14 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         return true;
     }
 
-    private static bool TryApplyFiveVgpuValuesAtomically(
+    private static bool TryApplyVgpuValuesAtomically(
         RegistryKey mountedSystemRoot,
         string mountKeyName,
         string classPath,
         string propertiesPath,
         string instancePath,
         GpuVgpuDriverMetadataSpec spec,
+        bool syncLegacyDeviceName,
         Action<string>? onWarning)
     {
         if (spec.DriverDateData is not { Length: 8 })
@@ -352,7 +361,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         byte[] expectedDateBin = spec.DriverDateData.ToArray();
         byte[] expectedVerSz = Encoding.Unicode.GetBytes(spec.DriverVersion + "\0");
 
-        var operations = new (string ParentPath, string? ChildKey, string ValueName, uint ExpectedType, byte[] ExpectedBytes)[]
+        var operations = new List<(string ParentPath, string? ChildKey, string ValueName, uint ExpectedType, byte[] ExpectedBytes)>(7)
         {
             (classPath, null, "DriverDate", RegSzType, expectedDateSz),
             (classPath, null, "DriverDateData", RegBinaryType, expectedDateBin),
@@ -361,10 +370,23 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             (propertiesPath, "0003", string.Empty, DevPropTypeString, expectedVerSz)
         };
 
-        var undoLog = new List<SavedRawRegistryValue>(operations.Length);
+        // Windows 10 < 2004 (Build < 19041, e.g. 1903/1909) uses VMBus GETINTERNALADAPTERINFO v0x10 (24B without GPU name)
+        // and lacks dxgkrnl!DpiSetDriverVersion; sync PnP DeviceDesc/FriendlyName so Device Manager, dxdiag, and DXGI show the real GPU name.
+        if (syncLegacyDeviceName)
+        {
+            string? deviceDesc = GpuWindowsHostCollector.TryNormalizeHostDeviceDescription(spec.DeviceDescription);
+            if (deviceDesc != null)
+            {
+                byte[] expectedDescSz = Encoding.Unicode.GetBytes(deviceDesc + "\0");
+                operations.Add((instancePath, null, "DeviceDesc", RegSzType, expectedDescSz));
+                operations.Add((instancePath, null, "FriendlyName", RegSzType, expectedDescSz));
+            }
+        }
+
+        var undoLog = new List<SavedRawRegistryValue>(operations.Count);
         try
         {
-            var pendingWrites = new List<(string ParentPath, string? ChildKey, string ValueName, uint ExpectedType, byte[] ExpectedBytes, SavedRawRegistryValue Snapshot)>(operations.Length);
+            var pendingWrites = new List<(string ParentPath, string? ChildKey, string ValueName, uint ExpectedType, byte[] ExpectedBytes, SavedRawRegistryValue Snapshot)>(operations.Count);
             foreach (var op in operations)
             {
                 string fullKeyPath = op.ChildKey == null ? op.ParentPath : $@"{op.ParentPath}\{op.ChildKey}";

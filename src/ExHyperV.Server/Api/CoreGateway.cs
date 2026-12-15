@@ -77,10 +77,15 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         if (request.Arguments.ValueKind is not (JsonValueKind.Object or JsonValueKind.Undefined or JsonValueKind.Null))
             throw new ArgumentException(L.Get("Gateway_ArgumentsMustBeObject"));
         var operation = execution.Start(current => execution.InvokeAsync(request.ApiId, request.Arguments, request.TargetObjectId,
-            request.TypeArguments, request.MethodArguments, current), request.RetainResult || member is ConstructorInfo, request.ApiId);
+            request.TypeArguments, request.MethodArguments, current), request.RetainResult || member is ConstructorInfo, request.ApiId, transient: !request.Background);
         if (request.Background) return Results.Accepted($"/api/v1/operations/{operation.Id}", new { operationId = operation.Id });
         using var registration = abort.Register(() => execution.CancelIfRunning(operation.Id));
-        var result = await operation.Task;
+        OperationResult result;
+        try { result = await operation.Task; }
+        finally
+        {
+            if (operation.FinalState != "RequiresVerification") execution.ReleaseCompleted(operation);
+        }
         return ServerJson.JsonResult(new CallOperationReply(
                 operation.Id,
                 result.Success,

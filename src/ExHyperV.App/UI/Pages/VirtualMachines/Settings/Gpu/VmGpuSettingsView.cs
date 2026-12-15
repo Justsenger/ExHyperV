@@ -1083,9 +1083,11 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             ? "--"
             : value;
 
-    private void ShowOverview()
+    private void ShowOverview(bool force = false)
     {
-        if (working || closing) return;
+        if ((!force && working) || closing) return;
+        standaloneQuotaViewActive = false;
+        standaloneQuotaWaitingForDecision = false;
         SetHeaderTrailingAction(null);
         overview.Visibility = Visibility.Visible;
         selection.Visibility = deployment.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;

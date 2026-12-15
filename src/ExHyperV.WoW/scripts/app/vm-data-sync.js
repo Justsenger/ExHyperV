@@ -1218,6 +1218,7 @@ export function createVmDataSync(appCtx) {
         };
       },
       onStatusChange: (st) => {
+        if (st.status === 'connecting') appCtx.consoleCtrl?.close();
         updateRemoteNavIndicator(st);
         if (appCtx.state.navTarget === 'remote') {
           const pageRemote = document.getElementById('pageRemote');
@@ -1268,6 +1269,7 @@ export function createVmDataSync(appCtx) {
           appCtx.syncLiveVmGroups(snapshot.vmGroups);
         }
         appCtx.loadHostMod().then((mod) => {
+          if (snapshot !== appCtx.serverAdapter.state.liveHostSnapshot) return;
           mod.applyLiveHostSnapshot(snapshot);
           mod.setHostActionHandler((action, payload) => appCtx.serverAdapter.executeHostAction(action, payload));
           mod.setHostFsPicker((pickerOpts) => openHostFsPicker({ client: appCtx.serverAdapter.client, ...pickerOpts }));
@@ -1283,6 +1285,7 @@ export function createVmDataSync(appCtx) {
         }
       },
       onModeSwitched: (nextMode, meta) => {
+        appCtx.consoleCtrl?.close();
         appCtx.extensions?.start();
         prevVmStateById.clear();
         pendingStateRefreshVmIds.clear();

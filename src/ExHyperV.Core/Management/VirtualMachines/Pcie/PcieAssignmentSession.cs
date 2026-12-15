@@ -397,7 +397,7 @@ internal sealed record PcieAssignmentBackend(
     internal Func<string, ControllerDisk, Task<ApiResponse>>? OnlineReturnedDisk { get; init; }
 
     internal static PcieAssignmentBackend System { get; } = new(
-        VmMmioService.CheckMmioSpaceAsync, VmMmioService.UpdateMmioSpaceAsync,
+        VmMmioService.CheckPcieStaticConfigAsync, VmMmioService.UpdateMmioSpaceAsync,
         HostPcieService.GetControllerDisksAsync, HostDiskService.SetDiskOfflineStatusAsync,
         (target, current, id, path) => HostPcieService.ExecutePCIeOperationAsync(target, current, id, path),
         milliseconds => Task.Delay(milliseconds))

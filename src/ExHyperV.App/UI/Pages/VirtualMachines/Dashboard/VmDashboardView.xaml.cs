@@ -1065,6 +1065,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         if (!running) ClearPreviewSignal();
     }
 
+    public async Task TriggerPowerActionAsync(VmListItem vm, VmState? originalState, VmPowerAction? requestedAction = null)
+    {
+        if (current == null || current.Id != vm.Id || IsPowerPending) return;
+        PowerWork = ChangePowerAsync(current, originalState ?? state, requestedAction);
+        await PowerWork;
+    }
+
     private async void OnPowerClick(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
         if (current == null || IsPowerPending) return;

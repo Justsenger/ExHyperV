@@ -397,7 +397,7 @@ internal sealed class StateTempDirectory(string rootStateDirectory, string subDi
         catch (DirectoryNotFoundException) { }
     }
 
-    internal void Prune(string? keepFullPath = null)
+    internal void Prune(string? keepFullPath = null, Guid? vmId = null)
     {
         try
         {
@@ -409,7 +409,7 @@ internal sealed class StateTempDirectory(string rootStateDirectory, string subDi
         }
 
         root.VerifyExistingDirectory();
-        foreach (string entry in Directory.EnumerateFileSystemEntries(subDirectoryPath))
+        foreach (string entry in Directory.EnumerateFileSystemEntries(subDirectoryPath, vmId is Guid id ? $"{id:N}_*" : "*"))
         {
             if (keepFullPath != null && string.Equals(entry, keepFullPath, StringComparison.OrdinalIgnoreCase))
                 continue;

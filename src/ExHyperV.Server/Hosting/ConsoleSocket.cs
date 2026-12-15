@@ -86,13 +86,22 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         if (V2 && connection.Video is IConsoleCursorStateSource { CursorState: { } cursor }) CursorState(cursor);
     }
 
+    private int detached;
+
     internal async Task Detach()
     {
-        cancelled.Dispose();
-        ClearQueue();
-        Bind(false);
-        try { source.Controller.Leave(this); }
-        finally { if (group != null) await source.Unsubscribe(this, group); }
+        if (Interlocked.Exchange(ref detached, 1) != 0) return;
+        try
+        {
+            cancelled.Dispose();
+            ClearQueue();
+            Bind(false);
+        }
+        finally
+        {
+            try { source.Controller.Leave(this); }
+            finally { if (group != null) await source.Unsubscribe(this, group); }
+        }
     }
 
     private void ClearQueue()

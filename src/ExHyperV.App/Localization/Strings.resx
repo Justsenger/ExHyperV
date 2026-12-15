@@ -2218,6 +2218,42 @@ Fixed tries to hold the target MHz.</value>
   <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
     <value>Submitted. Restart the host to apply changes.</value>
   </data>
+  <data name="Host_Set_ServerSpoof_Desc" xml:space="preserve">
+    <value>Switch the Windows product identity to Server edition to unlock PCIe passthrough and other Hyper-V capabilities. A host restart is required.</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_GenuineServer" xml:space="preserve">
+    <value>This host is already running Windows Server.</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_UnsupportedEdition" xml:space="preserve">
+    <value>This Windows edition ({0}) does not support switching to the Server product identity.</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_UnsupportedUnknown" xml:space="preserve">
+    <value>This Windows edition does not support switching to the Server product identity.</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_PendingNote" xml:space="preserve">
+    <value>A product identity switch is pending. Restart the host to apply it.</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_ReadFailed" xml:space="preserve">
+    <value>Unable to read system switch status: {0}</value>
+  </data>
+  <data name="Host_Env_DisableConfirmTitle" xml:space="preserve">
+    <value>Disable Hyper-V service</value>
+  </data>
+  <data name="Host_Env_DisableConfirmBody" xml:space="preserve">
+    <value>Disabling the Hyper-V service requires restarting the host. After restart, virtual machines on this host will no longer start or run. Continue?</value>
+  </data>
+  <data name="Storage_ResizeInvalidRange" xml:space="preserve">
+    <value>Enter a whole number capacity between 1 and {0} GiB.</value>
+  </data>
+  <data name="Storage_CannotExpand" xml:space="preserve">
+    <value>Expanding this virtual disk is not supported in the current state.</value>
+  </data>
+  <data name="Storage_CannotShrinkRunning" xml:space="preserve">
+    <value>Shrinking a virtual disk while the VM is running is not supported. Shut down the VM and try again.</value>
+  </data>
+  <data name="Cp_RestoreConfirmBody" xml:space="preserve">
+    <value>This will restore "{0}". Any unsaved changes in the current state will be overwritten and cannot be recovered.</value>
+  </data>
   <data name="Host_Set_EnhancedSession_Title" xml:space="preserve">
     <value>Enhanced Session Mode</value>
   </data>
@@ -4004,6 +4040,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Extension_Storage" xml:space="preserve"><value>Storage analysis</value></data>
   <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU performance limit</value></data>
   <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU memory limit</value></data>
+  <data name="Extension_LegacyGpuCounters" xml:space="preserve"><value>Legacy GPU metrics</value></data>
   <data name="Extension_RunMode" xml:space="preserve"><value>Run mode</value></data>
   <data name="Extension_OnDemand" xml:space="preserve"><value>On demand</value></data>
   <data name="Extension_SaveError" xml:space="preserve"><value>Cannot save extension preferences</value></data>

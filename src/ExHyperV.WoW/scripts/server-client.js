@@ -154,6 +154,10 @@ function formatHttpFailure(status, body, baseUrl, actionLabel) {
 
 /** @param {{onUnauthorized?: (error: Error) => void}} [hooks] */
 export function createServerClient(hooks = {}) {
+  let generation = 0;
+  function requireCurrent(expected) {
+    if (expected !== generation) throw new DOMException('Connection changed', 'AbortError');
+  }
   let baseUrl = '';
   let token = '';
   let sessionId = '';
@@ -164,6 +168,7 @@ export function createServerClient(hooks = {}) {
   const retainedHandles = new Set();
 
   function clearSessionState() {
+    generation++;
     baseUrl = '';
     token = '';
     sessionId = '';
@@ -244,6 +249,7 @@ export function createServerClient(hooks = {}) {
   }
 
   async function executeFetch(url, method = 'GET', init = {}, overrideBaseUrl = null, overrideToken = null) {
+    const owner = generation;
     const { root, headers } = prepareRequest(url, init.headers, overrideBaseUrl, overrideToken);
     let response;
     try {
@@ -273,7 +279,8 @@ export function createServerClient(hooks = {}) {
       const error = new Error(formatted);
       error.status = response.status;
       attachStructuredErrorFields(error, payload, formatted);
-      if (response.status === 401 && !overrideBaseUrl && baseUrl) {
+      if (!overrideBaseUrl) requireCurrent(owner);
+      if (response.status === 401 && !overrideBaseUrl && root === baseUrl && owner === generation) {
         const wasConnected = Boolean(serverInfo);
         clearStoredSession(root);
         clearSessionState();
@@ -283,6 +290,7 @@ export function createServerClient(hooks = {}) {
       }
       throw error;
     }
+    if (!overrideBaseUrl) requireCurrent(owner);
     return response;
   }
 
@@ -294,9 +302,11 @@ export function createServerClient(hooks = {}) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
+    const owner = generation;
     const response = await executeFetch(url, method, init, overrideBaseUrl, overrideToken);
     if (response.status === 204) return null;
     const text = await response.text();
+    if (!overrideBaseUrl) requireCurrent(owner);
     if (!text) return null;
     try {
       return JSON.parse(text);
@@ -306,9 +316,11 @@ export function createServerClient(hooks = {}) {
   }
 
   async function requestFormData(url, formData, signal) {
+    const owner = generation;
     const response = await executeFetch(url, 'POST', { body: formData, signal });
     if (response.status === 204) return null;
     const text = await response.text();
+    requireCurrent(owner);
     if (!text) return null;
     try {
       return JSON.parse(text);
@@ -331,7 +343,9 @@ export function createServerClient(hooks = {}) {
   /** @param {import('../types/contracts.js').ServerConnectOptions} [options] */
   async function connect({ url, password = '', rootToken = '', rememberSession = false, useStoredSession = true } = {}) {
     const normalized = normalizeServerUrl(url);
+    const owner = ++generation;
     const health = await probeHealth(normalized);
+    requireCurrent(owner);
     const authRequired = Boolean(pickField(health, 'authRequired'));
 
     let nextToken = '';
@@ -370,6 +384,7 @@ export function createServerClient(hooks = {}) {
       }
     }
 
+    requireCurrent(owner);
     baseUrl = normalized;
     token = nextToken;
     sessionId = nextSessionId;
@@ -377,8 +392,11 @@ export function createServerClient(hooks = {}) {
     authMode = nextAuthMode;
 
     try {
-      serverInfo = await requestJson('/api/v1/server/info', 'GET');
+      const info = await requestJson('/api/v1/server/info', 'GET');
+      requireCurrent(owner);
+      serverInfo = info;
     } catch (err) {
+      if (owner !== generation) throw err;
       clearStoredSession(normalized);
       clearSessionState();
       throw err;
@@ -515,9 +533,6 @@ export function createServerClient(hooks = {}) {
     if (reply && reply.operationId && replySuccess === undefined && opts.waitBackground !== false) {
       try { opts.onOperationStart?.(reply.operationId); } catch {}
       reply = /** @type {import('../types/contracts.js').CoreApiReply<unknown>} */ (await waitOperation(reply.operationId, opts.onProgress, opts));
-    } else if (reply?.operationId && replySuccess !== undefined && !opts.retainResult) {
-      // Clean up completed synchronous operation entries asynchronously when possible
-      requestJson(`/api/v1/operations/${encodeURIComponent(reply.operationId)}`, 'DELETE').catch(() => {});
     }
 
     if (reply && pickField(reply, 'success', 'Success') === false) {
@@ -611,6 +626,9 @@ export function createServerClient(hooks = {}) {
   }
 
   return {
+    get connectionGeneration() {
+      return generation;
+    },
     get isConnected() {
       return Boolean(baseUrl && serverInfo);
     },

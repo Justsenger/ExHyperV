@@ -156,6 +156,54 @@ public sealed class HyperVDiagnosticsTests
         Assert.IsFalse(result.RequiresRestart);
     }
 
+    [TestMethod]
+    public void FeatureInstallerResolveEdition_UsesEditionIdOverSpoofedProductType()
+    {
+        Assert.AreEqual((false, false), HyperVFeatureInstaller.ResolveEdition("ServerNT", "ProfessionalWorkstation"));
+        Assert.AreEqual((false, false), HyperVFeatureInstaller.ResolveEdition("ServerNT", "ServerRdsh"));
+        Assert.AreEqual((false, true), HyperVFeatureInstaller.ResolveEdition("ServerNT", "Core"));
+        Assert.AreEqual((false, true), HyperVFeatureInstaller.ResolveEdition("WinNT", "CoreSingleLanguage"));
+        Assert.AreEqual((true, false), HyperVFeatureInstaller.ResolveEdition("ServerNT", "ServerDatacenter"));
+        Assert.AreEqual((true, false), HyperVFeatureInstaller.ResolveEdition("LanmanNT", "ServerStandard"));
+        Assert.AreEqual((true, false), HyperVFeatureInstaller.ResolveEdition("ServerNT", ""));
+        Assert.ThrowsExactly<InvalidOperationException>(() => HyperVFeatureInstaller.ResolveEdition("Unknown", "Professional"));
+    }
+
+    [TestMethod]
+    [DataRow("ServerDatacenter")]
+    [DataRow("ServerStandard")]
+    [DataRow("Core")]
+    [DataRow("Professional")]
+    [DataRow("Enterprise")]
+    [DataRow("")]
+    public void ProductTypeSwitch_RejectsInapplicableEditionsBeforeAcquiringLock(string editionId)
+    {
+        var backend = new RejectOnlyProductTypeBackend(editionId);
+        var result = HostProductTypeService.ApplySwitchCore(toServer: true, backend);
+        Assert.IsFalse(result.Success);
+        Assert.AreEqual(HostProductTypeSwitchState.Failed, result.State);
+        Assert.AreEqual(ApiErrorKind.Unsupported, result.Response.ErrorKind);
+        Assert.AreEqual(0, backend.AcquireCalls);
+    }
+
+    private sealed class RejectOnlyProductTypeBackend(string editionId) : IHostProductTypeBackend
+    {
+        internal int AcquireCalls;
+        public string ReadEditionId() => editionId;
+        public ApiResponse<IDisposable> TryAcquire() { AcquireCalls++; throw new AssertFailedException("Should not acquire lock for inapplicable edition"); }
+        public ApiResponse<HostProductTypePendingSwitch> ReadPending() => throw new AssertFailedException();
+        public HostProductTypeSwitchResult RunWithPrivileges(Func<HostProductTypeSwitchResult> operation) => throw new AssertFailedException();
+        public HostProductTypeWork CreateWork() => throw new AssertFailedException();
+        public ApiResponse SaveHive(string hivePath) => throw new AssertFailedException();
+        public ApiResponse LoadHive(string mountKey, string hivePath) => throw new AssertFailedException();
+        public ApiResponse<int> ReadCurrentControlSet(string mountKey) => throw new AssertFailedException();
+        public ApiResponse WriteProductType(string mountKey, int controlSet, string target) => throw new AssertFailedException();
+        public ApiResponse UnloadHive(string mountKey) => throw new AssertFailedException();
+        public ApiResponse ReplaceHive(string hivePath, string backupPath) => throw new AssertFailedException();
+        public ApiResponse ApplyShutdownEventTracker(bool toServer) => throw new AssertFailedException();
+        public ApiResponse MarkPending(string target, HostProductTypeWork work) => throw new AssertFailedException();
+    }
+
     private sealed class DiagnosticsBackend : HyperVEnvironmentInspector.IBackend
     {
         internal Func<Task<bool?>> Hypervisor = () => Task.FromResult<bool?>(true);

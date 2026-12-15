@@ -1,3 +1,4 @@
+using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -114,6 +115,18 @@ public class VmMmioServiceTests
         Assert.IsFalse(VmMmioService.IsGpuMmioReady(true, 3584UL, 262144UL, 258560UL));
         Assert.IsFalse(VmMmioService.IsGpuMmioReady(false, 3584UL, 258560UL, 258560UL));
         Assert.IsFalse(VmMmioService.IsGpuMmioReady(true, 3584UL, 258048UL, 258560UL));
+    }
+
+    [TestMethod]
+    public void EvaluateMmioRequirement_PcieRequiresGuestControlledCacheTypes()
+    {
+        // Public CheckMmioSpaceAsync contract: HighSizeMiB >= requiredMiB is Ok even when cache control is false.
+        Assert.AreEqual(MmioCheckResultType.Ok, VmMmioService.EvaluateMmioRequirement(258560UL, 258560UL, false, requireGuestControlledCacheTypes: false));
+        Assert.AreEqual(MmioCheckResultType.NeedsExpansion, VmMmioService.EvaluateMmioRequirement(258048UL, 258560UL, true, requireGuestControlledCacheTypes: false));
+
+        // PCIe static config check: missing GuestControlledCacheTypes must still trigger NeedsExpansion.
+        Assert.AreEqual(MmioCheckResultType.NeedsExpansion, VmMmioService.EvaluateMmioRequirement(258560UL, 258560UL, false, requireGuestControlledCacheTypes: true));
+        Assert.AreEqual(MmioCheckResultType.Ok, VmMmioService.EvaluateMmioRequirement(258560UL, 258560UL, true, requireGuestControlledCacheTypes: true));
     }
 
     [TestMethod]

@@ -31,7 +31,15 @@ export function createSocketStream(context) {
     resetSessionStreamState(session);
     if (ws) {
       if (ws.readyState !== WebSocket.CLOSED) {
-        session.closing = new Promise(resolve => ws.addEventListener('close', resolve, { once: true }));
+        session.closing = new Promise(resolve => {
+          const finish = () => {
+            clearTimeout(timer);
+            ws.removeEventListener('close', finish);
+            resolve(undefined);
+          };
+          const timer = setTimeout(finish, 3000);
+          ws.addEventListener('close', finish, { once: true });
+        });
       }
       try {
         if (

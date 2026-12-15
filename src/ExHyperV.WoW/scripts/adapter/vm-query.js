@@ -16,10 +16,11 @@ export function createVmQuery(context) {
     if (adapterState.mode !== 'live' || !client.isConnected) return [];
     if (!context.connection.hasToolset('vm')) return [];
     if (runtime.inflightVmPoll) return runtime.inflightVmPoll;
+    const cache = adapterState.vmDetailsByVm;
     runtime.inflightVmPoll = (async () => {
       try {
         const rawResult = await context.handleStore.callWithVmQueryHandle('M:ExHyperV.Services.VmQueryService.GetVmListAsync', {});
-        if (adapterState.mode !== 'live' || !client.isConnected) return [];
+        if (cache !== adapterState.vmDetailsByVm || adapterState.mode !== 'live' || !client.isConnected) return [];
         const list = Array.isArray(rawResult)
           ? rawResult
           : pickField(rawResult, 'VirtualMachines', 'virtualMachines');
@@ -41,6 +42,7 @@ export function createVmQuery(context) {
         hooks.onVmsUpdated?.(next);
         return next;
       } catch (err) {
+        if (cache !== adapterState.vmDetailsByVm) return [];
         if (err?.status === 401) {
           context.connection.handleUnauthorizedSession(err);
           return [];
@@ -52,7 +54,7 @@ export function createVmQuery(context) {
         return adapterState.liveVms;
       }
     })().finally(() => {
-      runtime.inflightVmPoll = null;
+      if (cache === adapterState.vmDetailsByVm) runtime.inflightVmPoll = null;
     });
     return runtime.inflightVmPoll;
   }
@@ -73,11 +75,12 @@ export function createVmQuery(context) {
     if (!force && inflightVmDetails.has(vmId)) {
       return inflightVmDetails.get(vmId);
     }
+    const cache = adapterState.vmDetailsByVm;
     while (inflightVmDetails.has(vmId)) {
       await inflightVmDetails.get(vmId).catch(() => {});
+      if (cache !== adapterState.vmDetailsByVm) return null;
     }
 
-    const cache = adapterState.vmDetailsByVm;
     const isCurrent = () => adapterState.mode === 'live' && client.isConnected && cache === adapterState.vmDetailsByVm;
     const reqPromise = (async () => {
       const args = { vmId };

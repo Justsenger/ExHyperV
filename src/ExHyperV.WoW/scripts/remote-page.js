@@ -102,6 +102,10 @@ export function renderRemotePage(root, adapter) {
             <span class="dev-checkbox" aria-hidden="true"><span class="fi" style="font-size:11px;line-height:1;">&#xE73E;</span></span>
             <span>${t('记住登录会话（24 小时）')}</span>
           </label>
+          <label class="remote-remember-label">
+            <input type="checkbox" id="remoteRootTokenCheck" />
+            <span>${t('根令牌')}</span>
+          </label>
           <div class="remote-actions-row">
             <button type="button" class="winui-btn" id="remoteProbeBtn" ${isConnecting ? 'disabled' : ''}>${t('检测')}</button>
             ${isLive
@@ -226,8 +230,8 @@ export function renderRemotePage(root, adapter) {
 
   async function doConnect() {
     const rawUrl = urlInput ? urlInput.value : st.serverUrl;
-    const rawSecret = secretInput ? secretInput.value.trim() : '';
-    const isRootToken = rawSecret.length >= 32 && /^[A-Za-z0-9\-._~+/=]+$/.test(rawSecret);
+    const rawSecret = secretInput ? secretInput.value : '';
+    const isRootToken = Boolean(root.querySelector('#remoteRootTokenCheck')?.checked);
     try {
       await adapter.connectToServer({
         url: rawUrl,

@@ -1,0 +1,407 @@
+using System.Diagnostics;
+using System.IO;
+using ExHyperV.Extensions;
+using ExHyperV.Models;
+using ExHyperV.Tools;
+
+namespace ExHyperV.Services
+{
+    public partial class VmGpuService
+    {
+        internal async Task<ApiResponse<GpuCountersExecutionResult>> ExecuteStandaloneGpuCountersByPartitionIdAsync(
+            Guid vmId,
+            string? partitionGuidOrNumber,
+            string action = "apply",
+            Action<string>? progressCallback = null,
+            GpuCountersExtensionCoordinator? countersCoordinator = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (vmId == Guid.Empty)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
+
+            var scan = await ScanVmPartitionsAsync(vmId, cancellationToken).ConfigureAwait(false);
+            if (scan.OutcomeUnknown)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(string.Join(Environment.NewLine, scan.Errors.Concat(scan.CleanupErrors)), kind: ApiErrorKind.OutcomeUnknown);
+            if (scan.CleanupRequired)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(string.Join(Environment.NewLine, scan.Errors.Concat(scan.CleanupErrors)), kind: ApiErrorKind.CleanupRequired);
+            if (!scan.Success)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(string.Join(Environment.NewLine, scan.Errors), kind: ApiErrorKind.OperationFailed);
+
+            var windowsPartitions = scan.Partitions
+                .Where(p => p.OsType == OperatingSystemType.Windows && !p.IsBitLocker)
+                .ToArray();
+            if (windowsPartitions.Length == 0)
+            {
+                bool hasBitLocker = scan.Partitions.Any(p => p.IsBitLocker);
+                return ApiResponse<GpuCountersExecutionResult>.Fail(
+                    hasBitLocker ? Properties.Resources.Error_Gpu_BitLocker : Properties.Resources.Gpu_InvalidPartition,
+                    kind: ApiErrorKind.InvalidState);
+            }
+
+            DiskPartitionInfo? selected;
+            if (string.IsNullOrWhiteSpace(partitionGuidOrNumber))
+            {
+                if (windowsPartitions.Length > 1)
+                    return ApiResponse<GpuCountersExecutionResult>.Fail(
+                        Properties.Resources.Gpu_InvalidPartition,
+                        kind: ApiErrorKind.Conflict);
+                selected = windowsPartitions[0];
+            }
+            else
+            {
+                string selector = partitionGuidOrNumber.Trim();
+                selected = windowsPartitions.FirstOrDefault(p =>
+                    (p.PartitionGuid != Guid.Empty && string.Equals(p.PartitionGuid.ToString("D"), selector, StringComparison.OrdinalIgnoreCase)) ||
+                    string.Equals(p.PartitionNumber.ToString(), selector, StringComparison.OrdinalIgnoreCase));
+                if (selected == null)
+                    return ApiResponse<GpuCountersExecutionResult>.Fail(
+                        Properties.Resources.Gpu_InvalidPartition,
+                        kind: ApiErrorKind.InvalidArgument);
+            }
+
+            return await ExecuteStandaloneGpuCountersAsync(
+                vmId, selected, action, progressCallback, countersCoordinator, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Core owns the entire disk lock, mount, partition identity check, and unmount cleanup lease.
+        // The trusted gpu-counters extension executes strictly within this mounted window without touching GPU drivers.
+        internal async Task<ApiResponse<GpuCountersExecutionResult>> ExecuteStandaloneGpuCountersAsync(
+            Guid vmId,
+            DiskPartitionInfo selectedPartition,
+            string action = "apply",
+            Action<string>? progressCallback = null,
+            GpuCountersExtensionCoordinator? countersCoordinator = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (vmId == Guid.Empty)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
+            if (selectedPartition == null)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(Properties.Resources.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
+
+            string normalizedAction = (action ?? "apply").Trim().ToLowerInvariant();
+            if (normalizedAction is not ("apply" or "remove" or "inspect"))
+                return ApiResponse<GpuCountersExecutionResult>.Fail("Unsupported legacy GPU metrics action.", kind: ApiErrorKind.InvalidArgument);
+
+            if (selectedPartition.ScannedVmId != vmId ||
+                selectedPartition.ScannedDiskPath != selectedPartition.DiskPath ||
+                selectedPartition.ScannedPhysical != selectedPartition.IsPhysicalDisk)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(SR.Gpu_PartitionNotFromOriginalScan, kind: ApiErrorKind.Conflict);
+
+            var state = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+            if (!state.HasData || !state.Data!.IsPoweredOff)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(SR.Gpu_VmMustBeOff, kind: ApiErrorKind.InvalidState);
+
+            var storage = await VmStorageService.GetVmStorageItemsAsync(vmId).ConfigureAwait(false);
+            if (!storage.HasData)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(storage.Error, storage.Code, storage.ErrorSource, storage.Exception, storage.ErrorKind);
+            if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
+                (item.DiskType == "Physical") == selectedPartition.IsPhysicalDisk &&
+                (selectedPartition.IsPhysicalDisk
+                    ? int.TryParse(selectedPartition.DiskPath, out int diskNumber) && item.DiskNumber == diskNumber
+                    : string.Equals(item.PathOrDiskNumber, selectedPartition.DiskPath, StringComparison.OrdinalIgnoreCase))))
+                return ApiResponse<GpuCountersExecutionResult>.Fail(SR.Gpu_ScannedDiskNotOwnedByTargetVm, kind: ApiErrorKind.Conflict);
+
+            var diskTarget = new VmDiskTarget
+            {
+                IsPhysical = selectedPartition.IsPhysicalDisk,
+                Path = selectedPartition.IsPhysicalDisk ? string.Empty : selectedPartition.DiskPath,
+                PhysicalDiskNumber = selectedPartition.IsPhysicalDisk ? int.Parse(selectedPartition.DiskPath) : 0
+            };
+
+            try
+            {
+                if (diskTarget.IsPhysical)
+                {
+                    return await HostDiskService.WithDiskLockAsync(diskTarget.PhysicalDiskNumber, async () =>
+                    {
+                        await VerifyDiskTargetAsync(vmId, diskTarget).ConfigureAwait(false);
+                        return await ExecuteStandaloneGpuCountersUnderMountAsync(
+                            vmId, diskTarget, selectedPartition, -1, normalizedAction,
+                            progressCallback, countersCoordinator, cancellationToken).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
+                }
+
+                var cleanup = new List<ApiResponse>();
+                ApiResponse<GpuCountersExecutionResult> result;
+                try
+                {
+                    result = await WithTemporaryImageAsync(vmId, diskTarget, false,
+                        number => ExecuteStandaloneGpuCountersUnderMountAsync(
+                            vmId, diskTarget, selectedPartition, number, normalizedAction,
+                            progressCallback, countersCoordinator, cancellationToken),
+                        cleanup.Add).ConfigureAwait(false);
+                }
+                catch (Exception error)
+                {
+                    if (error is OperationOutcomeUnknownException || cleanup.Any(item => item.ErrorKind == ApiErrorKind.OutcomeUnknown))
+                    {
+                        return ApiResponse<GpuCountersExecutionResult>.Fail(
+                            string.Join(Environment.NewLine, new[] { error.Message }.Concat(cleanup.Select(item => item.Error))),
+                            exception: error, kind: ApiErrorKind.OutcomeUnknown);
+                    }
+                    if (cleanup.Count > 0)
+                    {
+                        return ApiResponse<GpuCountersExecutionResult>.Fail(
+                            string.Join(Environment.NewLine, new[] { error.Message }.Concat(cleanup.Select(item => item.Error))),
+                            exception: error, kind: ApiErrorKind.CleanupRequired);
+                    }
+                    throw;
+                }
+
+                if (cleanup.Any(item => item.ErrorKind == ApiErrorKind.OutcomeUnknown))
+                {
+                    return ApiResponse<GpuCountersExecutionResult>.Fail(
+                        string.Join(Environment.NewLine, (result.Success ? Enumerable.Empty<string>() : new[] { result.Error }).Concat(cleanup.Select(item => item.Error))),
+                        kind: ApiErrorKind.OutcomeUnknown);
+                }
+                if (cleanup.Count > 0)
+                {
+                    return ApiResponse<GpuCountersExecutionResult>.Fail(
+                        string.Join(Environment.NewLine, (result.Success ? Enumerable.Empty<string>() : new[] { result.Error }).Concat(cleanup.Select(item => item.Error))),
+                        kind: ApiErrorKind.CleanupRequired);
+                }
+                return result;
+            }
+            catch (OperationOutcomeUnknownException ex)
+            {
+                return ApiResponse<GpuCountersExecutionResult>.Fail(ex.Result.Error, ex.Result.Code, ex.Result.ErrorSource, ex.Result.Exception, ApiErrorKind.OutcomeUnknown);
+            }
+            catch (WindowsSyncCleanupException ex)
+            {
+                return ApiResponse<GpuCountersExecutionResult>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired);
+            }
+            catch (Exception ex)
+            {
+                bool needsCleanup = GpuRecoveryJournal.Current?.NeedsCleanup == true;
+                return ApiResponse<GpuCountersExecutionResult>.Fail(ex.Message, exception: ex,
+                    kind: needsCleanup ? ApiErrorKind.CleanupRequired : ApiErrorKind.OperationFailed);
+            }
+        }
+
+        private async Task<ApiResponse<GpuCountersExecutionResult>> ExecuteStandaloneGpuCountersUnderMountAsync(
+            Guid vmId,
+            VmDiskTarget diskTarget,
+            DiskPartitionInfo partition,
+            int mountedDiskNumber,
+            string action,
+            Action<string>? progressCallback,
+            GpuCountersExtensionCoordinator? countersCoordinator,
+            CancellationToken cancellationToken)
+        {
+            string? assignedDriveLetter = null;
+            GpuRecoveryWork? letterRecovery = null;
+            int hostDiskNumber = -1;
+            string savedCtrlType = "SCSI";
+            int savedCtrlNum = 0;
+            int savedCtrlLoc = 0;
+            string? savedControllerId = null;
+            bool isPhysical = diskTarget.IsPhysical;
+            bool detachSuccess = false;
+            bool mutationUnknown = false;
+            HostDiskSnapshot? originalPhysicalDisk = null;
+            string? operationFailure = null;
+            Exception? operationException = null;
+
+            void Log(string msg) => progressCallback?.Invoke(msg);
+            ApiResponse<GpuCountersExecutionResult> Failure(string message, ApiErrorKind kind = ApiErrorKind.OperationFailed)
+            {
+                operationFailure = message;
+                return ApiResponse<GpuCountersExecutionResult>.Fail(message, kind: kind);
+            }
+
+            try
+            {
+                if (isPhysical)
+                {
+                    hostDiskNumber = diskTarget.PhysicalDiskNumber;
+                    var before = await HostDiskService.ReadDiskSnapshotAsync(hostDiskNumber).ConfigureAwait(false);
+                    if (!before.HasData || !before.Data!.SameDevice(before.Data))
+                        return Failure(SR.Gpu_PhysicalDiskIdentityUnconfirmed);
+                    originalPhysicalDisk = before.Data;
+                    if (partition.ScannedDiskIdentity is not { } expected || !expected.SameDevice(originalPhysicalDisk))
+                        return Failure(SR.Gpu_PhysicalDiskIdentityChangedRescan, ApiErrorKind.Conflict);
+                    GpuDiskRecovery.DiskState(vmId, originalPhysicalDisk);
+                    var detachResult = await VmStorageService.DetachPhysicalDiskUnderLockAsync(vmId, ToDiskInfo(originalPhysicalDisk),
+                        (slot, controllerId) =>
+                        {
+                            savedControllerId = controllerId;
+                            GpuDiskRecovery.Attachment(vmId, originalPhysicalDisk, slot, controllerId);
+                        }).ConfigureAwait(false);
+                    OperationOutcomeUnknownException.ThrowIfUnknown(detachResult);
+                    if (!detachResult.Success)
+                        return Failure(string.IsNullOrWhiteSpace(detachResult.Error)
+                            ? Properties.Resources.Error_Gpu_DiskNotFound
+                            : detachResult.Error, detachResult.ErrorKind);
+                    savedCtrlType = detachResult.Data!.ControllerType;
+                    savedCtrlNum = detachResult.Data!.ControllerNumber;
+                    savedCtrlLoc = detachResult.Data!.Location;
+                    detachSuccess = true;
+
+                    var online = await HostDiskService.SetDiskOfflineStatusCoreAsync(hostDiskNumber, false).ConfigureAwait(false);
+                    OperationOutcomeUnknownException.ThrowIfUnknown(online);
+                    if (!online.Success) return Failure(online.Error, online.ErrorKind);
+                    var writable = await HostDiskService.SetDiskReadOnlyCoreAsync(hostDiskNumber, false).ConfigureAwait(false);
+                    OperationOutcomeUnknownException.ThrowIfUnknown(writable);
+                    if (!writable.Success) return Failure(writable.Error, writable.ErrorKind);
+                }
+                else
+                {
+                    hostDiskNumber = mountedDiskNumber;
+                    if (partition.ScannedImageIdentity == null || partition.ScannedImageIdentity != HostDiskResource.Image(diskTarget.Path))
+                        return Failure(SR.Gpu_ScannedDiskNotOwnedByTargetVm, ApiErrorKind.Conflict);
+                }
+
+                var mounted = await ReadMountedGpuPartitionsAsync(hostDiskNumber, cancellationToken).ConfigureAwait(false);
+                if (mounted.Count(p => p.PartitionNumber == partition.PartitionNumber &&
+                    p.PartitionGuid == partition.PartitionGuid && p.StartLba == partition.StartLba &&
+                    p.SizeInBytes == partition.SizeInBytes && p.OsType == OperatingSystemType.Windows) != 1)
+                    return Failure(Properties.Resources.Gpu_InvalidPartition, ApiErrorKind.Conflict);
+
+                var (suggestedLetter, createdLetterRecovery, assignResult) =
+                    await HostResourceLock.RunAsync(DriveLetterResourceKey, async () =>
+                    {
+                        char letter = GetFreeDriveLetter();
+                        GpuRecoveryWork? recovery = await GpuDiskRecovery.DriveLetterAsync(
+                            vmId, hostDiskNumber, partition.PartitionNumber, letter,
+                            isPhysical ? null : diskTarget.Path).ConfigureAwait(false);
+                        var assign = await HostDiskService.AssignPartitionDriveLetterCoreAsync(hostDiskNumber, partition.PartitionNumber, letter).ConfigureAwait(false);
+                        return (letter, recovery, assign);
+                    }).ConfigureAwait(false);
+                letterRecovery = createdLetterRecovery;
+                OperationOutcomeUnknownException.ThrowIfUnknown(assignResult);
+                if (!assignResult.Success)
+                {
+                    letterRecovery?.Finish();
+                    return Failure(string.IsNullOrWhiteSpace(assignResult.Error)
+                        ? Properties.Resources.Error_Gpu_AssignDriveLetterFailed
+                        : assignResult.Error);
+                }
+                assignedDriveLetter = $"{suggestedLetter}:\\";
+
+                var volResp = await WmiApi.QueryFirstCimAsync(
+                    $"SELECT * FROM MSFT_Volume WHERE DriveLetter = '{assignedDriveLetter[0]}'",
+                    obj => obj["FileSystem"]?.ToString() ?? "",
+                    WmiScope.Storage).ConfigureAwait(false);
+                if (volResp.HasData && string.IsNullOrWhiteSpace(volResp.Data))
+                    return Failure(Properties.Resources.Error_Gpu_BitLocker);
+
+                var partitionPaths = await WmiApi.QueryCimAsync(
+                    $"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber={hostDiskNumber} AND PartitionNumber={partition.PartitionNumber}",
+                    row => row["AccessPaths"] as string[] ?? [], WmiScope.Storage).ConfigureAwait(false);
+                if (!partitionPaths.HasData || partitionPaths.Data.Count != 1)
+                    throw new IOException(SR.Gpu_TargetPartitionVolumePathUnverified);
+
+                string guestRoot = GuestVolumeFiles.PartitionVolume(partitionPaths.Data[0], suggestedLetter);
+                using var volume = new GuestVolumeFiles(guestRoot);
+                if (!Directory.Exists(Path.Combine(guestRoot, "Windows", "System32")))
+                    return Failure(string.Format(Properties.Resources.Error_Gpu_InvalidSystemPart, guestRoot));
+
+                var request = new GpuCountersRequest(
+                    Guid.NewGuid().ToString("N"),
+                    vmId,
+                    Action: action);
+
+                Log($"[Legacy GPU Metrics] Executing standalone action={action} for VM {vmId:D}");
+                var result = await (countersCoordinator ?? new GpuCountersExtensionCoordinator())
+                    .ExecuteWindowsDriverStepAsync(volume, request, cancellationToken)
+                    .ConfigureAwait(false);
+                LastGpuCountersResult = result;
+
+                if (result.Outcome == GpuCountersOutcome.Unknown)
+                {
+                    mutationUnknown = true;
+                    throw new OperationOutcomeUnknownException(ApiResponse.Fail(
+                        $"[Legacy GPU Metrics] Outcome unknown ({result.DiagnosticId ?? "EXT-IO-LOST"}): {result.Message}",
+                        kind: ApiErrorKind.OutcomeUnknown));
+                }
+
+                return ApiResponse<GpuCountersExecutionResult>.Ok(result);
+            }
+            catch (OperationOutcomeUnknownException)
+            {
+                mutationUnknown = true;
+                throw;
+            }
+            catch (Exception ex)
+            {
+                operationException = ex;
+                CoreDiagnostics.Report("StandaloneGpuCountersFailed", TraceEventType.Error, error: ex, vmId: vmId);
+                return Failure(FormatDeploymentExceptionMessage(ex));
+            }
+            finally
+            {
+                var cleanupErrors = new List<string>();
+                if (!mutationUnknown && !string.IsNullOrEmpty(assignedDriveLetter))
+                {
+                    try
+                    {
+                        bool sameDisk;
+                        if (isPhysical)
+                        {
+                            var current = await HostDiskService.ReadDiskSnapshotAsync(hostDiskNumber).ConfigureAwait(false);
+                            sameDisk = current.HasData && originalPhysicalDisk?.SameDevice(current.Data!) == true;
+                        }
+                        else
+                        {
+                            var image = await HostDiskService.ReadImageAsync(diskTarget.Path).ConfigureAwait(false);
+                            sameDisk = image.HasData && image.Data!.Attached && image.Data.Number == hostDiskNumber;
+                        }
+                        if (!sameDisk) cleanupErrors.Add(SR.Gpu_TemporaryDriveDiskUnconfirmed);
+                        else
+                        {
+                            var removed = await HostDiskService.RemovePartitionAccessPathCoreAsync(hostDiskNumber,
+                                partition.PartitionNumber, assignedDriveLetter[0]).ConfigureAwait(false);
+                            mutationUnknown |= removed.ErrorKind == ApiErrorKind.OutcomeUnknown;
+                            if (!removed.Success) cleanupErrors.Add(SR.Gpu_TemporaryDriveLetterRemoveFailed + removed.Error);
+                            else letterRecovery?.Finish();
+                        }
+                    }
+                    catch (Exception ex) { cleanupErrors.Add(SR.Gpu_TemporaryDriveLetterRemoveFailed + ex.Message); }
+                }
+
+                if (!mutationUnknown && isPhysical && hostDiskNumber != -1 && detachSuccess)
+                {
+                    try
+                    {
+                        var remountResult = await VmStorageService.AddDriveUnderLockAsync(vmId, new VmStorageAddRequest
+                        {
+                            ControllerType = savedCtrlType,
+                            ControllerNumber = savedCtrlNum,
+                            Location = savedCtrlLoc,
+                            ExpectedControllerId = savedControllerId,
+                            DriveType = "HardDisk",
+                            PathOrNumber = hostDiskNumber.ToString(),
+                            IsPhysical = true,
+                            PhysicalDisk = ToDiskInfo(originalPhysicalDisk!)
+                        }).ConfigureAwait(false);
+                        mutationUnknown |= remountResult.ErrorKind == ApiErrorKind.OutcomeUnknown;
+                        if (!remountResult.Success) cleanupErrors.Add(SR.Gpu_PhysicalDiskReattachFailed + remountResult.Error);
+                    }
+                    catch (Exception ex) { cleanupErrors.Add(SR.Gpu_PhysicalDiskReattachFailed + ex.Message); }
+                    try
+                    {
+                        if (!mutationUnknown)
+                        {
+                            var restored = await HostDiskService.RestoreDiskCoreAsync(originalPhysicalDisk!).ConfigureAwait(false);
+                            mutationUnknown |= restored.ErrorKind == ApiErrorKind.OutcomeUnknown;
+                            if (!restored.Success) cleanupErrors.Add(restored.Error);
+                        }
+                    }
+                    catch (Exception ex) { cleanupErrors.Add(SR.Gpu_PhysicalDiskRestoreFailed + ex.Message); }
+                }
+
+                if (cleanupErrors.Count > 0)
+                {
+                    if (mutationUnknown)
+                    {
+                        throw new OperationOutcomeUnknownException(ApiResponse.Fail(string.Join(Environment.NewLine,
+                            (operationFailure == null ? Enumerable.Empty<string>() : new[] { operationFailure }).Concat(cleanupErrors)),
+                            exception: operationException, kind: ApiErrorKind.OutcomeUnknown));
+                    }
+                    if (operationFailure != null) cleanupErrors.Insert(0, operationFailure);
+                    throw new WindowsSyncCleanupException(string.Join(Environment.NewLine, cleanupErrors), operationException);
+                }
+            }
+        }
+    }
+}

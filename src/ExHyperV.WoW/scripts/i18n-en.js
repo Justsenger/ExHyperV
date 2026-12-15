@@ -1154,6 +1154,7 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "设置虚拟机接收局部外设中断的方式": "Set how the VM receives local peripheral interrupts",
   "设置虚拟机读取到的 L3 缓存相联路数，0 表示默认（仅改变报告值，不分配物理缓存）。": "Set the L3 cache associativity reported to the VM (0 for default). Changes only the reported value and does not allocate physical cache.",
   "访问凭证": "Access credentials",
+  "根令牌": "Root token",
   "访问口令或令牌无效，或会话已过期": "Invalid access passcode or token, or session expired",
   "访问控制": "Access control",
   "识别到 Linux 根分区，将通过 linuxpv 部署包与宿主驱动合成 GPUPV 光盘": "Linux root partition detected. A GPU-PV ISO image will be built from the linuxpv bundle and host drivers.",

@@ -2,6 +2,8 @@ using System.Text.Json;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
@@ -14,6 +16,48 @@ internal static class ConsoleDeviceEndpoints
     private const long MaxCameraFileBytes = 512L * 1024 * 1024;
     private static readonly HashSet<string> AllowedCameraExtensions = new(StringComparer.OrdinalIgnoreCase)
         { ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v" };
+
+    private static readonly SemaphoreSlim UploadSlots = new(2, 2);
+
+    internal static async Task<string> UploadAsync(HttpRequest request, StateTempDirectory temp, Guid vmId, CancellationToken token)
+    {
+        const long maxBody = MaxCameraFileBytes + 1024 * 1024;
+        if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            limit.MaxRequestBodySize = maxBody;
+        string? boundary = HeaderUtilities.RemoveQuotes(request.GetTypedHeaders().ContentType?.Boundary ?? default).Value;
+        if (string.IsNullOrEmpty(boundary) || boundary.Length > 128 || request.ContentLength > maxBody)
+            throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
+
+        await UploadSlots.WaitAsync(token);
+        string? path = null;
+        try
+        {
+            var reader = new MultipartReader(boundary, request.Body) { BodyLengthLimit = MaxCameraFileBytes };
+            while (await reader.ReadNextSectionAsync(token) is { } section)
+            {
+                if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)
+                    || !disposition.IsFileDisposition()) continue;
+                if (path != null) throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
+                var file = new FileMultipartSection(section, disposition);
+                string ext = Path.GetExtension(file.FileName);
+                if (!AllowedCameraExtensions.Contains(ext))
+                    throw new ArgumentException(L.Get("Device_CameraUnsupportedExt"));
+                var created = temp.CreateNewFile($"{vmId:N}_{Guid.NewGuid():N}{ext}");
+                path = created.FullPath;
+                await using var output = created.Stream;
+                await section.Body.CopyToAsync(output, token);
+                if (output.Position == 0) throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
+            }
+            return path ?? throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
+        }
+        catch (Exception error)
+        {
+            if (path != null) { try { temp.TryDelete(path); } catch { } }
+            if (error is InvalidDataException) throw new ArgumentException(L.Get("Device_CameraInvalidFile"), error);
+            throw;
+        }
+        finally { UploadSlots.Release(); }
+    }
 
     internal sealed record Selection(string Id);
     internal sealed record CameraFilePathRequest(string? Path);
@@ -113,7 +157,7 @@ internal static class ConsoleDeviceEndpoints
             IpcMessage operation, string? id) => Authorized(vmId, context, directory, operation, request =>
         {
             var cameraTemp = operation == IpcMessage.CameraStop ? CameraTemp(options) : null;
-            cameraTemp?.Prune();
+            cameraTemp?.Prune(vmId: vmId);
             var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
             return request.Call(vmId, operation, id, discovery);
         });
@@ -125,35 +169,8 @@ internal static class ConsoleDeviceEndpoints
             bool uploadedTemp = false;
             if (context.Request.HasFormContentType)
             {
-                // Reserve small envelope headroom for multipart boundaries while file.Length enforces the exact 512 MiB cap.
-                const long maxMultipartBodyBytes = MaxCameraFileBytes + (1024L * 1024);
-                if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
-                    bodyLimit.MaxRequestBodySize = maxMultipartBodyBytes;
-                context.Features.Set<IFormFeature>(new FormFeature(context.Request, new FormOptions
-                {
-                    MultipartBodyLengthLimit = maxMultipartBodyBytes
-                }));
-                var form = await context.Request.ReadFormAsync(request.Token);
-                var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
-                if (file == null || file.Length <= 0 || file.Length > MaxCameraFileBytes)
-                    throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
-                string ext = Path.GetExtension(file.FileName ?? string.Empty);
-                if (!AllowedCameraExtensions.Contains(ext))
-                    throw new ArgumentException(L.Get("Device_CameraUnsupportedExt"));
-                var cameraTemp = CameraTemp(options);
-                var created = cameraTemp.CreateNewFile($"{vmId:N}_{Guid.NewGuid():N}{ext}");
-                mediaPath = created.FullPath;
+                mediaPath = await UploadAsync(context.Request, CameraTemp(options), vmId, request.Token);
                 uploadedTemp = true;
-                try
-                {
-                    await using (created.Stream)
-                        await file.CopyToAsync(created.Stream, request.Token);
-                }
-                catch
-                {
-                    try { cameraTemp.TryDelete(mediaPath); } catch { }
-                    throw;
-                }
             }
             else
             {
@@ -178,7 +195,7 @@ internal static class ConsoleDeviceEndpoints
                 if (!uploadedTemp) resolver.RequireLocal(stream.SafeFileHandle, mediaPath);
                 var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
                 var result = await request.Call(vmId, IpcMessage.CameraStartFile, null, discovery, stream);
-                if (uploadedTemp) CameraTemp(options).Prune(mediaPath);
+                if (uploadedTemp) CameraTemp(options).Prune(mediaPath, vmId);
                 return result;
             }
             catch (IOException error) when (!uploadedTemp && error is FileNotFoundException or DirectoryNotFoundException)

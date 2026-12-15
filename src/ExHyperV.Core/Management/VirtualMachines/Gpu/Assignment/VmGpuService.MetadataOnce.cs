@@ -37,7 +37,8 @@ namespace ExHyperV.Services
             IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata,
             int updatedSlots,
             Func<byte[]>? binaryProvider = null,
-            bool ensureNvidiaNativePresent = false)
+            bool ensureNvidiaNativePresent = false,
+            int? guestBuildNumber = null)
         {
             string activeControlSet = ResolveVerifiedActiveOfflineControlSet(systemRoot, mountKeyName);
             string metaOnceDir = Path.Combine(volume.Root, "Windows", "Temp", "ExHyperV");
@@ -67,9 +68,11 @@ namespace ExHyperV.Services
             DeleteGuestFilesBestEffort(volume, legacyFilePaths);
 
             byte[] serviceBinary = (binaryProvider ?? GetOrCompileVgpuMetaOnceServiceBinary)();
+            bool includeLegacyDeviceName = GpuWindowsPlanMergerAndExecutor.RequiresLegacyGpuDeviceNameSync(guestBuildNumber);
             string serialized = SerializeVgpuMetadataDataLines(
                 needMetadataSync ? validMetadata : Array.Empty<GpuVgpuDriverMetadataSpec>(),
-                ensureNvidiaNativePresent);
+                ensureNvidiaNativePresent,
+                includeLegacyDeviceName);
             byte[] dataBytes = new UTF8Encoding(false).GetBytes(serialized);
             try
             {
@@ -233,7 +236,8 @@ namespace ExHyperV.Services
 
         private static string SerializeVgpuMetadataDataLines(
             IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata,
-            bool ensureNvidiaNativePresent = false)
+            bool ensureNvidiaNativePresent = false,
+            bool includeLegacyDeviceName = false)
         {
             var sb = new StringBuilder();
             foreach (GpuVgpuDriverMetadataSpec item in metadata)
@@ -245,7 +249,14 @@ namespace ExHyperV.Services
                 sb.Append(channelGuid).Append('\t')
                   .Append(driverDate).Append('\t')
                   .Append(driverDateDataB64).Append('\t')
-                  .Append(driverVersion).Append("\r\n");
+                  .Append(driverVersion);
+                if (includeLegacyDeviceName)
+                {
+                    string? deviceDesc = GpuWindowsHostCollector.TryNormalizeHostDeviceDescription(item.DeviceDescription);
+                    if (deviceDesc != null)
+                        sb.Append('\t').Append(SanitizeSingleLineField(deviceDesc));
+                }
+                sb.Append("\r\n");
             }
             if (ensureNvidiaNativePresent)
                 sb.Append(NvidiaNativePresentDirective).Append("\r\n");
@@ -282,8 +293,7 @@ namespace ExHyperV.Services
                     throw new FileNotFoundException($"Inbox .NET Framework reference assembly was not found: {Path.GetFileName(requiredRef)}", requiredRef);
             }
 
-            string tempDir = Path.Combine(Path.GetTempPath(), $"exhv-vgpu-once-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(tempDir);
+            string tempDir = ExHyperV.Tools.ProtectedStagingDirectory.Create("exhv-vgpu-once");
             try
             {
                 string srcFile = Path.Combine(tempDir, "VgpuMetaOnceService.cs");
@@ -360,12 +370,15 @@ internal sealed class SpecEntry
     public string DriverDate;
     public byte[] DateBytes;
     public string DriverVersion;
+    public string DeviceDescription;
 }
 
 internal sealed class ResolvedTarget
 {
     public SpecEntry Spec;
     public string DriverRelPath;
+    public string InstanceKeyPath;
+    public string DeviceInstanceId;
     public string PropertiesBaseKey;
 }
 
@@ -378,8 +391,53 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
     private const uint REG_OPTION_BACKUP_RESTORE = 0x00000004u;
     private const uint KEY_READ_64 = 0x20119u;
     private const uint KEY_WRITE_64 = 0x2011Fu;
+    private const uint REG_SZ = 1u;
     private const uint DEVPROP_TYPE_FILETIME = 0xFFFF0010u;
     private const uint DEVPROP_TYPE_STRING = 0xFFFF0012u;
+    private const int NATIVE_GPU_NAME_MIN_BUILD = 19041;
+    private const uint DIF_PROPERTYCHANGE = 0x00000012u;
+    private const uint DICS_PROPCHANGE = 0x00000003u;
+    private const uint DICS_FLAG_GLOBAL = 0x00000001u;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_DEVINFO_DATA
+    {
+        public uint cbSize;
+        public Guid ClassGuid;
+        public uint DevInst;
+        public IntPtr Reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_CLASSINSTALL_HEADER
+    {
+        public uint cbSize;
+        public uint InstallFunction;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_PROPCHANGE_PARAMS
+    {
+        public SP_CLASSINSTALL_HEADER ClassInstallHeader;
+        public uint StateChange;
+        public uint Scope;
+        public uint HwProfile;
+    }
+
+    [DllImport(""setupapi.dll"", ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr SetupDiCreateDeviceInfoList(IntPtr classGuid, IntPtr hwndParent);
+
+    [DllImport(""setupapi.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool SetupDiOpenDeviceInfoW(IntPtr deviceInfoSet, string deviceInstanceId, IntPtr hwndParent, uint openFlags, ref SP_DEVINFO_DATA deviceInfoData);
+
+    [DllImport(""setupapi.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool SetupDiSetClassInstallParamsW(IntPtr deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData, ref SP_PROPCHANGE_PARAMS classInstallParams, uint classInstallParamsSize);
+
+    [DllImport(""setupapi.dll"", ExactSpelling = true, SetLastError = true)]
+    private static extern bool SetupDiCallClassInstaller(uint installFunction, IntPtr deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData);
+
+    [DllImport(""setupapi.dll"", ExactSpelling = true)]
+    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
     private const uint SC_MANAGER_CONNECT = 0x0001u;
     private const uint SERVICE_DELETE_ACCESS = 0x00010000u;
     private const uint MOVEFILE_DELAY_UNTIL_REBOOT = 0x00000004u;
@@ -565,9 +623,19 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
 
                     if (resolved.Count > 0)
                     {
-                        ApplyResolvedTargets(resolved);
+                        bool applyLegacyDeviceName = IsLegacyGpuNameGuest();
+                        Dictionary<string, bool> devicesToRestart = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                        ApplyResolvedTargets(resolved, applyLegacyDeviceName, devicesToRestart);
                         if (!_stopEvent.WaitOne(300))
-                            ApplyResolvedTargets(resolved);
+                            ApplyResolvedTargets(resolved, applyLegacyDeviceName, devicesToRestart);
+                        if (applyLegacyDeviceName && devicesToRestart.Count > 0 && !_stopping)
+                        {
+                            foreach (string instanceId in devicesToRestart.Keys)
+                            {
+                                if (_stopping) break;
+                                TryRestartDeviceInstance(instanceId);
+                            }
+                        }
                     }
                     metaDone = allReady && resolved.Count == specs.Count;
                 }
@@ -645,6 +713,7 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
             entry.DriverDate = drvDate;
             entry.DateBytes = dateBytes;
             entry.DriverVersion = drvVer;
+            entry.DeviceDescription = parts.Length >= 5 ? parts[4].Trim() : string.Empty;
             list.Add(entry);
         }
         return list;
@@ -902,7 +971,9 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                             return null;
                     }
 
-                    string propBase = @""SYSTEM\CurrentControlSet\Enum\PCI\"" + matchedDev + ""\\"" + matchedInst + @""\Properties\{a8b865dd-2e3d-4094-ad97-e593a70c75d6}"";
+                    string instanceId = @""PCI\"" + matchedDev + ""\\"" + matchedInst;
+                    string instanceKey = @""SYSTEM\CurrentControlSet\Enum\"" + instanceId;
+                    string propBase = instanceKey + @""\Properties\{a8b865dd-2e3d-4094-ad97-e593a70c75d6}"";
                     if (!HasRawValue(propBase + ""\\0002"", string.Empty) ||
                         !HasRawValue(propBase + ""\\0003"", string.Empty))
                         return null;
@@ -910,6 +981,8 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                     ResolvedTarget target = new ResolvedTarget();
                     target.Spec = spec;
                     target.DriverRelPath = matchedDrv;
+                    target.InstanceKeyPath = instanceKey;
+                    target.DeviceInstanceId = instanceId;
                     target.PropertiesBaseKey = propBase;
                     return target;
                 }
@@ -944,7 +1017,27 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
         return true;
     }
 
-    private static void ApplyResolvedTargets(List<ResolvedTarget> resolved)
+    private static bool IsLegacyGpuNameGuest()
+    {
+        try
+        {
+            using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey cv = hklm.OpenSubKey(@""SOFTWARE\Microsoft\Windows NT\CurrentVersion"", false))
+            {
+                string raw = cv != null ? cv.GetValue(""CurrentBuildNumber"") as string : null;
+                int build;
+                return !string.IsNullOrWhiteSpace(raw) &&
+                    int.TryParse(raw.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out build) &&
+                    build > 0 && build < NATIVE_GPU_NAME_MIN_BUILD;
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void ApplyResolvedTargets(List<ResolvedTarget> resolved, bool applyLegacyDeviceName, Dictionary<string, bool> devicesToRestart)
     {
         Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < resolved.Count; i++)
@@ -970,7 +1063,51 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                 WriteRawValue(item.PropertiesBaseKey + ""\\0002"", string.Empty, DEVPROP_TYPE_FILETIME, item.Spec.DateBytes);
                 byte[] verBytes = Encoding.Unicode.GetBytes(item.Spec.DriverVersion + ""\0"");
                 WriteRawValue(item.PropertiesBaseKey + ""\\0003"", string.Empty, DEVPROP_TYPE_STRING, verBytes);
+
+                if (applyLegacyDeviceName && !string.IsNullOrEmpty(item.Spec.DeviceDescription) && !string.IsNullOrEmpty(item.InstanceKeyPath))
+                {
+                    string existingDesc = null;
+                    using (RegistryKey instRead = hklm.OpenSubKey(item.InstanceKeyPath, false))
+                    {
+                        if (instRead != null)
+                            existingDesc = instRead.GetValue(""DeviceDesc"") as string;
+                    }
+                    byte[] descBytes = Encoding.Unicode.GetBytes(item.Spec.DeviceDescription + ""\0"");
+                    int descRc = WriteRawValue(item.InstanceKeyPath, ""DeviceDesc"", REG_SZ, descBytes);
+                    WriteRawValue(item.InstanceKeyPath, ""FriendlyName"", REG_SZ, descBytes);
+                    if (descRc == 0 && !string.Equals(existingDesc, item.Spec.DeviceDescription, StringComparison.Ordinal))
+                        devicesToRestart[item.DeviceInstanceId] = true;
+                }
             }
+        }
+    }
+
+    private static void TryRestartDeviceInstance(string deviceInstanceId)
+    {
+        if (string.IsNullOrEmpty(deviceInstanceId)) return;
+        IntPtr hDevInfo = SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);
+        if (hDevInfo == IntPtr.Zero || hDevInfo == new IntPtr(-1)) return;
+        try
+        {
+            SP_DEVINFO_DATA devData = new SP_DEVINFO_DATA();
+            devData.cbSize = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA));
+            if (!SetupDiOpenDeviceInfoW(hDevInfo, deviceInstanceId, IntPtr.Zero, 0u, ref devData))
+                return;
+
+            SP_PROPCHANGE_PARAMS propChange = new SP_PROPCHANGE_PARAMS();
+            propChange.ClassInstallHeader.cbSize = (uint)Marshal.SizeOf(typeof(SP_CLASSINSTALL_HEADER));
+            propChange.ClassInstallHeader.InstallFunction = DIF_PROPERTYCHANGE;
+            propChange.StateChange = DICS_PROPCHANGE;
+            propChange.Scope = DICS_FLAG_GLOBAL;
+            propChange.HwProfile = 0u;
+
+            if (SetupDiSetClassInstallParamsW(hDevInfo, ref devData, ref propChange, (uint)Marshal.SizeOf(typeof(SP_PROPCHANGE_PARAMS))))
+                SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, hDevInfo, ref devData);
+        }
+        catch { }
+        finally
+        {
+            SetupDiDestroyDeviceInfoList(hDevInfo);
         }
     }
 

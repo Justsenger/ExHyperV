@@ -104,6 +104,27 @@ internal sealed class LocalExtensionBackend : IExtensionBackend
         BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuQuotaByPartitionIdAsync(
             vmId, partitionId, [], action: "remove", cancellationToken: token));
 
+    public Task<BackendResult<GpuCountersExecutionResult>> ApplyGpuCountersAsync(
+        Guid vmId,
+        string? partitionId,
+        CancellationToken token) =>
+        BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuCountersByPartitionIdAsync(
+            vmId, partitionId, action: "apply", cancellationToken: token));
+
+    public Task<BackendResult<GpuCountersExecutionResult>> RemoveGpuCountersAsync(
+        Guid vmId,
+        string? partitionId,
+        CancellationToken token) =>
+        BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuCountersByPartitionIdAsync(
+            vmId, partitionId, action: "remove", cancellationToken: token));
+
+    public Task<BackendResult<GpuCountersExecutionResult>> InspectGpuCountersAsync(
+        Guid vmId,
+        string? partitionId,
+        CancellationToken token) =>
+        BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuCountersByPartitionIdAsync(
+            vmId, partitionId, action: "inspect", cancellationToken: token));
+
     public void Dispose()
     {
         directory.Changed -= Refresh;

@@ -170,6 +170,24 @@ internal static class HyperVFeatureInstaller
         "Package-base", "Package-base-merged", "Services"
     };
 
+    internal static (bool Server, bool Home) ResolveEdition(string? productType, string? editionId)
+    {
+        if (productType is not ("WinNT" or "ServerNT" or "LanmanNT"))
+            throw new InvalidOperationException(SR.HyperV_WindowsProductTypeUnknown);
+
+        string edition = (editionId ?? string.Empty).Trim();
+        if (edition.Length > 0)
+        {
+            if (HostProductTypeService.IsGenuineServerEdition(edition))
+                return (true, false);
+
+            bool home = edition.StartsWith("Core", StringComparison.OrdinalIgnoreCase);
+            return (false, home);
+        }
+
+        return (productType is "ServerNT" or "LanmanNT", false);
+    }
+
     private sealed class WindowsBackend : IBackend
     {
         public (bool Server, bool Home) ReadEdition()
@@ -177,11 +195,9 @@ internal static class HyperVFeatureInstaller
             using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
             using var product = machine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
             string? type = product?.GetValue("ProductType") as string;
-            if (type is "ServerNT" or "LanmanNT") return (true, false);
-            if (type != "WinNT") throw new InvalidOperationException(SR.HyperV_WindowsProductTypeUnknown);
             using var version = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
             string? edition = version?.GetValue("EditionID") as string;
-            return (false, edition is "Core" or "CoreN" or "CoreSingleLanguage" or "CoreCountrySpecific" or "CoreARM");
+            return ResolveEdition(type, edition);
         }
 
         public Task<ApiResponse<DismFeatureState>> GetFeatureStateAsync(string feature) => DismApi.GetFeatureStateAsync(feature);

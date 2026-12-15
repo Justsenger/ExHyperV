@@ -269,8 +269,51 @@ public sealed class ApiTools
         {
             switch (member)
             {
-                case PropertyInfo property when ApiCatalog.Writable(property): property.SetValue(instance, codec.Decode(value, property.PropertyType, tempOp, memberName: property.Name), IndexArguments(property, arguments ?? default, tempOp)); break;
-                case FieldInfo { IsLiteral: false, IsInitOnly: false } field: field.SetValue(instance, codec.Decode(value, field.FieldType, tempOp, memberName: field.Name)); break;
+                case PropertyInfo property when ApiCatalog.Writable(property):
+                {
+                    var indexArgs = IndexArguments(property, arguments ?? default, tempOp);
+                    bool canRestore = property.GetMethod is { IsPublic: true };
+                    object? previous = canRestore ? property.GetValue(instance, indexArgs) : null;
+                    object? decoded = LocalFilePaths.NormalizeModel(
+                        codec.Decode(value, property.PropertyType, tempOp, memberName: property.Name),
+                        execution.AllowedIsoPaths);
+                    property.SetValue(instance, decoded, indexArgs);
+                    try
+                    {
+                        if (instance != null)
+                            LocalFilePaths.NormalizeModel(instance, execution.AllowedIsoPaths);
+                    }
+                    catch
+                    {
+                        if (canRestore)
+                        {
+                            try { property.SetValue(instance, previous, indexArgs); }
+                            catch { }
+                        }
+                        throw;
+                    }
+                    break;
+                }
+                case FieldInfo { IsLiteral: false, IsInitOnly: false } field:
+                {
+                    object? previous = field.GetValue(instance);
+                    object? decoded = LocalFilePaths.NormalizeModel(
+                        codec.Decode(value, field.FieldType, tempOp, memberName: field.Name),
+                        execution.AllowedIsoPaths);
+                    field.SetValue(instance, decoded);
+                    try
+                    {
+                        if (instance != null)
+                            LocalFilePaths.NormalizeModel(instance, execution.AllowedIsoPaths);
+                    }
+                    catch
+                    {
+                        try { field.SetValue(instance, previous); }
+                        catch { }
+                        throw;
+                    }
+                    break;
+                }
                 default: throw new ArgumentException(L.Get("Api_ReadOnlyMember"));
             }
             return ToolReply.Result(null);

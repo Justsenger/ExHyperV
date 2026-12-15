@@ -7962,6 +7962,45 @@
     "operation": "读取当前 系统产品类型 是否属于非 WinNT 产品类型"
   },
   {
+    "id": "api.host-product-type-ReadEditionId",
+    "api": "HostProductTypeService.ReadEditionId()",
+    "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
+    "name": "读取宿主真实 EditionID",
+    "expected": "读取 64 位注册表中的真实 EditionID，不受 ProductType 切换影响，读取失败返回空字符串",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "读取宿主真实系统版本标识（EditionID）"
+  },
+  {
+    "id": "api.host-product-type-IsGenuineServerSystem",
+    "api": "HostProductTypeService.IsGenuineServerSystem()",
+    "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
+    "name": "判断宿主是否为原生 Windows Server",
+    "expected": "依据真实 EditionID 判断原生 Windows Server 并排除 ServerRdsh 客户端多会话版",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "依据真实 EditionID 判断宿主是否为原生 Windows Server"
+  },
+  {
+    "id": "api.host-product-type-IsServerSwitchApplicable",
+    "api": "HostProductTypeService.IsServerSwitchApplicable()",
+    "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
+    "name": "判断当前 SKU 是否适用系统服务器标识切换",
+    "expected": "对衍生客户端版返回 true，对原生 Server（不含 ServerRdsh）、家庭版、标准专业版和标准企业版返回 false",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "依据真实 EditionID 判断当前宿主 SKU 是否适用系统服务器标识切换"
+  },
+  {
     "id": "api.cpu-group-SetCpuCapAsync",
     "api": "HostCpuGroupService.SetCpuCapAsync()",
     "group": "管理层面 / 宿主 / 修改 / 处理器组",

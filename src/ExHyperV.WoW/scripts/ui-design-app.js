@@ -838,11 +838,13 @@ export function initUiDesignWorkbench() {
   async function openVmConsole(mode, vm = appCtx.getVm(), { autoOpen = false } = {}) {
     if (!vm || vm._empty) return;
     if (autoOpen && consoleCtrl?.hasOpenVm(vm.id)) return;
+    const cache = serverAdapter.state.vmDetailsByVm;
     let liveConn = null;
     if (serverAdapter.isLive) {
       try {
         if (!state.advSettingsByVm[vm.id]) {
           await serverAdapter.loadVmDetails(vm.id);
+          if (cache !== serverAdapter.state.vmDetailsByVm) return;
           appCtx.applyVmDetailToState(vm.id);
         }
         liveConn = { serverUrl: serverAdapter.client.baseUrl };
@@ -885,6 +887,7 @@ export function initUiDesignWorkbench() {
       return;
     }
     const ctrl = await loadConsoleCtrl();
+    if (cache !== serverAdapter.state.vmDetailsByVm) return;
     if (autoOpen && (appCtx.getVm()?.id !== vm.id || ctrl.hasOpenVm(vm.id))) return;
     ctrl.openTab({ ...vm, mode, serverMode: serverAdapter.state.mode }, state.advSettingsByVm[vm.id] || state.advSettings);
   }

@@ -108,6 +108,35 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
         log($"[GPU DriverStore] {(replace ? "Replaced" : "Installed")}: {name}");
     }
 
+    // 宿主运行中的显示驱动服务会在 DriverStore 包目录内写入或持续锁定运行时日志与转储（如 AMD atikmdag_dce_*.log、
+    // amdfendr AppHistoryDumps/Persistent/*.log）。静态未锁定的文件仍按整包保留；仅当此类宿主运行态日志被宿主
+    // 驱动服务独占锁定或拷贝期间持续写入时允许跳过并忽略增量漂移，避免拖垮整次 GPU-PV 驱动注入。
+    internal static bool IsEphemeralHostDriverStoreFile(string fileName)
+    {
+        string ext = Path.GetExtension(fileName);
+        return ext.Equals(".log", StringComparison.OrdinalIgnoreCase) ||
+               ext.Equals(".etl", StringComparison.OrdinalIgnoreCase) ||
+               ext.Equals(".dmp", StringComparison.OrdinalIgnoreCase) ||
+               ext.Equals(".tmp", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsHostFileContention(Exception error)
+    {
+        const int errorSharingViolation = 32;
+        const int errorLockViolation = 33;
+        const int hrSharingViolation = unchecked((int)0x80070020);
+        const int hrLockViolation = unchecked((int)0x80070021);
+        return error switch
+        {
+            System.ComponentModel.Win32Exception w32 =>
+                w32.NativeErrorCode is errorSharingViolation or errorLockViolation,
+            IOException io =>
+                io.HResult is hrSharingViolation or hrLockViolation ||
+                io.Message.StartsWith("Driver source changed during copy:", StringComparison.Ordinal),
+            _ => false
+        };
+    }
+
     private bool Matches(string source, string destination)
     {
         using var pin = volume.PinDirectory(destination);
@@ -119,16 +148,37 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
         foreach (var entry in incoming.EnumerateFileSystemInfos())
         {
             if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-            if (!existing.Remove(entry.Name, out var other) || other.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            bool isEphemeral = entry is FileInfo incomingFile && IsEphemeralHostDriverStoreFile(incomingFile.Name);
+            if (!existing.Remove(entry.Name, out var other))
+            {
+                if (isEphemeral) continue;
+                return false;
+            }
+            if (other.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 return false;
             if (entry is DirectoryInfo)
             {
                 if (other is not DirectoryInfo || !Matches(entry.FullName, other.FullName)) return false;
             }
-            else if (other is not FileInfo file || file.Length != ((FileInfo)entry).Length ||
-                !volume.MatchesSource(entry.FullName, other.FullName)) return false;
+            else if (other is not FileInfo file)
+            {
+                return false;
+            }
+            else if (isEphemeral)
+            {
+                // 宿主驱动服务持续追加运行时日志时允许跳过内容比对，避免触发整包无意义重写。
+                continue;
+            }
+            else if (file.Length != ((FileInfo)entry).Length ||
+                !volume.MatchesSource(entry.FullName, other.FullName))
+            {
+                return false;
+            }
         }
-        return existing.Count == 0;
+        return existing.Values.All(other =>
+            other is FileInfo file &&
+            !file.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+            IsEphemeralHostDriverStoreFile(file.Name));
     }
 
     private static bool ValidName(string name) => !string.IsNullOrWhiteSpace(name)

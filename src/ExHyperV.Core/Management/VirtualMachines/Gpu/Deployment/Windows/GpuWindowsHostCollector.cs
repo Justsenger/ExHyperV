@@ -112,6 +112,9 @@ internal static class GpuWindowsHostCollector
             if (!IsValidHostDriverDateAndVersion(driverDate, dateData, driverVersion))
                 return Array.Empty<GpuVgpuDriverMetadataSpec>();
 
+            string? deviceDescription = TryNormalizeHostDeviceDescription(
+                adapter.GetValue("DriverDesc", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string);
+
             return new[] { new GpuVgpuDriverMetadataSpec(
                 packagePlan.Vendor,
                 packagePlan.PrimaryPackageName,
@@ -119,13 +122,40 @@ internal static class GpuWindowsHostCollector
                 dateData!.ToArray(),
                 driverVersion.Trim(),
                 packagePlan.PartitionChannelGuid,
-                packagePlan.HostInstanceId) };
+                packagePlan.HostInstanceId,
+                deviceDescription) };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             Tools.CoreDiagnostics.Report("VgpuDriverMetadataReadFailed", error: ex);
             return Array.Empty<GpuVgpuDriverMetadataSpec>();
         }
+    }
+
+    internal static string? TryNormalizeHostDeviceDescription(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        string trimmed = raw.Trim();
+        if (trimmed.Length == 0 || trimmed.Length > 256)
+            return null;
+
+        foreach (char c in trimmed)
+        {
+            if (char.IsControl(c))
+                return null;
+        }
+
+        if (trimmed.Equals("Microsoft Virtual Render Driver", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("Microsoft Hyper-V Virtual Render Driver", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("Microsoft Basic Display Adapter", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("Microsoft Remote Display Adapter", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return trimmed;
     }
 
     internal static bool IsValidHostDriverDateAndVersion(string? driverDate, byte[]? dateData, string? driverVersion)

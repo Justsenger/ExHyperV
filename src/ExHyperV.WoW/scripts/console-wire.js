@@ -458,7 +458,18 @@ export function createConsoleRenderer(canvas, options = {}) {
   // Non-blocking decode & coalesced render queues.
   let nextOrderId = 0;
   let minValidOrderId = 0;
+  const maxQueuedFrames = 16;
   const decodeQueue = [];
+  let waitingForFullFrame = false;
+
+  function recoverVideo() {
+    waitingForFullFrame = true;
+    displayed = null;
+    minValidOrderId = ++nextOrderId;
+    decodeQueue.length = 0;
+    clearPendingDraws();
+    onNeedKeyFrame?.();
+  }
   let decodeRunning = false;
   const pendingDraws = [];
   let pendingH264Frame = null;
@@ -542,6 +553,11 @@ export function createConsoleRenderer(canvas, options = {}) {
           pendingDraws.splice(i, 1);
         }
       }
+    }
+    if (pendingDraws.length >= maxQueuedFrames) {
+      disposeDrawItem(item);
+      recoverVideo();
+      return;
     }
     pendingDraws.push(item);
     scheduleRender();
@@ -745,6 +761,13 @@ export function createConsoleRenderer(canvas, options = {}) {
       return;
     }
 
+    if (h264Decoder && (h264Decoder.decodeQueueSize >= 8 || h264OrderQueue.length >= maxQueuedFrames)) {
+      resetH264Decoder();
+      if (!packet.isKeyFrame) {
+        onNeedKeyFrame?.();
+        return;
+      }
+    }
     const sizeChanged = h264Width !== packet.width || h264Height !== packet.height;
     if (!h264Decoder || h264Decoder.state === 'closed' || !h264Configured || sizeChanged) {
       if (!packet.isKeyFrame) {
@@ -821,6 +844,8 @@ export function createConsoleRenderer(canvas, options = {}) {
       return;
     }
     if (packet.kind !== 'video') return;
+    if (packet.fullFrame) waitingForFullFrame = false;
+    else if (waitingForFullFrame) return;
     if (packet.encoding === 'regions') {
       if (!packet.fullFrame && (displayed !== packet.baseSequence || canvas.width !== packet.width || canvas.height !== packet.height)) {
         displayed = null;
@@ -872,6 +897,10 @@ export function createConsoleRenderer(canvas, options = {}) {
       minValidOrderId = orderId;
       decodeQueue.length = 0;
       clearPendingDraws(orderId);
+    }
+    if (decodeQueue.length >= maxQueuedFrames) {
+      recoverVideo();
+      return;
     }
     decodeQueue.push({ orderId, packet });
     void pumpDecodeQueue();
@@ -952,6 +981,7 @@ export function createConsoleRenderer(canvas, options = {}) {
   }
 
   function reset() {
+    waitingForFullFrame = false;
     displayed = null;
     nextAudioTime = 0;
     minValidOrderId = ++nextOrderId;

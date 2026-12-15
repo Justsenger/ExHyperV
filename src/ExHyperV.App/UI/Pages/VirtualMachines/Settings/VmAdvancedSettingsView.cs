@@ -283,6 +283,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             var toggle = ResolveSchemaToggle(itemId);
             toggle.Toggled += async (_, _) => await ApplyAsync(() => WriteSchemaToggleAsync(itemId, toggle.IsOn));
         }
+        resolution.TextChanged += (_, _) => UpdateResolutionApplyEnabled();
         resolution.PreviewKeyDown += async (_, e) =>
         {
             if (e.Key != VirtualKey.Enter) return;
@@ -495,7 +496,8 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 var resCondition = consoleWorkspace.Fields[VmWorkspaceFieldKeys.ConsoleResolution];
                 var resMeta = cardMeta[resolution];
                 bool canEditResolution = knownResolution && resCondition.CanModify;
-                applyResolution.IsEnabled = canEditResolution;
+                resolutionCanEdit = canEditResolution;
+                UpdateResolutionApplyEnabled();
                 string? typeError = string.IsNullOrWhiteSpace(type.Error)
                     ? null
                     : CoreMessageResolver.PresentRaw(type.Error).Summary;
@@ -620,6 +622,12 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             errors.Add(L10n.Format("Common_LabeledValue", meta.Title, cleanedError ?? L10n.Get("Common_ReadFailed")));
     }
 
+    private bool resolutionCanEdit;
+
+    private void UpdateResolutionApplyEnabled() =>
+        applyResolution.IsEnabled = resolutionCanEdit &&
+            !string.Equals(resolution.Text.Trim(), appliedResolutionText, StringComparison.Ordinal);
+
     private Task SubmitResolutionAsync() =>
         string.Equals(resolution.Text.Trim(), appliedResolutionText, StringComparison.Ordinal)
             ? Task.CompletedTask : RunAsync(ApplyResolutionAsync);
@@ -629,32 +637,24 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         var text = resolution.Text.Trim();
         if (appliedResolution is not { } previous || previous.ResolutionType is not (2 or 3 or 4)) return;
         if (string.Equals(text, appliedResolutionText, StringComparison.Ordinal)) return;
-        try
+        int type = 4, width = 0, height = 0;
+        if (!string.Equals(text, DefaultResolution, StringComparison.OrdinalIgnoreCase))
         {
-            int type = 4, width = 0, height = 0;
-            if (!string.Equals(text, DefaultResolution, StringComparison.OrdinalIgnoreCase))
-            {
-                var parts = text.Split(['x', 'X', '×', '*', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (parts.Length != 2 || !int.TryParse(parts[0], out width) || !int.TryParse(parts[1], out height))
-                    throw new BackendOperationException(BackendResult.Fail(L10n.Get("Advanced_InvalidResolution"), kind: BackendErrorKind.InvalidArgument));
-                type = 3;
-            }
-            if (AppBackend.Current.Lifecycle.GetResolutionError(type, width, height) is { } error)
-                throw new BackendOperationException(BackendResult.Fail(CoreMessageResolver.CleanDisplayText(error), kind: BackendErrorKind.InvalidArgument));
-            if (type == previous.ResolutionType && (type != 3 || (width & ~1) == previous.Width && (height & ~1) == previous.Height))
-            {
-                resolution.Text = appliedResolutionText;
-                return;
-            }
-            var result = await AppBackend.Current.Lifecycle.SetResolutionAsync(VmId, type, width, height);
-            if (result.Success) NotifyChanged();
-            else if (!IsStopped) resolution.Text = appliedResolutionText;
-            await ReloadAfterWriteAsync(result);
+            var parts = text.Split(['x', 'X', '×', '*', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length != 2 || !int.TryParse(parts[0], out width) || !int.TryParse(parts[1], out height))
+                throw new BackendOperationException(BackendResult.Fail(L10n.Get("Advanced_InvalidResolution"), kind: BackendErrorKind.InvalidArgument));
+            type = 3;
         }
-        catch
+        if (AppBackend.Current.Lifecycle.GetResolutionError(type, width, height) is { } error)
+            throw new BackendOperationException(BackendResult.Fail(CoreMessageResolver.CleanDisplayText(error), kind: BackendErrorKind.InvalidArgument));
+        if (type == previous.ResolutionType && (type != 3 || (width & ~1) == previous.Width && (height & ~1) == previous.Height))
         {
-            if (!IsStopped) resolution.Text = appliedResolutionText;
-            throw;
+            resolution.Text = appliedResolutionText;
+            UpdateResolutionApplyEnabled();
+            return;
         }
+        var result = await AppBackend.Current.Lifecycle.SetResolutionAsync(VmId, type, width, height);
+        if (result.Success) NotifyChanged();
+        await ReloadAfterWriteAsync(result);
     }
 }

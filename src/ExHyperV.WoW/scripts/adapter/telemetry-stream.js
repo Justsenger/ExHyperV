@@ -21,6 +21,22 @@ export function createTelemetryStream(context) {
   let inflightSlowHostPoll = null;
   let lastVisibilityResumeAt = 0;
   let telemetryGeneration = 0;
+  let opening = false;
+  let retryDelay = 1000;
+
+  function retryTelemetry(gen) {
+    if (gen !== telemetryGeneration || !runtime.desiredTelemetryArgs || adapterState.mode !== 'live' || !client.isConnected) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      runtime.telemetryPausedByVisibility = true;
+      return;
+    }
+    adapterState.telemetryRetryTimer = setTimeout(() => {
+      if (gen !== telemetryGeneration) return;
+      adapterState.telemetryRetryTimer = null;
+      if (runtime.desiredTelemetryArgs) void syncTelemetrySubscription(runtime.desiredTelemetryArgs);
+    }, retryDelay);
+    retryDelay = Math.min(30000, retryDelay * 2);
+  }
   let visibilityHandler = null;
   const FAST_POLL_MS = 4000;
   const SLOW_POLL_MS = 16000;
@@ -28,6 +44,8 @@ export function createTelemetryStream(context) {
 
   function closeTelemetrySocket() {
     telemetryGeneration++;
+    opening = false;
+    retryDelay = 1000;
     if (adapterState.telemetryRetryTimer) {
       clearTimeout(adapterState.telemetryRetryTimer);
       adapterState.telemetryRetryTimer = null;
@@ -614,12 +632,21 @@ export function createTelemetryStream(context) {
 
     if (adapterState.telemetrySocket && adapterState.telemetrySocket.readyState === 1) {
       if (adapterState.telemetryKey === nextKey) return;
-      adapterState.telemetryKey = nextKey;
-      adapterState.telemetrySocket.send(nextKey);
+      const socket = adapterState.telemetrySocket;
+      try {
+        socket.send(nextKey);
+        adapterState.telemetryKey = nextKey;
+      } catch {
+        adapterState.telemetrySocket = null;
+        adapterState.telemetryKey = '';
+        try { socket.close(); } catch {}
+        retryTelemetry(telemetryGeneration);
+      }
       return;
     }
 
-    closeTelemetrySocket();
+    if (opening || adapterState.telemetrySocket?.readyState === 0 || adapterState.telemetryRetryTimer) return;
+    opening = true;
     const gen = ++telemetryGeneration;
     try {
       const sock = await client.openWebSocket('telemetry');
@@ -628,35 +655,37 @@ export function createTelemetryStream(context) {
         return;
       }
       adapterState.telemetrySocket = sock;
-      adapterState.telemetryKey = nextKey;
-      sock.addEventListener('open', () => {
-        if (adapterState.telemetrySocket === sock && adapterState.mode === 'live' && sock.readyState === 1) {
-          sock.send(nextKey);
+      adapterState.telemetryKey = '';
+      const onOpen = () => {
+        if (adapterState.telemetrySocket === sock && runtime.desiredTelemetryArgs) {
+          void syncTelemetrySubscription(runtime.desiredTelemetryArgs);
         }
-      });
+      };
+      if (sock.readyState === 1) onOpen();
+      else sock.addEventListener('open', onOpen);
       sock.addEventListener('message', (ev) => {
         if (adapterState.telemetrySocket !== sock || typeof ev.data !== 'string') return;
         try {
           applyTelemetryPacket(JSON.parse(ev.data));
+          retryDelay = 1000;
         } catch {}
       });
       sock.addEventListener('close', () => {
         if (adapterState.telemetrySocket === sock) {
           adapterState.telemetrySocket = null;
           adapterState.telemetryKey = '';
-          if (adapterState.mode === 'live' && client.isConnected && !(typeof document !== 'undefined' && document.hidden)) {
-            adapterState.telemetryRetryTimer = setTimeout(() => {
-              syncTelemetrySubscription({ host: wantHost, vmIds: cleanVmIds }).catch(() => {});
-            }, 3000);
-          } else if (adapterState.mode === 'live' && client.isConnected && typeof document !== 'undefined' && document.hidden) {
-            runtime.telemetryPausedByVisibility = true;
-          }
+          retryTelemetry(gen);
         }
       });
-    } catch {}
+    } catch {
+      retryTelemetry(gen);
+    } finally {
+      if (gen === telemetryGeneration) opening = false;
+    }
   }
 
   function stopLivePolling() {
+    inflightSlowHostPoll = null;
     if (livePollTimer) {
       clearInterval(livePollTimer);
       livePollTimer = null;
@@ -682,11 +711,12 @@ export function createTelemetryStream(context) {
     if (forceSlow || runtime.lastSlowPollAt === 0 || now - runtime.lastSlowPollAt >= SLOW_POLL_MS) {
       runtime.lastSlowPollAt = now;
       if (context.connection.hasToolset('host') && !inflightSlowHostPoll) {
-        inflightSlowHostPoll = context.hostOps.refreshHostSnapshot()
+        const currentTask = context.hostOps.refreshHostSnapshot()
           .catch(() => null)
           .finally(() => {
-            inflightSlowHostPoll = null;
+            if (inflightSlowHostPoll === currentTask) inflightSlowHostPoll = null;
           });
+        inflightSlowHostPoll = currentTask;
       }
       if (ctx.navTarget === 'vm' && ctx.selectedVmId && !ctx.skipDetailPoll) {
         void context.vmQuery.loadVmDetails(ctx.selectedVmId, true).catch(() => {});

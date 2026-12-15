@@ -1041,16 +1041,30 @@ function renderPolicyTab() {
     const nvmeDisabled = nvmeUnsupported || hostState.nativeNvmeSupported === null || hostState.draft.nativeNvme === null;
     const nvmeReason = nvmeUnsupported ? t('仅支持 Windows Build 26100 及以上系统') : '';
     const serverEffective = resolveEffectiveServerProductSwitch();
+    const serverApplicable = hostState.serverSwitchApplicable !== false;
     const serverDisabled =
+      !serverApplicable ||
       hostState.productSwitchReadError != null ||
       hostState.canApplyProductSwitch === false ||
       serverEffective === null;
+    let serverDisabledReason = '';
+    if (hostState.isGenuineServerSystem) {
+      serverDisabledReason = t('当前已是 Windows Server 系统，无需切换。');
+    } else if (!serverApplicable) {
+      serverDisabledReason = hostState.hostEditionId
+        ? tf('当前系统版本（{0}）不支持切换为服务器版标识。', hostState.hostEditionId)
+        : t('当前系统版本不支持切换为服务器版标识。');
+    } else if (hostState.productSwitchReadError != null) {
+      serverDisabledReason = tf('无法读取当前系统切换状态：{0}', String(hostState.productSwitchReadError));
+    } else if (hostState.pendingProductSwitch != null) {
+      serverDisabledReason = t('已提交系统标识切换，请重启宿主机使其生效。');
+    }
     contentHtml = `
       <div class="proc-group-stack">
         ${policySwitchCardHtml('pciePolicyUnlocked', t('解锁消费级硬件限制'), t('关闭安全与受支持设备分配检查，使消费级或未认证硬件也能启用 GPU 分区或设备直通'))}
         ${policySwitchCardHtml('nativeNvme', t('主机原生 NVMe'), t('绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。需重启宿主机生效，部分设备可能不兼容。'), { disabled: nvmeDisabled, disabledReason: nvmeReason, reasonTone: 'hard' })}
         ${policySwitchCardHtml('openHclFirmware', t('从文件加载 OpenHCL 固件'), t('允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境'))}
-        ${policySwitchCardHtml('serverProductTypeSpoof', t('切换系统为服务器版本'), '', { disabled: serverDisabled, checkedOverride: serverEffective })}
+        ${policySwitchCardHtml('serverProductTypeSpoof', t('切换系统为服务器版本'), t('切换为服务器版系统标识，用于解锁 PCIe 直通等 Hyper-V 能力，切换后需重启宿主机生效。'), { disabled: serverDisabled, disabledReason: serverDisabledReason, reasonTone: !serverApplicable ? 'hard' : 'soft', checkedOverride: serverEffective })}
       </div>
     `;
   }

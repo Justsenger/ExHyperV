@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "4d2ce417ce4130cd0eb4e4b4c7be653ea602e1ef0b4a8125f229c541be719042"
+    "contentSha256": "e7e1b6936c4bd87f0519579ef813230fb93684709f317d3882ab111f305525d1"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -74381,7 +74381,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u57FA\u672C\u4FE1\u606F",
             "label": "\u91C7\u6837\u5BBF\u4E3B\u8BBE\u5907\u8D1F\u8F7D",
-            "order": 95,
+            "order": 98,
             "valueType": "(double? CpuGHz, IReadOnlyDictionary\u003Cint, HostDiskActivity\u003E Disks, IReadOnlyDictionary\u003Cstring, HostGpuActivity\u003E Gpus)",
             "reader": null,
             "related": null
@@ -74448,7 +74448,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7F51\u7EDC",
             "label": "\u67E5\u8BE2\u5BBF\u4E3B\u63A5\u53E3\u5730\u5740",
-            "order": 96,
+            "order": 99,
             "valueType": "IReadOnlyDictionary\u003CGuid, HostAdapterAddress\u003E",
             "reader": null,
             "related": null
@@ -80627,7 +80627,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 125,
+          "order": 164,
           "signature": "public static HostProductTypeSwitchResult ApplySwitch(bool toServer);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-9f55bd406a2d2ac3\u0022\u003EHostProductTypeSwitchResult\u003C/a\u003E ApplySwitch(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E toServer);",
           "presentation": {
@@ -80662,7 +80662,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u5207\u6362\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
-            "order": 94,
+            "order": 97,
             "valueType": "HostProductTypeSwitchResult",
             "reader": null,
             "related": null
@@ -80699,7 +80699,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 113,
+          "order": 152,
           "signature": "public static bool CanApplySwitch(HostProductTypePendingSwitch? pending);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanApplySwitch(\u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E? pending);",
           "presentation": {
@@ -80763,7 +80763,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 108,
+          "order": 147,
           "signature": "public static ApiResponse\u003CHostProductTypePendingSwitch\u003E GetPendingSwitch();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E\u0026gt; GetPendingSwitch();",
           "presentation": {
@@ -80794,7 +80794,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u5F85\u5904\u7406\u5207\u6362",
-            "order": 93,
+            "order": 96,
             "valueType": "ApiResponse\u003CHostProductTypePendingSwitch\u003E",
             "reader": null,
             "related": null
@@ -80805,6 +80805,136 @@
           "instanceEntry": null,
           "summaryHtml": "\u8BFB\u53D6\u6B64\u524D\u63D0\u4EA4\u7684\u6302\u8D77\u6807\u8BB0\uFF0C\u5E76\u68C0\u67E5\u9057\u7559\u6062\u590D\u6587\u4EF6\u662F\u5426\u4ECD\u88AB\u5360\u7528\u3002",
           "summaryText": "\u8BFB\u53D6\u6B64\u524D\u63D0\u4EA4\u7684\u6302\u8D77\u6807\u8BB0\uFF0C\u5E76\u68C0\u67E5\u9057\u7559\u6062\u590D\u6587\u4EF6\u662F\u5426\u4ECD\u88AB\u5360\u7528\u3002"
+        },
+        {
+          "id": "api-a0f58da8c14de8b6",
+          "uid": "M:ExHyperV.Services.HostProductTypeService.IsGenuineServerSystem",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "IsGenuineServerSystem",
+          "displayName": "\u662F\u5426\u4E3A\u539F\u751F\u670D\u52A1\u5668\u7CFB\u7EDF",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 121,
+          "signature": "public static bool IsGenuineServerSystem();",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsGenuineServerSystem();",
+          "presentation": {
+            "expression": "HostProductTypeService.IsGenuineServerSystem",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5224\u65AD\u5BBF\u4E3B\u662F\u5426\u4E3A\u539F\u751F Windows Server\uFF08\u6392\u9664\u4F01\u4E1A\u591A\u4F1A\u8BDD\u5BA2\u6237\u7AEF ServerRdsh\uFF09\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u771F\u5B9E EditionID \u5C5E\u4E8E\u539F\u751F Windows Server \u65F6\u8FD4\u56DE true\uFF0C\u5426\u5219\u8FD4\u56DE false\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u67E5\u8BE2",
+            "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
+            "label": "\u662F\u5426\u4E3A\u539F\u751F\u670D\u52A1\u5668\u7CFB\u7EDF",
+            "order": 93,
+            "valueType": "bool",
+            "reader": null,
+            "related": null
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5224\u65AD\u5BBF\u4E3B\u662F\u5426\u4E3A\u539F\u751F Windows Server\uFF08\u6392\u9664\u4F01\u4E1A\u591A\u4F1A\u8BDD\u5BA2\u6237\u7AEF ServerRdsh\uFF09\u3002",
+          "summaryText": "\u5224\u65AD\u5BBF\u4E3B\u662F\u5426\u4E3A\u539F\u751F Windows Server\uFF08\u6392\u9664\u4F01\u4E1A\u591A\u4F1A\u8BDD\u5BA2\u6237\u7AEF ServerRdsh\uFF09\u3002"
+        },
+        {
+          "id": "api-9558e4e3d4ec4935",
+          "uid": "M:ExHyperV.Services.HostProductTypeService.IsServerSwitchApplicable",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "IsServerSwitchApplicable",
+          "displayName": "\u662F\u5426\u9002\u7528\u4EA7\u54C1\u7C7B\u578B\u5207\u6362",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 130,
+          "signature": "public static bool IsServerSwitchApplicable();",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServerSwitchApplicable();",
+          "presentation": {
+            "expression": "HostProductTypeService.IsServerSwitchApplicable",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5224\u65AD\u5F53\u524D SKU \u662F\u5426\u9002\u7528\u7CFB\u7EDF\u670D\u52A1\u5668\u6807\u8BC6\u5207\u6362\uFF08WinNT \u4E0E ServerNT \u4E92\u5207\uFF09\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5224\u5B9A\u4F9D\u636E\u771F\u5B9E EditionID \u800C\u975E ProductType\uFF0C\u786E\u4FDD\u5DF2\u5207\u6362\u4E3A ServerNT \u7684\u5BA2\u6237\u7AEF\u7248\u4ECD\u53EF\u5207\u56DE WinNT\u3002\u003C/div\u003E",
+            "parametersHtml": "",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u9002\u7528\u4E8E\u542B Hyper-V \u7684\u884D\u751F\u5BA2\u6237\u7AEF\u7248\u65F6\u8FD4\u56DE true\uFF1B\u539F\u751F Windows Server\uFF08\u6392\u9664 ServerRdsh\uFF09\u3001\u5BB6\u5EAD\u7248\uFF08Core*\uFF09\u3001\u6807\u51C6\u4E13\u4E1A\u7248\u4E0E\u6807\u51C6\u4F01\u4E1A\u7248\u8FD4\u56DE false\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u67E5\u8BE2",
+            "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
+            "label": "\u662F\u5426\u9002\u7528\u4EA7\u54C1\u7C7B\u578B\u5207\u6362",
+            "order": 94,
+            "valueType": "bool",
+            "reader": null,
+            "related": null
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5224\u65AD\u5F53\u524D SKU \u662F\u5426\u9002\u7528\u7CFB\u7EDF\u670D\u52A1\u5668\u6807\u8BC6\u5207\u6362\uFF08WinNT \u4E0E ServerNT \u4E92\u5207\uFF09\u3002",
+          "summaryText": "\u5224\u65AD\u5F53\u524D SKU \u662F\u5426\u9002\u7528\u7CFB\u7EDF\u670D\u52A1\u5668\u6807\u8BC6\u5207\u6362\uFF08WinNT \u4E0E ServerNT \u4E92\u5207\uFF09\u3002"
         },
         {
           "id": "api-dc41fee6c57a4513",
@@ -80870,6 +81000,71 @@
           "instanceEntry": null,
           "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u662F\u5426\u5C5E\u4E8E\u670D\u52A1\u5668\u4EA7\u54C1\u7C7B\u578B\u3002",
           "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u662F\u5426\u5C5E\u4E8E\u670D\u52A1\u5668\u4EA7\u54C1\u7C7B\u578B\u3002"
+        },
+        {
+          "id": "api-f560ef53d7f0d9b8",
+          "uid": "M:ExHyperV.Services.HostProductTypeService.ReadEditionId",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "ReadEditionId",
+          "displayName": "\u8BFB\u53D6\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 108,
+          "signature": "public static string ReadEditionId();",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ReadEditionId();",
+          "presentation": {
+            "expression": "HostProductTypeService.ReadEditionId",
+            "valueType": "string",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5BBF\u4E3B\u771F\u5B9E\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6\uFF08EditionID\uFF09\uFF0C\u4E0D\u53D7 ProductType \u5207\u6362\u5F71\u54CD\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E64 \u4F4D\u6CE8\u518C\u8868\u4E2D\u7684 EditionID\uFF1B\u65E0\u6CD5\u8BFB\u53D6\u65F6\u8FD4\u56DE\u7A7A\u5B57\u7B26\u4E32\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u67E5\u8BE2",
+            "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
+            "label": "\u8BFB\u53D6\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6",
+            "order": 95,
+            "valueType": "string",
+            "reader": null,
+            "related": null
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u771F\u5B9E\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6\uFF08EditionID\uFF09\uFF0C\u4E0D\u53D7 ProductType \u5207\u6362\u5F71\u54CD\u3002",
+          "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u771F\u5B9E\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6\uFF08EditionID\uFF09\uFF0C\u4E0D\u53D7 ProductType \u5207\u6362\u5F71\u54CD\u3002"
         }
       ]
     },
@@ -81734,7 +81929,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u5185\u5B58\u89C4\u683C\u6458\u8981",
-            "order": 98,
+            "order": 101,
             "valueType": "Task\u003Cstring\u003E",
             "reader": null,
             "related": null
@@ -81931,7 +82126,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u67E5\u8BE2\u5BBF\u4E3B\u7269\u7406\u5185\u5B58",
-            "order": 97,
+            "order": 100,
             "valueType": "(long AvailableMiB, long TotalMiB)?",
             "reader": null,
             "related": null
@@ -81998,7 +82193,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u6309 NUMA \u8282\u70B9\u67E5\u8BE2\u5BBF\u4E3B\u7269\u7406\u5185\u5B58",
-            "order": 99,
+            "order": 102,
             "valueType": "IReadOnlyList\u003CHostMemoryNodeUsage\u003E",
             "reader": null,
             "related": null
@@ -82065,7 +82260,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u67E5\u8BE2\u865A\u62DF\u673A NUMA \u5185\u5B58\u5206\u5E03",
-            "order": 100,
+            "order": 103,
             "valueType": "IReadOnlyDictionary\u003Cstring, VmMemoryNodePlacement\u003E",
             "reader": null,
             "related": null
@@ -111851,9 +112046,9 @@
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
-      "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuQuota.cs",
+      "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuCounters.cs",
       "sources": [
-        "Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuQuota.cs",
+        "Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuCounters.cs",
         "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
         "Management/VirtualMachines/Gpu/Assignment/VmGpuService.WindowsSync.cs"
       ],
@@ -124838,8 +125033,8 @@
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
           "order": 13,
-          "signature": "public static async Task\u003CApiResponse\u003CMmioCheckResultType\u003E\u003E CheckMmioSpaceAsync(Guid vmId);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-9e6f4f1e1c48db2a\u0022\u003EMmioCheckResultType\u003C/a\u003E\u0026gt;\u0026gt; CheckMmioSpaceAsync(Guid vmId);",
+          "signature": "public static Task\u003CApiResponse\u003CMmioCheckResultType\u003E\u003E CheckMmioSpaceAsync(Guid vmId);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-9e6f4f1e1c48db2a\u0022\u003EMmioCheckResultType\u003C/a\u003E\u0026gt;\u0026gt; CheckMmioSpaceAsync(Guid vmId);",
           "presentation": {
             "expression": "VmMmioService.CheckMmioSpaceAsync",
             "valueType": "Task\u003CApiResponse\u003CMmioCheckResultType\u003E\u003E",
@@ -125181,7 +125376,7 @@
           "source": "Management/VirtualMachines/Mmio/VmMmioService.Recommendation.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 42,
+          "order": 54,
           "signature": "public static async Task\u003CApiResponse\u003E UpdateMmioSpaceAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; UpdateMmioSpaceAsync(Guid vmId);",
           "presentation": {

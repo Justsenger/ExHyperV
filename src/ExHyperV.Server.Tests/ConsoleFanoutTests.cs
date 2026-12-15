@@ -69,6 +69,17 @@ public sealed partial class ConsoleFanoutTests
     }
 
     [TestMethod]
+    public async Task PartialAttachReleasesScaleSubscription()
+    {
+        var fake = new FakeConsole { FailResizeSubscription = true };
+        await using var host = await SocketHost.Start(configure: s => s.AddSingleton<IConsoleSessionFactory>(fake), root: Root);
+        using var viewer = await Connect(host, await Login(host), "RdpBasic", "bgra", "Watch", "Control");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (Volatile.Read(ref fake.Disposals) == 0) await Task.Delay(10, timeout.Token);
+        Assert.IsFalse(fake.HasScaleSubscriber);
+    }
+
+    [TestMethod]
     public async Task ScopedTicketsBindTargetChannelBackendAndAreSingleUse()
     {
         await using var host = await SocketHost.Start(configure: s =>

@@ -34,8 +34,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     private readonly IConsoleFileClipboard? fileChannel;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? capture;
-    private nint oleObject;
-    private bool oleInitialized;
+    private readonly ConsoleOleClipboardHost oleClipboard = new();
 
     internal ConsoleClipboardBridge(IConsoleClipboard channel, DispatcherQueue dispatcher, nint hwnd, Guid vmId,
         Func<bool> focused, Action<string> notify)
@@ -235,7 +234,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         return await result.Task.ConfigureAwait(false);
     }
 
-    private bool OwnsFileClipboard => oleObject != 0 && OleIsCurrentClipboard(oleObject) == 0;
+    private bool OwnsFileClipboard => oleClipboard.OwnsClipboard;
     private bool AlreadyObserved() => observedSequence != 0 && observedSequence == GetClipboardSequenceNumber();
 
     private void OnGuestFiles(ConsoleRemoteFiles files) => dispatcher.TryEnqueue(() =>
@@ -262,7 +261,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                 }
                 try
                 {
-                    PublishFileObject(files);
+                    await PublishFileObjectAsync(files);
                     files.ReportPublishResult(true);
                     return;
                 }
@@ -280,32 +279,15 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         }
     }
 
-    private unsafe void PublishFileObject(ConsoleRemoteFiles files)
+    private async Task PublishFileObjectAsync(ConsoleRemoteFiles files)
     {
         if (!dispatcher.HasThreadAccess) throw new InvalidOperationException();
-        if (!oleInitialized)
-        {
-            Marshal.ThrowExceptionForHR(OleInitialize(0));
-            oleInitialized = true;
-        }
-        nint next = (nint)ComInterfaceMarshaller<IShellDataObject>.ConvertToUnmanaged(new ConsoleFileDataObject(files));
-        try
-        {
-            Marshal.ThrowExceptionForHR(OleSetClipboard(next));
-            ReleaseFileObject();
-            oleObject = next;
-            next = 0;
-            observedSequence = GetClipboardSequenceNumber();
-            fingerprint = null;
-        }
-        finally { if (next != 0) ComInterfaceMarshaller<IShellDataObject>.Free((void*)next); }
+        uint seq = await oleClipboard.PublishAsync(files, lifetime.Token);
+        observedSequence = seq;
+        fingerprint = null;
     }
 
-    private unsafe void ReleaseFileObject()
-    {
-        if (oleObject != 0) ComInterfaceMarshaller<IShellDataObject>.Free((void*)oleObject);
-        oleObject = 0;
-    }
+    private void ReleaseFileObject() => oleClipboard.Release();
 
     private static uint CanonicalFormatKey(ConsoleClipboardFormat f) => f.Name switch
     {
@@ -428,9 +410,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         lifetime.Cancel();
         lifetime.Dispose();
         if (fileChannel != null) { fileChannel.FilesReceived -= OnGuestFiles; fileChannel.RevokeFiles(); }
-        if (OwnsFileClipboard) OleSetClipboard(0);
-        ReleaseFileObject();
-        if (oleInitialized) OleUninitialize();
+        oleClipboard.Dispose();
         Clipboard.ContentChanged -= OnHostChanged;
         channel.ClipboardAvailabilityChanged -= OnAvailability;
         channel.ClipboardReceived -= OnGuestChanged;
@@ -464,12 +444,4 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     [LibraryImport("kernel32.dll")] private static partial int GlobalUnlock(nint memory);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial nint GlobalFree(nint memory);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [LibraryImport("ole32.dll")] private static partial int OleInitialize(nint reserved);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [LibraryImport("ole32.dll")] private static partial void OleUninitialize();
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [LibraryImport("ole32.dll")] private static partial int OleSetClipboard(nint dataObject);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [LibraryImport("ole32.dll")] private static partial int OleIsCurrentClipboard(nint dataObject);
 }

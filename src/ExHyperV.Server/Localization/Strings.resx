@@ -788,6 +788,15 @@ Non-loopback listening requires a configured token or password. Use HTTPS for re
   <data name="OpenApi_PostGpuQuotaRemove" xml:space="preserve">
     <value>Remove GPU resource quotas and restore original guest driver files on an offline Windows VM.</value>
   </data>
+  <data name="OpenApi_PostGpuCountersApply" xml:space="preserve">
+    <value>Install GPU performance counters in the Windows guest.</value>
+  </data>
+  <data name="OpenApi_PostGpuCountersRemove" xml:space="preserve">
+    <value>Remove GPU performance counters from the Windows guest.</value>
+  </data>
+  <data name="OpenApi_PostGpuCountersInspect" xml:space="preserve">
+    <value>Check whether GPU performance counters are installed in the Windows guest.</value>
+  </data>
   <data name="GpuQuota_AuthRequired" xml:space="preserve">
     <value>Authenticated access and the devices toolset are required for GPU quota management.</value>
   </data>

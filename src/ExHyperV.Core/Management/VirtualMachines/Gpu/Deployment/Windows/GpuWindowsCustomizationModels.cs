@@ -668,7 +668,8 @@ internal sealed record GpuVgpuDriverMetadataSpec(
     byte[] DriverDateData,
     string DriverVersion,
     string? PartitionChannelGuid = null,
-    string? HostInstanceId = null);
+    string? HostInstanceId = null,
+    string? DeviceDescription = null);
 
 internal sealed record GpuWindowsHostSnapshot(
     IReadOnlyList<GpuFilePromotionRule> RegistryFileRules,

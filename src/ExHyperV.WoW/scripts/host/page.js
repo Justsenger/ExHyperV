@@ -966,6 +966,12 @@ export function applyLiveHostSnapshot(snapshot) {
   else if ('pendingProductSwitch' in snapshot) hostState.pendingProductSwitch = snapshot.pendingProductSwitch || null;
   if ('canApplyProductSwitch' in pol) hostState.canApplyProductSwitch = pol.canApplyProductSwitch;
   else if ('canApplyProductSwitch' in snapshot) hostState.canApplyProductSwitch = snapshot.canApplyProductSwitch;
+  if ('isGenuineServerSystem' in pol) hostState.isGenuineServerSystem = Boolean(pol.isGenuineServerSystem);
+  else if ('isGenuineServerSystem' in snapshot) hostState.isGenuineServerSystem = Boolean(snapshot.isGenuineServerSystem);
+  if ('serverSwitchApplicable' in pol) hostState.serverSwitchApplicable = pol.serverSwitchApplicable;
+  else if ('serverSwitchApplicable' in snapshot) hostState.serverSwitchApplicable = snapshot.serverSwitchApplicable;
+  if ('hostEditionId' in pol) hostState.hostEditionId = String(pol.hostEditionId ?? '');
+  else if ('hostEditionId' in snapshot) hostState.hostEditionId = String(snapshot.hostEditionId ?? '');
   if ('productSwitchReadError' in pol) hostState.productSwitchReadError = pol.productSwitchReadError ?? null;
   else if ('productSwitchReadError' in snapshot) hostState.productSwitchReadError = snapshot.productSwitchReadError ?? null;
 
@@ -1039,6 +1045,9 @@ export function resetHostToDemo() {
   hostState.gpuPvOk = DEMO_HOST_SNAPSHOT.gpuPvOk;
   hostState.iommuOk = DEMO_HOST_SNAPSHOT.iommuOk;
   hostState.isWindowsServer = DEMO_HOST_SNAPSHOT.isWindowsServer;
+  hostState.isGenuineServerSystem = DEMO_HOST_SNAPSHOT.isGenuineServerSystem;
+  hostState.serverSwitchApplicable = DEMO_HOST_SNAPSHOT.serverSwitchApplicable;
+  hostState.hostEditionId = DEMO_HOST_SNAPSHOT.hostEditionId;
   hostState.runningScheduler = DEMO_HOST_SNAPSHOT.runningScheduler;
   hostState.nativeNvmeSupported = DEMO_HOST_SNAPSHOT.nativeNvmeSupported;
   hostState.pendingProductSwitch = null;

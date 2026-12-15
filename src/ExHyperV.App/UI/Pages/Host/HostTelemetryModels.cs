@@ -209,6 +209,9 @@ internal sealed record HostInventorySnapshot
     public bool GpuPvSupported { get; init; }
     public bool IommuOk { get; init; }
     public bool IsServerSystem { get; init; }
+    public bool IsGenuineServerSystem { get; init; }
+    public bool ServerSwitchApplicable { get; init; } = true;
+    public string EditionId { get; init; } = string.Empty;
     public string? ProductSwitchReadError { get; init; }
     public HostProductTypePendingSwitch? PendingProductSwitch { get; init; }
     public HyperVEnvironmentStatus? Diagnostics { get; init; }

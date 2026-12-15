@@ -2727,6 +2727,117 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
+    public void VgpuMetadata_LegacyGuestBelow19041SyncsRealDeviceNameOfflineAndFirstBootWithoutTouching19041Plus()
+    {
+        Assert.AreEqual("NVIDIA GeForce RTX 2060", GpuWindowsHostCollector.TryNormalizeHostDeviceDescription("  NVIDIA GeForce RTX 2060  "));
+        Assert.IsNull(GpuWindowsHostCollector.TryNormalizeHostDeviceDescription("Microsoft Virtual Render Driver"));
+        Assert.IsNull(GpuWindowsHostCollector.TryNormalizeHostDeviceDescription("Microsoft Basic Display Adapter"));
+        Assert.IsNull(GpuWindowsHostCollector.TryNormalizeHostDeviceDescription("Bad\tName"));
+        Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.RequiresLegacyGpuDeviceNameSync(18362));
+        Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.RequiresLegacyGpuDeviceNameSync(18363));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.RequiresLegacyGpuDeviceNameSync(19041));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.RequiresLegacyGpuDeviceNameSync(26100));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.RequiresLegacyGpuDeviceNameSync(null));
+
+        string scratch = $@"Software\ExHyperV-VgpuLegacyName-{Guid.NewGuid():N}";
+        string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        string tempRoot = CreateTempDirectory();
+        const string displayGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
+        const string vmbusGuid = "{44c4f61d-4444-4400-9d52-802e27ede19f}";
+        const string propertiesGuid = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6}";
+        const string nvChannel = "b5cf87a3-4ebc-4780-bc9b-b76ef1955cbf";
+        const string intelChannel = "e7796acf-7c79-4062-a81d-dc3be972c453";
+        byte[] nvDateData = { 0x00, 0x00, 0xDD, 0xA2, 0x6E, 0x50, 0xDD, 0x01 };
+        byte[] intelDateData = { 0x00, 0x00, 0xEE, 0x72, 0x1A, 0xD4, 0xDB, 0x01 };
+
+        try
+        {
+            using RegistryKey sys = Registry.CurrentUser.CreateSubKey(scratch)!;
+            using (RegistryKey select = sys.CreateSubKey("Select")!)
+                select.SetValue("Current", 1);
+
+            void SeedSlot(string slot, string pciInstanceSuffix, string channelGuid, uint serial)
+            {
+                using RegistryKey cls = sys.CreateSubKey($@"ControlSet001\Control\Class\{displayGuid}\{slot}")!;
+                cls.SetValue("InfPath", "vrd.inf");
+                cls.SetValue("ProviderName", "Microsoft");
+                cls.SetValue("DriverDate", "6-21-2006");
+                cls.SetValue("DriverDateData", new byte[8], RegistryValueKind.Binary);
+                cls.SetValue("DriverVersion", "10.0.18362.1");
+
+                string pciPath = $@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\{pciInstanceSuffix}";
+                using RegistryKey inst = sys.CreateSubKey(pciPath)!;
+                inst.SetValue("Driver", $@"{displayGuid}\{slot}");
+                inst.SetValue("DeviceDesc", "@vrd.inf,%virtualrender.devicedesc%;Microsoft Virtual Render Driver");
+                inst.SetValue("LocationInformation", $"Virtual PCI Bus Slot 0 Serial {serial}");
+                sys.CreateSubKey($@"{pciPath}\Properties\{propertiesGuid}\0002")!.Dispose();
+                sys.CreateSubKey($@"{pciPath}\Properties\{propertiesGuid}\0003")!.Dispose();
+
+                string prefix = pciInstanceSuffix[..^2];
+                using RegistryKey vmbus = sys.CreateSubKey($@"ControlSet001\Enum\VMBUS\{vmbusGuid}\{{{channelGuid}}}")!;
+                vmbus.SetValue("ParentIdPrefix", prefix);
+            }
+
+            SeedSlot("0001", "5&37E00B78&0&0", nvChannel, 3050276771u);
+            SeedSlot("0002", "5&CD10D5F&0&0", intelChannel, 3883494095u);
+
+            var nvSpec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Nvidia, "nvinsi.inf_amd64_test", "9-30-2026", nvDateData, "32.0.16.1742",
+                nvChannel, @"PCI\VEN_10DE&DEV_1F15\0", "NVIDIA GeForce RTX 2060");
+            var intelSpec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Intel, "iigd_dch.inf_amd64_test", "6-3-2025", intelDateData, "32.0.101.6876",
+                intelChannel, @"PCI\VEN_8086&DEV_9A49\0", "Intel(R) Iris(R) Xe Graphics");
+
+            var plan = new GpuWindowsMergedPlan(
+                new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true),
+                Array.Empty<GpuBoundFilePromotion>(), null, Array.Empty<GpuIntelRuntimeSpec>(),
+                Array.Empty<GpuMftRegistrationSpec>(), Array.Empty<GpuVulkanManifestSpec>(),
+                Array.Empty<GpuOpenClIcdSpec>(), null, null, Array.Empty<GpuIntelMdfSpec>(),
+                new[] { nvSpec, intelSpec });
+
+            // 1. Build 19041+ must NOT overwrite DeviceDesc or add FriendlyName.
+            var warnings = new List<string>();
+            int updatedModern = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel, plan, warnings.Add, guestBuildNumber: 19041);
+            Assert.AreEqual(0, warnings.Count, string.Join(Environment.NewLine, warnings));
+            Assert.AreEqual(2, updatedModern);
+
+            using RegistryKey nvInst = sys.OpenSubKey(@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\5&37E00B78&0&0")!;
+            using RegistryKey intelInst = sys.OpenSubKey(@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\5&CD10D5F&0&0")!;
+            Assert.AreEqual("@vrd.inf,%virtualrender.devicedesc%;Microsoft Virtual Render Driver", nvInst.GetValue("DeviceDesc"));
+            Assert.IsNull(nvInst.GetValue("FriendlyName"));
+            Assert.IsNull(intelInst.GetValue("FriendlyName"));
+
+            // 2. Build < 19041 (e.g. 18363) must atomically sync DeviceDesc + FriendlyName per VMBus channel.
+            int updatedLegacy = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel, plan, warnings.Add, guestBuildNumber: 18363);
+            Assert.AreEqual(0, warnings.Count, string.Join(Environment.NewLine, warnings));
+            Assert.AreEqual(2, updatedLegacy);
+            Assert.AreEqual("NVIDIA GeForce RTX 2060", nvInst.GetValue("DeviceDesc"));
+            Assert.AreEqual("NVIDIA GeForce RTX 2060", nvInst.GetValue("FriendlyName"));
+            Assert.AreEqual("Intel(R) Iris(R) Xe Graphics", intelInst.GetValue("DeviceDesc"));
+            Assert.AreEqual("Intel(R) Iris(R) Xe Graphics", intelInst.GetValue("FriendlyName"));
+
+            // 3. First-boot once-service payload includes 5th column only for Build < 19041 and compiles cleanly.
+            Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore"));
+            using var volume = new GuestVolumeFiles(tempRoot);
+            string onceDat = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.dat");
+
+            VmGpuService.ScheduleVgpuMetadataOnce(volume, sys, kernel, new[] { nvSpec, intelSpec }, updatedSlots: 0, guestBuildNumber: 19041);
+            string modernDat = File.ReadAllText(onceDat);
+            Assert.IsFalse(modernDat.Contains("NVIDIA GeForce RTX 2060", StringComparison.Ordinal), "19041+ first-boot payload must not carry legacy device name override.");
+
+            VmGpuService.ScheduleVgpuMetadataOnce(volume, sys, kernel, new[] { nvSpec, intelSpec }, updatedSlots: 0, guestBuildNumber: 18363);
+            string legacyDat = File.ReadAllText(onceDat);
+            StringAssert.Contains(legacyDat, "\tNVIDIA GeForce RTX 2060");
+            StringAssert.Contains(legacyDat, "\tIntel(R) Iris(R) Xe Graphics");
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(tempRoot, true);
+        }
+    }
+
+    [TestMethod]
     [DoNotParallelize]
     public void CompileVgpuMetaOnceServiceBinary_IgnoresSelfContainedNetStubsInCurrentDirectory()
     {
@@ -5298,6 +5409,103 @@ public sealed class WindowsGpuPvCustomizationTests
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(scratchSubKey, throwOnMissingSubKey: false);
+        }
+    }
+
+    [TestMethod]
+    public async Task CopyDriverRepository_SkipsExclusivelyLockedHostRuntimeLogsAndStaysUnchanged()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"exhv-ephemeral-logs-{Guid.NewGuid():N}");
+        string hostRepo = Path.Combine(tempRoot, "HostFileRepository");
+        string guestRoot = Path.Combine(tempRoot, "Guest");
+        string guestRepo = Path.Combine(guestRoot, "Windows", "System32", "HostDriverStore", "FileRepository");
+        string pkgName = "u0206030.inf_amd64_7ca820b1ce728070";
+        string pkgDir = Path.Combine(hostRepo, pkgName);
+        string subDir = Path.Combine(pkgDir, "B026778");
+        Directory.CreateDirectory(subDir);
+        Directory.CreateDirectory(guestRepo);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(pkgDir, "u0206030.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=Display
+                ClassGUID={4d36e968-e325-11ce-bfc1-08002be10318}
+                """);
+            File.WriteAllBytes(Path.Combine(subDir, "amdxn64.dll"), MakePeBinary(0x8664));
+
+            string lockedLog = Path.Combine(subDir, "atikmdag_dce_55.log");
+            string unlockedLog = Path.Combine(subDir, "static_notes.log");
+            File.WriteAllText(lockedLog, "host-amd-dce-runtime-log-v1");
+            File.WriteAllText(unlockedLog, "static-unlocked-log");
+
+            var plan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Amd,
+                DisplayClassSubKeyName = "0000",
+                HostInstanceId = @"PCI\VEN_1002&DEV_7480\TEST",
+                HostFileRepository = hostRepo,
+                PrimaryPackageName = pkgName,
+                PackageNames = new[] { pkgName },
+                HostPnpExtensionsProbed = true
+            };
+            var guestCaps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, HasSysWow64: true, HasSyChpe32: false, HasProgramData: true);
+            var mergedPlan = new GpuWindowsMergedPlan(
+                guestCaps,
+                Array.Empty<GpuBoundFilePromotion>(),
+                NvidiaServiceSpec: null,
+                Array.Empty<GpuIntelRuntimeSpec>(),
+                Array.Empty<GpuMftRegistrationSpec>(),
+                Array.Empty<GpuVulkanManifestSpec>(),
+                Array.Empty<GpuOpenClIcdSpec>(),
+                NvidiaNgxSpec: null,
+                NvidiaDrsSpec: null);
+
+            // Hold an exclusive lock (FileShare.None) on the host AMD runtime log to mirror atiesrxx/atieclxx contention.
+            using (var exclusiveLock = new FileStream(lockedLog, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                using var volume = new GuestVolumeFiles(guestRoot);
+                var firstLogs = new List<string>();
+                await VmGpuService.CopyDriverRepositoryAsync(volume, hostRepo, guestRepo, new[] { plan }, mergedPlan, firstLogs.Add);
+
+                string guestPkg = Path.Combine(guestRepo, pkgName);
+                Assert.IsTrue(File.Exists(Path.Combine(guestPkg, "u0206030.inf")));
+                Assert.IsTrue(File.Exists(Path.Combine(guestPkg, "B026778", "amdxn64.dll")));
+                Assert.IsTrue(File.Exists(Path.Combine(guestPkg, "B026778", "static_notes.log")), "Unlocked static .log must remain copied with the whole package.");
+                Assert.IsFalse(File.Exists(Path.Combine(guestPkg, "B026778", "atikmdag_dce_55.log")), "Exclusively locked host runtime .log must be skipped cleanly.");
+                Assert.IsTrue(firstLogs.Any(l => l.Contains("Skipped host-locked runtime file:", StringComparison.Ordinal)));
+                Assert.IsTrue(firstLogs.Any(l => l.Contains($"Installed: {pkgName}", StringComparison.Ordinal)));
+
+                // Mutate the locked log AND the unlocked log; second pass must match as Unchanged (zero re-copy).
+                byte[] extra = System.Text.Encoding.UTF8.GetBytes("-appended-by-host-service");
+                exclusiveLock.Seek(0, SeekOrigin.End);
+                exclusiveLock.Write(extra, 0, extra.Length);
+                exclusiveLock.Flush();
+                File.AppendAllText(unlockedLog, "-appended");
+
+                var secondLogs = new List<string>();
+                await VmGpuService.CopyDriverRepositoryAsync(volume, hostRepo, guestRepo, new[] { plan }, mergedPlan, secondLogs.Add);
+                Assert.IsTrue(secondLogs.Any(l => l.Contains($"Unchanged: {pkgName}", StringComparison.Ordinal)),
+                    "Mutated/locked host runtime .log must not invalidate package equality.");
+
+                // Real driver binaries locked exclusively must still fail loudly rather than silently skipping.
+                string dllPath = Path.Combine(subDir, "amdxn64.dll");
+                string guestRepo2 = Path.Combine(guestRoot, "Windows", "System32", "HostDriverStore", "FileRepository2");
+                Directory.CreateDirectory(guestRepo2);
+                using var dllLock = new FileStream(dllPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                await Assert.ThrowsExactlyAsync<AggregateException>(() =>
+                    VmGpuService.CopyDriverRepositoryAsync(volume, hostRepo, guestRepo2, new[] { plan }, mergedPlan, _ => { }));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                foreach (var file in new DirectoryInfo(tempRoot).EnumerateFiles("*", SearchOption.AllDirectories))
+                    file.Attributes = FileAttributes.Normal;
+                Directory.Delete(tempRoot, recursive: true);
+            }
         }
     }
 

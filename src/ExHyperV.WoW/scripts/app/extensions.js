@@ -4,14 +4,17 @@ import demo from '../../data/extensions.js';
 
 const consoleSlot = 'console';
 const gpuQuotaSlot = 'gpu-quota';
+const gpuCountersSlot = 'gpu-counters';
 const capabilitySlotMap = {
   'console.session': consoleSlot,
   'device.usb': consoleSlot,
   'device.camera': consoleSlot,
   'gpu.memory-quota': gpuQuotaSlot,
   'gpu.compute-quota': gpuQuotaSlot,
+  'gpu.legacy-counters': gpuCountersSlot,
   'storage.audit': 'storage'
 };
+const slotAttribute = value => String(value).replace(/[^a-zA-Z0-9.-]/gu, ch => '_' + ch.codePointAt(0).toString(16) + '_');
 const keyOf = m => m.slotId.toLowerCase();
 const resolveSlot = (slotOrCap = consoleSlot) => {
   const raw = String(slotOrCap || consoleSlot);
@@ -62,6 +65,7 @@ function capabilityName(id) {
     case 'device.camera': return t('摄像头');
     case 'gpu.compute-quota': return t('GPU 性能限制');
     case 'gpu.memory-quota': return t('GPU 显存限制');
+    case 'gpu.legacy-counters': return t('旧版 GPU 性能指标');
     case 'storage.audit': return t('存储分析');
     default: return id;
   }
@@ -327,7 +331,7 @@ export function createExtensions(ctx) {
         <span class="fi ext-icon" aria-hidden="true">${String.fromCodePoint(glyphs[m.icon])}</span>
         <div class="ext-copy"><div class="ext-title"><span class="setting-label-title">${esc(name)}</span><span>${esc(m.version)}</span></div>
         <div class="ext-description">${esc(description)}</div></div>
-        <a class="winui-btn ext-get" id="ext-get-${m.slotId}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
+        <a class="winui-btn ext-get" id="ext-get-${slotAttribute(m.slotId)}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
           aria-label="${t('获取')} ${esc(name)}"><span>${t('获取')}</span><span class="fi" aria-hidden="true">&#xE8A7;</span></a>
       </div></section>`;
     };
@@ -364,8 +368,8 @@ export function createExtensions(ctx) {
           <div class="ext-description">${description}</div></div>
           <div class="ext-actions">
             <span class="ext-summary">${summary(m)}</span>
-            ${hidden ? '' : toggle('ext-switch-' + slot, state.extensionEntries[slot] === true, false, name + ' ' + t('显示功能入口'))}
-            <button id="ext-expand-${slot}" class="ext-expand fi" aria-label="${name}" aria-expanded="${open}">${open ? '&#xE70E;' : '&#xE70D;'}</button>
+            ${hidden ? '' : toggle('ext-switch-' + slotAttribute(slot), state.extensionEntries[slot] === true, false, name + ' ' + t('显示功能入口'))}
+            <button id="ext-expand-${slotAttribute(slot)}" class="ext-expand fi" aria-label="${name}" aria-expanded="${open}">${open ? '&#xE70E;' : '&#xE70D;'}</button>
           </div>
         </div>
         ${warning ? '<div class="ext-description">' + t('关闭后，使用此扩展的默认会话将改为基本会话') + '</div>' : ''}

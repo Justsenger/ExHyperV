@@ -23,6 +23,7 @@ internal sealed class ApiOperation
     public string? FinalState { get; internal set; }
     public string? ApiId { get; init; }
     public bool Started { get; internal set; }
+    public bool Transient { get; init; }
     public bool RetainResult { get; init; }
     public Task<OperationResult> Task { get; set; } = null!;
     internal ConcurrentDictionary<Guid, ApiCallback> Decisions { get; } = new();
@@ -104,14 +105,22 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     private bool stopCompleted;
     private sealed record Subscription(EventInfo Event, ApiObjects.Lease? Lease, Delegate Handler, ApiFeed Feed);
 
-    public ApiOperation Start(Func<ApiOperation, Task<object?>> action, bool retainResult = false, string? apiId = null)
+    public ApiOperation Start(Func<ApiOperation, Task<object?>> action, bool retainResult = false, string? apiId = null, bool transient = false)
     {
         lock (lifecycle)
         {
             if (stopping) throw new InvalidOperationException(L.Get("Common_ServerStopping"));
             objects.RequireCapacity();
+            // Keep recent synchronous replies available for follow-up status checks.
+            if (operations.Count >= 32)
+            {
+                var completed = operations.Values.Where(op => op.Transient && op.Task.IsCompleted)
+                    .OrderBy(op => op.CompletedAt).ToArray();
+                int remove = Math.Max(completed.Length - 31, operations.Count >= 256 ? 1 : 0);
+                foreach (var old in completed.Take(remove)) Forget(old.Id);
+            }
             if (operations.Count >= 256) throw new InvalidOperationException(L.Get("Exec_MaxOperations"));
-            var operation = new ApiOperation { Feed = new(codec), RetainResult = retainResult, ApiId = apiId };
+            var operation = new ApiOperation { Feed = new(codec), Transient = transient, RetainResult = retainResult, ApiId = apiId };
             operation.Task = Task.Run(() => RunAsync(operation, action));
             operations[operation.Id] = operation;
             _ = operation.Task.ContinueWith(_ => operation.Feed.Signal(), CancellationToken.None,
@@ -382,9 +391,14 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     {
         var operation = Get(id);
         if (!operation.Task.IsCompleted) throw new InvalidOperationException(L.Get("Exec_WaitOperationComplete"));
+        ReleaseCompleted(operation);
+    }
+
+    internal void ReleaseCompleted(ApiOperation operation)
+    {
         lock (lifecycle)
         {
-            if (operations.TryRemove(id, out _)) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
+            if (operations.TryRemove(operation.Id, out _)) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
         }
     }
 

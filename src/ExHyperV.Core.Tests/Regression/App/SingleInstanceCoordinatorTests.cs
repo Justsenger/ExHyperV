@@ -314,6 +314,55 @@ public sealed class SingleInstanceCoordinatorTests
         Assert.AreEqual("--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"MSEdge\" --name \"Microsoft Edge\"", receivedCommand);
     }
 
+    [TestMethod]
+    public void ElevatedSddlEnforcesHighIntegrityAndExcludesPlainUserSid()
+    {
+        const string fakeUserSid = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+        string syncElevated = SingleInstanceCoordinator.BuildSyncObjectSddl(fakeUserSid, elevated: true);
+        string pipeElevated = SingleInstanceCoordinator.BuildPipeSddl(fakeUserSid, elevated: true);
+        Assert.Contains("S:(ML;;NW;;;HI)", syncElevated);
+        Assert.Contains("S:(ML;;NW;;;HI)", pipeElevated);
+        Assert.DoesNotContain(fakeUserSid, syncElevated);
+        Assert.DoesNotContain(fakeUserSid, pipeElevated);
+
+        string pipeStandard = SingleInstanceCoordinator.BuildPipeSddl(fakeUserSid, elevated: false);
+        Assert.Contains(fakeUserSid, pipeStandard);
+    }
+
+    [TestMethod]
+    public void StalledPipeClientTimesOutWithoutBlockingSubsequentValidCommand()
+    {
+        var (mutexName, eventName) = UniqueNames();
+        string pipeName = $"ExHyperV.Test.PipeTimeout.{Guid.NewGuid():N}";
+        var primary = SingleInstanceCoordinator.TryAcquire(mutexName, eventName, activateExisting: false, TimeSpan.FromMilliseconds(200));
+        Assert.IsNotNull(primary.Coordinator);
+
+        using var coordinator = primary.Coordinator;
+        using var received = new ManualResetEventSlim(false);
+        string? captured = null;
+        coordinator.StartCommandListening(
+            line =>
+            {
+                captured = line;
+                received.Set();
+            },
+            pipeName: pipeName,
+            readTimeout: TimeSpan.FromMilliseconds(250));
+
+        // Connect a stalled client that never sends '\n' and keeps the pipe open.
+        using (var stalled = new System.IO.Pipes.NamedPipeClientStream(".", pipeName, System.IO.Pipes.PipeDirection.Out))
+        {
+            stalled.Connect(2000);
+            // Wait past the 250ms readTimeout so the server disconnects and re-listens.
+            Thread.Sleep(500);
+            bool sent = SingleInstanceCoordinator.TrySendCommand("--launch-console --vm 11111111-1111-1111-1111-111111111111", TimeSpan.FromSeconds(2), pipeName);
+            Assert.IsTrue(sent, "Valid command should succeed after stalled client times out.");
+        }
+
+        Assert.IsTrue(received.Wait(TimeSpan.FromSeconds(2)), "Server did not deliver subsequent valid command.");
+        Assert.AreEqual("--launch-console --vm 11111111-1111-1111-1111-111111111111", captured);
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateFileW(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes, uint creationDisposition, uint flagsAndAttributes, nint templateFile);
 

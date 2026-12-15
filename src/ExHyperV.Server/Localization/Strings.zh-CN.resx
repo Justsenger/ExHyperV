@@ -788,6 +788,15 @@ EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
   <data name="OpenApi_PostGpuQuotaRemove" xml:space="preserve">
     <value>移除已关机 Windows 虚拟机的 GPU 资源配额并恢复原始客体驱动文件。</value>
   </data>
+  <data name="OpenApi_PostGpuCountersApply" xml:space="preserve">
+    <value>为 Windows 虚拟机安装 GPU 性能计数器。</value>
+  </data>
+  <data name="OpenApi_PostGpuCountersRemove" xml:space="preserve">
+    <value>移除 Windows 虚拟机中的 GPU 性能计数器。</value>
+  </data>
+  <data name="OpenApi_PostGpuCountersInspect" xml:space="preserve">
+    <value>检查 Windows 虚拟机中 GPU 性能计数器的安装状态。</value>
+  </data>
   <data name="GpuQuota_AuthRequired" xml:space="preserve">
     <value>管理 GPU 配额需要已登录会话并启用 devices 工具组。</value>
   </data>

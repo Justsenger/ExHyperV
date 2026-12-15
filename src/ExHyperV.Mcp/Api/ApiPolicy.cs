@@ -11,8 +11,8 @@ namespace ExHyperV.Mcp.Api;
 
 public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 {
-    internal bool ReadOnly => launch.ReadOnly || (launch.IncludeQueries &&
-        !launch.Tools!.Overlaps(["core_api_call", "core_api_set", "core_event_subscribe"]));
+    internal bool ReadOnly => launch.ReadOnly || (launch.Tools != null &&
+        !launch.Tools.Overlaps(["core_api_call", "core_api_set", "core_event_subscribe"]));
     private readonly Lazy<HashSet<string>> registered = new(() =>
         launch.Definitions.Select(t => t.Name).ToHashSet(StringComparer.Ordinal));
     internal bool HasTool(string name) => registered.Value.Contains(name);

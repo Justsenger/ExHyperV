@@ -36,6 +36,9 @@ public sealed partial class VmStorageSettingsView
             !(long.TryParse(Capacity, out var n) && n is >= 1 and <= 65536 && n * 1073741824L == Item.VirtualCapacityBytes);
         public bool MaintenanceDirty => ResizeDirty || TypeDirty || ParentDirty;
         public Button? CompactButton;
+        public Button? UpgradeButton;
+        public Button? ExportButton;
+        public Button? MergeButton;
         public bool HasChanges => MaintenanceDirty || MediaDirty || SlotDirty;
         public bool TypeDirty => Type != (Item.VhdType ?? "");
         public bool SlotDirty => Slot.Type != Item.ControllerType || Slot.Number != Item.ControllerNumber || Slot.Location != Item.ControllerLocation;
@@ -91,6 +94,9 @@ public sealed partial class VmStorageSettingsView
     {
         mediaBox = null;
         d.CompactButton = null;
+        d.UpgradeButton = null;
+        d.ExportButton = null;
+        d.MergeButton = null;
         void Tab(bool paths)
         {
             d.PathsTab = paths;
@@ -181,7 +187,7 @@ public sealed partial class VmStorageSettingsView
                 rows.Add(SettingRow(
                     L10n.Get("Storage_UpgradeVhdxFormat"),
                     L10n.Get("Storage_UpgradeVhdxHelp"),
-                    Command(L10n.Get("Storage_ConvertFormat"), () => _ = RunAsync(() => RunStorageTaskAsync(L10n.Get("Storage_UpgradeVhdx"), [L10n.Get("Storage_ConvertAndSwitch")],
+                    d.UpgradeButton = Command(L10n.Get("Storage_ConvertFormat"), () => _ = RunAsync(() => RunStorageTaskAsync(L10n.Get("Storage_UpgradeVhdx"), [L10n.Get("Storage_ConvertAndSwitch")],
                         (p, _) => AppBackend.Current.Settings.UpgradeVhdToVhdxAsync(VmId, d.Item, new UpgradeProgress(p)), d.Item.DeviceToken)),
                         enabled: canUpgrade),
                     canUpgrade,
@@ -304,13 +310,13 @@ public sealed partial class VmStorageSettingsView
         if (!d.AccessKnown || !d.ResizeDirty) return FileCheck.Ok();
         var s = d.Safety;
         if (s == null || s.CurrentCapacityBytes == null)
-            return new(false, "", InfoBarSeverity.Error);
+            return FileCheck.Error(L10n.Get("Storage_ResizeUnavailable"));
         if (!long.TryParse(d.Capacity, out var n) || n <= 0 || n > s.MaximumGiB)
-            return new(false, "", InfoBarSeverity.Error);
+            return FileCheck.Error(L10n.Format("Storage_ResizeInvalidRange", s.MaximumGiB));
         if (n * 1073741824L > s.CurrentCapacityBytes)
-            return s.CanExpand ? FileCheck.Ok() : new(false, "", InfoBarSeverity.Error);
+            return s.CanExpand ? FileCheck.Ok() : FileCheck.Error(L10n.Get("Storage_CannotExpand"));
         if (!s.Access.CanShrink)
-            return new(false, "", InfoBarSeverity.Error);
+            return FileCheck.Error(L10n.Get("Storage_CannotShrinkRunning"));
         if (!s.CanShrink ||
             s.Layout is VmPartitionLayoutMode.NoTailSpace or VmPartitionLayoutMode.Corrupt or VmPartitionLayoutMode.Unavailable ||
             (s.SafeMinimumGiB is long minCap && n < minCap))
@@ -373,5 +379,18 @@ public sealed partial class VmStorageSettingsView
         if (apply != null) apply.IsEnabled = ValidDetails(d);
         if (d.CompactButton != null)
             d.CompactButton.IsEnabled = CanWrite && d.Access.CanCompact && !d.HasChanges;
+        if (d.UpgradeButton != null)
+            d.UpgradeButton.IsEnabled = CanWrite && d.Access.CanUpgradeVhdx && !d.HasChanges;
+        bool complete = d.SavedChain is { IsComplete: true, Nodes.Count: > 1 };
+        if (d.ExportButton != null)
+            d.ExportButton.IsEnabled = CanWrite && complete && d.Access.CanExport && !d.HasChanges;
+        if (d.MergeButton != null)
+            d.MergeButton.IsEnabled = CanWrite && complete && d.Access.CanMerge && !d.HasChanges;
+        if (d.HasChanges && (d.ExportOpen || d.MergeOpen))
+        {
+            d.ExportOpen = false;
+            d.MergeOpen = false;
+            Render();
+        }
     }
 }

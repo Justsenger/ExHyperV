@@ -992,13 +992,11 @@ internal sealed partial class HostNetworkOverviewView
     private void UpdateAddButtonVisual()
     {
         bool active = IsDrawerOpen && drawerIsCreate;
-        bool light = ActualTheme == ElementTheme.Light;
-        Color accentColor = light ? Color.FromArgb(255, 0x00, 0x67, 0xC0) : Color.FromArgb(255, 0x4C, 0xC2, 0xFF);
         if (active)
         {
-            addSwitchBtn.Background = Ink(accentColor);
+            addSwitchBtn.Background = ThemeHelper.ThemeBrush(ActualTheme, "VmHeaderCheckedBrush");
             addSwitchBtn.BorderBrush = new SolidColorBrush(Colors.Transparent);
-            addSwitchIcon.Foreground = Ink(light ? Colors.White : Colors.Black);
+            addSwitchIcon.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "VmHeaderForegroundBrush");
         }
         else
         {
@@ -1011,11 +1009,10 @@ internal sealed partial class HostNetworkOverviewView
     private void ApplySegmentVisual(Button btn, bool active)
     {
         bool light = ActualTheme == ElementTheme.Light;
-        Color accentColor = light ? Color.FromArgb(255, 0x00, 0x67, 0xC0) : Color.FromArgb(255, 0x4C, 0xC2, 0xFF);
         if (active)
         {
-            btn.Background = Ink(accentColor);
-            btn.Foreground = Ink(light ? Colors.White : Colors.Black);
+            btn.Background = ThemeHelper.ThemeBrush(ActualTheme, "VmHeaderCheckedBrush");
+            btn.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "VmHeaderForegroundBrush");
             btn.FontWeight = FontWeights.SemiBold;
         }
         else
@@ -1030,13 +1027,11 @@ internal sealed partial class HostNetworkOverviewView
 
     private void ApplyPrimaryButtonTheme(bool enabled)
     {
-        bool light = ActualTheme == ElementTheme.Light;
-        Color accentColor = light ? Color.FromArgb(255, 0x00, 0x67, 0xC0) : Color.FromArgb(255, 0x4C, 0xC2, 0xFF);
         if (enabled)
         {
-            drawerPrimaryBtn.Background = Ink(accentColor);
+            drawerPrimaryBtn.Background = ThemeHelper.ThemeBrush(ActualTheme, "VmHeaderCheckedBrush");
             drawerPrimaryBtn.BorderBrush = new SolidColorBrush(Colors.Transparent);
-            drawerPrimaryBtn.Foreground = Ink(light ? Colors.White : Colors.Black);
+            drawerPrimaryBtn.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "VmHeaderForegroundBrush");
             drawerPrimaryBtn.FontWeight = FontWeights.SemiBold;
         }
         else

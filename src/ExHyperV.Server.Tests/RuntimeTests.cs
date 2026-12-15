@@ -278,6 +278,23 @@ public sealed class RuntimeTests
     }
 
     [TestMethod]
+    public async Task VerificationHistoryEvictsOldestAndDisposesCancellationSource()
+    {
+        var (_, _, execution) = Runtime();
+        var pending = new List<ApiOperation>();
+        for (int i = 0; i < 33; i++)
+        {
+            var op = execution.Start(_ => Task.FromResult<object?>(
+                ExHyperV.Tools.ApiResponse.Fail("Verify", kind: ExHyperV.Tools.ApiErrorKind.OutcomeUnknown)), transient: true);
+            await op.Task;
+            pending.Add(op);
+        }
+        Assert.Throws<ArgumentException>(() => execution.Get(pending[0].Id));
+        Assert.Throws<ObjectDisposedException>(() => pending[0].Cancellation.Cancel());
+        foreach (var op in pending.Skip(1)) execution.Forget(op.Id);
+    }
+
+    [TestMethod]
     public async Task OperationQueueHasAnAdmissionLimitAndCanBeDrained()
     {
         var (_, _, execution) = Runtime();

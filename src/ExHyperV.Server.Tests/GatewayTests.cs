@@ -19,6 +19,45 @@ public sealed class GatewayTests
     [TestCleanup] public void Cleanup() => TestStorage.Delete(directory);
 
     [TestMethod]
+    public async Task SynchronousCallsReleaseSlotsAndPreserveBackgroundResult()
+    {
+        await using var host = await SocketHost.Start(args: ["--toolsets", "console"]);
+        var http = host.Http;
+        var catalog = await http.GetFromJsonAsync<JsonElement>("core/catalog?group=console&kind=Method&search=GetBackends&limit=1");
+        var apiId = catalog.GetProperty("entries")[0].GetProperty("apiId").GetString();
+        var op = await TransportTests.Json(await http.PostAsJsonAsync("core/call", new { apiId, background = true }), HttpStatusCode.Accepted);
+        for (int i = 0; i < 257; i++)
+        {
+            using var response = await http.PostAsJsonAsync("core/call", new { apiId });
+            Assert.IsTrue((await TransportTests.Json(response)).GetProperty("success").GetBoolean());
+        }
+        var operations = await http.GetFromJsonAsync<JsonElement>("operations");
+        Assert.AreEqual(1, operations.GetProperty("operations").GetArrayLength());
+        using var status = await http.GetAsync($"operations/{op.GetProperty("operationId").GetGuid()}");
+        Assert.AreEqual(HttpStatusCode.OK, status.StatusCode);
+    }
+
+    [TestMethod, DataRow(true), DataRow(false)]
+    public async Task SessionManagementRespectsOwnerAndReadOnly(bool readOnly)
+    {
+        const string root = "test-session-management-0123456789abcdef";
+        await using var host = await SocketHost.Start(args: readOnly ? ["--read-only"] : [], root: root);
+        var http = host.Http;
+        async Task<LoginReply> Login() =>
+            (await (await http.PostAsJsonAsync("auth/login", new { token = root })).Content.ReadFromJsonAsync<LoginReply>())!;
+        var first = await Login();
+        var second = await Login();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", first.Token);
+        var list = await http.GetFromJsonAsync<SessionsReply>("auth/sessions");
+        Assert.AreEqual(first.SessionId, list!.Sessions.Single().SessionId);
+        string target = $"auth/sessions/{second.SessionId}";
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await http.DeleteAsync(target)).StatusCode);
+        Assert.AreEqual(HttpStatusCode.NoContent, (await http.PostAsync("auth/logout", null)).StatusCode);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", root);
+        Assert.AreEqual(readOnly ? HttpStatusCode.Forbidden : HttpStatusCode.NoContent, (await http.DeleteAsync(target)).StatusCode);
+    }
+
+    [TestMethod]
     public async Task RootTokenCanBootstrapPasswordAndSessionRotationRequiresCurrentPassword()
     {
         const string rootToken = "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR";

@@ -17638,8 +17638,47 @@
       "group": "host",
       "readOnly": true
     },
+    "M:ExHyperV.Services.HostProductTypeService.IsGenuineServerSystem": {
+      "title": "是否为原生服务器系统",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostProductTypeService.IsServerSwitchApplicable": {
+      "title": "是否适用产品类型切换",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
     "M:ExHyperV.Services.HostProductTypeService.IsServerSystem": {
       "title": "是否为服务器类型",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostProductTypeService.ReadEditionId": {
+      "title": "读取系统版本标识",
       "paths": [
         [
           "管理层面",
@@ -38967,6 +39006,27 @@
       "area": "查询",
       "category": "系统产品类型",
       "label": "是否为服务器类型"
+    },
+    {
+      "owner": "HostProductTypeService",
+      "member": "IsGenuineServerSystem",
+      "area": "查询",
+      "category": "系统产品类型",
+      "label": "是否为原生服务器系统"
+    },
+    {
+      "owner": "HostProductTypeService",
+      "member": "IsServerSwitchApplicable",
+      "area": "查询",
+      "category": "系统产品类型",
+      "label": "是否适用产品类型切换"
+    },
+    {
+      "owner": "HostProductTypeService",
+      "member": "ReadEditionId",
+      "area": "查询",
+      "category": "系统产品类型",
+      "label": "读取系统版本标识"
     },
     {
       "owner": "HostProductTypeService",

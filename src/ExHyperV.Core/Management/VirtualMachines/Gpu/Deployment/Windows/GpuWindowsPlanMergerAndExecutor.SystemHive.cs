@@ -11,7 +11,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         RegistryKey mountedSystemRoot,
         string mountKeyName,
         GpuWindowsMergedPlan plan,
-        Action<string>? onWarning = null)
+        Action<string>? onWarning = null,
+        int? guestBuildNumber = null)
     {
         int vgpuMetadataUpdatedSlots = 0;
         IReadOnlyCollection<string> controlSets = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
@@ -154,7 +155,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         }
         }
 
-        ApplyVgpuDriverMetadata(mountedSystemRoot, mountKeyName, controlSets, currentControlSet, plan.VgpuMetadataSpecs, onWarning, ref vgpuMetadataUpdatedSlots);
+        ApplyVgpuDriverMetadata(mountedSystemRoot, mountKeyName, controlSets, currentControlSet, plan.VgpuMetadataSpecs, onWarning, ref vgpuMetadataUpdatedSlots, guestBuildNumber);
         return vgpuMetadataUpdatedSlots;
     }
 

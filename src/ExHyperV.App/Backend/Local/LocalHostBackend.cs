@@ -103,6 +103,15 @@ internal sealed class LocalHostBackend : IHostBackend
     public bool IsServerSystem() =>
         BackendMapping.Run(() => HostProductTypeService.IsServerSystem());
 
+    public bool IsGenuineServerSystem() =>
+        BackendMapping.Run(() => HostProductTypeService.IsGenuineServerSystem());
+
+    public bool IsServerSwitchApplicable() =>
+        BackendMapping.Run(() => HostProductTypeService.IsServerSwitchApplicable());
+
+    public string ReadEditionId() =>
+        BackendMapping.Run(() => HostProductTypeService.ReadEditionId());
+
     public Task<string> GetMemoryDisplaySpecAsync() =>
         BackendMapping.RunAsync(() => HostSystemInfoService.GetMemoryDisplaySpecAsync());
 

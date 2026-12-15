@@ -243,6 +243,7 @@ namespace ExHyperV.Services
         }
 
         internal GpuQuotaExecutionResult? LastGpuQuotaResult { get; private set; }
+        internal GpuCountersExecutionResult? LastGpuCountersResult { get; private set; }
 
         internal async Task<ApiResponse> SyncWindowsDriversCoreAsync(
             Guid vmId,
@@ -252,9 +253,12 @@ namespace ExHyperV.Services
             GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
             IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
             GpuQuotaExtensionCoordinator? quotaCoordinator = null,
-            bool allowFullRepositoryFallback = false)
+            bool allowFullRepositoryFallback = false,
+            bool deployGpuCounters = true,
+            GpuCountersExtensionCoordinator? countersCoordinator = null)
         {
             LastGpuQuotaResult = null;
+            LastGpuCountersResult = null;
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             if (gpus == null || gpus.Count == 0) return ApiResponse.Fail(SR.Gpu_HostGpuSelectionRequired, kind: ApiErrorKind.InvalidArgument);
             if (selectedPartition == null) return ApiResponse.Fail(Properties.Resources.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
@@ -282,7 +286,8 @@ namespace ExHyperV.Services
             try
             {
                 return await InjectWindowsDriversAsync(vmId, diskTarget, selectedPartition, gpus, progressCallback,
-                    quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback);
+                    quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback,
+                    deployGpuCounters, countersCoordinator);
             }
             catch (GpuDriverFullFallbackRequiredException ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
             catch (OperationOutcomeUnknownException ex) { return ex.Result; }
@@ -301,14 +306,17 @@ namespace ExHyperV.Services
             GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
             IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
             GpuQuotaExtensionCoordinator? quotaCoordinator = null,
-            bool allowFullRepositoryFallback = false)
+            bool allowFullRepositoryFallback = false,
+            bool deployGpuCounters = true,
+            GpuCountersExtensionCoordinator? countersCoordinator = null)
         {
             if (diskTarget.IsPhysical)
                 return await HostDiskService.WithDiskLockAsync(diskTarget.PhysicalDiskNumber, async () =>
                 {
                     await VerifyDiskTargetAsync(vmId, diskTarget);
                     return await InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, -1, progressCallback,
-                        quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback);
+                        quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback,
+                        deployGpuCounters, countersCoordinator);
                 });
             var cleanup = new List<ApiResponse>();
             ApiResponse result;
@@ -316,7 +324,8 @@ namespace ExHyperV.Services
             {
                 result = await WithTemporaryImageAsync(vmId, diskTarget, false,
                     number => InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, number, progressCallback,
-                        quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback),
+                        quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback,
+                        deployGpuCounters, countersCoordinator),
                     cleanup.Add);
             }
             catch (Exception error)
@@ -347,7 +356,9 @@ namespace ExHyperV.Services
             GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
             IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
             GpuQuotaExtensionCoordinator? quotaCoordinator = null,
-            bool allowFullRepositoryFallback = false)
+            bool allowFullRepositoryFallback = false,
+            bool deployGpuCounters = true,
+            GpuCountersExtensionCoordinator? countersCoordinator = null)
         {
             string? assignedDriveLetter = null;
             GpuRecoveryWork? letterRecovery = null;
@@ -728,7 +739,8 @@ namespace ExHyperV.Services
                                         offlineSystem,
                                         sysMountKey,
                                         mergedPlan,
-                                        warn => linkWarnings.Enqueue(warn));
+                                        warn => linkWarnings.Enqueue(warn),
+                                        guestBuildNumber);
                                 }
                                 if (hasDisplayGpu)
                                 {
@@ -762,7 +774,8 @@ namespace ExHyperV.Services
                                         sysMountKey,
                                         vgpuSpecs,
                                         updatedVgpuSlots,
-                                        ensureNvidiaNativePresent: needNvidiaNativePresent);
+                                        ensureNvidiaNativePresent: needNvidiaNativePresent,
+                                        guestBuildNumber: guestBuildNumber);
                                 }
                             },
                             onStuckHive: stuckHives.Add).Status == GpuRegistryApplyStatus.Applied;
@@ -774,6 +787,11 @@ namespace ExHyperV.Services
                 {
                     await RunGpuQuotaCooperativeStepAsync(
                         vmId, volume, gpus, packagePlans, update, quotaFlow, requestedQuotas, quotaCoordinator, Log).ConfigureAwait(false);
+                    if (deployGpuCounters)
+                    {
+                        await RunGpuCountersCooperativeStepAsync(
+                            vmId, volume, countersCoordinator, Log).ConfigureAwait(false);
+                    }
                 }
                 return ApiResponse.Ok();
             }
@@ -944,7 +962,7 @@ namespace ExHyperV.Services
 
             foreach (string packageName in packages)
                 await update.InstallAsync(Path.Combine(hostFileRepository, packageName), packageName,
-                    (source, destination) => CopyDirectoryTreeAsync(volume, source, destination, readOnly: true));
+                    (source, destination) => CopyDirectoryTreeAsync(volume, source, destination, readOnly: true, log: log));
             standalone?.Commit();
         }
 
@@ -952,7 +970,8 @@ namespace ExHyperV.Services
             GuestVolumeFiles volume,
             string sourceDirectory,
             string destinationDirectory,
-            bool readOnly = false) =>
+            bool readOnly = false,
+            Action<string>? log = null) =>
             Task.Run(() =>
             {
                 string sourceRoot = Path.GetFullPath(sourceDirectory);
@@ -992,7 +1011,21 @@ namespace ExHyperV.Services
                 Parallel.ForEach(
                     filesToCopy,
                     new ParallelOptions { MaxDegreeOfParallelism = 32 },
-                    pair => volume.CopyFile(pair.Source, pair.Destination, readOnly, preserveTimestamps: readOnly));
+                    pair =>
+                    {
+                        try
+                        {
+                            volume.CopyFile(pair.Source, pair.Destination, readOnly, preserveTimestamps: readOnly);
+                        }
+                        catch (Exception ex) when (
+                            GpuDriverStoreUpdate.IsEphemeralHostDriverStoreFile(pair.Source) &&
+                            GpuDriverStoreUpdate.IsHostFileContention(ex))
+                        {
+                            try { volume.DeleteFileIfExists(pair.Destination); } catch { }
+                            string relative = Path.GetRelativePath(sourceRoot, pair.Source);
+                            log?.Invoke($"[GPU DriverStore] Skipped host-locked runtime file: {relative}");
+                        }
+                    });
             });
 
         private async Task RunGpuQuotaCooperativeStepAsync(
@@ -1067,6 +1100,49 @@ namespace ExHyperV.Services
                     throw new OperationOutcomeUnknownException(ApiResponse.Fail(
                         $"[GPU Quota] Outcome unknown ({result.DiagnosticId ?? "EXT-IO-LOST"}): {result.Message}",
                         kind: ApiErrorKind.OutcomeUnknown));
+            }
+        }
+
+        private async Task RunGpuCountersCooperativeStepAsync(
+            Guid vmId,
+            GuestVolumeFiles volume,
+            GpuCountersExtensionCoordinator? coordinator,
+            Action<string> log)
+        {
+            try
+            {
+                var request = new GpuCountersRequest(
+                    Guid.NewGuid().ToString("N"),
+                    vmId,
+                    Action: "apply");
+
+                var result = await (coordinator ?? new GpuCountersExtensionCoordinator())
+                    .ExecuteWindowsDriverStepAsync(volume, request)
+                    .ConfigureAwait(false);
+                LastGpuCountersResult = result;
+
+                switch (result.Outcome)
+                {
+                    case GpuCountersOutcome.None:
+                        return;
+                    case GpuCountersOutcome.Completed:
+                        log($"[Legacy GPU Metrics] Applied ({result.GuestArch}, build {result.GuestBuild})");
+                        return;
+                    case GpuCountersOutcome.Skipped:
+                        log($"[Legacy GPU Metrics] Skipped: {result.Message}");
+                        return;
+                    case GpuCountersOutcome.Blocked:
+                        log($"[Legacy GPU Metrics Warning] Provider blocked ({result.DiagnosticId ?? ExtensionSlotDiscovery.InvalidDiagnostic}): {result.Message}");
+                        return;
+                    default:
+                        log($"[Legacy GPU Metrics Warning] Cooperative deployment did not complete ({result.DiagnosticId ?? "EXT-APPLY-01"}): {result.Message}");
+                        return;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Cooperative metrics deployment must never block base GPU-PV driver injection.
+                log($"[Legacy GPU Metrics Warning] Cooperative deployment exception: {ex.Message}");
             }
         }
 

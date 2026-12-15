@@ -128,13 +128,20 @@ internal static class HostResourceLock
         throw new InvalidOperationException(SR.Common_HostResourceLockRequired);
     }
 
+    internal static string BuildMutexSddl(string userSid, bool elevated) =>
+        elevated
+            ? "D:P(A;;0x00100001;;;SY)(A;;0x00100001;;;BA)S:(ML;;NW;;;HI)"
+            : $"D:P(A;;0x00100001;;;SY)(A;;0x00100001;;;BA)(A;;0x00100001;;;{userSid})";
+
     private static NativeMutex OpenMutex(string resource)
     {
-        using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
+        using var identity = WindowsIdentity.GetCurrent();
         string sid = identity.User?.Value ?? throw new UnauthorizedAccessException(SR.Common_CurrentUserIdentityReadFailed);
-        // Global 名称跨登录会话一致；系统服务、管理员及创建用户可等待和释放。
+        bool elevated = identity.User.IsWellKnown(WellKnownSidType.LocalSystemSid)
+            || new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        // Global 名称跨登录会话一致；提权进程附加 High-IL 强制完整性标签，阻止同用户普通权限进程抢占或死锁。
         // 不把用户 SID、PID 或程序集版本加入名称，否则不同调用者会拿到不同的锁。
-        string sddl = $"D:P(A;;0x00100001;;;SY)(A;;0x00100001;;;BA)(A;;0x00100001;;;{sid})";
+        string sddl = BuildMutexSddl(sid, elevated);
         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, out nint descriptor, out _))
             throw new Win32Exception(Marshal.GetLastWin32Error(), SR.Common_HostMutexSecurityDescriptorFailed);
         try

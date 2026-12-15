@@ -729,7 +729,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         if (changed.Count == 0) return false;
         ValidateMemoryConstraints(proposed, changed);
 
-        var otherDrafts = fields.Where(f => f.HasPendingEdit && !submitted.Contains(f))
+        var otherDrafts = fields.Concat(mmioFields).Where(f => f.HasPendingEdit && !submitted.Contains(f))
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
 
         BackendResult? result = null;

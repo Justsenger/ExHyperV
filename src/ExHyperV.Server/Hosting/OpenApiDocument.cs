@@ -73,7 +73,7 @@ internal static class OpenApiDocument
         };
         var paths = new Dictionary<string, Dictionary<string, object>>();
         void Route(string verb, string path, string summary, object? result = null, object? input = null,
-            object[]? queries = null, bool anonymous = false, string media = "application/json", bool background = false)
+            object[]? queries = null, bool anonymous = false, string media = "application/json", bool background = false, bool optionalBody = false)
         {
             List<object> parameters = [..queries ?? []];
             foreach (var segment in path.Split('/').Where(part => part.StartsWith('{')))
@@ -91,7 +91,7 @@ internal static class OpenApiDocument
             if (path == "/auth/login") responses["429"] = new { description = L.Get("OpenApi_Resp_LoginLimited") };
             responses["default"] = new { description = L.Get("OpenApi_Resp_DefaultError"), content = Content("application/json", Ref("Error")) };
             var operation = new Dictionary<string, object> { ["summary"] = summary, ["parameters"] = parameters, ["responses"] = responses };
-            if (input != null) operation["requestBody"] = new { required = path != "/auth/ws-ticket", content = Content("application/json", input) };
+            if (input != null) operation["requestBody"] = new { required = !optionalBody, content = Content("application/json", input) };
             if (anonymous) operation["security"] = Array.Empty<object>();
             bool socket = path.StartsWith("/ws/", StringComparison.Ordinal);
             if (socket)
@@ -119,7 +119,7 @@ internal static class OpenApiDocument
         Route("post", "/auth/logout", L.Get("OpenApi_PostLogout"));
         Route("post", "/auth/password", L.Get("OpenApi_PostPassword"), input: Shape(("password", Text), ("currentPassword?", Text), ("token?", Text)));
         Route("post", "/auth/ws-ticket", L.Get("OpenApi_PostWsTicket"), Ref("Ticket"),
-            new { oneOf = new object[] { new { type = "object", maxProperties = 0 }, Ref("ScopedTicket") } });
+            new { oneOf = new object[] { new { type = "object", maxProperties = 0 }, Ref("ScopedTicket") } }, optionalBody: true);
         Route("get", "/vms/{vmId}/console/backends", L.Get("OpenApi_GetConsoleBackends"), Shape(("vmId", Id),
             ("backends", ArrayOf(Shape(("backendId", Text), ("rights", Ref("Rights")), ("extension?", Ref("Extension")), ("modes", ArrayOf(Ref("Mode"))))))));
         const string devicePath = "/vms/{vmId}/console/devices/";
@@ -157,6 +157,17 @@ internal static class OpenApiDocument
             gpuQuotaResult, Shape(("partitionId?", Text), ("quotas", ArrayOf(gpuQuotaItem))));
         Route("post", "/vms/{vmId}/gpu/quota/remove", L.Get("OpenApi_PostGpuQuotaRemove"),
             gpuQuotaResult, Shape(("partitionId?", Text)));
+        var gpuCountersRequest = Shape(("partitionId?", new { type = "string", maxLength = 64, nullable = true }));
+        var gpuCountersOutcome = Shape(("outcome", Text), ("authorization", Text), ("guestBuild", Number),
+            ("guestArch", Text), ("installed", Flag), ("originalBackedUp", Flag), ("diagnosticId?", Text), ("message?", Text));
+        var gpuCountersResult = Shape(("success", Flag), ("errorKind", new { type = "string", nullable = true }),
+            ("error", new { type = "string", nullable = true }), ("result", new { allOf = new[] { gpuCountersOutcome }, nullable = true }));
+        Route("post", "/vms/{vmId}/gpu/counters/apply", L.Get("OpenApi_PostGpuCountersApply"),
+            gpuCountersResult, gpuCountersRequest, optionalBody: true);
+        Route("post", "/vms/{vmId}/gpu/counters/remove", L.Get("OpenApi_PostGpuCountersRemove"),
+            gpuCountersResult, gpuCountersRequest, optionalBody: true);
+        Route("post", "/vms/{vmId}/gpu/counters/inspect", L.Get("OpenApi_PostGpuCountersInspect"),
+            gpuCountersResult, gpuCountersRequest, optionalBody: true);
         Route("get", "/core/catalog", L.Get("OpenApi_GetCoreCatalog"), Shape(("total", Number), ("offset", Number), ("limit", Number), ("entries", ArrayOf(Ref("Summary")))),
             queries: [Query("search", Text), Query("group", Text), Query("kind", Text), Query("includeAuxiliary", Flag), Query("readOnlyOnly", Flag),
                 Query("limit", new { type = "integer", minimum = 1, maximum = 100, @default = 30 }), Query("offset", new { type = "integer", minimum = 0, @default = 0 })]);

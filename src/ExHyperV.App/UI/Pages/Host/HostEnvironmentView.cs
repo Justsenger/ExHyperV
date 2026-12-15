@@ -268,6 +268,26 @@ internal sealed partial class HostEnvironmentView : UserControl
     private async Task RunHyperVActionAsync(HyperVActionKind action)
     {
         if (busy || action == HyperVActionKind.None) return;
+        if (action == HyperVActionKind.Disable)
+        {
+            if (XamlRoot == null) return;
+            var confirm = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
+                Title = L10n.Get("Host_Env_DisableConfirmTitle"),
+                Content = new TextBlock
+                {
+                    Text = L10n.Get("Host_Env_DisableConfirmBody"),
+                    TextWrapping = TextWrapping.Wrap
+                },
+                PrimaryButtonText = L10n.Get("Host_Env_Disable"),
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                CloseButtonText = L10n.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.None
+            };
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        }
         SetBusy(true);
         try
         {

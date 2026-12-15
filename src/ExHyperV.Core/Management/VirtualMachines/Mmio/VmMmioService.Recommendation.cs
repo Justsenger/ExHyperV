@@ -10,7 +10,18 @@ public static partial class VmMmioService
         /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
         /// <returns>成功时为满足或需要扩展；读取失败返回错误，不当作空间不足。</returns>
         /// <queryentry label="MMIO 空间检查" category="MMIO"/>
-        public static async Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId)
+        public static Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId)
+            => CheckMmioSpaceCoreAsync(vmId, requireGuestControlledCacheTypes: false);
+
+        /// <summary>检查 PCIe 直通所需的静态配置（高位 MMIO 空间与来宾写合并缓存控制）。</summary>
+        internal static Task<ApiResponse<MmioCheckResultType>> CheckPcieStaticConfigAsync(Guid vmId)
+            => CheckMmioSpaceCoreAsync(vmId, requireGuestControlledCacheTypes: true);
+
+        internal static MmioCheckResultType EvaluateMmioRequirement(ulong highSizeMiB, ulong requiredMiB, bool guestControlledCacheTypes, bool requireGuestControlledCacheTypes)
+            => highSizeMiB < requiredMiB || (requireGuestControlledCacheTypes && !guestControlledCacheTypes)
+                ? MmioCheckResultType.NeedsExpansion : MmioCheckResultType.Ok;
+
+        private static async Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceCoreAsync(Guid vmId, bool requireGuestControlledCacheTypes)
         {
             if (vmId == Guid.Empty) return ApiResponse<MmioCheckResultType>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var response = await WmiApi.QueryFirstAsync(
@@ -18,6 +29,7 @@ public static partial class VmMmioService
                 obj => new
                 {
                     HighSizeMiB = Convert.ToUInt64(obj["HighMmioGapSize"] ?? 0UL),
+                    GuestControlledCacheTypes = Convert.ToBoolean(obj["GuestControlledCacheTypes"] ?? false),
                     Generation = (obj["VirtualSystemSubType"]?.ToString() ?? string.Empty) == "Microsoft:Hyper-V:SubType:1" ? 1 : 2,
                     ConfigVersion = Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null,
                     IsIsolated = (obj.TryGet<bool>("GuestStateIsolationEnabled") ?? false)
@@ -29,8 +41,8 @@ public static partial class VmMmioService
             var settings = response.Data!;
             var plan = await ResolveEffectiveMmioPlanAsync(vmId, settings.Generation, settings.ConfigVersion, settings.IsIsolated);
             ulong requiredMiB = plan?.HighSizeMiB ?? DefaultHighSizeMiB;
-            return ApiResponse<MmioCheckResultType>.Ok(settings.HighSizeMiB < requiredMiB
-                ? MmioCheckResultType.NeedsExpansion : MmioCheckResultType.Ok);
+            return ApiResponse<MmioCheckResultType>.Ok(EvaluateMmioRequirement(
+                settings.HighSizeMiB, requiredMiB, settings.GuestControlledCacheTypes, requireGuestControlledCacheTypes));
         }
 
 

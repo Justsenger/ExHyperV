@@ -603,8 +603,7 @@ internal static class LinuxGpuPvRuntimeService
         CancellationToken cancellationToken)
     {
         string arch = LinuxGpuPvBundleService.GetTargetArchitecture();
-        string stageRoot = Path.Combine(Path.GetTempPath(), $"exhyperv-gpupv-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(stageRoot);
+        string stageRoot = ProtectedStagingDirectory.Create("exhyperv-gpupv");
 
         try
         {

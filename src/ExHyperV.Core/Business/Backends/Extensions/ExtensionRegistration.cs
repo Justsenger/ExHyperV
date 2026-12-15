@@ -26,10 +26,13 @@ internal static class ExtensionFeatures
     internal const string GpuQuotaSlot = "gpu-quota";
     internal const string ComputeQuota = "gpu.compute-quota";
     internal const string MemoryQuota = "gpu.memory-quota";
+    internal const string GpuCountersSlot = "gpu-counters";
+    internal const string LegacyGpuCounters = "gpu.legacy-counters";
     internal static string? Owner(string capability) => capability switch
     {
         Session or Usb or Camera => ConsoleSlot,
         ComputeQuota or MemoryQuota => GpuQuotaSlot,
+        LegacyGpuCounters => GpuCountersSlot,
         _ => null
     };
 }

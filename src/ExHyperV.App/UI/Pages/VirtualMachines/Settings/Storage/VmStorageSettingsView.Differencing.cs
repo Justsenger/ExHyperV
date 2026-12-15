@@ -143,7 +143,7 @@ public sealed partial class VmStorageSettingsView
         rows.Add(SettingRow(
             L10n.Get("Storage_ExportStandaloneDisk"),
             exportDesc,
-            Command(L10n.Get("Storage_Export"), () => { d.ExportOpen = !d.ExportOpen; d.MergeOpen = false; Render(); }, enabled: canExport),
+            d.ExportButton = Command(L10n.Get("Storage_Export"), () => { d.ExportOpen = !d.ExportOpen; d.MergeOpen = false; Render(); }, enabled: canExport),
             canExport,
             canExport ? null : vmPowerLocked ? disabledReason : (!complete ? exportDesc : disabledReason)));
         if (d.ExportOpen && canExport) rows.Add(ExportRow(d));
@@ -155,7 +155,7 @@ public sealed partial class VmStorageSettingsView
         rows.Add(SettingRow(
             L10n.Get("Storage_MergeIntoParent"),
             mergeDesc,
-            Command(L10n.Get("Cp_MenuMerge"), () => { d.MergeOpen = !d.MergeOpen; d.ExportOpen = false; Render(); }, enabled: canMerge),
+            d.MergeButton = Command(L10n.Get("Cp_MenuMerge"), () => { d.MergeOpen = !d.MergeOpen; d.ExportOpen = false; Render(); }, enabled: canMerge),
             canMerge,
             canMerge ? null : vmPowerLocked ? disabledReason : (!complete ? mergeDesc : disabledReason)));
         if (d.MergeOpen && canMerge) rows.Add(MergeRow(d, d.SavedChain!));

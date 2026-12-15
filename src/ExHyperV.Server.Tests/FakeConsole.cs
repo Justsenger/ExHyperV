@@ -51,7 +51,18 @@ internal class FakeConsole : IConsoleConnection, IConsoleVideoSource, IConsoleIn
     public event Action<ConsoleDisconnectInfo>? Disconnected;
     public event Action<ConsoleFrame>? FrameReceived;
     public event Action<ConsoleCursor?>? CursorChanged;
-    public event Action<uint>? ResizeRejected;
+    internal bool FailResizeSubscription;
+    internal bool HasScaleSubscriber => DesktopScaleModeChanged != null;
+    private Action<uint>? resizeRejected;
+    public event Action<uint>? ResizeRejected
+    {
+        add
+        {
+            if (FailResizeSubscription) throw new InvalidOperationException();
+            resizeRejected += value;
+        }
+        remove => resizeRejected -= value;
+    }
     public event Action<ConsoleClipboardData>? ClipboardReceived;
     public event Action<ConsoleAudioPacket>? AudioReceived;
     public event Action<bool>? AvailabilityChanged;
@@ -109,7 +120,7 @@ internal class FakeConsole : IConsoleConnection, IConsoleVideoSource, IConsoleIn
     public bool SendPointer(ushort x, ushort y, ConsolePointerButton button, bool down, short wheel) => Log($"pointer {x} {y} {button} {down} {wheel}");
     public bool SendClick(ushort x, ushort y, ConsolePointerButton button) => Log($"click {x} {y} {button}");
     public bool Resize(int width, int height, uint scale)
-    { if (OnResize != null) OnResize(width, height); else ResizeRejected?.Invoke(123); return Log($"resize {width} {height} {scale}"); }
+    { if (OnResize != null) OnResize(width, height); else resizeRejected?.Invoke(123); return Log($"resize {width} {height} {scale}"); }
     public bool SetClipboard(ConsoleClipboardData clipboard)
     { ClipboardData = clipboard; ClipboardReceived?.Invoke(clipboard); return true; }
     public bool SendAudio(ConsoleAudioFormat format, ReadOnlySpan<byte> samples) { Microphone = samples.ToArray(); return true; }

@@ -635,6 +635,11 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                 : L10n.Format("Cp_MergeConfirmBody", node.Name, parent.Name);
             if (!await ConfirmAsync(L10n.Get(action), body, L10n.Get("Cp_MenuMerge"))) return;
         }
+        else if (action == "Cp_Restore")
+        {
+            string body = L10n.Format("Cp_RestoreConfirmBody", node.Name);
+            if (!await ConfirmAsync(L10n.Get(action), body, L10n.Get("Cp_MenuApply"))) return;
+        }
 
         if (action is "Cp_Delete" or "Cp_Merge")
         {

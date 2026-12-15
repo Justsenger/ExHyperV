@@ -102,6 +102,8 @@ public sealed partial class VmGpuSettingsView
     private bool quotaExtensionSubscribed;
     private CancellationTokenSource? standaloneQuotaCts;
     private bool standaloneQuotaRunning;
+    private bool standaloneQuotaViewActive;
+    private bool standaloneQuotaWaitingForDecision;
     private Dictionary<string, GpuQuotaDraft>? activeDeploymentRequestedQuotas;
     private IReadOnlyList<HostGpuInfo>? activeDeploymentGpus;
     private GpuDeploymentMode activeDeploymentMode = GpuDeploymentMode.AddWithDrivers;
@@ -141,7 +143,7 @@ public sealed partial class VmGpuSettingsView
 
     private void RefreshForQuotaExtensionChange()
     {
-        if (closing || IsStopped || working || standaloneQuotaRunning) return;
+        if (closing || IsStopped || working || standaloneQuotaRunning || standaloneQuotaViewActive) return;
         if (quotaSubpage.Visibility == Visibility.Visible)
         {
             var slot = InspectGpuQuotaExtension();

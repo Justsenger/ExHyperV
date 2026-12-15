@@ -45,6 +45,25 @@ test('missing, installed hidden, denied and partially available are distinct', (
   assert.equal(ext.available(), false);
 });
 
+test('slot identifiers stay inside expand and switch attributes', () => {
+  const state = { extensionEntries: {}, extensionModules: [
+    { ...fixture.modules[0], slotId: 'sample" data-extra="value' }
+  ] };
+  const original = globalThis.window;
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
+  const ext = createExtensions({ state, escapeHtmlText: String });
+  try {
+    const html = ext.render(id => '<button id="' + id + '"></button>');
+    assert.match(html, /id="ext-switch-[a-z0-9._-]+"/);
+    assert.match(html, /id="ext-expand-[a-z0-9._-]+"/);
+    assert.doesNotMatch(html, / data-extra=/);
+  } finally {
+    ext.leave();
+    if (original === undefined) delete globalThis.window;
+    else Object.defineProperty(globalThis, 'window', { configurable: true, value: original });
+  }
+});
+
 test('normal view is empty until discovery and each confirmed slot has one card without headings', async () => {
   const events = new EventTarget();
   Object.defineProperty(globalThis, 'window', { configurable: true, value: events });

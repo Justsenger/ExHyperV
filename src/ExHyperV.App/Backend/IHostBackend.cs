@@ -42,6 +42,9 @@ internal interface IHostBackend
     bool CanApplySwitch(HostProductTypePendingSwitch? pending);
     BackendResult<HostProductTypePendingSwitch> GetPendingSwitch();
     bool IsServerSystem();
+    bool IsGenuineServerSystem();
+    bool IsServerSwitchApplicable();
+    string ReadEditionId();
     Task<string> GetMemoryDisplaySpecAsync();
     Task<string> GetProcessorDisplayNameAsync();
     Task<HostSystemInfoService.SystemInfo> GetSystemInfoAsync();

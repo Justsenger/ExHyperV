@@ -80,6 +80,8 @@ public sealed partial class VmGpuSettingsView
         activeDeploymentMode = mode;
         activeDeploymentRequestedQuotas = requestedQuotaDrafts;
         var session = backend.Settings.CreateGpuDeploymentSession(VmId, vmName, gpus, query, mode, requestedQuotas);
+        standaloneQuotaViewActive = false;
+        standaloneQuotaWaitingForDecision = false;
         workflow = session;
         snapshot = null;
         cancellationRequested = false;
@@ -497,7 +499,7 @@ public sealed partial class VmGpuSettingsView
                 || snapshot?.State == GpuDeploymentState.CleanupRequired);
         done.IsEnabled = !busy && canReturnToList;
 
-        if (deployment.Visibility == Visibility.Visible && !standaloneQuotaRunning)
+        if (deployment.Visibility == Visibility.Visible && !standaloneQuotaViewActive)
         {
             FrameworkElement? trailing = decisionHeaderActions
                 ?? (canReturnToList ? done : showCancel ? cancel : null);
@@ -508,11 +510,12 @@ public sealed partial class VmGpuSettingsView
             SetHeaderTrailingAction(null);
         }
 
-        bool runningStep = working || snapshot?.State == GpuDeploymentState.Running;
+        bool runningStep = (working && !standaloneQuotaWaitingForDecision)
+            || snapshot?.State == GpuDeploymentState.Running;
         overview.IsEnabled = !busy;
         selection.IsEnabled = !busy;
         quotaSubpage.IsEnabled = !busy;
-        stepsHost.IsEnabled = !busy || standaloneQuotaRunning;
+        stepsHost.IsEnabled = !busy || standaloneQuotaViewActive;
         fallbackDecisionHost.IsEnabled = !busy;
         UpdateBeginSelectionState();
         SetNestedBusy(false);
@@ -571,6 +574,8 @@ public sealed partial class VmGpuSettingsView
         gpuStopFailures.Clear();
         closing = true;
         DetachQuotaExtensionHooks();
+        standaloneQuotaViewActive = false;
+        standaloneQuotaWaitingForDecision = false;
         standaloneQuotaCts?.Cancel();
         gpuReads.Cancel();
         bundleInspectVersion++;
