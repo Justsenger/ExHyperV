@@ -16,7 +16,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
     private const uint WhdrDone = 0x00000001;
 
     private readonly IConsoleAudioInput input;
-    private readonly DispatcherQueue dispatcher;
+    private readonly Action<Action> postUi;
     private readonly Action changed;
     private readonly Action<string> notify;
     private readonly Lock gate = new();
@@ -24,17 +24,25 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
     private ActiveCapture? active;
     private SilencePump? silence;
     private bool enabled;
-    private bool disposed;
+    private bool reconciling;
+    private bool reconcilePending;
+    private bool notifyIfNoDevice;
+    private volatile bool disposed;
 
     internal ConsoleCapture(IConsoleAudioInput input, DispatcherQueue dispatcher, Action changed, Action<string> notify, bool initialEnabled = false)
+        : this(input, action => _ = dispatcher.TryEnqueue(() => action()), changed, notify, initialEnabled)
+    {
+    }
+
+    internal ConsoleCapture(IConsoleAudioInput input, Action<Action> postUi, Action changed, Action<string> notify, bool initialEnabled = false)
     {
         this.input = input;
-        this.dispatcher = dispatcher;
+        this.postUi = postUi;
         this.changed = changed;
         this.notify = notify;
-        enabled = initialEnabled && waveInGetNumDevs() > 0;
+        enabled = initialEnabled;
         input.AvailabilityChanged += OnAvailability;
-        if (input.IsAvailable) SyncCapture(fromDispatcher: false);
+        if (initialEnabled || input.IsAvailable) ScheduleReconcile();
     }
 
     internal bool IsEnabled
@@ -57,19 +65,14 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
             return;
         }
 
-        if (waveInGetNumDevs() == 0)
-        {
-            notify(L10n.Get("Console_MicUnavailable"));
-            changed();
-            return;
-        }
-
         lock (gate)
         {
             if (disposed || enabled) return;
             enabled = true;
+            notifyIfNoDevice = true;
         }
-        SyncCapture(fromDispatcher: true);
+        changed();
+        ScheduleReconcile();
     }
 
     internal void Stop()
@@ -78,8 +81,9 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         {
             if (disposed) return;
             enabled = false;
+            notifyIfNoDevice = false;
         }
-        SyncCapture(fromDispatcher: false);
+        ScheduleReconcile();
     }
 
     private void OnAvailability(bool available)
@@ -87,91 +91,162 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         var fmt = available ? input.Format : null;
         AppDiagnostics.Write("AudioInput", "AvailabilityChanged",
             $"available={available} enabled={IsEnabled} fmt={(fmt == null ? "none" : $"{fmt.SampleRate}/{fmt.Channels}/{fmt.SampleFormat}")}");
-        SyncCapture(fromDispatcher: false);
+        ScheduleReconcile();
     }
 
-    private void SyncCapture(bool fromDispatcher)
+    private void ScheduleReconcile()
     {
-        ActiveCapture? toDispose = null;
-        SilencePump? silenceToDispose = null;
-        string? warning = null;
-        bool retry = false;
-
         lock (gate)
         {
-            if (disposed) return;
-            var channelFormat = input.IsAvailable ? input.Format : null;
-            var liveFormat = enabled ? channelFormat : null;
-            if (liveFormat == null)
+            reconcilePending = true;
+            if (reconciling) return;
+            reconciling = true;
+        }
+        ThreadPool.QueueUserWorkItem(_ => ReconcileLoop());
+    }
+
+    private void ReconcileLoop()
+    {
+        while (true)
+        {
+            bool isDisposed;
+            bool wantEnabled;
+            bool warnNoDevice;
+            ConsoleAudioFormat? channelFormat;
+            ActiveCapture? curActive;
+            SilencePump? curSilence;
+            lock (gate)
             {
-                toDispose = active;
-                active = null;
+                reconcilePending = false;
+                isDisposed = disposed;
+                wantEnabled = !isDisposed && enabled;
+                warnNoDevice = notifyIfNoDevice;
+                notifyIfNoDevice = false;
+                channelFormat = !isDisposed && input.IsAvailable ? input.Format : null;
+                curActive = active;
+                curSilence = silence;
             }
-            else if (active != null && active.Format != liveFormat)
+
+            string? warning = null;
+            var liveFormat = wantEnabled ? channelFormat : null;
+
+            // Stop any active capture if disabled, disposed, or format changed (outside lock).
+            if (curActive != null && (liveFormat == null || curActive.Format != liveFormat))
             {
-                toDispose = active;
-                active = null;
-                retry = true;
+                lock (gate)
+                {
+                    if (ReferenceEquals(active, curActive)) active = null;
+                }
+                curActive.Dispose();
+                curActive = null;
             }
-            else if (active == null)
+
+            // Probe host microphone availability off the UI thread when enabled.
+            if (wantEnabled && curActive == null)
             {
                 if (waveInGetNumDevs() == 0)
                 {
-                    enabled = false;
-                    warning = L10n.Get("Console_MicUnavailable");
+                    lock (gate) enabled = false;
+                    if (warnNoDevice || liveFormat != null)
+                        warning = L10n.Get("Console_MicUnavailable");
                     AppDiagnostics.Write("AudioInput", "CaptureFailed", "reason=NoWaveInDevice");
                 }
-                else if (!TryStartCapture(liveFormat, out active))
+                else if (liveFormat != null)
                 {
-                    enabled = false;
-                    warning = L10n.Get("Console_MicFailed");
-                    AppDiagnostics.Write("AudioInput", "CaptureFailed",
-                        $"reason=WaveInOpenFailed fmt={liveFormat.SampleRate}/{liveFormat.Channels}/{liveFormat.SampleFormat}");
-                }
-                else
-                {
-                    silence?.SignalStop();
-                    AppDiagnostics.Write("AudioInput", "CaptureStarted",
-                        $"fmt={liveFormat.SampleRate}/{liveFormat.Channels}/{liveFormat.SampleFormat}");
+                    if (!TryStartCapture(liveFormat, out var started) || started == null)
+                    {
+                        lock (gate) enabled = false;
+                        warning = L10n.Get("Console_MicFailed");
+                        AppDiagnostics.Write("AudioInput", "CaptureFailed",
+                            $"reason=WaveInOpenFailed fmt={liveFormat.SampleRate}/{liveFormat.Channels}/{liveFormat.SampleFormat}");
+                    }
+                    else
+                    {
+                        bool keep;
+                        lock (gate)
+                        {
+                            keep = !disposed && enabled && input.IsAvailable && input.Format == liveFormat && active == null;
+                            if (keep)
+                            {
+                                active = started;
+                                curActive = started;
+                                silence?.SignalStop();
+                            }
+                            else
+                            {
+                                reconcilePending = true;
+                            }
+                        }
+                        if (keep)
+                        {
+                            AppDiagnostics.Write("AudioInput", "CaptureStarted",
+                                $"fmt={liveFormat.SampleRate}/{liveFormat.Channels}/{liveFormat.SampleFormat}");
+                        }
+                        else
+                        {
+                            started.Dispose();
+                        }
+                    }
                 }
             }
 
             // While the guest audio engine has audin open and the host mic is muted,
             // feed silent PCM frames without opening the host microphone so Media Foundation /
             // WASAPI capture clocks (such as Windows Sound Recorder) never stall at 00:00:00.00.
-            var silenceFormat = !retry && active == null ? channelFormat : null;
-            if (silenceFormat == null)
+            ConsoleAudioFormat? silenceFormat;
+            lock (gate)
             {
-                silenceToDispose = silence;
-                silence = null;
+                silenceFormat = !disposed && active == null && input.IsAvailable ? input.Format : null;
+                curSilence = silence;
             }
-            else if (silence != null && silence.Format != silenceFormat)
+            if (curSilence != null && (silenceFormat == null || curSilence.Format != silenceFormat))
             {
-                silenceToDispose = silence;
-                silence = null;
-                retry = true;
+                lock (gate)
+                {
+                    if (ReferenceEquals(silence, curSilence)) silence = null;
+                }
+                curSilence.Dispose();
+                curSilence = null;
             }
-            else if (silence == null && TryStartSilence(silenceFormat, out silence))
+            if (silenceFormat != null && curSilence == null && TryStartSilence(silenceFormat, out var startedSilence) && startedSilence != null)
             {
-                AppDiagnostics.Write("AudioInput", "SilenceStarted",
-                    $"fmt={silenceFormat.SampleRate}/{silenceFormat.Channels}/{silenceFormat.SampleFormat}");
+                bool keep;
+                lock (gate)
+                {
+                    keep = !disposed && active == null && input.IsAvailable && input.Format == silenceFormat && silence == null;
+                    if (keep) silence = startedSilence;
+                    else reconcilePending = true;
+                }
+                if (keep)
+                {
+                    AppDiagnostics.Write("AudioInput", "SilenceStarted",
+                        $"fmt={silenceFormat.SampleRate}/{silenceFormat.Channels}/{silenceFormat.SampleFormat}");
+                }
+                else
+                {
+                    startedSilence.Dispose();
+                }
             }
-        }
 
-        toDispose?.Dispose();
-        silenceToDispose?.Dispose();
-        if (retry)
-        {
-            SyncCapture(fromDispatcher);
-            return;
+            if (!isDisposed && !disposed)
+            {
+                if (warning != null)
+                {
+                    string message = warning;
+                    postUi(() => { if (!disposed) notify(message); });
+                }
+                postUi(() => { if (!disposed) changed(); });
+            }
+
+            lock (gate)
+            {
+                if (!reconcilePending)
+                {
+                    reconciling = false;
+                    return;
+                }
+            }
         }
-        if (warning != null)
-        {
-            if (fromDispatcher) notify(warning);
-            else dispatcher.TryEnqueue(() => { if (!disposed) notify(warning); });
-        }
-        if (fromDispatcher) changed();
-        else if (!disposed) dispatcher.TryEnqueue(() => { if (!disposed) changed(); });
     }
 
     private bool TryStartSilence(ConsoleAudioFormat format, out SilencePump? started)
@@ -257,21 +332,15 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
 
     public void Dispose()
     {
-        ActiveCapture? existing;
-        SilencePump? existingSilence;
         lock (gate)
         {
             if (disposed) return;
             disposed = true;
             enabled = false;
-            existing = active;
-            active = null;
-            existingSilence = silence;
-            silence = null;
+            notifyIfNoDevice = false;
         }
         input.AvailabilityChanged -= OnAvailability;
-        existing?.Dispose();
-        existingSilence?.Dispose();
+        ScheduleReconcile();
     }
 
     private sealed class SilencePump(IConsoleAudioInput input, ConsoleAudioFormat format, int bufferBytes, int intervalMs) : IDisposable
@@ -404,9 +473,9 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
                     {
                         if (waveInAddBuffer(device, header, (uint)sizeof(WaveHeader)) != 0)
                         {
-                            owner.dispatcher.TryEnqueue(() =>
+                            owner.Stop();
+                            owner.postUi(() =>
                             {
-                                owner.Stop();
                                 if (!owner.disposed) owner.notify(L10n.Get("Console_MicFailed"));
                             });
                             return;
