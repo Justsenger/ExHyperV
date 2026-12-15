@@ -675,6 +675,7 @@ public sealed partial class ConsoleWindow
             if (UsesLocalDesktopScale) RestoreGuestSizeIfNeeded();
             else ScheduleAutoGuestResize();
             if (Surface.FocusState != FocusState.Unfocused) SyncLocks();
+            if (enhancedAvailable) MaybePrewarmAppCatalog(id);
         });
         void Disconnected(ConsoleDisconnectInfo info) => PostAsync(async () =>
         {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -45,6 +46,9 @@ internal sealed partial class HvDirectSession : IDisposable
 {
     private static readonly Guid BrokerServiceId = new("999e53d4-3d5c-4c3e-8779-bed06ec056e1");
     private static readonly Guid DataServiceId = new("a5201c21-2770-4c11-a68e-f182edb29220");
+    // Serialize Broker -> DataSocket -> TokenExchange per VM so concurrent callers never
+    // steal each other's one-shot session token on the shared DataServiceId listener.
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> HandshakeLocks = new();
 
     private const int DefaultConnectTimeoutMs = 12_000;
     private const int DefaultCommandTimeoutMs = 30_000;
@@ -76,52 +80,76 @@ internal sealed partial class HvDirectSession : IDisposable
     {
         token.ThrowIfCancellationRequested();
 
-        // Step 1: Authenticate against the guest vmicvmsession broker (999e53d4-...).
-        string? authToken;
-        bool legacyMode = false;
-        using (var broker = CreateSocket(timeoutMs))
-        using (var cancelReg = token.Register(static s => ((Socket)s!).Dispose(), broker))
+        Socket dataSocket;
+        var handshakeLock = HandshakeLocks.GetOrAdd(vmId, static _ => new SemaphoreSlim(1, 1));
+        handshakeLock.Wait(token);
+        try
         {
+            // Step 1: Authenticate against the guest vmicvmsession broker (999e53d4-...).
+            string? authToken;
+            bool legacyMode = false;
+            using (var broker = CreateSocket(timeoutMs))
+            using (var cancelReg = token.Register(static s => ((Socket)s!).Dispose(), broker))
+            {
+                try
+                {
+                    broker.Connect(new HyperVSocketEndPoint(vmId, BrokerServiceId));
+                    var (ok, tok) = ExchangeCredentials(broker, domain, username, password, backwardsCompatible: false);
+                    if (!ok)
+                    {
+                        legacyMode = true;
+                        using var legacyBroker = CreateSocket(timeoutMs);
+                        using var legacyCancel = token.Register(static s => ((Socket)s!).Dispose(), legacyBroker);
+                        legacyBroker.Connect(new HyperVSocketEndPoint(vmId, BrokerServiceId));
+                        var (ok2, tok2) = ExchangeCredentials(legacyBroker, domain, username, password, backwardsCompatible: true);
+                        if (!ok2) throw new InvalidOperationException("VM session broker credential exchange failed.");
+                        authToken = tok2;
+                    }
+                    else
+                    {
+                        authToken = tok;
+                    }
+                }
+                catch (Exception) when (token.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(token);
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            // Step 2: Connect to the spawned guest session data channel (a5201c21-...) and claim our token.
+            dataSocket = ConnectDataSocket(vmId, timeoutMs, token);
             try
             {
-                broker.Connect(new HyperVSocketEndPoint(vmId, BrokerServiceId));
-                var (ok, tok) = ExchangeCredentials(broker, domain, username, password, backwardsCompatible: false);
-                if (!ok)
+                using var cancelReg = token.Register(static s => ((Socket)s!).Dispose(), dataSocket);
+                if (!legacyMode)
                 {
-                    legacyMode = true;
-                    using var legacyBroker = CreateSocket(timeoutMs);
-                    using var legacyCancel = token.Register(static s => ((Socket)s!).Dispose(), legacyBroker);
-                    legacyBroker.Connect(new HyperVSocketEndPoint(vmId, BrokerServiceId));
-                    var (ok2, tok2) = ExchangeCredentials(legacyBroker, domain, username, password, backwardsCompatible: true);
-                    if (!ok2) throw new InvalidOperationException("VM session broker credential exchange failed.");
-                    authToken = tok2;
-                }
-                else
-                {
-                    authToken = tok;
+                    if (string.IsNullOrEmpty(authToken))
+                        throw new InvalidOperationException("Missing VM session authentication token.");
+                    PerformTokenExchange(dataSocket, authToken);
                 }
             }
             catch (Exception) when (token.IsCancellationRequested)
             {
+                dataSocket.Dispose();
                 throw new OperationCanceledException(token);
             }
+            catch
+            {
+                dataSocket.Dispose();
+                throw;
+            }
+        }
+        finally
+        {
+            handshakeLock.Release();
         }
 
-        token.ThrowIfCancellationRequested();
-
-        // Step 2: Connect to the spawned guest session data channel (a5201c21-...).
-        Socket dataSocket = ConnectDataSocket(vmId, timeoutMs, token);
         HvDirectSession? session = null;
         try
         {
             using var cancelReg = token.Register(static s => ((Socket)s!).Dispose(), dataSocket);
-            if (!legacyMode)
-            {
-                if (string.IsNullOrEmpty(authToken))
-                    throw new InvalidOperationException("Missing VM session authentication token.");
-                PerformTokenExchange(dataSocket, authToken);
-            }
-
             session = new HvDirectSession(dataSocket);
             session.OpenRunspacePool();
             return session;
@@ -267,7 +295,7 @@ internal sealed partial class HvDirectSession : IDisposable
         sock.Send(Encoding.UTF8.GetBytes("TOKEN " + authToken));
         string? tokAck = ReceiveAscii(sock, 256);
         if (tokAck != "PASS")
-            throw new UnauthorizedAccessException("VM data channel rejected session token.");
+            throw new IOException($"VM data channel rejected session token ({tokAck ?? "eof"}).");
     }
 
     private static void SendUtf16(Socket sock, string text) => sock.Send(Encoding.Unicode.GetBytes(text));

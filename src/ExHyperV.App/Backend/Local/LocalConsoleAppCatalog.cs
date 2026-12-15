@@ -8,14 +8,17 @@ internal static partial class LocalConsoleAppCatalog
 {
     private static readonly TimeSpan SessionIdleTtl = TimeSpan.FromMinutes(5);
     private static readonly long CacheTtlMs = (long)TimeSpan.FromMinutes(5).TotalMilliseconds;
+    private static readonly long PrewarmTransientBackoffMs = 15_000;
     private static readonly byte[] SessionHmacKey = RandomNumberGenerator.GetBytes(32);
 
     private static readonly object poolGate = new();
     private static readonly Dictionary<Guid, PooledSession> sessionPool = new();
     private static readonly Dictionary<Guid, CachedCatalog> catalogCache = new();
     private static readonly Dictionary<Guid, InFlightRead> inFlightReads = new();
+    private static readonly Dictionary<Guid, (byte[] Fingerprint, long RetryAfterTick)> prewarmBackoff = new();
     private static readonly HashSet<Guid> configuredVms = [];
     internal static event Action<Guid>? CatalogUpdated;
+    internal static event Action<Guid, Exception?>? PrewarmFailed;
 
     private sealed class PooledSession(byte[] fingerprint, HvDirectSession session, Timer idleTimer)
     {
@@ -126,9 +129,22 @@ internal static partial class LocalConsoleAppCatalog
                 !active.Task.IsCompleted &&
                 CryptographicOperations.FixedTimeEquals(active.Fingerprint, fingerprint))
                 return;
+            if (prewarmBackoff.TryGetValue(vmId, out var backoff) &&
+                now < backoff.RetryAfterTick &&
+                CryptographicOperations.FixedTimeEquals(backoff.Fingerprint, fingerprint))
+                return;
         }
         _ = StartOrJoinReadAsync(vmId, account, password, fingerprint, names: null, joinInFlight: true, CancellationToken.None)
-            .ContinueWith(static _ => { }, TaskScheduler.Default);
+            .ContinueWith(task =>
+            {
+                if (!task.IsFaulted) return;
+                Exception? error = task.Exception?.GetBaseException();
+                long retryAfter = error is UnauthorizedAccessException
+                    ? long.MaxValue
+                    : Environment.TickCount64 + PrewarmTransientBackoffMs;
+                lock (poolGate) prewarmBackoff[vmId] = (fingerprint, retryAfter);
+                try { PrewarmFailed?.Invoke(vmId, error); } catch { }
+            }, TaskScheduler.Default);
     }
 
     internal static Task<IReadOnlyList<ConsoleGuestApp>> ReadAsync(
@@ -243,13 +259,14 @@ internal static partial class LocalConsoleAppCatalog
                 lock (poolGate)
                 {
                     catalogCache[vmId] = new CachedCatalog(fingerprint, result, Environment.TickCount64);
+                    prewarmBackoff.Remove(vmId);
                 }
                 try { CatalogUpdated?.Invoke(vmId); } catch { }
                 return result;
             }
             catch (OperationCanceledException)
             {
-                throw;
+                throw new TimeoutException("Reading the guest application list timed out.");
             }
             catch (UnauthorizedAccessException)
             {
@@ -290,7 +307,7 @@ internal static partial class LocalConsoleAppCatalog
         CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        timeout.CancelAfter(TimeSpan.FromSeconds(12));
         var ct = timeout.Token;
 
         byte[] fingerprint = ComputeSessionFingerprint(vmId, account, password);
@@ -314,9 +331,13 @@ internal static partial class LocalConsoleAppCatalog
                 ReturnSession(vmId, fingerprint, session);
                 return cleared;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException("Clearing conflicting guest desktop sessions timed out.");
             }
             catch (UnauthorizedAccessException)
             {
@@ -343,6 +364,7 @@ internal static partial class LocalConsoleAppCatalog
         {
             sessionPool.Remove(vmId, out removed);
             catalogCache.Remove(vmId);
+            prewarmBackoff.Remove(vmId);
         }
         DisposePooled(removed);
     }

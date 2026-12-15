@@ -22,6 +22,13 @@ internal sealed record HostedAppSessionCallbacks(
 /// </summary>
 internal sealed class ConsoleAppSessionService
 {
+    static ConsoleAppSessionService()
+    {
+        Backend.Local.LocalConsoleAppCatalog.PrewarmFailed += static (vmId, error) =>
+            Diagnostics.AppDiagnostics.Write("Rail", "CatalogPrewarmFailed",
+                $"vmId={vmId:D} error={error?.GetType().Name ?? "Unknown"}");
+    }
+
     private const string RailPrewarmProbeProgram = @"%windir%\System32\rundll32.exe";
     private const int DetachedIdleCloseDelayMs = 15_000;
     private const int DetachedLaunchGraceMs = 30_000;
@@ -646,21 +653,23 @@ internal sealed class ConsoleAppSessionService
         {
             if (!string.IsNullOrEmpty(password))
             {
+                long clearStart = Environment.TickCount64;
                 try
                 {
                     int cleared = await AppBackend.Current.Console
                         .ClearConflictingDesktopSessionsAsync(VmId, Account, password, token)
                         .ConfigureAwait(false);
-                    if (cleared > 0)
-                        Diagnostics.AppDiagnostics.Write("Rail", "ConflictingDesktopSessionsCleared", $"vmId={VmId:D} count={cleared}");
+                    Diagnostics.AppDiagnostics.Write("Rail", "ConflictingDesktopSessionsChecked",
+                        $"vmId={VmId:D} count={cleared} elapsedMs={Environment.TickCount64 - clearStart}");
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     return;
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    Diagnostics.AppDiagnostics.Write("Rail", "ConflictingDesktopSessionsSkip", $"vmId={VmId:D} error={ex.GetType().Name}");
+                    Diagnostics.AppDiagnostics.Write("Rail", "ConflictingDesktopSessionsSkip",
+                        $"vmId={VmId:D} error={ex.GetType().Name} elapsedMs={Environment.TickCount64 - clearStart}");
                 }
             }
 
@@ -677,6 +686,11 @@ internal sealed class ConsoleAppSessionService
             catch (InvalidOperationException)
             {
                 // Session was stopped concurrently while clearing conflicting desktop sessions.
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Diagnostics.AppDiagnostics.Failure("Rail", "SessionStartFailed", ex);
+                _ = service.StopIfSameAsync(VmId, this);
             }
         }
 
@@ -1231,19 +1245,39 @@ internal sealed class ConsoleAppSessionService
         internal async Task DisconnectAndDisposeAsync()
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
-            DetachEventsAndStopLocal();
-            await Session.DisconnectAsync().ConfigureAwait(false);
-            Session.Dispose();
+            var (pb, cap, clip) = DetachEventsAndTakeResources();
+            DisposeClipboard(clip);
+            await Task.Run(async () =>
+            {
+                ReleaseCompositorBoost();
+                cap?.Dispose();
+                pb?.Dispose();
+                Windows.Dispose();
+                await Session.DisconnectAsync().ConfigureAwait(false);
+                Session.Dispose();
+            }).ConfigureAwait(false);
         }
 
         private void CleanupResources(bool disconnectSession)
         {
-            DetachEventsAndStopLocal();
+            var (pb, cap, clip) = DetachEventsAndTakeResources();
+            DisposeClipboard(clip);
+            ReleaseCompositorBoost();
+            cap?.Dispose();
+            pb?.Dispose();
+            Windows.Dispose();
             if (disconnectSession)
                 Session.Dispose();
         }
 
-        private void DetachEventsAndStopLocal()
+        private void DisposeClipboard(ConsoleClipboardBridge? clip)
+        {
+            if (clip == null) return;
+            if (uiDispatcher.HasThreadAccess) clip.Dispose();
+            else uiDispatcher.TryEnqueue(clip.Dispose);
+        }
+
+        private (ConsolePlayback? Playback, ConsoleCapture? Capture, ConsoleClipboardBridge? Clipboard) DetachEventsAndTakeResources()
         {
             ConsolePlayback? pb;
             ConsoleCapture? cap;
@@ -1272,25 +1306,13 @@ internal sealed class ConsoleAppSessionService
             Windows.VisibleWindowStateChanged -= OnVisibleWindowStateChanged;
             Windows.ProxyActivationChanged -= OnProxyActivationChanged;
             Windows.FilesDropped -= OnProxyFilesDropped;
-            ReleaseCompositorBoost();
             Session.Connected -= OnConnected;
             Session.RailReady -= OnRailReady;
             Session.LoginCompleted -= OnLoginCompleted;
             Session.ExecuteResultReceived -= OnExecuteResult;
             Session.Disconnected -= OnDisconnected;
             AppBackend.Current.Console.AppCatalogUpdated -= OnCatalogUpdated;
-            cap?.Dispose();
-            if (pb != null || clip != null)
-            {
-                void DisposeUiResources()
-                {
-                    pb?.Dispose();
-                    clip?.Dispose();
-                }
-                if (uiDispatcher.HasThreadAccess) DisposeUiResources();
-                else uiDispatcher.TryEnqueue(DisposeUiResources);
-            }
-            Windows.Dispose();
+            return (pb, cap, clip);
         }
     }
 }

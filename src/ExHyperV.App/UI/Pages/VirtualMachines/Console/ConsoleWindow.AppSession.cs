@@ -449,7 +449,9 @@ public sealed partial class ConsoleWindow
 
     private void MaybePrewarmAppCatalog(Guid id)
     {
-        if (closing || id == Guid.Empty || prewarmedAppCatalogVmId == id || !enhancedAvailable || IsAppSession || appSignInRejected)
+        if (closing || id == Guid.Empty || !enhancedAvailable || IsAppSession || appSignInRejected)
+            return;
+        if (prewarmedAppCatalogVmId == id && ConsoleBackend.TryGetAnyCachedAppsForVm(id, out _))
             return;
         if (ConsoleAppSessionCredentials.TryLoad(id, allowSaved: true, out _, out var saved) && saved != null)
         {
@@ -483,6 +485,12 @@ public sealed partial class ConsoleWindow
     {
         try
         {
+            // Yield briefly so ClearConflictingDesktopSessionsAsync can reuse the warm
+            // pooled HVSocket runspace and dial RAIL before we refresh icons in place.
+            await Task.Delay(4000, refreshCts.Token);
+            if (closing || refreshCts.IsCancellationRequested || vm.Id != targetVmId ||
+                generation != appSessionGeneration || !IsAppSession || powerState != VmState.Running)
+                return;
             var freshApps = await ConsoleBackend.ListAppsAsync(
                 targetVmId, credentials.Username, credentials.Password, refreshCts.Token, names: null);
             if (closing || refreshCts.IsCancellationRequested || vm.Id != targetVmId ||
