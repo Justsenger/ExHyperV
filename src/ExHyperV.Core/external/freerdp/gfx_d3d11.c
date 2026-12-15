@@ -74,6 +74,7 @@ typedef HRESULT (WINAPI *PFN_MFTEnumEx)(
     IMFActivate***, UINT32*);
 typedef HRESULT (WINAPI *PFN_DCompositionCreateDevice)(
     IDXGIDevice*, REFIID, void**);
+typedef BOOL (WINAPI *PFN_IsIconic)(HWND);
 
 typedef struct {
     PFN_D3D11CreateDevice pD3D11CreateDevice;
@@ -85,6 +86,7 @@ typedef struct {
     PFN_MFCreateMediaType pMFCreateMediaType;
     PFN_MFTEnumEx pMFTEnumEx;
     PFN_DCompositionCreateDevice pDCompositionCreateDevice;
+    PFN_IsIconic pIsIconic;
     BOOL loaded;
 } GfxApis;
 
@@ -99,6 +101,10 @@ static BOOL CALLBACK load_apis_once(PINIT_ONCE once, PVOID param, PVOID* ctx) {
     HMODULE dcomp = LoadLibraryExW(L"dcomp.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (dcomp) {
         g_apis.pDCompositionCreateDevice = (PFN_DCompositionCreateDevice)(void*)GetProcAddress(dcomp, "DCompositionCreateDevice");
+    }
+    HMODULE u32 = LoadLibraryExW(L"user32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (u32) {
+        g_apis.pIsIconic = (PFN_IsIconic)(void*)GetProcAddress(u32, "IsIconic");
     }
     HMODULE mfplat = LoadLibraryExW(L"mfplat.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (mfplat) {
@@ -226,6 +232,18 @@ typedef struct {
     BOOL handedOut;
 } GfxPoolSlot;
 
+#define GFX_RAIL_PROBE_COLS 6u
+#define GFX_RAIL_PROBE_ROWS 5u
+#define GFX_RAIL_PROBE_COUNT (GFX_RAIL_PROBE_COLS * GFX_RAIL_PROBE_ROWS)
+
+typedef struct {
+    BOOL valid;
+    BOOL uniform;
+    BOOL perimeterUniform;
+    UINT32 opaqueCount;
+    UINT8 domB, domG, domR;
+} GfxRailSignature;
+
 typedef struct {
     UINT32 windowId;
     HWND hwnd;
@@ -236,6 +254,14 @@ typedef struct {
     UINT32 width, height;
     UINT32 fullFramesRemaining;
     BOOL needCommit;
+    BOOL hasPresentedFrame;
+    BOOL guestMinimized;
+    BOOL hostWasIconic;
+    BOOL restoreGateActive;
+    BOOL restoreDeferred;
+    UINT64 restoreGateStartMs;
+    UINT32 restoreGatedCount;
+    GfxRailSignature preMinSig;
 } GfxRailTarget;
 
 typedef struct {
@@ -281,6 +307,7 @@ struct ConsoleGfx {
     ID3D11Texture2D* stagingTex;
     UINT32 stagingW, stagingH;
     ID3D11Texture2D* probeTex;
+    ID3D11Texture2D* railProbeTex;
     ID3D11Texture2D* uploadTex;
     ID3D11ShaderResourceView* uploadSrv;
     UINT32 uploadW, uploadH;
@@ -1823,6 +1850,133 @@ static GfxRailTarget* rail_find_target_locked(ConsoleGfx* gfx, UINT32 windowId) 
     return NULL;
 }
 
+static GfxSurface* rail_find_mapped_surface_locked(ConsoleGfx* gfx, UINT32 windowId) {
+    if (!gfx || !windowId) return NULL;
+    for (UINT32 i = 0; i < gfx->surfaceCount; i++) {
+        GfxSurface* s = gfx->surfaces[i];
+        if (s && s->mappedWindowId == windowId && s->hasContent) return s;
+    }
+    return NULL;
+}
+
+static inline BOOL rail_hwnd_is_iconic(HWND hwnd) {
+    return (hwnd != NULL && g_apis.pIsIconic != NULL && g_apis.pIsIconic(hwnd));
+}
+
+static BOOL rail_probe_surface_signature(ConsoleGfx* gfx, GfxSurface* s, UINT32 w, UINT32 h, GfxRailSignature* out) {
+    if (!out) return FALSE;
+    memset(out, 0, sizeof(*out));
+    if (!gfx || !gfx->dev || !gfx->ctx || !s || !s->texBGRA) return FALSE;
+    if (w > s->width) w = s->width;
+    if (h > s->height) h = s->height;
+    if (w < 32u || h < 32u) return FALSE;
+    if (!gfx->railProbeTex) {
+        D3D11_TEXTURE2D_DESC td = { 0 };
+        td.Width = GFX_RAIL_PROBE_COUNT;
+        td.Height = 1u;
+        td.MipLevels = 1u;
+        td.ArraySize = 1u;
+        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        td.SampleDesc.Count = 1u;
+        td.Usage = D3D11_USAGE_STAGING;
+        td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &gfx->railProbeTex))) return FALSE;
+    }
+    static const UINT32 xPct[GFX_RAIL_PROBE_COLS] = { 10u, 26u, 42u, 58u, 74u, 90u };
+    static const UINT32 yPct[GFX_RAIL_PROBE_ROWS] = { 20u, 38u, 55u, 73u, 91u };
+    UINT32 idx = 0;
+    for (UINT32 r = 0; r < GFX_RAIL_PROBE_ROWS; r++) {
+        UINT32 py = (h * yPct[r]) / 100u;
+        if (py >= h) py = h - 1u;
+        for (UINT32 c = 0; c < GFX_RAIL_PROBE_COLS; c++) {
+            UINT32 px = (w * xPct[c]) / 100u;
+            if (px >= w) px = w - 1u;
+            D3D11_BOX box = { px, py, 0u, px + 1u, py + 1u, 1u };
+            ID3D11DeviceContext_CopySubresourceRegion(gfx->ctx, (ID3D11Resource*)gfx->railProbeTex, 0, idx, 0, 0,
+                (ID3D11Resource*)s->texBGRA, 0, &box);
+            idx++;
+        }
+    }
+    D3D11_MAPPED_SUBRESOURCE map;
+    if (FAILED(ID3D11DeviceContext_Map(gfx->ctx, (ID3D11Resource*)gfx->railProbeTex, 0, D3D11_MAP_READ, 0, &map)))
+        return FALSE;
+    BYTE samples[GFX_RAIL_PROBE_COUNT * 4u];
+    memcpy(samples, map.pData, sizeof(samples));
+    ID3D11DeviceContext_Unmap(gfx->ctx, (ID3D11Resource*)gfx->railProbeTex, 0);
+
+    UINT32 opaqueCount = 0;
+    UINT32 perimOpaque = 0;
+    for (UINT32 i = 0; i < GFX_RAIL_PROBE_COUNT; i++) {
+        if (samples[i * 4u + 3u] >= 200u) {
+            opaqueCount++;
+            UINT32 r = i / GFX_RAIL_PROBE_COLS;
+            UINT32 c = i % GFX_RAIL_PROBE_COLS;
+            if (r == 0u || r + 1u == GFX_RAIL_PROBE_ROWS || c == 0u || c + 1u == GFX_RAIL_PROBE_COLS)
+                perimOpaque++;
+        }
+    }
+
+    UINT32 bestAll = 0;
+    UINT32 bestPerim = 0;
+    UINT8 domB = 0, domG = 0, domR = 0;
+    for (UINT32 i = 0; i < GFX_RAIL_PROBE_COUNT; i++) {
+        const BYTE* ref = samples + i * 4u;
+        if (ref[3] < 200u) continue;
+        UINT32 matchAll = 0;
+        UINT32 matchPerim = 0;
+        for (UINT32 j = 0; j < GFX_RAIL_PROBE_COUNT; j++) {
+            const BYTE* p = samples + j * 4u;
+            if (p[3] < 200u) continue;
+            if (abs((int)p[0] - (int)ref[0]) <= 10 &&
+                abs((int)p[1] - (int)ref[1]) <= 10 &&
+                abs((int)p[2] - (int)ref[2]) <= 10) {
+                matchAll++;
+                UINT32 r = j / GFX_RAIL_PROBE_COLS;
+                UINT32 c = j % GFX_RAIL_PROBE_COLS;
+                if (r == 0u || r + 1u == GFX_RAIL_PROBE_ROWS || c == 0u || c + 1u == GFX_RAIL_PROBE_COLS)
+                    matchPerim++;
+            }
+        }
+        if (matchAll > bestAll || (matchAll == bestAll && matchPerim > bestPerim)) {
+            bestAll = matchAll;
+            bestPerim = matchPerim;
+            domB = ref[0];
+            domG = ref[1];
+            domR = ref[2];
+        }
+    }
+
+    out->valid = TRUE;
+    out->opaqueCount = opaqueCount;
+    out->uniform = (opaqueCount >= 26u && bestAll >= 26u);
+    out->perimeterUniform = (perimOpaque >= 16u && bestPerim == perimOpaque);
+    out->domB = domB;
+    out->domG = domG;
+    out->domR = domR;
+    return TRUE;
+}
+
+static BOOL rail_frame_is_transitional_restore(ConsoleGfx* gfx, GfxRailTarget* t, GfxSurface* s, UINT32 w, UINT32 h) {
+    if (!t || !t->preMinSig.valid) return FALSE;
+    GfxRailSignature cur;
+    if (!rail_probe_surface_signature(gfx, s, w, h, &cur) || !cur.valid) return FALSE;
+
+    if (t->preMinSig.opaqueCount >= 24u && cur.opaqueCount + 4u < t->preMinSig.opaqueCount)
+        return TRUE;
+    if (!t->preMinSig.uniform && cur.uniform)
+        return TRUE;
+    if (!t->preMinSig.perimeterUniform && cur.perimeterUniform)
+        return TRUE;
+    if (t->preMinSig.uniform && cur.uniform) {
+        int dr = abs((int)cur.domR - (int)t->preMinSig.domR);
+        int dg = abs((int)cur.domG - (int)t->preMinSig.domG);
+        int db = abs((int)cur.domB - (int)t->preMinSig.domB);
+        if (dr + dg + db > 90)
+            return TRUE;
+    }
+    return FALSE;
+}
+
 static BOOL surface_ensure_srv(ConsoleGfx* gfx, GfxSurface* s) {
     if (!gfx || !s || !s->texBGRA) return FALSE;
     if (s->srvBGRA) return TRUE;
@@ -1945,7 +2099,34 @@ static UINT32 publish_rail_gpu_locked(ConsoleGfx* gfx, GfxSurface* only, GfxRail
         if (!w || !h || w > 8192u || h > 8192u) continue;
         GfxRailTarget* t = rail_find_target_locked(gfx, (UINT32)s->mappedWindowId);
         if (t) {
-            (void)rail_target_present_locked(gfx, t, s, w, h);
+            BOOL iconic = rail_hwnd_is_iconic(t->hwnd);
+            if ((t->guestMinimized || iconic) && t->hasPresentedFrame) {
+                if (iconic) t->hostWasIconic = TRUE;
+                t->restoreDeferred = TRUE;
+                t->fullFramesRemaining = 3u;
+            } else {
+                if (!iconic && t->hostWasIconic) {
+                    t->hostWasIconic = FALSE;
+                    t->fullFramesRemaining = 3u;
+                }
+                BOOL hold = FALSE;
+                if (t->restoreGateActive) {
+                    UINT64 elapsed = GetTickCount64() - t->restoreGateStartMs;
+                    if (elapsed < 450u && rail_frame_is_transitional_restore(gfx, t, s, w, h)) {
+                        hold = TRUE;
+                        t->restoreDeferred = TRUE;
+                        t->restoreGatedCount++;
+                        t->fullFramesRemaining = 3u;
+                    } else {
+                        t->restoreGateActive = FALSE;
+                        t->fullFramesRemaining = 3u;
+                    }
+                }
+                if (!hold && rail_target_present_locked(gfx, t, s, w, h)) {
+                    t->hasPresentedFrame = TRUE;
+                    t->restoreDeferred = FALSE;
+                }
+            }
         }
         s->frameDirtyCount = 0;
         s->frameDirtyFull = FALSE;
@@ -2888,6 +3069,7 @@ void console_gfx_free(ConsoleContext* c) {
     free(gfx->cache);
     safe_release(gfx->stagingTex);
     safe_release(gfx->probeTex);
+    safe_release(gfx->railProbeTex);
     safe_release(gfx->alphaSrv);
     safe_release(gfx->alphaTex);
     safe_release(gfx->uploadSrv);
@@ -3173,22 +3355,113 @@ int EXHV_CALL exhv_rail_attach_hwnd(void* connection, uint32_t windowId, void* h
     }
 
     /* Immediately present the latest decoded surface onto the SwapChain before HWND becomes visible. */
-    GfxSurface* s = NULL;
-    for (UINT32 i = 0; i < gfx->surfaceCount; i++) {
-        if (gfx->surfaces[i] && gfx->surfaces[i]->mappedWindowId == windowId && gfx->surfaces[i]->hasContent) {
-            s = gfx->surfaces[i];
-            break;
-        }
-    }
+    GfxSurface* s = rail_find_mapped_surface_locked(gfx, windowId);
     if (s) {
         UINT32 w = s->mappedWidth ? u32_min(s->width, s->mappedWidth) : s->width;
         UINT32 h = s->mappedHeight ? u32_min(s->height, s->mappedHeight) : s->height;
         ok = rail_target_present_locked(gfx, t, s, w, h) ? 1 : 0;
+        if (ok) {
+            t->hasPresentedFrame = TRUE;
+            t->restoreDeferred = FALSE;
+        }
     } else {
         ok = 1;
     }
     LeaveCriticalSection(&gfx->lock);
     return ok;
+}
+
+void console_gfx_rail_window_show(ConsoleContext* c, UINT32 windowId, UINT32 showState) {
+    if (!c || !c->gfx || !c->railMode || !windowId) return;
+    ConsoleGfx* gfx = c->gfx;
+    EnterCriticalSection(&gfx->lock);
+    GfxRailTarget* t = rail_find_target_locked(gfx, windowId);
+    if (t && t->hasPresentedFrame) {
+        if (showState == 2u || showState == 0u) {
+            if (!t->guestMinimized) {
+                GfxSurface* s = rail_find_mapped_surface_locked(gfx, windowId);
+                if (s) {
+                    UINT32 w = s->mappedWidth ? u32_min(s->width, s->mappedWidth) : s->width;
+                    UINT32 h = s->mappedHeight ? u32_min(s->height, s->mappedHeight) : s->height;
+                    (void)rail_probe_surface_signature(gfx, s, w, h, &t->preMinSig);
+                } else {
+                    memset(&t->preMinSig, 0, sizeof(t->preMinSig));
+                }
+                t->guestMinimized = TRUE;
+                t->restoreGateActive = FALSE;
+                t->restoreDeferred = FALSE;
+                t->restoreGatedCount = 0;
+                t->fullFramesRemaining = 3u;
+            }
+        } else if (t->guestMinimized) {
+            t->guestMinimized = FALSE;
+            t->restoreGateActive = t->preMinSig.valid;
+            t->restoreGateStartMs = GetTickCount64();
+            t->restoreGatedCount = 0;
+            t->fullFramesRemaining = 3u;
+        }
+    }
+    LeaveCriticalSection(&gfx->lock);
+}
+
+int EXHV_CALL exhv_rail_flush_window(void* connection, uint32_t windowId, uint32_t forceOpen) {
+    ConsoleContext* c = connection;
+    if (!c || !c->gfx || !c->railMode || !windowId) return 0;
+    ConsoleGfx* gfx = c->gfx;
+    int result = 0;
+    EnterCriticalSection(&gfx->lock);
+    GfxRailTarget* t = rail_find_target_locked(gfx, windowId);
+    if (t && !t->guestMinimized && !rail_hwnd_is_iconic(t->hwnd)) {
+        UINT32 gated = t->restoreGatedCount > 0xFFu ? 0xFFu : t->restoreGatedCount;
+        GfxSurface* s = rail_find_mapped_surface_locked(gfx, windowId);
+        UINT32 w = s ? (s->mappedWidth ? u32_min(s->width, s->mappedWidth) : s->width) : 0u;
+        UINT32 h = s ? (s->mappedHeight ? u32_min(s->height, s->mappedHeight) : s->height) : 0u;
+        if (t->restoreGateActive) {
+            if (forceOpen) {
+                UINT64 elapsed = GetTickCount64() - t->restoreGateStartMs;
+                if (elapsed < 380u) {
+                    result = (int)(2u | (gated << 4));
+                } else {
+                    t->restoreGateActive = FALSE;
+                    t->fullFramesRemaining = 3u;
+                    if (t->restoreDeferred && s && w && h && rail_target_present_locked(gfx, t, s, w, h)) {
+                        t->hasPresentedFrame = TRUE;
+                        t->restoreDeferred = FALSE;
+                        result = (int)(3u | (gated << 4));
+                    } else {
+                        t->restoreDeferred = FALSE;
+                        result = (int)(gated << 4);
+                    }
+                }
+            } else if (!t->restoreDeferred || !s || !w || !h) {
+                result = (int)(2u | (gated << 4));
+            } else if (rail_frame_is_transitional_restore(gfx, t, s, w, h)) {
+                t->restoreGatedCount++;
+                gated = t->restoreGatedCount > 0xFFu ? 0xFFu : t->restoreGatedCount;
+                result = (int)(2u | (gated << 4));
+            } else {
+                t->restoreGateActive = FALSE;
+                t->fullFramesRemaining = 3u;
+                if (rail_target_present_locked(gfx, t, s, w, h)) {
+                    t->hasPresentedFrame = TRUE;
+                    t->restoreDeferred = FALSE;
+                    result = (int)(1u | (gated << 4));
+                }
+            }
+        } else if (t->restoreDeferred && s && w && h) {
+            t->hostWasIconic = FALSE;
+            t->fullFramesRemaining = 3u;
+            if (rail_target_present_locked(gfx, t, s, w, h)) {
+                t->hasPresentedFrame = TRUE;
+                t->restoreDeferred = FALSE;
+                result = (int)(1u | (gated << 4));
+            }
+        } else {
+            result = (int)(gated << 4);
+        }
+    }
+    LeaveCriticalSection(&gfx->lock);
+    return result;
 }
 
 /* ---- Offline Selftest ---- */
@@ -3838,6 +4111,55 @@ int console_gfx_selftest(void) {
                     if (gc.count != 0 || gc.gpuNotifyCount != 1 || cg->gfx->readbackCount != 0) {
                         exhv_rail_attach_hwnd(cg, 77, NULL);
                         console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 978;
+                    }
+                    /* Verify minimize freeze + restore anti-flash gate blocks uniform splash/transparent frames
+                     * while preserving crisp pre-minimize SwapChain content until varied UI returns. */
+                    {
+                        RECTANGLE_16 topHalf = { 0, 0, 64, 32 };
+                        RECTANGLE_16 botHalf = { 0, 32, 64, 64 };
+                        RECTANGLE_16 fullRect = { 0, 0, 64, 64 };
+                        RDPGFX_SOLID_FILL_PDU darkTop = { .surfaceId = 20, .fillPixel = { .B = 0x20, .G = 0x20, .R = 0x20, .XA = 0xFF }, .fillRectCount = 1, .fillRects = &topHalf };
+                        RDPGFX_SOLID_FILL_PDU lightBot = { .surfaceId = 20, .fillPixel = { .B = 0xFF, .G = 0xC2, .R = 0x4C, .XA = 0xFF }, .fillRectCount = 1, .fillRects = &botHalf };
+                        RDPGFX_SOLID_FILL_PDU blueSplash = { .surfaceId = 20, .fillPixel = { .B = 0xD7, .G = 0x78, .R = 0x00, .XA = 0xFF }, .fillRectCount = 1, .fillRects = &fullRect };
+                        /* Clear alpha plane back to opaque before snapshotting varied UI. */
+                        BYTE opaqueAlpha[] = { 0x4c, 0x41, 1, 0, 0xFF, 0xFF, 0x00, 0x10 };
+                        RDPGFX_SURFACE_COMMAND rOpaque = {
+                            .surfaceId = 20, .codecId = RDPGFX_CODECID_ALPHA,
+                            .left = 0, .top = 0, .right = 64, .bottom = 64, .width = 64, .height = 64,
+                            .data = opaqueAlpha, .length = sizeof(opaqueAlpha)
+                        };
+                        sf2.frameId = 6; ef2.frameId = 6;
+                        rg.StartFrame(&rg, &sf2); rg.SolidFill(&rg, &darkTop); rg.SolidFill(&rg, &lightBot); rg.SurfaceCommand(&rg, &rOpaque); rg.EndFrame(&rg, &ef2);
+
+                        console_gfx_rail_window_show(cg, 77, 2u);
+                        sf2.frameId = 7; ef2.frameId = 7;
+                        rg.StartFrame(&rg, &sf2); rg.SolidFill(&rg, &blueSplash); rg.EndFrame(&rg, &ef2);
+                        GfxRailTarget* rt = rail_find_target_locked(cg->gfx, 77);
+                        if (!rt || !rt->guestMinimized || !rt->restoreDeferred || !rt->preMinSig.valid || rt->preMinSig.uniform) {
+                            exhv_rail_attach_hwnd(cg, 77, NULL);
+                            console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 979;
+                        }
+
+                        console_gfx_rail_window_show(cg, 77, 5u);
+                        sf2.frameId = 8; ef2.frameId = 8;
+                        rg.StartFrame(&rg, &sf2); rg.SolidFill(&rg, &blueSplash); rg.EndFrame(&rg, &ef2);
+                        if (!rt->restoreGateActive || rt->restoreGatedCount < 1u) {
+                            exhv_rail_attach_hwnd(cg, 77, NULL);
+                            console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 980;
+                        }
+                        int flushHeld = exhv_rail_flush_window(cg, 77, 0u);
+                        if ((flushHeld & 0xF) != 2) {
+                            exhv_rail_attach_hwnd(cg, 77, NULL);
+                            console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 981;
+                        }
+
+                        /* Varied real UI frame passes gate immediately and clears restoreDeferred. */
+                        sf2.frameId = 9; ef2.frameId = 9;
+                        rg.StartFrame(&rg, &sf2); rg.SolidFill(&rg, &darkTop); rg.SolidFill(&rg, &lightBot); rg.EndFrame(&rg, &ef2);
+                        if (rt->restoreGateActive || rt->restoreDeferred) {
+                            exhv_rail_attach_hwnd(cg, 77, NULL);
+                            console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 982;
+                        }
                     }
                     /* Resize surface to 48x32 triggers SwapChain ResizeBuffers + ONE kind-27 size update */
                     mg.mappedWidth = 48; mg.mappedHeight = 32;

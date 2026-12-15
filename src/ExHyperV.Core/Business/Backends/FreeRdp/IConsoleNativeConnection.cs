@@ -16,5 +16,6 @@ internal interface IConsoleNativeConnection : IDisposable
     ulong RequestGpuCpu() => 0;
     bool EnableRailGpu(bool enable) => false;
     bool AttachRailWindowHwnd(uint windowId, nint hwnd) => false;
+    int FlushRailWindow(uint windowId, bool forceOpen) => 0;
     uint GfxCodecMask => 0;
 }

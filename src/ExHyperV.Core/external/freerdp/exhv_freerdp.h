@@ -154,6 +154,7 @@ EXHV_API int EXHV_CALL exhv_is_gfx_d3d11(void* connection);
 EXHV_API uint32_t EXHV_CALL exhv_gfx_codec_mask(void* connection);
 EXHV_API int EXHV_CALL exhv_rail_enable_gpu(void* connection, uint32_t enable);
 EXHV_API int EXHV_CALL exhv_rail_attach_hwnd(void* connection, uint32_t windowId, void* hwnd);
+EXHV_API int EXHV_CALL exhv_rail_flush_window(void* connection, uint32_t windowId, uint32_t forceOpen);
 EXHV_API uint32_t EXHV_CALL exhv_selftest_gfx_d3d11(void);
 #ifdef __cplusplus
 }

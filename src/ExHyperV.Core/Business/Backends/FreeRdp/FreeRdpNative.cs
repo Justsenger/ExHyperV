@@ -228,6 +228,14 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
                 return h != 0 && api.RailAttachHwnd is not null && api.RailAttachHwnd(h, windowId, hwnd) != 0;
             }
         }
+        public int FlushRailWindow(uint windowId, bool forceOpen)
+        {
+            lock (gpuGate)
+            {
+                nint h = Volatile.Read(ref handle);
+                return h != 0 && api.RailFlushWindow is not null ? api.RailFlushWindow(h, windowId, forceOpen ? 1u : 0u) : 0;
+            }
+        }
         public void Dispose()
         {
             nint owned;
@@ -422,6 +430,7 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint GfxCodecMaskDelegate(nint connection);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RailEnableGpuDelegate(nint connection, uint enable);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RailAttachHwndDelegate(nint connection, uint windowId, nint hwnd);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RailFlushWindowDelegate(nint connection, uint windowId, uint forceOpen);
 
     private sealed class NativeApi(nint module, List<FileStream> locks)
     {
@@ -448,6 +457,7 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
         internal readonly SelfTestDelegate? SelfTestGfxD3D11 = Optional<SelfTestDelegate>(module, "exhv_selftest_gfx_d3d11");
         internal readonly RailEnableGpuDelegate? RailEnableGpu = Optional<RailEnableGpuDelegate>(module, "exhv_rail_enable_gpu");
         internal readonly RailAttachHwndDelegate? RailAttachHwnd = Optional<RailAttachHwndDelegate>(module, "exhv_rail_attach_hwnd");
+        internal readonly RailFlushWindowDelegate? RailFlushWindow = Optional<RailFlushWindowDelegate>(module, "exhv_rail_flush_window");
         private static T? Optional<T>(nint module, string name) where T : Delegate
             => NativeLibrary.TryGetExport(module, name, out var address) ? Marshal.GetDelegateForFunctionPointer<T>(address) : null;
         private static T Export<T>(nint module, string name) where T : Delegate

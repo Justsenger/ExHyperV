@@ -102,6 +102,7 @@ UINT console_confirm_gfx_caps(ConsoleContext*,RdpgfxClientContext*,const RDPGFX_
 void console_gfx_disconnect(ConsoleContext*,RdpgfxClientContext*);
 void console_gfx_free(ConsoleContext*);
 BOOL console_gfx_sync_cpu_if_needed(ConsoleContext*);
+void console_gfx_rail_window_show(ConsoleContext*, UINT32 windowId, UINT32 showState);
 int console_gfx_selftest(void);
 BOOL console_cursor_set(ConsoleContext*,const BYTE*,UINT32,UINT32,UINT32,UINT32);
 BOOL console_cursor_position(ConsoleContext*,UINT32,UINT32);

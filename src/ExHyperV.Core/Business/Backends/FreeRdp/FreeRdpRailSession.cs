@@ -47,6 +47,7 @@ internal interface IConsoleAppSession : IAsyncDisposable, IDisposable
     event Action<ConsoleCursor?>? CursorChanged;
     bool EnableGpuPresentation(bool enable);
     bool AttachWindowHwnd(uint windowId, nint hwnd);
+    int FlushWindowPresent(uint windowId, bool forceOpen) => 0;
     void Start();
     bool Execute(string program, string? arguments);
     bool ActivateWindow(uint windowId, bool enabled);
@@ -167,6 +168,18 @@ internal sealed partial class FreeRdpRailSession : IConsoleAppSession, IConsoleC
             target = native;
         }
         return target is not null && target.AttachRailWindowHwnd(windowId, hwnd);
+    }
+
+    public int FlushWindowPresent(uint windowId, bool forceOpen)
+    {
+        if (windowId == 0) return 0;
+        IConsoleNativeConnection? target;
+        lock (gate)
+        {
+            if (stopping) return 0;
+            target = native;
+        }
+        return target is not null ? target.FlushRailWindow(windowId, forceOpen) : 0;
     }
 
     public void Start()
@@ -290,11 +303,9 @@ internal sealed partial class FreeRdpRailSession : IConsoleAppSession, IConsoleC
             case 4:
                 if (options.RedirectClipboard && ConsolePayload.TryReadClipboard(data, out var clip))
                 {
-                    lock (gate)
-                    {
-                        if (stopping || a != clipboardRevision) return;
-                        Raise(ClipboardReceived, clip);
-                    }
+                    bool deliver;
+                    lock (gate) deliver = !stopping && a == clipboardRevision;
+                    if (deliver) Raise(ClipboardReceived, clip);
                 }
                 break;
             case 5:

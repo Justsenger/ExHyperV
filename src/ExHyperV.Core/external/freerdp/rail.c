@@ -6,6 +6,9 @@
 
 static void emit_rail_window_state(ConsoleContext* c, const WINDOW_ORDER_INFO* info, const WINDOW_STATE_ORDER* st, BOOL isNew) {
     if (!c || !info || !st || !c->railMode) return;
+    if (info->fieldFlags & WINDOW_ORDER_FIELD_SHOW) {
+        console_gfx_rail_window_show(c, info->windowId, st->showState);
+    }
     char* titleUtf8 = NULL;
     UINT32 titleLen = 0;
     if ((info->fieldFlags & WINDOW_ORDER_FIELD_TITLE) && st->titleInfo.string && st->titleInfo.length >= 2) {
