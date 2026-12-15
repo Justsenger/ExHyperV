@@ -2220,11 +2220,20 @@ public sealed class DesktopConsoleTests
     [TestMethod]
     public void AppSessionAudioAndRailDispatchAvoidUiThreadBlockingAndModalMessageLoss()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "ExHyperV.App")))
-            dir = dir.Parent;
-        Assert.IsNotNull(dir, "Could not locate repository src directory.");
-        string consoleDir = Path.Combine(dir.FullName, "ExHyperV.App", "UI", "Pages", "VirtualMachines", "Console");
+        string? dir = AppContext.BaseDirectory;
+        string? appRoot = null;
+        while (!string.IsNullOrEmpty(dir))
+        {
+            string candidate = Path.Combine(dir, "src", "ExHyperV.App");
+            if (Directory.Exists(candidate))
+            {
+                appRoot = candidate;
+                break;
+            }
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.IsNotNull(appRoot, $"Could not locate src/ExHyperV.App from {AppContext.BaseDirectory}");
+        string consoleDir = Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Console");
 
         string playbackSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsolePlayback.cs"));
         Assert.IsTrue(playbackSrc.Contains("ExHyperV Console Audio Out", StringComparison.Ordinal),

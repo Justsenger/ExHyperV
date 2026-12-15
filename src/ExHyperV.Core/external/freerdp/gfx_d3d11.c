@@ -195,6 +195,7 @@ typedef struct {
     GfxH264Decoder mainDec, auxDec, hevcDec;
     GfxNv12Tex mainNv12, auxNv12, hevcNv12;
     H264_CONTEXT* cpuH264;
+    BOOL cpuH264HasOutput;
     FREERDP_HEVC_CONTEXT* cpuHevc;
     BYTE* cpuMirror;
     UINT32 cpuStride;
@@ -697,6 +698,23 @@ static void draw_shader_quad(ConsoleGfx* gfx, ConsoleRect rect, UINT32 surfW, UI
                              UINT32 extraZ, UINT32 extraW);
 static void draw_shader_end(ConsoleGfx* gfx);
 
+static void surface_fill_cpu_alpha_opaque(GfxSurface* s, INT32 l, INT32 t, INT32 ri, INT32 b) {
+    if (!s || !s->cpuMirror || ri <= l || b <= t) return;
+    UINT32 count = (UINT32)(ri - l);
+    for (INT32 y = t; y < b; y++) {
+        uint32_t* p32 = (uint32_t*)(s->cpuMirror + (size_t)y * s->cpuStride + (size_t)l * 4u);
+        UINT32 x = 0;
+        if (((uintptr_t)p32 & 7u) != 0 && x < count) {
+            p32[x++] |= 0xFF000000u;
+        }
+        uint64_t* p64 = (uint64_t*)(p32 + x);
+        UINT32 pairs = (count - x) >> 1;
+        for (UINT32 i = 0; i < pairs; i++) p64[i] |= 0xFF000000FF000000ULL;
+        x += pairs << 1;
+        if (x < count) p32[x] |= 0xFF000000u;
+    }
+}
+
 static void surface_upload_cpu_rect(ConsoleGfx* gfx, GfxSurface* s, ConsoleRect r) {
     INT32 l = i32_max(0, r.left), t = i32_max(0, r.top);
     INT32 ri = i32_min((INT32)s->width, r.right), b = i32_min((INT32)s->height, r.bottom);
@@ -720,21 +738,11 @@ static void surface_upload_cpu_rect(ConsoleGfx* gfx, GfxSurface* s, ConsoleRect 
             return;
         }
     }
-    /* Set opaque alpha cleanly before upload for XRGB surfaces */
-    if (s->pixelFormat == PIXEL_FORMAT_BGRX32) {
-        UINT32 count = (UINT32)(ri - l);
-        for (INT32 y = t; y < b; y++) {
-            uint32_t* p32 = (uint32_t*)(s->cpuMirror + (size_t)y * s->cpuStride + (size_t)l * 4u);
-            UINT32 x = 0;
-            if (((uintptr_t)p32 & 7u) != 0 && x < count) {
-                p32[x++] |= 0xFF000000u;
-            }
-            uint64_t* p64 = (uint64_t*)(p32 + x);
-            UINT32 pairs = (count - x) >> 1;
-            for (UINT32 i = 0; i < pairs; i++) p64[i] |= 0xFF000000FF000000ULL;
-            x += pairs << 1;
-            if (x < count) p32[x] |= 0xFF000000u;
-        }
+    /* Set opaque alpha cleanly before upload for XRGB surfaces, including RAIL XRGB
+     * surfaces promoted to BGRA32 before any separate ALPHA plane arrives (FreeRDP's
+     * YUV->BGRX CPU decoders intentionally leave the destination alpha byte untouched). */
+    if (s->pixelFormat == PIXEL_FORMAT_BGRX32 || (!s->sourceHasAlpha && !s->hasAlphaPlane)) {
+        surface_fill_cpu_alpha_opaque(s, l, t, ri, b);
     }
     D3D11_BOX box = { (UINT)l, (UINT)t, 0, (UINT)ri, (UINT)b, 1 };
     const BYTE* src = s->cpuMirror + (size_t)t * s->cpuStride + (size_t)l * 4u;
@@ -1088,8 +1096,57 @@ static BOOL surface_ensure_cpu_h264(GfxSurface* s) {
         s->cpuH264 = h264_context_new(FALSE);
         if (!s->cpuH264) return FALSE;
         if (!h264_context_reset(s->cpuH264, s->width, s->height)) return FALSE;
+        s->cpuH264HasOutput = FALSE;
     }
     return TRUE;
+}
+
+typedef struct {
+    BOOL active;
+    BYTE* ptr;
+    UINT32 count;
+    BYTE saved[16];
+    BYTE magic[16];
+} CpuDecodeProbe;
+
+static void cpu_probe_begin(GfxSurface* s, const RECTANGLE_16* rects, UINT32 numRects, CpuDecodeProbe* p) {
+    memset(p, 0, sizeof(*p));
+    if (!s || !s->cpuMirror || s->cpuH264HasOutput || !rects || numRects == 0) return;
+    for (UINT32 i = 0; i < numRects; i++) {
+        INT32 l = i32_max(0, rects[i].left), t = i32_max(0, rects[i].top);
+        INT32 ri = i32_min((INT32)s->width, rects[i].right), b = i32_min((INT32)s->height, rects[i].bottom);
+        if (ri > l && b > t) {
+            UINT32 n = u32_min(4u, (UINT32)(ri - l));
+            p->ptr = s->cpuMirror + (size_t)t * s->cpuStride + (size_t)l * 4u;
+            p->count = n;
+            memcpy(p->saved, p->ptr, (size_t)n * 4u);
+            static const BYTE kMagic[16] = {
+                0x5A, 0xA5, 0x3C, 0x00, 0xA5, 0x5A, 0xC3, 0x00,
+                0x1E, 0xE1, 0x78, 0x00, 0xE1, 0x1E, 0x87, 0x00
+            };
+            memcpy(p->magic, kMagic, (size_t)n * 4u);
+            for (UINT32 k = 0; k < n; k++) p->magic[k * 4u + 3u] = p->saved[k * 4u + 3u];
+            memcpy(p->ptr, p->magic, (size_t)n * 4u);
+            p->active = TRUE;
+            return;
+        }
+    }
+}
+
+static BOOL cpu_probe_decoded(const CpuDecodeProbe* p) {
+    if (!p->active) return TRUE;
+    for (UINT32 k = 0; k < p->count; k++) {
+        if (p->ptr[k * 4u + 0u] != p->magic[k * 4u + 0u] ||
+            p->ptr[k * 4u + 1u] != p->magic[k * 4u + 1u] ||
+            p->ptr[k * 4u + 2u] != p->magic[k * 4u + 2u])
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void cpu_probe_restore(const CpuDecodeProbe* p) {
+    if (p->active && p->ptr && p->count)
+        memcpy(p->ptr, p->saved, (size_t)p->count * 4u);
 }
 
 static BOOL surface_ensure_cpu_hevc(GfxSurface* s) {
@@ -2522,14 +2579,28 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             } else if (dec < 0 && surface_ensure_cpu_h264(s)) {
                 ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
                 if (surface_ensure_cpu_mirror(gfx, s, fullR, FALSE)) {
-                    if (avc420_decompress(s->cpuH264, bs->data, bs->length, s->cpuMirror, s->pixelFormat,
-                                          s->cpuStride, s->width, s->height, bs->meta.regionRects, bs->meta.numRegionRects) >= 0) {
+                    CpuDecodeProbe probe;
+                    cpu_probe_begin(s, bs->meta.regionRects, bs->meta.numRegionRects, &probe);
+                    int rcDec = avc420_decompress(s->cpuH264, bs->data, bs->length, s->cpuMirror, s->pixelFormat,
+                                                  s->cpuStride, s->width, s->height, bs->meta.regionRects, bs->meta.numRegionRects);
+                    /* FreeRDP's MediaFoundation CPU decoder shares CMSH264DecoderMFT's initial
+                     * STREAM_CHANGE -> MF_E_TRANSFORM_NEED_MORE_INPUT quirk and returns 1 without
+                     * writing pixels; kick once with the same IDR to flush the first frame. */
+                    if (rcDec >= 0 && probe.active && !cpu_probe_decoded(&probe)) {
+                        rcDec = avc420_decompress(s->cpuH264, bs->data, bs->length, s->cpuMirror, s->pixelFormat,
+                                                  s->cpuStride, s->width, s->height, bs->meta.regionRects, bs->meta.numRegionRects);
+                    }
+                    if (rcDec >= 0 && cpu_probe_decoded(&probe)) {
+                        s->cpuH264HasOutput = TRUE;
                         for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
                             RECTANGLE_16 rr = bs->meta.regionRects[i];
                             ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
+                            if (s->sourceHasAlpha && !s->hasAlphaPlane) surface_fill_cpu_alpha_opaque(s, cr.left, cr.top, cr.right, cr.bottom);
                             surface_upload_cpu_rect(gfx, s, cr);
                             surface_record_dirty(s, cr);
                         }
+                    } else {
+                        cpu_probe_restore(&probe);
                     }
                 }
             }
@@ -2567,6 +2638,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                         for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
                             RECTANGLE_16 rr = bs->meta.regionRects[i];
                             ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
+                            if (s->sourceHasAlpha && !s->hasAlphaPlane) surface_fill_cpu_alpha_opaque(s, cr.left, cr.top, cr.right, cr.bottom);
                             surface_upload_cpu_rect(gfx, s, cr);
                             surface_record_dirty(s, cr);
                         }
@@ -2604,15 +2676,27 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                     if (surface_ensure_cpu_mirror(gfx, s, fullR, FALSE)) {
                         const RDPGFX_AVC420_BITMAP_STREAM* b0 = &bs->bitstream[0];
                         const RDPGFX_AVC420_BITMAP_STREAM* b1 = &bs->bitstream[1];
-                        if (avc444_decompress(s->cpuH264, bs->LC,
-                                              b0->meta.regionRects, b0->meta.numRegionRects, b0->data, b0->length,
-                                              b1->meta.regionRects, b1->meta.numRegionRects, b1->data, b1->length,
-                                              s->cpuMirror, s->pixelFormat, s->cpuStride, s->width, s->height,
-                                              cmd->codecId) >= 0) {
+                        CpuDecodeProbe probe;
+                        cpu_probe_begin(s, b0->meta.regionRects, b0->meta.numRegionRects, &probe);
+                        int rcDec = avc444_decompress(s->cpuH264, bs->LC,
+                                                      b0->meta.regionRects, b0->meta.numRegionRects, b0->data, b0->length,
+                                                      b1->meta.regionRects, b1->meta.numRegionRects, b1->data, b1->length,
+                                                      s->cpuMirror, s->pixelFormat, s->cpuStride, s->width, s->height,
+                                                      cmd->codecId);
+                        if (rcDec >= 0 && probe.active && !cpu_probe_decoded(&probe)) {
+                            rcDec = avc444_decompress(s->cpuH264, bs->LC,
+                                                      b0->meta.regionRects, b0->meta.numRegionRects, b0->data, b0->length,
+                                                      b1->meta.regionRects, b1->meta.numRegionRects, b1->data, b1->length,
+                                                      s->cpuMirror, s->pixelFormat, s->cpuStride, s->width, s->height,
+                                                      cmd->codecId);
+                        }
+                        if (rcDec >= 0 && cpu_probe_decoded(&probe)) {
+                            s->cpuH264HasOutput = TRUE;
                             const RDPGFX_AVC420_BITMAP_STREAM* d0 = &bs->bitstream[0];
                             for (UINT32 i = 0; i < d0->meta.numRegionRects; i++) {
                                 RECTANGLE_16 rr = d0->meta.regionRects[i];
                                 ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
+                                if (s->sourceHasAlpha && !s->hasAlphaPlane) surface_fill_cpu_alpha_opaque(s, cr.left, cr.top, cr.right, cr.bottom);
                                 surface_upload_cpu_rect(gfx, s, cr);
                                 surface_record_dirty(s, cr);
                             }
@@ -2620,10 +2704,13 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                                 for (UINT32 i = 0; i < b1->meta.numRegionRects; i++) {
                                     RECTANGLE_16 rr = b1->meta.regionRects[i];
                                     ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
+                                    if (s->sourceHasAlpha && !s->hasAlphaPlane) surface_fill_cpu_alpha_opaque(s, cr.left, cr.top, cr.right, cr.bottom);
                                     surface_upload_cpu_rect(gfx, s, cr);
                                     surface_record_dirty(s, cr);
                                 }
                             }
+                        } else {
+                            cpu_probe_restore(&probe);
                         }
                     }
                 }
@@ -4034,6 +4121,38 @@ int console_gfx_selftest(void) {
         }
         console_gfx_disconnect(cr, &rr);
         exhv_destroy(cr);
+
+        /* Also exercise the CPU H.264 fallback path on RAIL XRGB surfaces (used on headless
+         * WARP adapters and machines without DXGI H.264 MFT) so both opaque pre-alpha frames
+         * and post-alpha GPU write-mask preservation are verified on every hardware host. */
+        RailFrameCheck rcCpu = { 0 };
+        ConsoleContext* crCpu = exhv_create_rail("12345678-1234-1234-1234-123456789abc", EXHV_SESSION_ENHANCED,
+            256, 256, 100, 2000, NULL, NULL, NULL, "explorer.exe", NULL, check_rail_frame, &rcCpu);
+        if (!crCpu || !exhv_is_gfx_d3d11(crCpu)) { if (crCpu) exhv_destroy(crCpu); return 983; }
+        crCpu->gfx->canDxgiMft = FALSE;
+        RdpgfxClientContext rrCpu; memset(&rrCpu, 0, sizeof(rrCpu));
+        if (!console_gfx_connect(crCpu, &rrCpu) || rrCpu.CreateSurface(&rrCpu, &csr) || rrCpu.MapSurfaceToWindow(&rrCpu, &mr)) {
+            console_gfx_disconnect(crCpu, &rrCpu); exhv_destroy(crCpu); return 984;
+        }
+        sf2.frameId = 1; ef2.frameId = 1;
+        rrCpu.StartFrame(&rrCpu, &sf2); rrCpu.SurfaceCommand(&rrCpu, &rCmd420); rrCpu.EndFrame(&rrCpu, &ef2);
+        const BYTE* cp1 = rcCpu.pixels + (32u * 64u + 32u) * 4u;
+        if (rcCpu.count != 1 || rcCpu.windowId != 99 || rcCpu.length != 64u * 64u * 4u ||
+            !(cp1[0] > 210 && cp1[1] > 165 && cp1[2] < 110 && cp1[3] == 0xFF)) {
+            console_gfx_disconnect(crCpu, &rrCpu); exhv_destroy(crCpu); return 985;
+        }
+        sf2.frameId = 2; ef2.frameId = 2;
+        rrCpu.StartFrame(&rrCpu, &sf2); rrCpu.SurfaceCommand(&rrCpu, &rAlpha); rrCpu.EndFrame(&rrCpu, &ef2);
+        sf2.frameId = 3; ef2.frameId = 3;
+        rrCpu.StartFrame(&rrCpu, &sf2); rrCpu.SurfaceCommand(&rrCpu, &rCmd444); rrCpu.EndFrame(&rrCpu, &ef2);
+        const BYTE* cr0 = rcCpu.pixels;
+        const BYTE* cr1 = rcCpu.pixels + (1u * 64u + 33u) * 4u;
+        const BYTE* cr2p = rcCpu.pixels + (32u * 64u + 33u) * 4u;
+        if (rcCpu.count != 3 || cr0[3] != 0x00 || cr1[3] != 0x60 || cr2p[3] != 0xFF || cr2p[2] <= 100) {
+            console_gfx_disconnect(crCpu, &rrCpu); exhv_destroy(crCpu); return 986;
+        }
+        console_gfx_disconnect(crCpu, &rrCpu);
+        exhv_destroy(crCpu);
     }
     /* Fifth isolated test: RAIL per-window DirectComposition zero-copy GPU SwapChain + ResizeBuffers */
     {
