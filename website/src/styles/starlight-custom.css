@@ -307,6 +307,7 @@ button.sl-menu-button:has(~ :popover-open) {
 }
 
 .sidebar-content ul.top-level > li > a[href='/docs/gpu/']::before,
+.sidebar-content ul.top-level > li > a[href='/docs/gpu-os-selection/']::before,
 .sidebar-content ul.top-level > li > a[href='/docs/enhanced-session/']::before,
 .sidebar-content ul.top-level > li > details > summary > .group-label::before {
   content: '';
@@ -318,6 +319,11 @@ button.sl-menu-button:has(~ :popover-open) {
   background-color: currentColor;
   opacity: 0.88;
   vertical-align: -3px;
+}
+
+.sidebar-content ul.top-level > li > a[href='/docs/gpu-os-selection/']::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M9 10l2 2 4-4M7 20h10M12 16v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M9 10l2 2 4-4M7 20h10M12 16v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .sidebar-content ul.top-level > li > a[href='/docs/enhanced-session/']::before {

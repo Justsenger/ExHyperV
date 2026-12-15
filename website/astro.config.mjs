@@ -60,7 +60,13 @@ export default defineConfig({
         Footer: './src/components/starlight/EmptyComponent.astro',
       },
       sidebar: [
-        { label: 'GPU-PV 支持', slug: 'docs/gpu' },
+        {
+          label: 'GPU-PV 专栏',
+          items: [
+            { label: '系统版本', slug: 'docs/gpu-os-selection' },
+            { label: '显卡与驱动支持', slug: 'docs/gpu' },
+          ],
+        },
         { label: '增强会话连接档位', slug: 'docs/enhanced-session' },
         coreApiDocs.sidebarGroup,
       ],

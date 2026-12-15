@@ -10,10 +10,6 @@ function pruneStaleApiSidebarEntries(entries: any[], validApiHrefs: Set<string>)
   const result: any[] = [];
   for (const entry of entries || []) {
     if (entry.type === 'link') {
-      if (entry.href === '/docs/gpu/') {
-        result.push({ ...entry, label: 'GPU-PV 支持' });
-        continue;
-      }
       if (typeof entry.href === 'string' && entry.href.startsWith('/docs/api/') && !validApiHrefs.has(entry.href)) {
         continue;
       }

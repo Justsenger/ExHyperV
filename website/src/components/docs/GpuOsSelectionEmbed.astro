@@ -1,0 +1,321 @@
+---
+import data from '../../data/gpu-os-selection.json';
+
+type State = 'ok' | 'warn' | 'no';
+
+interface LegendItem {
+  state: State;
+  label: string;
+}
+
+interface AxisVersion {
+  id: string;
+  build: string;
+}
+
+interface CellEntry {
+  state: State;
+  text: string;
+  reason?: string;
+}
+
+const legend = data.legend as LegendItem[];
+const hosts = data.hosts as AxisVersion[];
+const guests = data.guests as AxisVersion[];
+const cells = data.cells as Record<string, CellEntry>;
+---
+
+<div class="ex-doc-embed doc-gpos-embed" data-docs-gpu-os-selection>
+  <p class="doc-lead doc-gpos-intro">{data.intro}</p>
+
+  <div class="doc-gpos-legend" aria-label="状态图例">
+    <div class="doc-gpos-legend-items">
+      {legend.map((item) => (
+        <span class="doc-gpos-legend-item">
+          <span class={`doc-gpos-legend-chip doc-gpos-legend-chip--${item.state}`} aria-hidden="true">
+            {item.state === 'ok' && (
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                <path d="M3 8.5l3.2 3.2L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            )}
+            {item.state === 'warn' && (
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                <path d="M8 3.2v5.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                <circle cx="8" cy="12.2" r="1.25" fill="currentColor" />
+              </svg>
+            )}
+            {item.state === 'no' && (
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                <path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+              </svg>
+            )}
+          </span>
+          <span>{item.label}</span>
+        </span>
+      ))}
+    </div>
+  </div>
+
+  <div class="doc-table-wrap doc-gpos-table-wrap" data-gpos-scroll-wrap>
+    <table class="doc-table doc-gpos-matrix" data-gpos-matrix>
+      <thead>
+        <tr>
+          <th class="doc-gpos-corner" scope="col">
+            <div class="doc-gpos-corner-box">
+              <svg class="doc-gpos-corner-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="0" y1="0" x2="100" y2="100" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span class="doc-gpos-axis-host">宿主机</span>
+              <span class="doc-gpos-axis-guest">虚拟机</span>
+            </div>
+          </th>
+          {hosts.map((host) => (
+            <th class="doc-gpos-col-host" scope="col">
+              <span class="doc-gpos-build">{host.build}</span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {guests.map((guest) => (
+          <tr>
+            <th class="doc-gpos-row-guest" scope="row">
+              <span class="doc-gpos-build">{guest.build}</span>
+            </th>
+            {hosts.map((host) => {
+              const cell = cells[`${host.id}|${guest.id}`];
+              const hasReason = Boolean(cell?.reason);
+              return (
+                <td class="doc-gpos-td">
+                  {hasReason ? (
+                    <button
+                      type="button"
+                      class={`doc-gpos-cell doc-gpos-cell--${cell.state}`}
+                      data-gpos-cell
+                      data-gpos-state={cell.state}
+                      data-gpos-pair={`宿主机 ${host.build} / 虚拟机 ${guest.build}`}
+                      data-gpos-badge={cell.text}
+                      data-gpos-reason={cell.reason}
+                      aria-label={`宿主机 ${host.build}，虚拟机 ${guest.build}：${cell.text}。${cell.reason}`}
+                      aria-expanded="false"
+                    >
+                      {cell.state === 'warn' ? (
+                        <svg class="doc-gpos-glyph" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="M8 3.2v5.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+                          <circle cx="8" cy="12.2" r="1.2" fill="currentColor" />
+                        </svg>
+                      ) : (
+                        <svg class="doc-gpos-glyph" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                      )}
+                    </button>
+                  ) : (
+                    <div
+                      class={`doc-gpos-cell doc-gpos-cell--${cell.state}`}
+                      role="img"
+                      aria-label={`宿主机 ${host.build}，虚拟机 ${guest.build}：${cell.text}`}
+                    >
+                      <svg class="doc-gpos-glyph" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3 8.5l3.2 3.2L13 4.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </div>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <div
+    class="doc-gpos-popover"
+    data-gpos-popover
+    data-placement="top"
+    data-state="warn"
+    role="tooltip"
+    hidden
+  >
+    <div class="doc-gpos-popover-head">
+      <span class="doc-gpos-popover-badge" data-gpos-pop-badge></span>
+      <span class="doc-gpos-popover-pair" data-gpos-pop-pair></span>
+    </div>
+    <p class="doc-gpos-popover-body" data-gpos-pop-body></p>
+    <span class="doc-gpos-popover-arrow" aria-hidden="true"></span>
+  </div>
+</div>
+
+<script is:inline>
+(() => {
+  const root = document.querySelector('[data-docs-gpu-os-selection]');
+  if (!root) return;
+
+  const popover = root.querySelector('[data-gpos-popover]');
+  const scrollWrap = root.querySelector('[data-gpos-scroll-wrap]');
+  const badgeEl = popover?.querySelector('[data-gpos-pop-badge]');
+  const pairEl = popover?.querySelector('[data-gpos-pop-pair]');
+  const bodyEl = popover?.querySelector('[data-gpos-pop-body]');
+  const triggers = Array.from(root.querySelectorAll('[data-gpos-cell]'));
+  if (!popover || !badgeEl || !pairEl || !bodyEl || triggers.length === 0) return;
+
+  if (popover.parentElement !== document.body) {
+    document.body.appendChild(popover);
+  }
+
+  let activeBtn = null;
+  let pinned = false;
+  let lastPointerType = 'mouse';
+
+  function positionPopover(btn) {
+    const rect = btn.getBoundingClientRect();
+    const wrapRect = scrollWrap ? scrollWrap.getBoundingClientRect() : null;
+    if (
+      wrapRect &&
+      (rect.right < wrapRect.left + 8 ||
+        rect.left > wrapRect.right - 8 ||
+        rect.bottom < 0 ||
+        rect.top > window.innerHeight)
+    ) {
+      hidePopover();
+      return;
+    }
+
+    popover.hidden = false;
+    popover.style.visibility = 'hidden';
+    popover.style.left = '0px';
+    popover.style.top = '0px';
+
+    const popRect = popover.getBoundingClientRect();
+    const margin = 12;
+    const gap = 10;
+    const topSafe = 76;
+
+    const spaceAbove = rect.top - topSafe;
+    const spaceBelow = window.innerHeight - margin - rect.bottom;
+    const preferTop = spaceAbove >= popRect.height + gap || spaceAbove >= spaceBelow;
+
+    let top = preferTop ? rect.top - popRect.height - gap : rect.bottom + gap;
+    top = Math.max(margin, Math.min(top, window.innerHeight - popRect.height - margin));
+
+    const centerX = rect.left + rect.width / 2;
+    let left = centerX - popRect.width / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+
+    const arrowX = Math.max(16, Math.min(centerX - left, popRect.width - 16));
+    popover.dataset.placement = preferTop ? 'top' : 'bottom';
+    popover.style.setProperty('--gpos-arrow-x', `${arrowX}px`);
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+    popover.style.visibility = '';
+    popover.classList.add('is-visible');
+  }
+
+  function showPopover(btn, shouldPin) {
+    if (activeBtn && activeBtn !== btn) {
+      activeBtn.setAttribute('aria-expanded', 'false');
+      activeBtn.classList.remove('is-active');
+    }
+    activeBtn = btn;
+    pinned = Boolean(shouldPin);
+    activeBtn.setAttribute('aria-expanded', 'true');
+    activeBtn.classList.add('is-active');
+
+    popover.dataset.state = btn.getAttribute('data-gpos-state') || 'warn';
+    badgeEl.textContent = btn.getAttribute('data-gpos-badge') || '';
+    pairEl.textContent = btn.getAttribute('data-gpos-pair') || '';
+    bodyEl.textContent = btn.getAttribute('data-gpos-reason') || '';
+
+    positionPopover(btn);
+  }
+
+  function hidePopover() {
+    if (activeBtn) {
+      activeBtn.setAttribute('aria-expanded', 'false');
+      activeBtn.classList.remove('is-active');
+    }
+    activeBtn = null;
+    pinned = false;
+    popover.classList.remove('is-visible');
+    popover.hidden = true;
+  }
+
+  triggers.forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      lastPointerType = e.pointerType || 'mouse';
+    });
+
+    btn.addEventListener('pointerenter', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      lastPointerType = 'mouse';
+      if (!pinned) {
+        showPopover(btn, false);
+      }
+    });
+
+    btn.addEventListener('pointerleave', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!pinned && activeBtn === btn) {
+        hidePopover();
+      }
+    });
+
+    btn.addEventListener('focus', () => {
+      if (btn.matches(':focus-visible')) {
+        showPopover(btn, false);
+      }
+    });
+
+    btn.addEventListener('blur', () => {
+      if (!pinned && activeBtn === btn) {
+        hidePopover();
+      }
+    });
+
+    btn.addEventListener('click', () => {
+      if (lastPointerType === 'mouse') {
+        if (activeBtn === btn && pinned) {
+          hidePopover();
+        } else {
+          showPopover(btn, false);
+        }
+        return;
+      }
+      if (activeBtn === btn && pinned) {
+        hidePopover();
+      } else {
+        showPopover(btn, true);
+      }
+    });
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (!target.closest('[data-gpos-cell]') && !target.closest('[data-gpos-popover]')) {
+      hidePopover();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activeBtn) {
+      const btn = activeBtn;
+      hidePopover();
+      if (document.activeElement === btn) {
+        btn.blur();
+      }
+    }
+  });
+
+  const syncPosition = () => {
+    if (activeBtn && !popover.hidden) {
+      positionPopover(activeBtn);
+    }
+  };
+
+  window.addEventListener('scroll', syncPosition, { passive: true });
+  window.addEventListener('resize', syncPosition, { passive: true });
+  scrollWrap?.addEventListener('scroll', syncPosition, { passive: true });
+})();
+</script>

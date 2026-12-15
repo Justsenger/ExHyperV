@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const requirements = JSON.parse(await readFile(path.join(websiteRoot, 'src/data/gpu-pv-driver-requirements.json'), 'utf8'));
 const research = JSON.parse(await readFile(path.join(websiteRoot, 'src/data/gpu-pv-driver-research.json'), 'utf8'));
+const osSelection = JSON.parse(await readFile(path.join(websiteRoot, 'src/data/gpu-os-selection.json'), 'utf8'));
 
 const FORBIDDEN_PROSE_CHARS = /[；;·]/;
 const FORBIDDEN_FULLWIDTH_AND_DOT = /[；·]/;
@@ -113,6 +114,48 @@ test('gpu-pv-driver-research stays aligned with requirements and corpus schema',
   }
 });
 
+test('gpu-os-selection keeps complete 2D compatibility matrix and clean copy punctuation', () => {
+  assertCleanText(osSelection.intro, 'osSelection.intro');
+  const introChars = [...osSelection.intro].length;
+  assert(introChars >= 35 && introChars <= 75, `Expected concise single-paragraph intro (35-75 chars), got ${introChars}`);
+  assert.equal(osSelection.legend.length, 3);
+  for (const item of osSelection.legend) {
+    assert(['ok', 'warn', 'no'].includes(item.state), `Invalid legend state: ${item.state}`);
+    assertCleanText(item.label, `osSelection.legend.${item.state}`);
+  }
+  assert.equal(osSelection.hosts.length, 18);
+  assert.equal(osSelection.guests.length, 18);
+  for (const host of osSelection.hosts) {
+    assert(/^\d{5}$/.test(host.build), `Expected 5-digit build on host ${host.id}: ${host.build}`);
+    for (const guest of osSelection.guests) {
+      assert(/^\d{5}$/.test(guest.build), `Expected 5-digit build on guest ${guest.id}: ${guest.build}`);
+      const cell = osSelection.cells[`${host.id}|${guest.id}`];
+      assert(cell, `Missing matrix cell for ${host.id}|${guest.id}`);
+      assert(['ok', 'warn', 'no'].includes(cell.state), `Invalid cell state on ${host.id}|${guest.id}: ${cell.state}`);
+      assertCleanText(cell.text, `osSelection.cell.${host.id}|${guest.id}.text`);
+      if (cell.state === 'ok') {
+        assert.equal(cell.text, '兼容', `Green cells must use unified label 兼容 on ${host.id}|${guest.id}`);
+        assert(!cell.featured, `Green cells should not split featured/推荐 on ${host.id}|${guest.id}`);
+      }
+      if (cell.state === 'warn') {
+        assert.equal(cell.text, '有条件', `Yellow cells must use unified label 有条件 on ${host.id}|${guest.id}`);
+      }
+      if (cell.state === 'no') {
+        assert.equal(cell.text, '不兼容', `Red cells must use unified label 不兼容 on ${host.id}|${guest.id}`);
+      }
+      if (cell.state === 'warn' || cell.state === 'no') {
+        assert(typeof cell.reason === 'string' && cell.reason.trim().length > 0, `Missing reason on ${cell.state} cell ${host.id}|${guest.id}`);
+      }
+      if (cell.reason) {
+        assertCleanText(cell.reason, `osSelection.cell.${host.id}|${guest.id}.reason`);
+      }
+    }
+  }
+  const serialized = JSON.stringify(osSelection);
+  assert(!serialized.includes('受限'), 'Avoid awkward wording 受限 in gpu-os-selection.json');
+  assert(!osSelection.hosts.some((h) => h.build === '16299') && !osSelection.guests.some((g) => g.build === '16299'), 'Unsupported <=1709 builds must be excluded from matrix');
+});
+
 test('built docs pages expose GPU requirements, sidebar research sub-routes, and corpus anchors', async (t) => {
   const docsIndexPath = path.join(websiteRoot, 'dist/docs/index.html');
   if (!existsSync(docsIndexPath)) {
@@ -123,7 +166,20 @@ test('built docs pages expose GPU requirements, sidebar research sub-routes, and
   const docsIndex = await readFile(docsIndexPath, 'utf8');
   assert(docsIndex.includes('href="/docs/api/"'));
   assert(docsIndex.includes('href="/docs/gpu/"'));
+  assert(docsIndex.includes('href="/docs/gpu-os-selection/"'));
+  assert(/<a[^>]+href="\/docs\/gpu-os-selection\/"[^>]*>[\s\S]*?>系统版本<\/span><\/a>/.test(docsIndex), 'Sidebar link must use 系统版本 label');
+  assert(!docsIndex.includes('系统版本选择'), 'Sidebar label must be simplified to 系统版本');
   assert(!docsIndex.includes('href="/docs/gpu-driver-research/"'), 'Research archive entry must be hidden from /docs/ sidebar');
+
+  const gpuOsHtml = await readFile(path.join(websiteRoot, 'dist/docs/gpu-os-selection/index.html'), 'utf8');
+  assert(gpuOsHtml.includes('data-docs-gpu-os-selection'));
+  assert(gpuOsHtml.includes('data-gpos-matrix'));
+  assert(gpuOsHtml.includes('data-gpos-popover'));
+  assert(/<h1[^>]*\bid="_top"[^>]*>系统版本<\/h1>/.test(gpuOsHtml), 'Page H1 must render 系统版本');
+  assert(!gpuOsHtml.includes('data-gpos-checker'), 'Removed checker must not appear in /docs/gpu-os-selection/');
+  assert(!gpuOsHtml.includes('doc-gpos-cell-info'), 'Removed info icon must not appear in /docs/gpu-os-selection/');
+  assert(!gpuOsHtml.includes('受限'), 'Awkward wording 受限 must not appear in /docs/gpu-os-selection/');
+  assert(!gpuOsHtml.includes('系统版本选择'), 'Old page title must not appear in /docs/gpu-os-selection/');
 
   const gpuHtml = await readFile(path.join(websiteRoot, 'dist/docs/gpu/index.html'), 'utf8');
   assert(gpuHtml.includes('data-docs-gpu-compat'));
