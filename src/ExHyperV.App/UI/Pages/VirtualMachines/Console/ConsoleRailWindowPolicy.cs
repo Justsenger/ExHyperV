@@ -5,9 +5,25 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 internal static class ConsoleRailWindowPolicy
 {
     private const uint Popup = 0x80000000, Caption = 0x00C00000, Child = 0x40000000, ThickFrame = 0x00040000;
+    private const uint ClipChildren = 0x02000000, SysMenu = 0x00080000, MinimizeBox = 0x00020000;
     private const uint Topmost = 0x00000008, ToolWindow = 0x00000080, Layered = 0x00080000;
     private const uint Transparent = 0x00000020, AppWindow = 0x00040000, NoActivate = 0x08000000;
     private const uint SwHide = 0, SwShowMinimized = 2, SwShowMaximized = 3;
+
+    // Top-level taskbar proxy windows need WS_SYSMENU | WS_MINIMIZEBOX so Windows Taskbar
+    // click-to-minimize, Win+D, and the taskbar system menu work natively, while keeping
+    // WS_CAPTION / WS_BORDER / WS_THICKFRAME unset preserves zero non-client frame area.
+    internal static uint ComputeProxyWindowStyle(bool isPopup, bool hasStyleField, uint remoteStyle)
+    {
+        uint style = Popup | ClipChildren;
+        if (!isPopup)
+        {
+            style |= SysMenu;
+            if (!hasStyleField || (remoteStyle & MinimizeBox) != 0)
+                style |= MinimizeBox;
+        }
+        return style;
+    }
 
     // Win32 combo boxes can publish the drop-down list as a WS_CHILD with
     // its own topmost tool surface. Its shadow is a separate layered popup.
@@ -25,6 +41,24 @@ internal static class ConsoleRailWindowPolicy
                (extendedStyle & (required | AppWindow)) == required &&
                x == 0 && y == 0 && width == desktopWidth && width > 0 &&
                height > 0 && height <= desktopHeight / 2;
+    }
+
+    // Guest desktop-wide overlays (such as Magnifier's ScreenMagnifierWindow or Xbox Game Bar)
+    // arrive as untitled, unowned, full-desktop topmost tool windows with layered/no-activate
+    // overlay flags. Under DirectComposition they turn into invisible full-screen click blockers
+    // over the host desktop, while real maximized/fullscreen apps carry titles and never set
+    // WS_EX_TOOLWINDOW | WS_EX_TOPMOST overlay flags.
+    internal static bool IsGuestFullscreenToolOverlay(
+        uint ownerWindowId, uint style, uint extendedStyle, string? title,
+        int x, int y, int width, int height, int desktopWidth, int desktopHeight)
+    {
+        if (ownerWindowId != 0) return false;
+        if (!string.IsNullOrWhiteSpace(title)) return false;
+        if ((style & (Caption | Child)) != 0) return false;
+        if ((extendedStyle & (Topmost | ToolWindow | AppWindow)) != (Topmost | ToolWindow)) return false;
+        if ((extendedStyle & (Layered | NoActivate | Transparent)) == 0) return false;
+        return desktopWidth > 0 && desktopHeight > 0 &&
+               x <= 0 && y <= 0 && width >= desktopWidth && height >= desktopHeight;
     }
 
     // HiDef RAIL crops each window surface to DWMWA_EXTENDED_FRAME_BOUNDS, omitting
@@ -54,12 +88,53 @@ internal static class ConsoleRailWindowPolicy
         return (side, top);
     }
 
+    // Windows 10/11 WS_THICKFRAME windows (both classic Win32 and UWP ApplicationFrameWindow)
+    // place their ~7 DIP invisible resize border outside DWMWA_EXTENDED_FRAME_BOUNDS on the
+    // left, right, and bottom edges (dL/dR/dB >= 7 px even at 96 DPI), while the top edge has
+    // dT == 0 with its HTTOP strip starting at winY + 1. Clamping right/bottom inward to
+    // (rightEdge - 1, bottomEdge - 1) or top to winY hits HTCLIENT on UWP ApplicationFrameWindow.
+    // Keep left/right/bottom inside the real outer border and nudge top 1 px inside so all 8
+    // edges and corners hit HTLEFT/HTRIGHT/HTTOP/HTBOTTOM identically across Win32 and UWP apps.
     internal static (int GuestX, int GuestY) MapHaloPointToGuest(
         int screenX, int screenY, int winX, int winY, int winW, int winH)
     {
-        int maxX = winX + Math.Max(1, winW) - 1;
-        int maxY = winY + Math.Max(1, winH) - 1;
-        return (Math.Clamp(screenX, winX, maxX), Math.Clamp(screenY, winY, maxY));
+        int w = Math.Max(1, winW);
+        int h = Math.Max(1, winH);
+        int rightEdge = winX + w;
+        int bottomEdge = winY + h;
+
+        int gx = screenX < winX
+            ? Math.Max(winX - 4, screenX)
+            : screenX >= rightEdge
+                ? Math.Min(rightEdge + 3, screenX)
+                : screenX;
+
+        int gy = screenY < winY
+            ? winY + Math.Min(1, h - 1)
+            : screenY >= bottomEdge
+                ? Math.Min(bottomEdge + 3, screenY)
+                : screenY;
+
+        return (gx, gy);
+    }
+
+    // During normal resize, keeping the GPU proxy HWND sized to the latest decoded surface
+    // avoids briefly stretching an older swapchain. However, when a guest window unmaximizes
+    // (or restores from fullscreen) and its app stalls before delivering a smaller surface,
+    // keeping the stale fullscreen surface dimensions strands an oversized proxy HWND over the
+    // host desktop and blocks input to host windows. Clamp back to the guest order bounds.
+    internal static (int Width, int Height) ResolveGpuProxyWindowSize(
+        uint showState, int orderW, int orderH, int surfaceW, int surfaceH, int desktopW, int desktopH)
+    {
+        if (showState != SwShowMaximized &&
+            orderW > 0 && orderH > 0 &&
+            desktopW > 0 && desktopH > 0 &&
+            (surfaceW >= desktopW || surfaceH >= desktopH) &&
+            (orderW < surfaceW || orderH < surfaceH))
+        {
+            return (orderW, orderH);
+        }
+        return (surfaceW, surfaceH);
     }
 
     internal static bool IsBlankBgra(byte[]? bgra)
@@ -270,5 +345,47 @@ internal sealed class ConsoleRailInitialWindowFilter
         }
 
         return (false, false);
+    }
+}
+
+/// <summary>
+/// Tracks an in-flight host-initiated minimize or restore (from Taskbar click, Alt+Tab, or Win+D)
+/// until the guest confirms the matching RAIL ShowState, preventing stale in-flight orders or
+/// surfaces from bouncing the host proxy window back and causing a visible flash.
+/// </summary>
+internal struct ConsoleRailHostShowTransition
+{
+    private const long DefaultGuardMs = 1500;
+    private const uint SwShowMinimized = 2;
+
+    private byte pending; // 0 = none, 1 = minimizing, 2 = restoring
+    private long expiresAt;
+
+    internal bool IsMinimizing(long nowTick) => pending == 1 && nowTick < expiresAt;
+    internal bool IsRestoring(long nowTick) => pending == 2 && nowTick < expiresAt;
+
+    internal void BeginMinimize(long nowTick)
+    {
+        pending = 1;
+        expiresAt = nowTick + DefaultGuardMs;
+    }
+
+    internal void BeginRestore(long nowTick)
+    {
+        pending = 2;
+        expiresAt = nowTick + DefaultGuardMs;
+    }
+
+    internal void Clear()
+    {
+        pending = 0;
+        expiresAt = 0;
+    }
+
+    internal void OnGuestShowState(uint showState)
+    {
+        if (showState == 0) Clear();
+        else if (pending == 1 && showState == SwShowMinimized) Clear();
+        else if (pending == 2 && showState != SwShowMinimized) Clear();
     }
 }

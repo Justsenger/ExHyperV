@@ -27,10 +27,13 @@ internal static unsafe class ConsoleAppShortcutService
     internal const string HostAppUserModelId = "ExHyperV.Desktop";
     internal const string PortableLauncherEnvVar = "EXHYPERV_PORTABLE_LAUNCHER";
     internal const string LaunchAppArg = "--launch-app";
+    internal const string LaunchAppRefArg = "--app-ref";
     internal const string LaunchConsoleArg = "--launch-console";
     private const string VmArg = "--vm";
     private const string AppArg = "--app";
     private const string NameArg = "--name";
+    private const int MaxRelaunchCommandChars = 250;
+    private const int MaxAppLaunchRefFileBytes = 4096;
 
     private static readonly Guid ClsidShellLink = new("00021401-0000-0000-C000-000000000046");
     private static readonly Guid IidShellLinkW = new("000214F9-0000-0000-C000-000000000046");
@@ -51,8 +54,25 @@ internal static unsafe class ConsoleAppShortcutService
     private const ushort VtLpwstr = 31;
     private const uint ClsCtxInprocServer = 1;
     private const int OsIconRasterSize = 256;
+    private const string ConsoleOsIconStyleTag = "console-monitor-badge-v1";
+    private const string ConsoleMonitorBadgeSvg = """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+          <defs>
+            <linearGradient id="exhyperv_badge_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#253042"/>
+              <stop offset="100%" stop-color="#111722"/>
+            </linearGradient>
+          </defs>
+          <circle cx="190" cy="190" r="62" fill="#090D14" fill-opacity="0.65"/>
+          <circle cx="190" cy="190" r="57" fill="url(#exhyperv_badge_bg)" stroke="#E2E8F0" stroke-opacity="0.85" stroke-width="5"/>
+          <rect x="157" y="164" width="66" height="42" rx="7" fill="none" stroke="#FFFFFF" stroke-width="8"/>
+          <line x1="190" y1="208" x2="190" y2="219" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+          <line x1="173" y1="221" x2="207" y2="221" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        """;
 
     private static readonly object SvgRasterLock = new();
+    private static readonly byte[] ConsoleOsIconStyleMarker = Encoding.ASCII.GetBytes("ExHyperVStyle\0" + ConsoleOsIconStyleTag);
     private static readonly uint[] Crc32Table = BuildCrc32Table();
     private static readonly Regex SvgOpenTagRegex = new(@"<svg\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex SvgWidthAttrRegex = new(@"\bwidth\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -115,26 +135,42 @@ internal static unsafe class ConsoleAppShortcutService
         candidate.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
         File.Exists(candidate);
 
-    internal static string? BuildRelaunchCommand(Guid vmId, string appId, string? displayName = null)
+    internal static string? BuildRelaunchCommand(
+        Guid vmId,
+        string appId,
+        string? displayName = null,
+        string? targetExePath = null,
+        string? iconRootDirectory = null)
     {
-        string? exe = ResolveLaunchExecutablePath();
+        string? exe = ResolveLaunchExecutablePath(targetExePath);
         if (string.IsNullOrWhiteSpace(exe)) return null;
-        return $"\"{exe}\" {BuildLaunchArguments(vmId, appId, displayName)}";
+        string full = $"\"{exe}\" {BuildLaunchArguments(vmId, appId, displayName)}";
+        if (full.Length <= MaxRelaunchCommandChars)
+            return full;
+        // Explorer's PKEY_AppUserModel_RelaunchCommand silently fails to create ImplicitAppShortcuts
+        // at or above MAX_PATH (260), causing Jump List icons to fall back to ExHyperV.exe and breaking pinning.
+        if (TryWriteAppLaunchRef(vmId, appId, displayName, iconRootDirectory, out string refToken))
+            return $"\"{exe}\" {LaunchAppRefArg} {refToken}";
+        string compact = $"\"{exe}\" {BuildLaunchArguments(vmId, appId, displayName: null)}";
+        return compact.Length <= MaxRelaunchCommandChars ? compact : full;
     }
 
-    internal static string? BuildConsoleRelaunchCommand(Guid vmId, string? displayName = null)
+    internal static string? BuildConsoleRelaunchCommand(Guid vmId, string? displayName = null, string? targetExePath = null)
     {
-        string? exe = ResolveLaunchExecutablePath();
+        string? exe = ResolveLaunchExecutablePath(targetExePath);
         if (string.IsNullOrWhiteSpace(exe)) return null;
-        return $"\"{exe}\" {BuildConsoleLaunchArguments(vmId, displayName)}";
+        string full = $"\"{exe}\" {BuildConsoleLaunchArguments(vmId, displayName)}";
+        if (full.Length <= MaxRelaunchCommandChars)
+            return full;
+        return $"\"{exe}\" {BuildConsoleLaunchArguments(vmId, displayName: null)}";
     }
 
-    internal static bool TryParseLaunchCommandLine(string commandLine, out AppShortcutLaunchRequest request)
+    internal static bool TryParseLaunchCommandLine(string commandLine, out AppShortcutLaunchRequest request, string? iconRootDirectory = null)
     {
         request = default;
         if (string.IsNullOrWhiteSpace(commandLine)) return false;
         var args = SplitCommandLine(commandLine);
-        return TryParseLaunchArguments(args, out request);
+        return TryParseLaunchArguments(args, out request, iconRootDirectory);
     }
 
     internal static bool TryParseConsoleLaunchCommandLine(string commandLine, out ConsoleShortcutLaunchRequest request)
@@ -178,11 +214,15 @@ internal static unsafe class ConsoleAppShortcutService
         return result;
     }
 
-    internal static bool TryParseLaunchArguments(IReadOnlyList<string> args, out AppShortcutLaunchRequest request)
+    internal static bool TryParseLaunchArguments(
+        IReadOnlyList<string> args,
+        out AppShortcutLaunchRequest request,
+        string? iconRootDirectory = null)
     {
         request = default;
         if (args.Count == 0) return false;
         bool hasFlag = false;
+        string? refToken = null;
         Guid vmId = Guid.Empty;
         string? appId = null;
         string? name = null;
@@ -191,6 +231,8 @@ internal static unsafe class ConsoleAppShortcutService
             string arg = args[i];
             if (string.Equals(arg, LaunchAppArg, StringComparison.OrdinalIgnoreCase))
                 hasFlag = true;
+            else if (string.Equals(arg, LaunchAppRefArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
+                refToken = args[++i];
             else if (string.Equals(arg, VmArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
                 Guid.TryParse(args[++i], out vmId);
             else if (string.Equals(arg, AppArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
@@ -198,6 +240,8 @@ internal static unsafe class ConsoleAppShortcutService
             else if (string.Equals(arg, NameArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
                 name = args[++i];
         }
+        if (!string.IsNullOrWhiteSpace(refToken))
+            return TryResolveAppLaunchRef(refToken, iconRootDirectory, out request);
         if (!hasFlag || vmId == Guid.Empty || string.IsNullOrWhiteSpace(appId)) return false;
         if (!IsValidGuestAppId(appId)) return false;
         request = new AppShortcutLaunchRequest(vmId, appId, string.IsNullOrWhiteSpace(name) ? null : name.Trim());
@@ -216,7 +260,8 @@ internal static unsafe class ConsoleAppShortcutService
             string arg = args[i];
             if (string.Equals(arg, LaunchConsoleArg, StringComparison.OrdinalIgnoreCase))
                 hasFlag = true;
-            else if (string.Equals(arg, LaunchAppArg, StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(arg, LaunchAppArg, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(arg, LaunchAppRefArg, StringComparison.OrdinalIgnoreCase))
                 return false;
             else if (string.Equals(arg, VmArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
                 Guid.TryParse(args[++i], out vmId);
@@ -234,24 +279,90 @@ internal static unsafe class ConsoleAppShortcutService
         !id.Contains("..", StringComparison.Ordinal) &&
         !id.Any(c => !char.IsLetterOrDigit(c) && !" .-_!{}()\\+".Contains(c));
 
-    internal static RailAppIdentity BuildIdentity(Guid vmId, ConsoleGuestApp app)
+    internal static RailAppIdentity BuildIdentity(Guid vmId, ConsoleGuestApp app, string? iconRootDirectory = null)
     {
-        string iconPath = EnsureIconFile(vmId, app);
+        string iconPath = EnsureIconFile(vmId, app, iconRootDirectory);
         return new(
             BuildAppUserModelId(vmId, app.Id),
-            BuildRelaunchCommand(vmId, app.Id, app.Name),
+            BuildRelaunchCommand(vmId, app.Id, app.Name, iconRootDirectory: iconRootDirectory),
             app.Name,
             IsAppSpecificIconPath(iconPath) ? iconPath : null);
     }
 
-    internal static RailAppIdentity BuildIdentity(Guid vmId, string appId, string? displayName)
+    internal static RailAppIdentity BuildIdentity(Guid vmId, string appId, string? displayName, string? iconRootDirectory = null)
     {
-        string iconPath = ResolveExistingOrFallbackIconFile(vmId, appId);
+        string iconPath = ResolveExistingOrFallbackIconFile(vmId, appId, iconRootDirectory);
         return new(
             BuildAppUserModelId(vmId, appId),
-            BuildRelaunchCommand(vmId, appId, displayName),
+            BuildRelaunchCommand(vmId, appId, displayName, iconRootDirectory: iconRootDirectory),
             displayName,
             IsAppSpecificIconPath(iconPath) ? iconPath : null);
+    }
+
+    private static bool TryWriteAppLaunchRef(
+        Guid vmId,
+        string appId,
+        string? displayName,
+        string? iconRootDirectory,
+        out string refToken)
+    {
+        refToken = "";
+        if (vmId == Guid.Empty || !IsValidGuestAppId(appId)) return false;
+        string appHash = ComputeAppHash(vmId, appId);
+        string vmDir = ResolveAppIconVmDirectory(vmId, iconRootDirectory);
+        string refPath = Path.Combine(vmDir, appHash + ".ref");
+        string cleanName = string.IsNullOrWhiteSpace(displayName)
+            ? ""
+            : displayName.Replace("\"", "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+        byte[] payload = Encoding.UTF8.GetBytes($"v1\n{vmId:D}\n{appId.Trim()}\n{cleanName}\n");
+        try
+        {
+            Directory.CreateDirectory(vmDir);
+            WriteFileAtomicIfChanged(refPath, payload);
+            refToken = $"{vmId:N}.{appHash}";
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool TryResolveAppLaunchRef(string token, string? iconRootDirectory, out AppShortcutLaunchRequest request)
+    {
+        request = default;
+        string trimmed = token.Trim();
+        int dot = trimmed.IndexOf('.');
+        if (dot != 32 || trimmed.Length != 49) return false;
+        if (!Guid.TryParseExact(trimmed.AsSpan(0, 32), "N", out Guid vmId) || vmId == Guid.Empty)
+            return false;
+        ReadOnlySpan<char> hashSpan = trimmed.AsSpan(33, 16);
+        foreach (char c in hashSpan)
+            if (!Uri.IsHexDigit(c)) return false;
+
+        string appHash = hashSpan.ToString().ToUpperInvariant();
+        string refPath = Path.Combine(ResolveAppIconVmDirectory(vmId, iconRootDirectory), appHash + ".ref");
+        try
+        {
+            var info = new FileInfo(refPath);
+            if (!info.Exists || info.Length is <= 0 or > MaxAppLaunchRefFileBytes) return false;
+            string[] lines = File.ReadAllText(refPath, Encoding.UTF8).Split('\n');
+            if (lines.Length < 3 || !string.Equals(lines[0].Trim(), "v1", StringComparison.Ordinal))
+                return false;
+            if (!Guid.TryParse(lines[1].Trim(), out Guid fileVmId) || fileVmId != vmId)
+                return false;
+            string appId = lines[2].Trim();
+            if (!IsValidGuestAppId(appId)) return false;
+            if (!string.Equals(ComputeAppHash(vmId, appId), appHash, StringComparison.OrdinalIgnoreCase))
+                return false;
+            string? displayName = lines.Length >= 4 && !string.IsNullOrWhiteSpace(lines[3]) ? lines[3].Trim() : null;
+            request = new AppShortcutLaunchRequest(vmId, appId, displayName);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     internal static RailAppIdentity BuildConsoleIdentity(
@@ -283,41 +394,34 @@ internal static unsafe class ConsoleAppShortcutService
         if (!File.Exists(svgPath))
             return ResolveFallbackAppIconFile(baseDir);
 
-        string cachePath = GetCachedOsIconPath(normalized, iconRootDirectory);
+        string iconDir = ResolveOsIconRootDirectory(iconRootDirectory);
+        string legacyCachePath = Path.Combine(iconDir, normalized + ".ico");
         try
         {
             var svgInfo = new FileInfo(svgPath);
-            if (File.Exists(cachePath))
-            {
-                var cacheInfo = new FileInfo(cachePath);
-                if (cacheInfo.Length > 22 && cacheInfo.LastWriteTimeUtc >= svgInfo.LastWriteTimeUtc)
-                    return cachePath;
-            }
+            if (TryFindCurrentCachedOsIcon(iconDir, normalized, svgInfo.LastWriteTimeUtc, out string existingPath))
+                return existingPath;
 
-            if (TryRasterizeSvgToPng(svgPath, OsIconRasterSize, out byte[] pngBytes) &&
+            if (TryRasterizeConsoleOsIconToPng(svgPath, OsIconRasterSize, out byte[] pngBytes) &&
                 TryBuildIcoFromPng(pngBytes, out byte[] icoBytes))
             {
-                string? dir = Path.GetDirectoryName(cachePath);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                string tempPath = cachePath + "." + Environment.ProcessId + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-                try
+                Directory.CreateDirectory(iconDir);
+                string contentHash = ComputeShortContentHash(icoBytes);
+                string versionedPath = Path.Combine(iconDir, $"{normalized}.{contentHash}.ico");
+                WriteFileAtomicIfChanged(versionedPath, icoBytes);
+                CleanupStaleVersionedIcons(iconDir, normalized + ".*.ico", versionedPath);
+                if (File.Exists(legacyCachePath))
                 {
-                    File.WriteAllBytes(tempPath, icoBytes);
-                    File.Move(tempPath, cachePath, overwrite: true);
+                    try { WriteFileAtomicIfChanged(legacyCachePath, icoBytes); } catch { }
                 }
-                finally
-                {
-                    if (File.Exists(tempPath))
-                    {
-                        try { File.Delete(tempPath); } catch { }
-                    }
-                }
-                return cachePath;
+                return versionedPath;
             }
         }
         catch
         {
-            if (File.Exists(cachePath)) return cachePath;
+            if (TryFindAnyVersionedIcon(iconDir, normalized + ".*.ico", out string fallbackVersioned))
+                return fallbackVersioned;
+            if (File.Exists(legacyCachePath)) return legacyCachePath;
         }
         return ResolveFallbackAppIconFile(baseDir);
     }
@@ -340,21 +444,26 @@ internal static unsafe class ConsoleAppShortcutService
 
     internal static string EnsureIconFile(Guid vmId, ConsoleGuestApp app, string? iconRootDirectory = null)
     {
-        if (app.Icon is { Length: >= 33 } png && TryBuildIcoFromPng(png, out byte[] icoBytes))
+        if (app.Icon is { Length: >= 33 } rawPng && TryBuildIcoFromPng(rawPng, out byte[] icoBytes))
         {
+            string vmDir = ResolveAppIconVmDirectory(vmId, iconRootDirectory);
+            string appHash = ComputeAppHash(vmId, app.Id);
             try
             {
-                string path = GetCachedIconPath(vmId, app.Id, iconRootDirectory);
-                string? dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                bool write = !File.Exists(path);
-                if (!write)
+                Directory.CreateDirectory(vmDir);
+                string contentHash = ComputeShortContentHash(icoBytes);
+                // Content-hashed filename busts Windows 11 Explorer/Taskbar's per-path Shell icon cache
+                // whenever the guest app icon changes.
+                string versionedPath = Path.Combine(vmDir, $"{appHash}.{contentHash}.ico");
+                WriteFileAtomicIfChanged(versionedPath, icoBytes);
+                CleanupStaleVersionedIcons(vmDir, appHash + ".*.ico", versionedPath);
+
+                string legacyPath = Path.Combine(vmDir, appHash + ".ico");
+                if (File.Exists(legacyPath))
                 {
-                    var info = new FileInfo(path);
-                    write = info.Length != icoBytes.Length || !File.ReadAllBytes(path).AsSpan().SequenceEqual(icoBytes);
+                    try { WriteFileAtomicIfChanged(legacyPath, icoBytes); } catch { }
                 }
-                if (write) File.WriteAllBytes(path, icoBytes);
-                return path;
+                return versionedPath;
             }
             catch
             {
@@ -366,8 +475,12 @@ internal static unsafe class ConsoleAppShortcutService
 
     internal static string ResolveExistingOrFallbackIconFile(Guid vmId, string appId, string? iconRootDirectory = null)
     {
-        string cached = GetCachedIconPath(vmId, appId, iconRootDirectory);
-        if (File.Exists(cached)) return cached;
+        string vmDir = ResolveAppIconVmDirectory(vmId, iconRootDirectory);
+        string appHash = ComputeAppHash(vmId, appId);
+        if (TryFindAnyVersionedIcon(vmDir, appHash + ".*.ico", out string versioned))
+            return versioned;
+        string legacy = Path.Combine(vmDir, appHash + ".ico");
+        if (File.Exists(legacy)) return legacy;
         return ResolveFallbackAppIconFile();
     }
 
@@ -473,6 +586,18 @@ internal static unsafe class ConsoleAppShortcutService
         nint big = LoadImageW(0, iconPath!, imageIcon, 48, 48, lrLoadFromFile);
         nint small = LoadImageW(0, iconPath!, imageIcon, 16, 16, lrLoadFromFile);
         return (big, small);
+    }
+
+    internal static void RefreshWindowTaskbarButtonAsync(nint hwnd, bool activate)
+    {
+        if (hwnd == 0) return;
+        var thread = new Thread(() => RefreshWindowTaskbarButton(hwnd, activate))
+        {
+            IsBackground = true,
+            Name = "ExHyperV.TaskbarRefresh"
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
     }
 
     internal static void RefreshWindowTaskbarButton(nint hwnd, bool activate)
@@ -699,23 +824,144 @@ internal static unsafe class ConsoleAppShortcutService
         return cleaned.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? cleaned[..^4] : cleaned;
     }
 
-    private static string GetCachedOsIconPath(string osIconName, string? iconRootDirectory = null)
-    {
-        string root = string.IsNullOrWhiteSpace(iconRootDirectory)
+    private static string ResolveOsIconRootDirectory(string? iconRootDirectory = null) =>
+        string.IsNullOrWhiteSpace(iconRootDirectory)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExHyperV", "OsIcons")
             : iconRootDirectory;
-        return Path.Combine(root, osIconName + ".ico");
+
+    private static string ResolveAppIconVmDirectory(Guid vmId, string? iconRootDirectory = null)
+    {
+        string root = string.IsNullOrWhiteSpace(iconRootDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExHyperV", "AppIcons")
+            : iconRootDirectory;
+        return Path.Combine(root, vmId.ToString("N"));
     }
 
-    internal static bool TryRasterizeSvgToPng(string svgPath, int size, out byte[] png)
+    private static string ComputeShortContentHash(byte[] data) =>
+        Convert.ToHexString(SHA256.HashData(data).AsSpan(0, 4));
+
+    private static void WriteFileAtomicIfChanged(string path, byte[] bytes)
+    {
+        if (File.Exists(path))
+        {
+            var info = new FileInfo(path);
+            if (info.Length == bytes.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
+                return;
+        }
+        string tempPath = path + "." + Environment.ProcessId + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+        try
+        {
+            File.WriteAllBytes(tempPath, bytes);
+            File.Move(tempPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try { File.Delete(tempPath); } catch { }
+            }
+        }
+    }
+
+    private static void CleanupStaleVersionedIcons(string dir, string searchPattern, string keepPath)
+    {
+        try
+        {
+            foreach (string candidate in Directory.GetFiles(dir, searchPattern))
+            {
+                if (string.Equals(candidate, keepPath, StringComparison.OrdinalIgnoreCase)) continue;
+                try { File.Delete(candidate); } catch { }
+            }
+        }
+        catch { }
+    }
+
+    private static bool TryFindCurrentCachedOsIcon(string dir, string normalizedOs, DateTime svgLastWriteUtc, out string path)
+    {
+        path = "";
+        if (!Directory.Exists(dir)) return false;
+        try
+        {
+            foreach (string candidate in Directory.GetFiles(dir, normalizedOs + ".*.ico"))
+            {
+                var info = new FileInfo(candidate);
+                if (info.Length > 22 &&
+                    info.LastWriteTimeUtc >= svgLastWriteUtc &&
+                    HasCurrentConsoleIconStyle(candidate))
+                {
+                    path = candidate;
+                    return true;
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static bool TryFindAnyVersionedIcon(string dir, string searchPattern, out string path)
+    {
+        path = "";
+        if (!Directory.Exists(dir)) return false;
+        try
+        {
+            string? best = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string candidate in Directory.GetFiles(dir, searchPattern))
+            {
+                var info = new FileInfo(candidate);
+                if (info.Length <= 22) continue;
+                if (info.LastWriteTimeUtc >= bestTime)
+                {
+                    best = candidate;
+                    bestTime = info.LastWriteTimeUtc;
+                }
+            }
+            path = best ?? "";
+            return path.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool HasCurrentConsoleIconStyle(string icoPath)
+    {
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(icoPath);
+            return bytes.AsSpan().IndexOf(ConsoleOsIconStyleMarker) >= 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static bool TryRasterizeSvgToPng(string svgPath, int size, out byte[] png) =>
+        TryRasterizeSvgCore(svgPath, size, includeConsoleMonitorBadge: false, out png);
+
+    internal static bool TryRasterizeConsoleOsIconToPng(string svgPath, int size, out byte[] png) =>
+        TryRasterizeSvgCore(svgPath, size, includeConsoleMonitorBadge: true, out png);
+
+    private static bool TryRasterizeSvgCore(string svgPath, int size, bool includeConsoleMonitorBadge, out byte[] png)
     {
         png = [];
         if (size is <= 0 or > 256 || !File.Exists(svgPath)) return false;
 
         string svgText = File.ReadAllText(svgPath, Encoding.UTF8);
-        string normalizedSvg = NormalizeSvgViewport(svgText, size);
+        int mainSize = includeConsoleMonitorBadge ? Math.Max(1, (int)Math.Round(size * 202.0 / 256.0)) : size;
+        float mainOffset = includeConsoleMonitorBadge ? (float)(size * 10.0 / 256.0) : 0f;
+        string normalizedSvg = NormalizeSvgViewport(svgText, mainSize);
         byte[] svgBytes = Encoding.UTF8.GetBytes(normalizedSvg);
         if (svgBytes.Length == 0) return false;
+
+        byte[]? badgeSvgBytes = null;
+        if (includeConsoleMonitorBadge)
+        {
+            string normalizedBadge = NormalizeSvgViewport(ConsoleMonitorBadgeSvg, size);
+            badgeSvgBytes = Encoding.UTF8.GetBytes(normalizedBadge);
+        }
 
         lock (SvgRasterLock)
         {
@@ -729,6 +975,8 @@ internal static unsafe class ConsoleAppShortcutService
             nint stagingBitmap = 0;
             nint stream = 0;
             nint svgDoc = 0;
+            nint badgeStream = 0;
+            nint badgeSvgDoc = 0;
             try
             {
                 const uint D3dDriverTypeWarp = 5;
@@ -798,16 +1046,39 @@ internal static unsafe class ConsoleAppShortcutService
                     stream = SHCreateMemStream(pSvg, (uint)svgBytes.Length);
                 if (stream == 0) return false;
 
-                var viewport = new D2D1SizeF { Width = size, Height = size };
+                var mainViewport = new D2D1SizeF { Width = mainSize, Height = mainSize };
                 hr = ((delegate* unmanaged[Stdcall]<nint, nint, D2D1SizeF, nint*, int>)dc5Vtbl[115])(
-                    dc5, stream, viewport, &svgDoc);
+                    dc5, stream, mainViewport, &svgDoc);
                 if (hr < 0 || svgDoc == 0) return false;
+
+                if (badgeSvgBytes is { Length: > 0 })
+                {
+                    fixed (byte* pBadge = badgeSvgBytes)
+                        badgeStream = SHCreateMemStream(pBadge, (uint)badgeSvgBytes.Length);
+                    if (badgeStream == 0) return false;
+
+                    var fullViewport = new D2D1SizeF { Width = size, Height = size };
+                    hr = ((delegate* unmanaged[Stdcall]<nint, nint, D2D1SizeF, nint*, int>)dc5Vtbl[115])(
+                        dc5, badgeStream, fullViewport, &badgeSvgDoc);
+                    if (hr < 0 || badgeSvgDoc == 0) return false;
+                }
 
                 ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[74])(dc5, targetBitmap); // SetTarget
                 ((delegate* unmanaged[Stdcall]<nint, void>)dc5Vtbl[48])(dc5); // BeginDraw
                 var clearColor = new D2D1ColorF();
                 ((delegate* unmanaged[Stdcall]<nint, D2D1ColorF*, void>)dc5Vtbl[47])(dc5, &clearColor); // Clear
+
+                var mainTransform = new D2D1Matrix3x2F { M11 = 1f, M22 = 1f, Dx = mainOffset, Dy = mainOffset };
+                ((delegate* unmanaged[Stdcall]<nint, D2D1Matrix3x2F*, void>)dc5Vtbl[30])(dc5, &mainTransform); // SetTransform
                 ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[116])(dc5, svgDoc); // DrawSvgDocument
+
+                if (badgeSvgDoc != 0)
+                {
+                    var identityTransform = new D2D1Matrix3x2F { M11 = 1f, M22 = 1f };
+                    ((delegate* unmanaged[Stdcall]<nint, D2D1Matrix3x2F*, void>)dc5Vtbl[30])(dc5, &identityTransform); // SetTransform
+                    ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[116])(dc5, badgeSvgDoc); // DrawSvgDocument
+                }
+
                 ulong tag1 = 0, tag2 = 0;
                 hr = ((delegate* unmanaged[Stdcall]<nint, ulong*, ulong*, int>)dc5Vtbl[49])(dc5, &tag1, &tag2); // EndDraw
                 ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[74])(dc5, 0); // Clear target
@@ -864,11 +1135,13 @@ internal static unsafe class ConsoleAppShortcutService
                     _ = ((delegate* unmanaged[Stdcall]<nint, int>)stagingVtbl[15])(stagingBitmap); // Unmap
                 }
 
-                png = EncodeRgbaPng(rgba, size, size);
+                png = EncodeRgbaPng(rgba, size, size, includeConsoleMonitorBadge ? ConsoleOsIconStyleTag : null);
                 return png.Length >= 33;
             }
             finally
             {
+                if (badgeSvgDoc != 0) Marshal.Release(badgeSvgDoc);
+                if (badgeStream != 0) Marshal.Release(badgeStream);
                 if (svgDoc != 0) Marshal.Release(svgDoc);
                 if (stream != 0) Marshal.Release(stream);
                 if (stagingBitmap != 0) Marshal.Release(stagingBitmap);
@@ -914,7 +1187,7 @@ internal static unsafe class ConsoleAppShortcutService
         }, 1);
     }
 
-    private static byte[] EncodeRgbaPng(byte[] rgba, int width, int height)
+    private static byte[] EncodeRgbaPng(byte[] rgba, int width, int height, string? styleTag = null)
     {
         using var output = new MemoryStream(width * height);
         output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
@@ -928,6 +1201,12 @@ internal static unsafe class ConsoleAppShortcutService
         ihdr[11] = 0; // adaptive filtering
         ihdr[12] = 0; // non-interlaced
         WritePngChunk(output, "IHDR"u8, ihdr);
+
+        if (!string.IsNullOrEmpty(styleTag))
+        {
+            byte[] marker = Encoding.ASCII.GetBytes("ExHyperVStyle\0" + styleTag);
+            WritePngChunk(output, "tEXt"u8, marker);
+        }
 
         byte[] idat;
         using (var compressed = new MemoryStream())
@@ -983,14 +1262,6 @@ internal static unsafe class ConsoleAppShortcutService
         foreach (byte b in data)
             crc = Crc32Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
         return crc;
-    }
-
-    private static string GetCachedIconPath(Guid vmId, string appId, string? iconRootDirectory = null)
-    {
-        string root = string.IsNullOrWhiteSpace(iconRootDirectory)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExHyperV", "AppIcons")
-            : iconRootDirectory;
-        return Path.Combine(root, vmId.ToString("N"), ComputeAppHash(vmId, appId) + ".ico");
     }
 
     private static string ComputeAppHash(Guid vmId, string appId)
@@ -1115,6 +1386,12 @@ internal static unsafe class ConsoleAppShortcutService
     private struct D2D1ColorF
     {
         public float R, G, B, A;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1Matrix3x2F
+    {
+        public float M11, M12, M21, M22, Dx, Dy;
     }
 
     [StructLayout(LayoutKind.Sequential)]

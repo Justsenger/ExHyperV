@@ -15,6 +15,69 @@ internal sealed record ConsoleGuestApp(string Id, string Name, byte[]? Icon, Con
     internal const string Program = @"%windir%\explorer.exe";
     internal string Arguments => $"\"shell:AppsFolder\\{Id}\"";
 
+    private static readonly string[] SystemKnownFolderPrefixes =
+    [
+        "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\", // FOLDERID_System (System32)
+        "{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}\\", // FOLDERID_SystemX86 (SysWOW64)
+        "{F38BF404-1D43-42F2-9305-67DE0B28FC23}\\", // FOLDERID_Windows
+    ];
+
+    // Locale-independent exclusions for guest apps that either fail in RAIL (no Explorer desktop shell),
+    // cover the host screen with desktop-bound overlays, or target physical host/guest hardware only.
+    private static readonly HashSet<string> ExcludedExactIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.Windows.Shell.RunDialog",
+    };
+
+    private static readonly HashSet<string> ExcludedUwpPackageNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.XboxGamingOverlay",
+        "Microsoft.ScreenSketch",
+    };
+
+    private static readonly HashSet<string> ExcludedSystemExecutables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "magnify.exe",
+        "narrator.exe",
+        "livecaptions.exe",
+        "voiceaccess.exe",
+        "osk.exe",
+        "psr.exe",
+        "recoverydrive.exe",
+        "snippingtool.exe",
+    };
+
+    internal static bool IsUnsupportedInAppSession(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return true;
+        if (ExcludedExactIds.Contains(id)) return true;
+
+        int bang = id.IndexOf('!');
+        if (bang > 0)
+        {
+            string family = id[..bang];
+            int underscore = family.IndexOf('_');
+            string packageName = underscore > 0 ? family[..underscore] : family;
+            if (ExcludedUwpPackageNames.Contains(packageName))
+                return true;
+            if (string.Equals(packageName, "MicrosoftWindows.Client.CoreAI", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(id[(bang + 1)..], "ClickToDoApp", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return false;
+        }
+
+        foreach (string prefix in SystemKnownFolderPrefixes)
+        {
+            if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string tail = id[prefix.Length..];
+                return ExcludedSystemExecutables.Contains(tail);
+            }
+        }
+
+        return false;
+    }
+
     internal static IReadOnlyList<ConsoleGuestApp> Parse(string json)
     {
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 });
@@ -29,6 +92,7 @@ internal sealed record ConsoleGuestApp(string Id, string Name, byte[]? Icon, Con
             if (id.Length is 0 or > 512 || name.Length is 0 or > 256 || name.Any(char.IsControl) ||
                 id.StartsWith('\\') || id.Contains("..", StringComparison.Ordinal) ||
                 id.Any(c => !char.IsLetterOrDigit(c) && !" .-_!{}()\\+".Contains(c)) ||
+                IsUnsupportedInAppSession(id) ||
                 !seen.Add(id)) continue;
             var category = ConsoleGuestAppCategory.Installed;
             if (row.TryGetProperty("Category", out var catProp) && catProp.ValueKind == JsonValueKind.Number && catProp.TryGetInt32(out int rawCat) &&

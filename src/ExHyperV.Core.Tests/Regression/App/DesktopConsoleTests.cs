@@ -128,6 +128,8 @@ public sealed class DesktopConsoleTests
         Assert.IsFalse(session.GpuPresentationEnabled); // Only becomes active once native RAIL connection initializes DComp.
         Assert.IsFalse(session.AttachWindowHwnd(0, 1234));
         Assert.IsFalse(session.AttachWindowHwnd(1, 0));
+        Assert.AreEqual(0, session.FlushWindowPresent(0, false));
+        Assert.AreEqual(0, session.FlushWindowPresent(1, true));
         Assert.IsFalse(session.EnableGpuPresentation(false));
     }
 
@@ -272,12 +274,14 @@ public sealed class DesktopConsoleTests
         Assert.AreEqual((11, 8), ConsoleRailWindowPolicy.ComputeResizeHaloMargins(144));
         Assert.AreEqual((14, 10), ConsoleRailWindowPolicy.ComputeResizeHaloMargins(192));
 
-        Assert.AreEqual((300, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(290, 500, 300, 200, 1000, 700));
-        Assert.AreEqual((1299, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(1310, 500, 300, 200, 1000, 700));
-        Assert.AreEqual((700, 200), ConsoleRailWindowPolicy.MapHaloPointToGuest(700, 192, 300, 200, 1000, 700));
-        Assert.AreEqual((700, 899), ConsoleRailWindowPolicy.MapHaloPointToGuest(700, 910, 300, 200, 1000, 700));
-        Assert.AreEqual((300, 200), ConsoleRailWindowPolicy.MapHaloPointToGuest(290, 192, 300, 200, 1000, 700));
-        Assert.AreEqual((1299, 899), ConsoleRailWindowPolicy.MapHaloPointToGuest(1310, 910, 300, 200, 1000, 700));
+        Assert.AreEqual((296, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(290, 500, 300, 200, 1000, 700));
+        Assert.AreEqual((298, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(298, 500, 300, 200, 1000, 700));
+        Assert.AreEqual((1303, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(1310, 500, 300, 200, 1000, 700));
+        Assert.AreEqual((1301, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(1301, 500, 300, 200, 1000, 700));
+        Assert.AreEqual((700, 201), ConsoleRailWindowPolicy.MapHaloPointToGuest(700, 192, 300, 200, 1000, 700));
+        Assert.AreEqual((700, 903), ConsoleRailWindowPolicy.MapHaloPointToGuest(700, 910, 300, 200, 1000, 700));
+        Assert.AreEqual((296, 201), ConsoleRailWindowPolicy.MapHaloPointToGuest(290, 192, 300, 200, 1000, 700));
+        Assert.AreEqual((1303, 903), ConsoleRailWindowPolicy.MapHaloPointToGuest(1310, 910, 300, 200, 1000, 700));
     }
 
     [TestMethod]
@@ -1932,6 +1936,18 @@ public sealed class DesktopConsoleTests
                 }
             }
             Assert.IsTrue(opaqueColored > 40, $"Expected visible colored pixels in rasterized SVG: {svg}");
+
+            Assert.IsTrue(ConsoleAppShortcutService.TryRasterizeConsoleOsIconToPng(svg, 256, out byte[] badgedPng), $"Console badged SVG rasterization failed for {svg}");
+            using var badgedMs = new MemoryStream(badgedPng);
+            using var badgedBmp = new System.Drawing.Bitmap(badgedMs);
+            Assert.AreEqual(256, badgedBmp.Width);
+            Assert.AreEqual(256, badgedBmp.Height);
+            var badgeCenter = badgedBmp.GetPixel(190, 185);
+            Assert.IsTrue(badgeCenter.A > 220 && badgeCenter.R < 80 && badgeCenter.G < 90 && badgeCenter.B < 110,
+                $"Expected dark circular monitor badge interior at (190,185) for {svg}, got {badgeCenter}");
+            var monitorStroke = badgedBmp.GetPixel(190, 164);
+            Assert.IsTrue(monitorStroke.A > 220 && monitorStroke.R > 210 && monitorStroke.G > 210 && monitorStroke.B > 210,
+                $"Expected bright white mini-monitor bezel at (190,164) for {svg}, got {monitorStroke}");
         }
 
         string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV.ConsoleShortcutTests." + Guid.NewGuid().ToString("N"));
@@ -1939,6 +1955,14 @@ public sealed class DesktopConsoleTests
         {
             var vmId = Guid.NewGuid();
             string iconDir = Path.Combine(tempRoot, "os-icons");
+            Directory.CreateDirectory(iconDir);
+            string legacyIcoPath = Path.Combine(iconDir, "Ubuntu.ico");
+            // Seed a stale unbadged legacy ICO with a newer timestamp to ensure style-tag + content-hash caching bypasses old caches.
+            Assert.IsTrue(ConsoleAppShortcutService.TryRasterizeSvgToPng(Path.Combine(osDir, "Ubuntu.svg"), 256, out byte[] legacyPng));
+            Assert.IsTrue(ConsoleAppShortcutService.TryBuildIcoFromPng(legacyPng, out byte[] legacyIco));
+            File.WriteAllBytes(legacyIcoPath, legacyIco);
+            File.SetLastWriteTimeUtc(legacyIcoPath, DateTime.UtcNow.AddDays(1));
+
             string lnkPath = Path.Combine(tempRoot, "UbuntuDev.lnk");
             string created = ConsoleAppShortcutService.CreateConsoleShortcut(
                 lnkPath, vmId, "UbuntuDev", "Ubuntu",
@@ -1949,13 +1973,21 @@ public sealed class DesktopConsoleTests
             Assert.IsTrue(File.Exists(lnkPath), "Console .lnk file must be written.");
             Assert.IsTrue(new FileInfo(lnkPath).Length > 100);
 
-            string expectedIco = Path.Combine(iconDir, "Ubuntu.ico");
+            string expectedIco = ConsoleAppShortcutService.EnsureOsIconFile("Ubuntu", iconDir, appRoot);
             Assert.IsTrue(File.Exists(expectedIco), "Rasterized OS .ico file must be cached.");
+            Assert.AreNotEqual(legacyIcoPath, expectedIco, "Versioned content-hashed .ico path must differ from legacy path to bust Explorer cache.");
             byte[] icoBytes = File.ReadAllBytes(expectedIco);
             Assert.IsTrue(icoBytes.Length > 100);
             Assert.AreEqual(1, icoBytes[2]); // ICON type
             Assert.AreEqual(0, icoBytes[6]); // 256 encoded as 0 in ICO header
             Assert.AreEqual(0, icoBytes[7]);
+            Assert.IsFalse(icoBytes.AsSpan().SequenceEqual(legacyIco), "Stale unbadged cached .ico must be regenerated with the mini-monitor badge.");
+            Assert.IsTrue(File.ReadAllBytes(legacyIcoPath).AsSpan().SequenceEqual(icoBytes), "Existing legacy .ico must also be updated in-place for older shortcuts.");
+            using var icoPngStream = new MemoryStream(icoBytes, 22, icoBytes.Length - 22);
+            using var icoBmp = new System.Drawing.Bitmap(icoPngStream);
+            var cachedMonitorStroke = icoBmp.GetPixel(190, 164);
+            Assert.IsTrue(cachedMonitorStroke.A > 220 && cachedMonitorStroke.R > 210 && cachedMonitorStroke.G > 210 && cachedMonitorStroke.B > 210,
+                $"Expected regenerated cached .ico to include mini-monitor badge stroke, got {cachedMonitorStroke}");
         }
         finally
         {
@@ -2004,6 +2036,378 @@ public sealed class DesktopConsoleTests
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
     }
+
+    [TestMethod]
+    public void RailAppIconCacheWritesCleanContentHashedIcoAndCleansStaleVersions()
+    {
+        static byte[] MakePng(System.Drawing.Color color)
+        {
+            using var bmp = new System.Drawing.Bitmap(48, 48, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using var g = System.Drawing.Graphics.FromImage(bmp);
+            g.Clear(color);
+            using var ms = new MemoryStream();
+            bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+            return ms.ToArray();
+        }
+
+        byte[] yellowPng = MakePng(System.Drawing.Color.FromArgb(255, 250, 200, 60));
+        byte[] bluePng = MakePng(System.Drawing.Color.FromArgb(255, 40, 140, 240));
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV.RailIconCacheTests." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var vmId = Guid.NewGuid();
+            const string appId = "Microsoft.Windows.Photos_8wekyb3d8bbwe!App";
+            string vmDir = Path.Combine(tempRoot, vmId.ToString("N"));
+            Directory.CreateDirectory(vmDir);
+            string appHash = ConsoleAppShortcutService.BuildAppUserModelId(vmId, appId).Split('.')[^1];
+            string legacyPath = Path.Combine(vmDir, appHash + ".ico");
+            File.WriteAllBytes(legacyPath, [1, 2, 3]);
+
+            string firstIcoPath = ConsoleAppShortcutService.EnsureIconFile(vmId, new ExHyperV.App.Backend.ConsoleGuestApp(appId, "照片", yellowPng), tempRoot);
+            byte[] firstIco = File.ReadAllBytes(firstIcoPath);
+            Assert.IsTrue(firstIco.AsSpan(22).SequenceEqual(yellowPng), "App icon .ico must preserve the original unbadged PNG losslessly.");
+            Assert.IsTrue(File.ReadAllBytes(legacyPath).AsSpan().SequenceEqual(firstIco), "Existing legacy .ico should be refreshed in place.");
+
+            string secondIcoPath = ConsoleAppShortcutService.EnsureIconFile(vmId, new ExHyperV.App.Backend.ConsoleGuestApp(appId, "照片", bluePng), tempRoot);
+            Assert.AreNotEqual(firstIcoPath, secondIcoPath, "Updated app icon must produce a new content-hashed filename to bust Windows Taskbar cache.");
+            Assert.IsFalse(File.Exists(firstIcoPath), "Stale versioned .ico file should be cleaned up.");
+            byte[] secondIco = File.ReadAllBytes(secondIcoPath);
+            Assert.IsTrue(secondIco.AsSpan(22).SequenceEqual(bluePng));
+            Assert.AreEqual(secondIcoPath, ConsoleAppShortcutService.ResolveExistingOrFallbackIconFile(vmId, appId, tempRoot));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void RailProxyWindowStyleEnablesTaskbarMinimizeWithoutAddingFrame()
+    {
+        const uint wsPopup = 0x80000000;
+        const uint wsClipChildren = 0x02000000;
+        const uint wsSysMenu = 0x00080000;
+        const uint wsMinimizeBox = 0x00020000;
+        const uint wsCaption = 0x00C00000;
+        const uint wsThickFrame = 0x00040000;
+
+        uint topLevel = ConsoleRailWindowPolicy.ComputeProxyWindowStyle(isPopup: false, hasStyleField: true, remoteStyle: 0x000F0000);
+        Assert.AreEqual(wsPopup | wsClipChildren | wsSysMenu | wsMinimizeBox, topLevel);
+        Assert.AreEqual(0u, topLevel & (wsCaption | wsThickFrame));
+
+        uint popup = ConsoleRailWindowPolicy.ComputeProxyWindowStyle(isPopup: true, hasStyleField: true, remoteStyle: 0x000F0000);
+        Assert.AreEqual(wsPopup | wsClipChildren, popup);
+
+        uint nonMinimizable = ConsoleRailWindowPolicy.ComputeProxyWindowStyle(isPopup: false, hasStyleField: true, remoteStyle: wsSysMenu);
+        Assert.AreEqual(wsPopup | wsClipChildren | wsSysMenu, nonMinimizable);
+    }
+
+    [TestMethod]
+    public void RailHostShowTransitionSuppressesStaleBounceDuringTaskbarMinimizeAndRestore()
+    {
+        var transition = new ConsoleRailHostShowTransition();
+
+        // Host taskbar restore: stale SwShowMinimized(2) arriving 19ms later must not re-minimize.
+        transition.BeginRestore(1000);
+        Assert.IsTrue(transition.IsRestoring(1019));
+        transition.OnGuestShowState(2);
+        Assert.IsTrue(transition.IsRestoring(1020), "Stale minimized state must not clear pending host restore.");
+        transition.OnGuestShowState(5);
+        Assert.IsFalse(transition.IsRestoring(1021), "Guest normal show state must settle pending host restore.");
+
+        // Host taskbar minimize: stale ShowState(5) arriving before guest confirms must not bounce back up.
+        transition.BeginMinimize(2000);
+        Assert.IsTrue(transition.IsMinimizing(2015));
+        transition.OnGuestShowState(5);
+        Assert.IsTrue(transition.IsMinimizing(2020), "Stale visible state must not clear pending host minimize.");
+        transition.OnGuestShowState(2);
+        Assert.IsFalse(transition.IsMinimizing(2025), "Guest minimized state must settle pending host minimize.");
+
+        // Safety expiry prevents getting stuck if guest rejects SC_MINIMIZE / SC_RESTORE.
+        transition.BeginRestore(5000);
+        Assert.IsFalse(transition.IsRestoring(6500));
+
+        // SwHide(0) always clears any pending host transition.
+        transition.BeginMinimize(7000);
+        transition.OnGuestShowState(0);
+        Assert.IsFalse(transition.IsMinimizing(7010));
+    }
+
+    [TestMethod]
+    public void RailImeSuppressorSkipsTranslateMessageForKeyboardEventsOnly()
+    {
+        Assert.IsFalse(ConsoleRailImeSuppressor.ShouldTranslateMessage(0x0100)); // WM_KEYDOWN
+        Assert.IsFalse(ConsoleRailImeSuppressor.ShouldTranslateMessage(0x0101)); // WM_KEYUP
+        Assert.IsFalse(ConsoleRailImeSuppressor.ShouldTranslateMessage(0x0104)); // WM_SYSKEYDOWN
+        Assert.IsFalse(ConsoleRailImeSuppressor.ShouldTranslateMessage(0x0105)); // WM_SYSKEYUP
+        Assert.IsTrue(ConsoleRailImeSuppressor.ShouldTranslateMessage(0x0200));  // WM_MOUSEMOVE
+        Assert.IsTrue(ConsoleRailImeSuppressor.ShouldTranslateMessage(0x0201));  // WM_LBUTTONDOWN
+    }
+
+    [TestMethod]
+    public void RailImeSuppressorDisablesHostImmAndTsfOnDedicatedThread()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        Exception? threadError = null;
+        nint himcAfterAttach = -1;
+        bool tsfActive = false;
+        bool readCompartments = false;
+        int keyboardDisabled = 0;
+        int emptyContext = 0;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var suppressor = ConsoleRailImeSuppressor.CreateForCurrentThread();
+                tsfActive = suppressor.IsTsfActive;
+                readCompartments = suppressor.TryReadDisabledCompartments(out keyboardDisabled, out emptyContext);
+
+                nint hwnd = CreateWindowExW(0, "STATIC", "", 0x80000000u, 0, 0, 10, 10, 0, 0, 0, 0);
+                Assert.AreNotEqual(0, hwnd, "Test Win32 HWND creation should succeed.");
+                try
+                {
+                    suppressor.AttachWindow(hwnd);
+                    suppressor.EnsureFocus();
+                    himcAfterAttach = ImmGetContext(hwnd);
+                    if (himcAfterAttach != 0) ImmReleaseContext(hwnd, himcAfterAttach);
+                    suppressor.DetachWindow(hwnd);
+                }
+                finally
+                {
+                    DestroyWindow(hwnd);
+                }
+            }
+            catch (Exception ex)
+            {
+                threadError = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(10)), "IME suppressor STA test thread timed out.");
+        if (threadError != null) throw new AssertFailedException("IME suppressor thread threw.", threadError);
+
+        Assert.AreEqual(0, himcAfterAttach, "Host IMM32 input context must be detached from RAIL proxy windows.");
+        Assert.IsTrue(tsfActive, "TSF disabled document manager must be active on Windows.");
+        Assert.IsTrue(readCompartments, "TSF disabled context compartments must be readable.");
+        Assert.AreEqual(1, keyboardDisabled, "GUID_COMPARTMENT_KEYBOARD_DISABLED must be set to 1.");
+        Assert.AreEqual(1, emptyContext, "GUID_COMPARTMENT_EMPTYCONTEXT must be set to 1.");
+    }
+
+    [TestMethod]
+    public void RailGpuProxySizeClampsStaleFullscreenSurfaceAfterUnmaximize()
+    {
+        // Normal window during interactive resize keeps decoded surface dimensions to avoid stretching.
+        Assert.AreEqual((1600, 1000),
+            ConsoleRailWindowPolicy.ResolveGpuProxyWindowSize(5, 1620, 1010, 1600, 1000, 2880, 1920));
+
+        // Maximized window keeps full desktop surface.
+        Assert.AreEqual((2880, 1920),
+            ConsoleRailWindowPolicy.ResolveGpuProxyWindowSize(3, 2880, 1920, 2880, 1920, 2880, 1920));
+
+        // Unmaximized window with stale fullscreen surface (e.g. guest app stalled after restore)
+        // must clamp back to guest order bounds so an oversized HWND cannot cover the host desktop.
+        Assert.AreEqual((2404, 1867),
+            ConsoleRailWindowPolicy.ResolveGpuProxyWindowSize(5, 2404, 1867, 2880, 1920, 2880, 1920));
+
+        // Missing or zero guest order dimensions fall back safely to surface dimensions.
+        Assert.AreEqual((2880, 1920),
+            ConsoleRailWindowPolicy.ResolveGpuProxyWindowSize(5, 0, 0, 2880, 1920, 2880, 1920));
+    }
+
+    [TestMethod]
+    public void AppSessionAudioAndRailDispatchAvoidUiThreadBlockingAndModalMessageLoss()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "ExHyperV.App")))
+            dir = dir.Parent;
+        Assert.IsNotNull(dir, "Could not locate repository src directory.");
+        string consoleDir = Path.Combine(dir.FullName, "ExHyperV.App", "UI", "Pages", "VirtualMachines", "Console");
+
+        string playbackSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsolePlayback.cs"));
+        Assert.IsTrue(playbackSrc.Contains("ExHyperV Console Audio Out", StringComparison.Ordinal),
+            "ConsolePlayback must run WinMM waveOut calls on a dedicated background worker thread.");
+        Assert.IsTrue(playbackSrc.Contains("private void RunLoop()", StringComparison.Ordinal),
+            "ConsolePlayback must pump audio packets on its worker loop.");
+        Assert.IsFalse(playbackSrc.Contains("postUi(() => Play(", StringComparison.Ordinal) ||
+                       playbackSrc.Contains("TryEnqueue(() =>\r\n", StringComparison.Ordinal) ||
+                       playbackSrc.Contains("TryEnqueue(() =>\n", StringComparison.Ordinal),
+            "ConsolePlayback must not enqueue WinMM Play/Reset calls onto the WinUI dispatcher thread.");
+
+        string captureSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleCapture.cs"));
+        Assert.IsTrue(captureSrc.Contains("ScheduleReconcile()", StringComparison.Ordinal),
+            "ConsoleCapture must reconcile WinMM waveIn state off the UI thread.");
+
+        string railSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleRailWindowManager.cs"));
+        Assert.IsFalse(railSrc.Contains("PostThreadMessageW(uiThreadId, WmAppDispatch", StringComparison.Ordinal),
+            "RAIL dispatch must use a message-only HWND instead of PostThreadMessageW so modal loops cannot drop updates.");
+        Assert.IsTrue(railSrc.Contains("PostMessageW(target, WmAppDispatch", StringComparison.Ordinal),
+            "RAIL dispatch must post WmAppDispatch to its message-only HWND.");
+        Assert.IsTrue(railSrc.Contains("PostMessageW(target, WmAppShutdown", StringComparison.Ordinal),
+            "RAIL shutdown must route through the message-only HWND and cancel modal loops.");
+        Assert.IsFalse(railSrc.Contains("ScMove", StringComparison.Ordinal),
+            "HandleLocalMoveSize must not start a host SC_MOVE modal loop on guest move/size events.");
+        Assert.IsTrue(railSrc.Contains("RefreshWindowTaskbarButtonAsync", StringComparison.Ordinal),
+            "Taskbar COM refresh must not block ExHyperV.RailWindows on explorer.exe.");
+
+        string serviceSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleAppSessionService.cs"));
+        Assert.IsTrue(serviceSrc.Contains("DetachEventsAndTakeResources()", StringComparison.Ordinal),
+            "DisconnectAndDisposeAsync must offload blocking teardown off the UI thread.");
+    }
+
+    [TestMethod]
+    public void GuestAppCatalogExcludesRailIncompatibleSystemApps()
+    {
+        string[] excludedIds =
+        [
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\magnify.exe",
+            @"{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}\Magnify.exe",
+            "Microsoft.XboxGamingOverlay_8wekyb3d8bbwe!App",
+            "MicrosoftWindows.Client.CoreAI_cw5n1h2txyewy!ClickToDoApp",
+            "Microsoft.Windows.Shell.RunDialog",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\narrator.exe",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\LiveCaptions.exe",
+            "Microsoft.ScreenSketch_8wekyb3d8bbwe!App",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\SnippingTool.exe",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\voiceaccess.exe",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\osk.exe",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\psr.exe",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\RecoveryDrive.exe",
+        ];
+        foreach (string id in excludedIds)
+            Assert.IsTrue(ConsoleGuestApp.IsUnsupportedInAppSession(id), $"Expected '{id}' to be excluded.");
+
+        string[] allowedIds =
+        [
+            "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            "Microsoft.Windows.Explorer",
+            "Microsoft.Windows.ControlPanel",
+            "Microsoft.SkyDrive.Desktop",
+            "MSEdge",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\charmap.exe",
+            @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\cmd.exe",
+            @"{6D809377-6AF0-444B-8957-A3773F02200E}\CustomVendor\osk.exe",
+            "MicrosoftWindows.Client.CoreAI_cw5n1h2txyewy!OtherApp",
+        ];
+        foreach (string id in allowedIds)
+            Assert.IsFalse(ConsoleGuestApp.IsUnsupportedInAppSession(id), $"Expected '{id}' to remain allowed.");
+
+        const string json = """
+            [
+                {"Name":"放大镜","Id":"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\magnify.exe","Category":2},
+                {"Name":"Game Bar","Id":"Microsoft.XboxGamingOverlay_8wekyb3d8bbwe!App","Category":1},
+                {"Name":"单击以执行","Id":"MicrosoftWindows.Client.CoreAI_cw5n1h2txyewy!ClickToDoApp","Category":1},
+                {"Name":"运行","Id":"Microsoft.Windows.Shell.RunDialog","Category":2},
+                {"Name":"截图工具","Id":"Microsoft.ScreenSketch_8wekyb3d8bbwe!App","Category":1},
+                {"Name":"计算器","Id":"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","Category":1},
+                {"Name":"记事本","Id":"Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","Category":1}
+            ]
+            """;
+        var parsed = ConsoleGuestApp.Parse(json);
+        Assert.HasCount(2, parsed);
+        Assert.IsTrue(parsed.Any(a => a.Id == "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
+        Assert.IsTrue(parsed.Any(a => a.Id == "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"));
+    }
+
+    [TestMethod]
+    public void RailFullscreenToolOverlaySuppressesGuestDesktopBlockersWithoutBlockingRealApps()
+    {
+        // Magnifier fullscreen layered topmost tool overlay (ex=0x80088).
+        Assert.IsTrue(ConsoleRailWindowPolicy.IsGuestFullscreenToolOverlay(
+            ownerWindowId: 0, style: 0x80000000, extendedStyle: 0x00080088, title: "",
+            x: 0, y: 0, width: 2880, height: 1920, desktopWidth: 2880, desktopHeight: 1920));
+
+        // Xbox Game Bar fullscreen topmost no-activate tool overlay (ex=0x08000088).
+        Assert.IsTrue(ConsoleRailWindowPolicy.IsGuestFullscreenToolOverlay(
+            ownerWindowId: 0, style: 0x800B0000, extendedStyle: 0x08000088, title: null,
+            x: 0, y: 0, width: 1920, height: 1080, desktopWidth: 1920, desktopHeight: 1080));
+
+        // Normal maximized or borderless fullscreen apps must never be suppressed.
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsGuestFullscreenToolOverlay(
+            ownerWindowId: 0, style: 0x000F0000, extendedStyle: 0x00000000, title: "Solitaire & Casual Games",
+            x: 0, y: 0, width: 2880, height: 1920, desktopWidth: 2880, desktopHeight: 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsGuestFullscreenToolOverlay(
+            ownerWindowId: 0, style: 0x80000000, extendedStyle: 0x00040000, title: "",
+            x: 0, y: 0, width: 1920, height: 1080, desktopWidth: 1920, desktopHeight: 1080));
+
+        // Small floating tooltips/menus and owned overlays must not be suppressed.
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsGuestFullscreenToolOverlay(
+            ownerWindowId: 0, style: 0x80000000, extendedStyle: 0x08080088, title: "",
+            x: 100, y: 100, width: 320, height: 80, desktopWidth: 1920, desktopHeight: 1080));
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsGuestFullscreenToolOverlay(
+            ownerWindowId: 0x1234, style: 0x80000000, extendedStyle: 0x00080088, title: "",
+            x: 0, y: 0, width: 1920, height: 1080, desktopWidth: 1920, desktopHeight: 1080));
+    }
+
+    [TestMethod]
+    public void LongRelaunchCommandUsesShortAppRefUnderMaxPathAndRoundTrips()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV.AppRefTests." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var vmId = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+            const string longExe = @"C:\Workspace\GitHub\ExHyperV\src\ExHyperV.App\bin\ARM64\Debug\net11.0-windows10.0.26100.0\win-arm64\ExHyperV.exe";
+            const string shortExe = @"C:\Program Files\ExHyperV\ExHyperV.exe";
+            const string psAppId = @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe";
+            const string psName = "Windows PowerShell";
+
+            // Short path stays inline --launch-app.
+            string? shortCmd = ConsoleAppShortcutService.BuildRelaunchCommand(vmId, "MSEdge", "Microsoft Edge", shortExe, tempRoot);
+            Assert.IsNotNull(shortCmd);
+            Assert.IsTrue(shortCmd.Contains("--launch-app", StringComparison.Ordinal));
+            Assert.IsTrue(shortCmd.Length < 260);
+
+            // Long exe + long KnownFolder AUMID (295 chars inline) switches to --app-ref strictly under MAX_PATH (260).
+            string? relaunchCmd = ConsoleAppShortcutService.BuildRelaunchCommand(vmId, psAppId, psName, longExe, tempRoot);
+            Assert.IsNotNull(relaunchCmd);
+            Assert.IsTrue(relaunchCmd.Contains(ConsoleAppShortcutService.LaunchAppRefArg, StringComparison.Ordinal),
+                $"Expected short --app-ref command, got: {relaunchCmd}");
+            Assert.IsTrue(relaunchCmd.Length < 260, $"RelaunchCommand must stay under MAX_PATH (260), got {relaunchCmd.Length}: {relaunchCmd}");
+
+            // Round-trips cleanly back to the exact VM, guest app ID, and display name.
+            Assert.IsTrue(ConsoleAppShortcutService.TryParseLaunchCommandLine(relaunchCmd, out var parsed, tempRoot));
+            Assert.AreEqual(vmId, parsed.VmId);
+            Assert.AreEqual(psAppId, parsed.AppId);
+            Assert.AreEqual(psName, parsed.DisplayName);
+
+            // Console parser rejects --app-ref even if --launch-console is present.
+            Assert.IsFalse(ConsoleAppShortcutService.TryParseConsoleLaunchArguments(
+                ["--launch-console", "--vm", vmId.ToString("D"), "--app-ref", $"{vmId:N}.1ACB4EE3A4A6EA56"], out _));
+
+            // Malformed tokens and tampered ref files are strictly rejected.
+            Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine("--app-ref ../evil", out _, tempRoot));
+            Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine($"--app-ref {vmId:N}.ZZZZZZZZZZZZZZZZ", out _, tempRoot));
+            string refFile = Directory.GetFiles(Path.Combine(tempRoot, vmId.ToString("N")), "*.ref").Single();
+            File.WriteAllText(refFile, $"v1\n{vmId:D}\nMSEdge\nTampered\n");
+            Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine(relaunchCmd, out _, tempRoot),
+                "Tampered .ref file whose appId no longer matches the token hash must be rejected.");
+
+            // Very long console VM name drops --name to stay under MAX_PATH.
+            string? consoleCmd = ConsoleAppShortcutService.BuildConsoleRelaunchCommand(vmId, new string('A', 120), longExe);
+            Assert.IsNotNull(consoleCmd);
+            Assert.IsTrue(consoleCmd.Length < 260, $"Console relaunch command must stay under MAX_PATH, got {consoleCmd.Length}");
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("imm32.dll", ExactSpelling = true)]
+    private static extern nint ImmGetContext(nint hWnd);
+
+    [System.Runtime.InteropServices.DllImport("imm32.dll", ExactSpelling = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool ImmReleaseContext(nint hWnd, nint hIMC);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint CreateWindowExW(uint ex, string cls, string name, uint st, int x, int y, int w, int h, nint parent, nint menu, nint inst, nint param);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", ExactSpelling = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool DestroyWindow(nint hWnd);
 
     private sealed class Connector : IConsoleHostExtensionConnector
     {
