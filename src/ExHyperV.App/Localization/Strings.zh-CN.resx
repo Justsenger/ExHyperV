@@ -3896,7 +3896,7 @@
   <data name="Settings_ShowWindow" xml:space="preserve"><value>显示主窗口</value></data>
   <data name="Settings_TrayUnavailable" xml:space="preserve"><value>无法添加托盘图标，主窗口已保留</value></data>
   <data name="Settings_StartupFailed" xml:space="preserve"><value>无法更新 Windows 启动项。{0}</value></data>
-  <data name="Settings_StartupConflict" xml:space="preserve"><value>其他程序或另一份 ExHyperV 已使用此启动项或启动文件</value></data>
+  <data name="Settings_StartupConflict" xml:space="preserve"><value>其他程序或另一份 ExHyperV 已使用此启动项</value></data>
   <data name="Settings_StartupPathUnavailable" xml:space="preserve"><value>找不到应用程序文件</value></data>
   <data name="Settings_AutoConsole" xml:space="preserve"><value>启动虚拟机后自动打开控制台</value></data>
   <data name="Settings_ConsoleSession" xml:space="preserve"><value>默认控制台会话</value></data>

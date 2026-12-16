@@ -126,7 +126,8 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
 #endif
         _ = WindowsInstallCoordinator.RecoverOnLaunchAsync();
-        StartupRegistration.MigrateLegacy(settings.AutoStart != StartupMode.Off);
+        StartupRegistration.MigrateLegacy(settings.AutoStart != StartupMode.Off,
+            error => AppDiagnostics.Failure("Settings", "StartupMigrationFailed", error));
         AppSessions.AllSessionsEnded += OnShortcutHostIdleCheck;
         ConsoleWindow.AllWindowsClosed += OnShortcutHostIdleCheck;
         if (isShortcutLaunch)

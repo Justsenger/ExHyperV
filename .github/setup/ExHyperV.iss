@@ -194,3 +194,31 @@ begin
   if not Result and not UninstallSilent then
     MsgBox(Error, mbError, MB_OK);
 end;
+
+procedure RemoveOwnedStartupTask;
+var
+  Service, Folder, Task: Variant;
+  Xml, AppExe: String;
+begin
+  AppExe := Lowercase(ExpandConstant('{app}\ExHyperV.exe'));
+  try
+    Service := CreateOleObject('Schedule.Service');
+    Service.Connect();
+    Folder := Service.GetFolder('\');
+    Task := Folder.GetTask('ExHyperV');
+    Xml := Task.Xml;
+    if Pos(AppExe, Lowercase(Xml)) > 0 then
+    begin
+      Folder.DeleteTask('ExHyperV', 0);
+      Log('Removed scheduled startup task ExHyperV for ' + AppExe);
+    end;
+  except
+    Log('Startup task cleanup skipped: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RemoveOwnedStartupTask;
+end;

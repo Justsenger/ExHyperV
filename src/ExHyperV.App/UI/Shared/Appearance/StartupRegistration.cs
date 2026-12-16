@@ -1,65 +1,210 @@
-using ExHyperV.App.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Xml.Linq;
 using ExHyperV.App.Localization;
 using Microsoft.Win32;
 
 namespace ExHyperV.App.UI.Shared.Appearance;
 
-internal static class StartupRegistration
+internal static unsafe class StartupRegistration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string LegacyKey = @"Software\ExHyperV";
     private const string Entry = "ExHyperV";
+    internal const string TaskName = "ExHyperV";
     internal const string LoginArgument = "--login";
+    private static readonly XNamespace TaskNs = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+
+    internal interface ITaskStore
+    {
+        string? ReadXml(string taskName);
+        void RegisterXml(string taskName, string xml);
+        void Delete(string taskName);
+    }
 
     private static string ApplicationPath =>
         Environment.GetEnvironmentVariable("EXHYPERV_PORTABLE_LAUNCHER") ?? Environment.ProcessPath ?? "";
 
-    internal static string? Save(bool enabled, Func<string?> saveSettings) =>
-        Update(Registry.CurrentUser, ApplicationPath, enabled, saveSettings);
+    private static string CurrentUserSid =>
+        WindowsIdentity.GetCurrent().User?.Value
+        ?? throw new InvalidOperationException("Current user SID is unavailable.");
 
-    internal static void MigrateLegacy(bool enabled)
+    internal static string? Save(bool enabled, Func<string?> saveSettings) =>
+        Update(Registry.CurrentUser, WindowsTaskSchedulerStore.Instance, ApplicationPath, CurrentUserSid, enabled, saveSettings);
+
+    internal static void MigrateLegacy(bool enabled, Action<Exception>? onError = null)
     {
-        try { Update(Registry.CurrentUser, ApplicationPath, enabled, null); }
-        catch (Exception error) { AppDiagnostics.Failure("Settings", "StartupMigrationFailed", error); }
+        try
+        {
+            Update(Registry.CurrentUser, WindowsTaskSchedulerStore.Instance, ApplicationPath, CurrentUserSid, enabled, saveSettings: null);
+        }
+        catch (Exception error)
+        {
+            onError?.Invoke(error);
+        }
     }
 
-    // A null save callback means migration. Never recreate a missing or externally disabled entry.
-    internal static string? Update(RegistryKey user, string path, bool enabled, Func<string?>? saveSettings)
+    // A null save callback means migration: only convert legacy Run entries owned by this copy.
+    internal static string? Update(
+        RegistryKey user,
+        ITaskStore store,
+        string path,
+        string userSid,
+        bool enabled,
+        Func<string?>? saveSettings,
+        Func<string, string>? localize = null)
     {
-        using var existing = user.OpenSubKey(RunKey);
-        string? previous = existing?.GetValue(Entry, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
-        using var legacy = user.OpenSubKey(LegacyKey);
-        bool ownsLegacyPath = string.Equals(legacy?.GetValue("StartupPath") as string, path, StringComparison.OrdinalIgnoreCase);
-        bool migrating = ownsLegacyPath && IsLegacyEntry(previous);
-        if (saveSettings == null && !migrating) return null;
+        localize ??= L10n.Get;
+        using var existingRunKey = user.OpenSubKey(RunKey);
+        string? previousRun = existingRunKey?.GetValue(Entry, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+        using var legacyKey = user.OpenSubKey(LegacyKey);
+        bool ownsLegacyPath = string.Equals(legacyKey?.GetValue("StartupPath") as string, path, StringComparison.OrdinalIgnoreCase);
+        bool ownsLegacyRun = IsLegacyEntryForPath(previousRun, path, ownsLegacyPath);
 
-        string launcher = Path.ChangeExtension(path, ".Startup.exe");
-        string command = $"\"{launcher}\" {LoginArgument}";
-        if (previous != null && !migrating && !string.Equals(previous, command, StringComparison.OrdinalIgnoreCase))
+        if (saveSettings == null)
         {
-            // The shared setting can also belong to another installed or portable copy.
-            if (!enabled) return saveSettings?.Invoke();
-            throw new IOException(L10n.Get("Settings_StartupConflict"));
-        }
-        if (enabled) EnsureLauncher(path, launcher);
-        using var run = user.CreateSubKey(RunKey);
-        void Write(string? value)
-        {
-            if (value == null) run.DeleteValue(Entry, throwOnMissingValue: false);
-            else run.SetValue(Entry, value, RegistryValueKind.String);
+            if (!ownsLegacyRun) return null;
+            if (enabled)
+            {
+                ValidateExecutablePath(path, localize);
+                string? existingTaskXml = store.ReadXml(TaskName);
+                if (existingTaskXml == null || IsTaskOwnedBy(existingTaskXml, path, userSid))
+                    store.RegisterXml(TaskName, BuildTaskXml(path, userSid));
+            }
+            CleanupLegacyRunEntry(user, ownsLegacyRun, ownsLegacyPath);
+            return null;
         }
 
-        Write(enabled ? command : null);
+        string? previousTaskXml = store.ReadXml(TaskName);
+        bool taskBelongsToOther = previousTaskXml != null && !IsTaskOwnedBy(previousTaskXml, path, userSid);
+        if (taskBelongsToOther)
+        {
+            if (!enabled) return saveSettings();
+            throw new IOException(localize("Settings_StartupConflict"));
+        }
+
+        if (enabled)
+        {
+            ValidateExecutablePath(path, localize);
+            store.RegisterXml(TaskName, BuildTaskXml(path, userSid));
+        }
+        else if (previousTaskXml != null)
+        {
+            store.Delete(TaskName);
+        }
+
         bool saved = false;
         try
         {
-            string? error = saveSettings?.Invoke();
+            string? error = saveSettings();
             saved = error == null;
             if (!saved) return error;
         }
         finally
         {
-            if (!saved) Write(previous);
+            if (!saved)
+            {
+                try
+                {
+                    if (previousTaskXml != null) store.RegisterXml(TaskName, previousTaskXml);
+                    else if (enabled) store.Delete(TaskName);
+                }
+                catch { }
+            }
+        }
+
+        CleanupLegacyRunEntry(user, ownsLegacyRun, ownsLegacyPath);
+        return null;
+    }
+
+    internal static string BuildTaskXml(string executablePath, string userSid)
+    {
+        string command = executablePath.Contains(' ') ? $"\"{executablePath}\"" : executablePath;
+        string? workingDir = Path.GetDirectoryName(executablePath);
+        var exec = new XElement(TaskNs + "Exec",
+            new XElement(TaskNs + "Command", command),
+            new XElement(TaskNs + "Arguments", LoginArgument));
+        if (!string.IsNullOrWhiteSpace(workingDir))
+            exec.Add(new XElement(TaskNs + "WorkingDirectory", workingDir));
+
+        var doc = new XDocument(
+            new XDeclaration("1.0", "UTF-16", null),
+            new XElement(TaskNs + "Task",
+                new XAttribute("version", "1.2"),
+                new XElement(TaskNs + "RegistrationInfo",
+                    new XElement(TaskNs + "Description", "Start ExHyperV automatically at user sign-in.")),
+                new XElement(TaskNs + "Triggers",
+                    new XElement(TaskNs + "LogonTrigger",
+                        new XElement(TaskNs + "Enabled", "true"),
+                        new XElement(TaskNs + "UserId", userSid))),
+                new XElement(TaskNs + "Principals",
+                    new XElement(TaskNs + "Principal",
+                        new XAttribute("id", "Author"),
+                        new XElement(TaskNs + "UserId", userSid),
+                        new XElement(TaskNs + "LogonType", "InteractiveToken"),
+                        new XElement(TaskNs + "RunLevel", "HighestAvailable"))),
+                new XElement(TaskNs + "Settings",
+                    new XElement(TaskNs + "MultipleInstancesPolicy", "IgnoreNew"),
+                    new XElement(TaskNs + "DisallowStartIfOnBatteries", "false"),
+                    new XElement(TaskNs + "StopIfGoingOnBatteries", "false"),
+                    new XElement(TaskNs + "AllowHardTerminate", "false"),
+                    new XElement(TaskNs + "StartWhenAvailable", "false"),
+                    new XElement(TaskNs + "RunOnlyIfNetworkAvailable", "false"),
+                    new XElement(TaskNs + "IdleSettings",
+                        new XElement(TaskNs + "StopOnIdleEnd", "false"),
+                        new XElement(TaskNs + "RestartOnIdle", "false")),
+                    new XElement(TaskNs + "AllowStartOnDemand", "true"),
+                    new XElement(TaskNs + "Enabled", "true"),
+                    new XElement(TaskNs + "Hidden", "false"),
+                    new XElement(TaskNs + "RunOnlyIfIdle", "false"),
+                    new XElement(TaskNs + "WakeToRun", "false"),
+                    new XElement(TaskNs + "ExecutionTimeLimit", "PT0S"),
+                    new XElement(TaskNs + "Priority", "5")),
+                new XElement(TaskNs + "Actions",
+                    new XAttribute("Context", "Author"),
+                    exec)));
+        return doc.Declaration + Environment.NewLine + doc.Root;
+    }
+
+    internal static bool IsTaskOwnedBy(string xml, string executablePath, string userSid)
+    {
+        try
+        {
+            var doc = XDocument.Parse(xml);
+            var root = doc.Root;
+            if (root == null) return false;
+            var ns = root.Name.Namespace;
+            string? command = root.Element(ns + "Actions")?.Element(ns + "Exec")?.Element(ns + "Command")?.Value?.Trim();
+            string? args = root.Element(ns + "Actions")?.Element(ns + "Exec")?.Element(ns + "Arguments")?.Value?.Trim();
+            string? principalSid = root.Element(ns + "Principals")?.Element(ns + "Principal")?.Element(ns + "UserId")?.Value?.Trim();
+            if (string.IsNullOrWhiteSpace(command)) return false;
+            string normalizedCommand = command.Trim('"');
+            if (!string.Equals(normalizedCommand, executablePath, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(args, LoginArgument, StringComparison.Ordinal)) return false;
+            return string.IsNullOrEmpty(principalSid) || string.Equals(principalSid, userSid, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void ValidateExecutablePath(string path, Func<string, string> localize)
+    {
+        if (!Path.IsPathFullyQualified(path) || !File.Exists(path) || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            throw new IOException(localize("Settings_StartupPathUnavailable"));
+    }
+
+    private static void CleanupLegacyRunEntry(RegistryKey user, bool ownsLegacyRun, bool ownsLegacyPath)
+    {
+        if (ownsLegacyRun)
+        {
+            try
+            {
+                using var run = user.OpenSubKey(RunKey, writable: true);
+                run?.DeleteValue(Entry, throwOnMissingValue: false);
+            }
+            catch { }
         }
         if (ownsLegacyPath)
         {
@@ -68,32 +213,159 @@ internal static class StartupRegistration
                 using var writable = user.OpenSubKey(LegacyKey, writable: true);
                 writable?.DeleteValue("StartupPath", throwOnMissingValue: false);
             }
-            catch (Exception error) { AppDiagnostics.Failure("Settings", "LegacyStartupCleanupFailed", error); }
+            catch { }
         }
-        return null;
     }
 
-    private static void EnsureLauncher(string path, string launcher)
+    // Match previous releases' Run entries owned by this copy: either the former *.Startup.exe
+    // companion launcher or the earlier PowerShell RunAs command referencing StartupPath.
+    internal static bool IsLegacyEntryForPath(string? value, string path, bool ownsLegacyPath)
     {
-        string bundled = Path.Combine(AppContext.BaseDirectory, "ExHyperV.Startup.exe");
-        if (!Path.IsPathFullyQualified(path) || !File.Exists(path) || !File.Exists(bundled)
-            || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-            throw new IOException(L10n.Get("Settings_StartupPathUnavailable"));
-
-        // Portable builds unpack into a transient directory. Keep a visible companion next
-        // to the original portable executable and never overwrite another file.
-        if (string.Equals(launcher, bundled, StringComparison.OrdinalIgnoreCase)) return;
-        if (!File.Exists(launcher)) File.Copy(bundled, launcher, overwrite: false);
-        else if (new FileInfo(launcher).Length != new FileInfo(bundled).Length ||
-            !File.ReadAllBytes(launcher).AsSpan().SequenceEqual(File.ReadAllBytes(bundled)))
-            throw new IOException(L10n.Get("Settings_StartupConflict"));
-    }
-
-    // Match only the exact previous release's value. Never execute registry content.
-    private static bool IsLegacyEntry(string? value)
-    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            string companion = Path.ChangeExtension(path, ".Startup.exe");
+            if (string.Equals(value, $"\"{companion}\" {LoginArgument}", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        if (!ownsLegacyPath) return false;
         string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         return value == $"\"{powershell}\" -NoProfile -NonInteractive -WindowStyle Hidden -Command " +
             $"\"Start-Process -Verb RunAs -FilePath (Get-ItemPropertyValue HKCU:\\Software\\ExHyperV StartupPath) -ArgumentList '{LoginArgument}'\"";
+    }
+
+    // Native Task Scheduler 2.0 COM client (zero external process, zero temp XML file, NativeAOT-safe).
+    internal sealed class WindowsTaskSchedulerStore : ITaskStore
+    {
+        internal static readonly WindowsTaskSchedulerStore Instance = new();
+
+        private static readonly Guid ClsidTaskScheduler = new("0f87369f-a4e5-4cfc-bd3e-73e6154572dd");
+        private static readonly Guid IidITaskService = new("2faba4c7-4da9-4013-9697-20cc3fd40f85");
+        private const uint ClsctxInprocServer = 1;
+        private const uint CoinitMultithreaded = 0;
+        private const int RpcEChangedMode = unchecked((int)0x80010106);
+        private const int HResultFileNotFound = unchecked((int)0x80070002);
+        private const int HResultPathNotFound = unchecked((int)0x80070003);
+        private const int TaskCreateOrUpdate = 6;
+        private const int TaskLogonInteractiveToken = 3;
+
+        [StructLayout(LayoutKind.Sequential, Size = 24)]
+        private struct Variant
+        {
+            public ushort Vt;
+        }
+
+        public string? ReadXml(string taskName) => WithRootFolder(folder =>
+        {
+            nint bstrName = Marshal.StringToBSTR(taskName);
+            nint task = 0;
+            try
+            {
+                int hr = ((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)Slot(folder, 13))(folder, bstrName, &task);
+                if (hr is HResultFileNotFound or HResultPathNotFound) return null;
+                ThrowIfFailed(hr);
+                nint bstrXml = 0;
+                try
+                {
+                    ThrowIfFailed(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Slot(task, 20))(task, &bstrXml));
+                    return bstrXml == 0 ? null : Marshal.PtrToStringBSTR(bstrXml);
+                }
+                finally
+                {
+                    if (bstrXml != 0) Marshal.FreeBSTR(bstrXml);
+                }
+            }
+            finally
+            {
+                if (task != 0) Release(task);
+                Marshal.FreeBSTR(bstrName);
+            }
+        });
+
+        public void RegisterXml(string taskName, string xml) => WithRootFolder(folder =>
+        {
+            nint bstrName = Marshal.StringToBSTR(taskName);
+            nint bstrXml = Marshal.StringToBSTR(xml);
+            nint registered = 0;
+            try
+            {
+                Variant empty = default;
+                int hr = ((delegate* unmanaged[Stdcall]<nint, nint, nint, int, Variant, Variant, int, Variant, nint*, int>)Slot(folder, 16))(
+                    folder, bstrName, bstrXml, TaskCreateOrUpdate, empty, empty, TaskLogonInteractiveToken, empty, &registered);
+                ThrowIfFailed(hr);
+                return 0;
+            }
+            finally
+            {
+                if (registered != 0) Release(registered);
+                Marshal.FreeBSTR(bstrXml);
+                Marshal.FreeBSTR(bstrName);
+            }
+        });
+
+        public void Delete(string taskName) => WithRootFolder(folder =>
+        {
+            nint bstrName = Marshal.StringToBSTR(taskName);
+            try
+            {
+                int hr = ((delegate* unmanaged[Stdcall]<nint, nint, int, int>)Slot(folder, 15))(folder, bstrName, 0);
+                if (hr is HResultFileNotFound or HResultPathNotFound) return 0;
+                ThrowIfFailed(hr);
+                return 0;
+            }
+            finally
+            {
+                Marshal.FreeBSTR(bstrName);
+            }
+        });
+
+        private static T WithRootFolder<T>(Func<nint, T> action)
+        {
+            int initHr = CoInitializeEx(0, CoinitMultithreaded);
+            bool uninit = initHr is 0 or 1;
+            if (!uninit && initHr != RpcEChangedMode) ThrowIfFailed(initHr);
+
+            nint service = 0;
+            nint folder = 0;
+            nint bstrRoot = 0;
+            try
+            {
+                Guid clsid = ClsidTaskScheduler;
+                Guid iid = IidITaskService;
+                ThrowIfFailed(CoCreateInstance(&clsid, 0, ClsctxInprocServer, &iid, &service));
+                Variant empty = default;
+                ThrowIfFailed(((delegate* unmanaged[Stdcall]<nint, Variant, Variant, Variant, Variant, int>)Slot(service, 10))(
+                    service, empty, empty, empty, empty));
+                bstrRoot = Marshal.StringToBSTR("\\");
+                ThrowIfFailed(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)Slot(service, 7))(service, bstrRoot, &folder));
+                return action(folder);
+            }
+            finally
+            {
+                if (bstrRoot != 0) Marshal.FreeBSTR(bstrRoot);
+                if (folder != 0) Release(folder);
+                if (service != 0) Release(service);
+                if (uninit) CoUninitialize();
+            }
+        }
+
+        private static nint Slot(nint comObject, int index) => (*((nint**)comObject))[index];
+
+        private static void Release(nint comObject) =>
+            ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(comObject, 2))(comObject);
+
+        private static void ThrowIfFailed(int hr)
+        {
+            if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+        }
+
+        [DllImport("ole32.dll")]
+        private static extern int CoInitializeEx(nint reserved, uint coInit);
+
+        [DllImport("ole32.dll")]
+        private static extern void CoUninitialize();
+
+        [DllImport("ole32.dll")]
+        private static extern int CoCreateInstance(Guid* rclsid, nint pUnkOuter, uint dwClsContext, Guid* riid, nint* ppv);
     }
 }

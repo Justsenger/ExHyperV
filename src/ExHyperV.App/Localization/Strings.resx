@@ -3895,7 +3895,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Settings_ShowWindow" xml:space="preserve"><value>Show main window</value></data>
   <data name="Settings_TrayUnavailable" xml:space="preserve"><value>Windows could not add the notification icon. The main window is open.</value></data>
   <data name="Settings_StartupFailed" xml:space="preserve"><value>Could not update the Windows startup entry. {0}</value></data>
-  <data name="Settings_StartupConflict" xml:space="preserve"><value>Another application or copy of ExHyperV already uses this startup entry or launcher file.</value></data>
+  <data name="Settings_StartupConflict" xml:space="preserve"><value>Another application or copy of ExHyperV already uses this startup entry.</value></data>
   <data name="Settings_StartupPathUnavailable" xml:space="preserve"><value>The application executable could not be found</value></data>
   <data name="Settings_AutoConsole" xml:space="preserve"><value>Open the console after starting a virtual machine</value></data>
   <data name="Settings_ConsoleSession" xml:space="preserve"><value>Default console session</value></data>
