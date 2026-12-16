@@ -378,6 +378,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         EnhancedSessionPolicyRecommendation recommendation)
     {
         IReadOnlyCollection<string> controlSets = GetExistingOfflineControlSetNames(mountedSystemRoot, mountKeyName);
+        bool highRefresh = recommendation.TargetRefreshRateHz > StandardRefreshRateHz;
         foreach (string cs in controlSets)
         {
             using var winStationsKey = SafeOfflineRegistry.CreateVerifiedSubKey(
@@ -386,6 +387,26 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 $@"{cs}\Control\Terminal Server\WinStations");
 
             ApplyRefreshPolicy(winStationsKey, recommendation);
+            SetOrDeleteDwordPolicy(winStationsKey, "ThrottlingDisabled", highRefresh ? 1 : null);
+
+            string kernelPath = $@"{cs}\Control\Session Manager\kernel";
+            if (highRefresh)
+            {
+                using var kernelKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    kernelPath);
+                SetOrDeleteDwordPolicy(kernelKey, "GlobalTimerResolutionRequests", 1);
+            }
+            else
+            {
+                using var kernelKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    kernelPath,
+                    writable: true);
+                kernelKey?.DeleteValue("GlobalTimerResolutionRequests", throwOnMissingValue: false);
+            }
 
             string terminalServerPath = $@"{cs}\Control\Terminal Server";
             if (recommendation.PreferHardwareHevcEncode)

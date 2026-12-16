@@ -7,7 +7,8 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 // Maintains a GPU backing texture and tracks per-frame dirty history so partial updates upload
 // and copy only changed rectangles while keeping all flip-sequential buffers coherent.
 internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bindSwapChain,
-    Func<(float X, float Y)> compositionScale, Action<string, string> log, Action? onLateReadCompleted = null) : IDisposable
+    Func<(float X, float Y)> compositionScale, Action<string, string> log, Action? onLateReadCompleted = null,
+    Action? onDeferredPresentReady = null) : IDisposable
 {
     private const int BufferCount = 3;
     // With a triple-buffered composition swap chain, MaximumFrameLatency=1 stalls foreground MPO
@@ -18,6 +19,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     // Exceeds two 60 Hz VBlank intervals (33.33 ms) so normal 60 Hz scanout does not spuriously
     // time out while still unblocking quickly if DWM pauses signaling an occluded swap chain.
     private const uint PresentLatencyWaitTimeoutMs = 40;
+    private const int DeferredPresentRetryMs = 4;
     private const int DriverHardware = 1;
     private const int DriverWarp = 5;
     private const uint CreateDeviceBgraSupport = 0x20;
@@ -70,12 +72,39 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private bool disabled;
     private volatile bool readStalled;
     private volatile bool presentPending;
+    private Timer? deferredPresentTimer;
+    private double deferredDipWidth;
+    private double deferredDipHeight;
+    private bool deferredGpuBacking;
+    private bool deferredSynchronize;
     private long? latencyTimeoutStarted;
     private long nextLatencyLog;
     private string lastLatencyWait = "None";
     internal bool IsReadStalled => readStalled;
     internal bool IsPresentPending => presentPending;
     private bool disposed;
+
+    /// <summary>Retries a frame whose Present1 was deferred by a WaitForPresent timeout without dropping it.</summary>
+    internal bool TryFlushPendingPresent()
+    {
+        using var guard = renderGate.EnterScope();
+        if (!presentPending || IsDisabled || swapChain == 0 || !hasFrame)
+        {
+            StopDeferredPresentRetry();
+            return false;
+        }
+
+        int hr = deferredGpuBacking
+            ? PresentGpuBacking(deferredDipWidth, deferredDipHeight, deferredSynchronize)
+            : PresentFromBacking([]);
+        if (hr < 0)
+        {
+            log("SwapChainDeferredPresentFailed", $"hr=0x{hr:X8} gpu={deferredGpuBacking}");
+            TearDownDevice();
+            return false;
+        }
+        return !presentPending;
+    }
 
     internal void Prewarm(long adapterLuid)
     {
@@ -511,6 +540,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private int PresentFromBacking(ConsoleFrameRegion[] changes)
     {
+        deferredGpuBacking = false;
         int wait = WaitForPresent();
         if (wait != 0) return wait > 0 ? 0 : wait;
         nint buffer = 0;
@@ -618,6 +648,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         uint result = frameLatencyHandle == 0 ? 0 : WaitForSingleObject(frameLatencyHandle, PresentLatencyWaitTimeoutMs);
         if (result == 0)
         {
+            StopDeferredPresentRetry();
             if (latencyTimeoutStarted is long started)
             {
                 log("SwapChainLatencyRecovered", $"elapsedMs={Environment.TickCount64 - started} out={outputWidth}x{outputHeight}");
@@ -646,7 +677,29 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             nextLatencyLog = now + 5000;
             log("SwapChainLatencyTimeout", $"out={outputWidth}x{outputHeight}");
         }
+        ScheduleDeferredPresentRetry();
         return 1;
+    }
+
+    private void ScheduleDeferredPresentRetry()
+    {
+        if (disposed || onDeferredPresentReady == null || deferredPresentTimer != null) return;
+        deferredPresentTimer = new Timer(_ =>
+        {
+            bool invoke;
+            using (renderGate.EnterScope())
+            {
+                StopDeferredPresentRetry();
+                invoke = !disposed && presentPending && !IsDisabled;
+            }
+            if (invoke) onDeferredPresentReady();
+        }, null, DeferredPresentRetryMs, Timeout.Infinite);
+    }
+
+    private void StopDeferredPresentRetry()
+    {
+        deferredPresentTimer?.Dispose();
+        deferredPresentTimer = null;
     }
 
     private int Present1(DxgiPresentParameters* presentParams, uint syncInterval = 0)
@@ -678,6 +731,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private void ReleaseOutputChain()
     {
+        StopDeferredPresentRetry();
         latencyTimeoutStarted = null;
         nextLatencyLog = 0;
         lastLatencyWait = "None";

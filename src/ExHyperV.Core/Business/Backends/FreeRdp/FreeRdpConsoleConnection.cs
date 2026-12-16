@@ -78,6 +78,8 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
 
     /// <summary>线程安全读取的连接状态。</summary>
     public ConsoleConnectionState State { get { lock (gate) return state; } }
+    /// <summary>当前原生 RDPGFX 已观测到的编解码器掩码（0x80=HEVC420, 0x40=AVC444, 0x20=AVC420）。</summary>
+    internal uint GfxCodecMask { get { lock (gate) return native?.GfxCodecMask ?? 0u; } }
     /// <summary>此连接的选择标识；基本与增强模式分别报告自己的标识。</summary>
     public string BackendId => enhanced ? ConsoleService.RdpEnhancedBackendId : ConsoleService.RdpBasicBackendId;
     /// <summary>画面能力；与原 FrameReceived 共用同一条帧租约路径，不复制像素。</summary>

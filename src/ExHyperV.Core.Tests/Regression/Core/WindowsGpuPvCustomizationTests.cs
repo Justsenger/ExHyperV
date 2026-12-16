@@ -3851,9 +3851,26 @@ public sealed class WindowsGpuPvCustomizationTests
                 {
                     using var ws = sys26.OpenSubKey($@"{cs}\Control\Terminal Server\WinStations")!;
                     Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+                    Assert.AreEqual(1, ws.GetValue("ThrottlingDisabled"));
                     Assert.IsNull(ws.GetValue("DWMFRAMEINTERVAL"));
+                    using var kernel = sys26.OpenSubKey($@"{cs}\Control\Session Manager\kernel")!;
+                    Assert.AreEqual(1, kernel.GetValue("GlobalTimerResolutionRequests"));
                 }
                 Assert.IsNull(sys26.OpenSubKey("ControlSet003"), "Must not create ghost ControlSet003 when absent in hive.");
+
+                // Downgrading to 60 Hz clears high-refresh-only ThrottlingDisabled and GlobalTimerResolutionRequests.
+                var rec60 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 60, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys26, kernelBase + @"\SYS26", rec60);
+                foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
+                {
+                    using var ws = sys26.OpenSubKey($@"{cs}\Control\Terminal Server\WinStations")!;
+                    Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+                    Assert.IsNull(ws.GetValue("ThrottlingDisabled"));
+                    using var kernel = sys26.OpenSubKey($@"{cs}\Control\Session Manager\kernel");
+                    Assert.IsNull(kernel?.GetValue("GlobalTimerResolutionRequests"));
+                }
             }
 
             // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU (HW MFT) -> enables safe HW encode set, DisplayRefreshRate=120 (no vCPU throttling).

@@ -209,6 +209,16 @@ public sealed partial class ConsoleWindow
                     }
                     frames?.NotifyStalledReadCompleted();
                 });
+            },
+            onDeferredPresentReady: () =>
+            {
+                if (closingToken.IsCancellationRequested) return;
+                renderWorker?.Enqueue(() =>
+                {
+                    if (closingToken.IsCancellationRequested || closing || !CanDisplay) return;
+                    if (created != null && ReferenceEquals(gpuRenderer, created) && created.TryFlushPendingPresent())
+                        RecordPresentedFrame();
+                });
             });
         return created;
     }
@@ -521,7 +531,9 @@ public sealed partial class ConsoleWindow
         if (connectRequestedAt != 0)
         {
             var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(connectRequestedAt);
-            AppDiagnostics.Write("Console", "FirstFrameDisplayed", $"vmId={vm.Id:D} elapsedMs={elapsed.TotalMilliseconds:F0} path={renderPath}");
+            uint codecMask = connection is FreeRdpConsoleConnection frdp ? frdp.GfxCodecMask : 0u;
+            string codecDetail = codecMask != 0 ? $" codecs=0x{codecMask:X2}" : string.Empty;
+            AppDiagnostics.Write("Console", "FirstFrameDisplayed", $"vmId={vm.Id:D} elapsedMs={elapsed.TotalMilliseconds:F0} path={renderPath}{codecDetail}");
             connectRequestedAt = 0;
         }
         UpdateCursor();

@@ -310,6 +310,10 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
 
     private int PresentGpuBacking(double dipWidth, double dipHeight, bool synchronize)
     {
+        deferredDipWidth = dipWidth;
+        deferredDipHeight = dipHeight;
+        deferredGpuBacking = true;
+        deferredSynchronize = synchronize;
         int hr = PresentFullFromBacking(synchronize);
         if (hr < 0 && IsOutputScaled && scalingUnavailable)
         {

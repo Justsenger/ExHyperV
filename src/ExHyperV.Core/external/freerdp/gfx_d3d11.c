@@ -41,6 +41,7 @@ static const GUID kIID_ID3D11VideoDevice = {0x10ec4d5b,0x975a,0x4689,{0xb9,0xe4,
 static const GUID kIID_ID3D11Texture2D   = {0x6f15aaf2,0xd208,0x4e89,{0x9a,0xb4,0x48,0x95,0x35,0xd3,0x4f,0x9c}};
 static const GUID kD3D11_DECODER_PROFILE_HEVC_VLD_MAIN = {0x5b11d51b,0x2f4c,0x4452,{0xbc,0xc3,0x09,0xf2,0xa1,0x16,0x0c,0xc0}};
 static const GUID kIID_IDXGIDevice       = {0x54ec77fa,0x1377,0x44e6,{0x8c,0x32,0x88,0xfd,0x5f,0x44,0xc8,0x4c}};
+static const GUID kIID_IDXGIFactory1     = {0x770aae78,0xf26f,0x4dba,{0xa8,0x29,0x25,0x3c,0x83,0xd1,0xb3,0x87}};
 static const GUID kIID_IDXGIFactory2     = {0x50c83a1c,0xe072,0x4c48,{0x87,0xb0,0x36,0x30,0xfa,0x36,0xa6,0xd0}};
 static const GUID kIID_IDCompositionDevice = {0xC37EA93A,0xE7AA,0x450D,{0xB1,0x6F,0x97,0x46,0xCB,0x04,0x07,0xF3}};
 static const GUID kIID_IDXGIResource1    = {0x30961379,0x4609,0x4a41,{0x99,0x8e,0x54,0xfe,0x56,0x7e,0xe0,0xc1}};
@@ -63,6 +64,7 @@ static const GUID kCODECAPI_AVLowLatencyMode = {0x9c27891a,0xed7a,0x40e1,{0x88,0
 typedef HRESULT (WINAPI *PFN_D3D11CreateDevice)(
     IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*,
     UINT, UINT, ID3D11Device**, D3D_FEATURE_LEVEL*, ID3D11DeviceContext**);
+typedef HRESULT (WINAPI *PFN_CreateDXGIFactory1)(REFIID, void**);
 typedef HRESULT (WINAPI *PFN_MFStartup)(ULONG, DWORD);
 typedef HRESULT (WINAPI *PFN_MFShutdown)(void);
 typedef HRESULT (WINAPI *PFN_MFCreateDXGIDeviceManager)(UINT*, IMFDXGIDeviceManager**);
@@ -78,6 +80,7 @@ typedef BOOL (WINAPI *PFN_IsIconic)(HWND);
 
 typedef struct {
     PFN_D3D11CreateDevice pD3D11CreateDevice;
+    PFN_CreateDXGIFactory1 pCreateDXGIFactory1;
     PFN_MFStartup pMFStartup;
     PFN_MFShutdown pMFShutdown;
     PFN_MFCreateDXGIDeviceManager pMFCreateDXGIDeviceManager;
@@ -98,6 +101,10 @@ static BOOL CALLBACK load_apis_once(PINIT_ONCE once, PVOID param, PVOID* ctx) {
     HMODULE d3d = LoadLibraryExW(L"d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!d3d) return TRUE;
     g_apis.pD3D11CreateDevice = (PFN_D3D11CreateDevice)(void*)GetProcAddress(d3d, "D3D11CreateDevice");
+    HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (dxgi) {
+        g_apis.pCreateDXGIFactory1 = (PFN_CreateDXGIFactory1)(void*)GetProcAddress(dxgi, "CreateDXGIFactory1");
+    }
     HMODULE dcomp = LoadLibraryExW(L"dcomp.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (dcomp) {
         g_apis.pDCompositionCreateDevice = (PFN_DCompositionCreateDevice)(void*)GetProcAddress(dcomp, "DCompositionCreateDevice");
@@ -2968,6 +2975,57 @@ static UINT gfx_UpdateSurfaces(RdpgfxClientContext* context) {
 
 /* ---- Public internal lifecycle & exports ---- */
 
+/* Prefer the hardware GPU driving the primary desktop monitor (or any attached display)
+ * instead of blindly taking DXGI adapter 0, which on multi-GPU hosts may be a headless
+ * secondary/eGPU adapter and force cross-PCIe DWM copies on every frame. */
+static IDXGIAdapter1* pick_display_hardware_adapter(void) {
+    if (!g_apis.pCreateDXGIFactory1) return NULL;
+    IDXGIFactory1* factory = NULL;
+    if (FAILED(g_apis.pCreateDXGIFactory1(&kIID_IDXGIFactory1, (void**)&factory)) || !factory)
+        return NULL;
+    IDXGIAdapter1* best = NULL;
+    int bestTier = 0;
+    for (UINT i = 0; ; i++) {
+        IDXGIAdapter1* adapter = NULL;
+        if (FAILED(IDXGIFactory1_EnumAdapters1(factory, i, &adapter)) || !adapter)
+            break;
+        DXGI_ADAPTER_DESC1 desc;
+        memset(&desc, 0, sizeof(desc));
+        if (FAILED(IDXGIAdapter1_GetDesc1(adapter, &desc)) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0) {
+            safe_release(adapter);
+            continue;
+        }
+        int tier = 1;
+        for (UINT j = 0; ; j++) {
+            IDXGIOutput* output = NULL;
+            if (FAILED(IDXGIAdapter1_EnumOutputs(adapter, j, &output)) || !output)
+                break;
+            DXGI_OUTPUT_DESC odesc;
+            memset(&odesc, 0, sizeof(odesc));
+            if (SUCCEEDED(IDXGIOutput_GetDesc(output, &odesc)) && odesc.AttachedToDesktop) {
+                if (odesc.DesktopCoordinates.left <= 0 && odesc.DesktopCoordinates.right > 0 &&
+                    odesc.DesktopCoordinates.top <= 0 && odesc.DesktopCoordinates.bottom > 0) {
+                    tier = 3;
+                } else if (tier < 2) {
+                    tier = 2;
+                }
+            }
+            safe_release(output);
+            if (tier == 3) break;
+        }
+        if (tier > bestTier) {
+            safe_release(best);
+            best = adapter;
+            bestTier = tier;
+        } else {
+            safe_release(adapter);
+        }
+        if (bestTier == 3) break;
+    }
+    safe_release(factory);
+    return best;
+}
+
 BOOL console_gfx_init(ConsoleContext* c) {
     if (!c || !c->enhanced || InterlockedCompareExchange(&c->gfxForceDisable, 0, 0) != 0) return FALSE;
     InitOnceExecuteOnce(&g_apisOnce, load_apis_once, NULL, NULL);
@@ -2984,8 +3042,23 @@ BOOL console_gfx_init(ConsoleContext* c) {
     D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0 };
     D3D_FEATURE_LEVEL outFl;
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
-    HRESULT hr = g_apis.pD3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags, levels, 3,
+    HRESULT hr = E_FAIL;
+    IDXGIAdapter1* preferred = pick_display_hardware_adapter();
+    if (preferred) {
+        hr = g_apis.pD3D11CreateDevice((IDXGIAdapter*)preferred, D3D_DRIVER_TYPE_UNKNOWN, NULL, flags, levels, 3,
+                                       D3D11_SDK_VERSION, &gfx->dev, &outFl, &gfx->ctx);
+        if (FAILED(hr)) {
+            flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+            hr = g_apis.pD3D11CreateDevice((IDXGIAdapter*)preferred, D3D_DRIVER_TYPE_UNKNOWN, NULL, flags, levels, 3,
                                            D3D11_SDK_VERSION, &gfx->dev, &outFl, &gfx->ctx);
+        }
+        safe_release(preferred);
+    }
+    if (FAILED(hr)) {
+        flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+        hr = g_apis.pD3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags, levels, 3,
+                                       D3D11_SDK_VERSION, &gfx->dev, &outFl, &gfx->ctx);
+    }
     if (FAILED(hr)) {
         flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
         hr = g_apis.pD3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags, levels, 3,
