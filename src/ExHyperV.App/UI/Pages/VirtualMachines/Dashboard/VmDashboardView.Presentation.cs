@@ -330,7 +330,7 @@ public sealed partial class VmDashboardView
         ((SolidColorBrush)PowerActions.Resources["ButtonForegroundPointerOver"]).Color = ((SolidColorBrush)PowerButton.Foreground).Color;
         PowerButton.BorderThickness = new Thickness(0);
         PowerButton.CornerRadius = state == VmState.Running ? new CornerRadius(8, 0, 0, 8) : new CornerRadius(8);
-        bool actionable = state is VmState.Running or VmState.PoweredOff or VmState.Saved or VmState.Suspended;
+        bool actionable = state is VmState.Running or VmState.PoweredOff or VmState.Saved or VmState.FastSaved or VmState.Suspended or VmState.Hibernated;
         bool turnOffPending = pending && activePowerAction == VmPowerAction.TurnOff;
         PowerButton.IsEnabled = actionable && !pending;
         PowerMenu.Background = PowerButton.Background;

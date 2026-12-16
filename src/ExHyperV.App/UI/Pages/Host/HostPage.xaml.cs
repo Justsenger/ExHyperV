@@ -478,7 +478,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         {
             if (ReferenceEquals(inventoryCts, cts) && pageActive && !stopping)
             {
-                if (slicesToLoad.HasFlag(HostInventorySlices.Network))
+                if (windowVisible && slicesToLoad.HasFlag(HostInventorySlices.Network))
                 {
                     var message = L10n.Get("Host_Net_QueryTimeout");
                     inventory = inventory with { LoadedSlices = inventory.LoadedSlices & ~HostInventorySlices.Network,

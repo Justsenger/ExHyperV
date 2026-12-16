@@ -673,7 +673,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                             }
                         }
                     }
-                    else if (stateVerified && state is (VmState.PoweredOff or VmState.Saved or VmState.Suspended))
+                    else if (stateVerified && state is (VmState.PoweredOff or VmState.Saved or VmState.FastSaved or VmState.Suspended or VmState.Hibernated))
                     {
                         gpuWarmupRetries = 0;
                         InvalidateTelemetryHistory(id);
@@ -854,7 +854,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 ClearOverviewMetricsOnStart();
                 ClearDashboardErrorBanner();
             }
-            else if (status.Value is VmState.PoweredOff or VmState.Saved or VmState.Suspended && current != null)
+            else if (status.Value is VmState.PoweredOff or VmState.Saved or VmState.FastSaved or VmState.Suspended or VmState.Hibernated && current != null)
             {
                 InvalidateTelemetryHistory(current.Id);
             }

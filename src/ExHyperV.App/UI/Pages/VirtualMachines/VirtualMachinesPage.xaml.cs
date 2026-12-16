@@ -412,6 +412,11 @@ public sealed partial class VirtualMachinesPage : Page
     {
         e.Handled = true;
         if (sender is not FrameworkElement { DataContext: VmItemSidebarEntry entry } el) return;
+        if (AddVmView.Visibility == Visibility.Visible)
+        {
+            if (AddVmView.IsCreating) return;
+            CloseAddVmView();
+        }
         ViewModel.Selected = entry.Vm;
 
         var flyout = ContextMenuHelper.CreateMenu();
@@ -807,6 +812,8 @@ public sealed partial class VirtualMachinesPage : Page
         if (stopped) return false;
         if (initiatedByUser)
             ViewModel.MarkUnregistered(vmId);
+        if (AddVmView.Visibility == Visibility.Visible && AddVmView.InstallationVm == vmId)
+            CloseAddVmView();
         if (Dashboard.SelectedVm?.Id == vmId)
             Dashboard.ClearRemovedVm(vmId);
         bool removed = ViewModel.RemoveVm(vmId);
