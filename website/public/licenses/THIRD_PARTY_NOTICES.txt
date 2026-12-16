@@ -1,5 +1,5 @@
 ExHyperV third-party notices
-Reviewed: 2026-12-02
+Reviewed: 2026-12-15
 
 1. Astro and Starlight
    Astro 7.4.2 and @astrojs/starlight 0.43.2 (including Pagefind static search
@@ -77,6 +77,20 @@ Reviewed: 2026-12-02
    Rufus Games, and provides the package solely for non-commercial browser
    sandbox compatibility demonstration. Upon notice from any rights holder, the
    package and related visual assets will be promptly removed.
+
+10. Other operating system and GPU vendor icons
+   Additional third-party operating system and hardware vendor icons in
+   /ui-design/os/ and /images/gpu-icons/ are used solely for catalog and
+   interface identification. They are excluded from the project's GPL-3.0 and
+   MIT licenses. All product names, logos, and trademarks remain the property
+   of their respective owners and do not imply affiliation, authorization, or
+   endorsement. Upon notice from any rights holder, affected assets will be
+   promptly updated or removed.
+   - Android robot: reproduced or modified from work created and shared by
+     Google and used according to terms described in the Creative Commons 3.0
+     Attribution License.
+   - Linux Tux: based on Larry Ewing's Tux artwork (lewing@isc.tamu.edu),
+     created with The GIMP.
 
 These notices record sources and unresolved permissions; they are not a grant
 of rights by Microsoft, Canonical, Candy Rufus Games, or any other third party.

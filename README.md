@@ -64,6 +64,8 @@ Due to limited personal time and hardware environments, some scenarios may not b
 
 By submitting a Pull Request to this repository, you agree to the [Contributor License Agreement (CLA)](.github/CLA.md). For vulnerability reporting and trust boundaries, please read our [Security Policy](.github/SECURITY.md).
 
+Third-party operating system and hardware vendor icons included in the UI are used solely for identifying guest systems and hardware. They are excluded from the repository's GPL-3.0 and MIT licenses, remain the property of their respective owners, and do not imply any affiliation or endorsement.
+
 ## 🎖️ Sponsors
 
 Thank you to all our sponsors for your support! Your generosity powers ExHyperV's continuous updates.
