@@ -9,6 +9,10 @@ internal static class L
     // Search must recognize Chinese keywords even when the client selected English.
     internal static readonly string[] SearchAliases = Manager.GetString("Api_SearchAliases", CultureInfo.GetCultureInfo("zh-CN"))!.Split(',');
 
+    internal static string[] IntentTerms(string key) =>
+        (Manager.GetString("Intent_" + key, CultureInfo.InvariantCulture) + "," +
+         Manager.GetString("Intent_" + key, CultureInfo.GetCultureInfo("zh-CN"))).Split(',');
+
     public static string NormalizePreference(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return "auto";

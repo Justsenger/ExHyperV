@@ -74,7 +74,7 @@ Use `--access read` for inspection. To allow changes, replace Lab with the actua
 .\ExHyperV.Mcp.exe --print-config --access manage --vm-allowlist "Lab"
 ```
 
-Ask your agent to list VMs. For other tasks, search with `capability_search` and `{"query":"memory"}`. Follow via and inputSchema. Look up the exact name only when the schema is missing. Call direct tools by name or pass e.g. `{"tool":"vm_memory_get","arguments":{"vmId":"actual GUID"}}` to `capability_query`. Unmatched keywords fall back to Core methods. Use `group=api` to search those directly.
+Default read access exposes vm_inspect for listing VMs, vm_query for batch queries, vm_memory_get and vm_processor_get for settings, vm_checkpoint_list for snapshots and host_system_info for host details. Search other tasks with capability_search, e.g. {"query":"show VM memory"}. Follow via and layout. For direct calls use the tool itself. For nested calls pass tool and arguments to the indicated gateway. Use capability_cleanup to cancel operations or release resources. Look up the exact name if the schema is missing. Unmatched keywords fall back to Core methods. Use group=api to search those directly.
 
 For per-tool approvals run `.\ExHyperV.Mcp.exe --print-config --access manage --loading all --tools vm_set_memory --vm-allowlist Lab`. This exposes only memory changes, VM inspection and receipts under their own names. Replace Lab with your VM. In auto loading without an explicit tool list, management actions share `capability_execute`. Check the nested tool, target and arguments for each approval. Avoid blanket approval.
 

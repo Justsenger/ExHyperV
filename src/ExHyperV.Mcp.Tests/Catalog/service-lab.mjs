@@ -50,8 +50,8 @@ async function call(tool,args={},fail=false){
   if(discovery && cli.tools.some(t=>t.name==='capability_search') && !cli.tools.some(t=>t.name===tool)){
     const detail=await call('capability_search',{query:tool});
     assert.equal(detail.tool,tool);
-    assert.equal(detail.via,tool==='vm_memory_get'?'capability_query':'capability_execute');
-    assert.equal(detail.layout,tool==='vm_memory_get'?'nested':'flat');
+    assert.equal(detail.via,'capability_execute');
+    assert.equal(detail.layout,'flat');
     params={name:detail.via,arguments:detail.layout==='flat'?{tool,...args}:{tool,arguments:args}};
   }
   const res=await cli.rpc('tools/call',params);
@@ -126,7 +126,8 @@ try{
     assert(!names.includes('capability_execute') && !names.includes('vm_set_cpu'));
     const cpu=(await call('capability_search',{query:'processor'})).entries.find(t=>t.tool==='vm_processor_get');
     assert(cpu.inputSchema.properties.vmId);
-    assert.equal((await call(cpu.via,{tool:cpu.tool,arguments:{vmId:id}})).values.count,1);
+    assert.equal(cpu.via,'vm_processor_get');
+    assert.equal((await call(cpu.via,{vmId:id})).values.count,1);
     await call('capability_query',{tool:'vm_set_cpu',arguments:{name,cpuCount:2}},true);
     await call('capability_query',{tool:'core_api_call',arguments:{}},true);
     await call('vm_set_memory',{name,startupMiB:640,requestKey:randomUUID()});

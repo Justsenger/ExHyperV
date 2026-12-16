@@ -196,7 +196,7 @@ async function check(exe, catalog, labPhase, snapshot) {
       for (const method of processors) {
         if (method.apiId.endsWith('(System.Guid)')) {
           assert.equal(method.recommendedTool,'vm_processor_get');
-          assert.equal(method.via,'capability_query');
+          assert.equal(method.via,'vm_processor_get');
           assert(method.inputSchema.properties.vmId);
         } else {
           assert.equal(method.recommendedTool, undefined);
@@ -233,7 +233,9 @@ async function check(exe, catalog, labPhase, snapshot) {
           const original = native.get(item.tool);
           assert.deepEqual(detail.inputSchema, original.inputSchema, item.tool);
           if (detail.via !== item.tool)
-            assert.equal(detail.via, original.annotations?.readOnlyHint ? 'capability_query' : 'capability_execute');
+            assert.equal(detail.via, original.annotations?.readOnlyHint ? 'capability_query' :
+              ['core_operation_cancel','core_operation_release','core_object_release','server_task_release'].includes(item.tool)
+                ? 'capability_cleanup' : 'capability_execute');
         }
       }
       assert.deepEqual(discovered, new Set(native.keys()));

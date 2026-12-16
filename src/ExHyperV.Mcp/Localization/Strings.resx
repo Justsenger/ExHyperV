@@ -138,7 +138,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Inspect VMs</value>
   </data>
   <data name="Tool_vm_inspect_Desc" xml:space="preserve">
-    <value>Always inspect the target first. Read power, memory, CPU, network, checkpoints and last resize.</value>
+    <value>List VMs without arguments. Supply an exact name for power, memory, CPU, network, checkpoints and last resize.</value>
   </data>
   <data name="Tool_vm_inspect_Param_name" xml:space="preserve">
     <value>Exact name, omit to list all visible VMs.</value>
@@ -207,7 +207,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Requested number of virtual processors.</value>
   </data>
   <data name="Tool_vm_set_memory_Title" xml:space="preserve">
-    <value>Set startup memory</value>
+    <value>Set and verify startup memory by name</value>
   </data>
   <data name="Tool_vm_set_memory_Desc" xml:space="preserve">
     <value>Set and verify startup memory of a powered-off VM by exact name.</value>
@@ -1718,10 +1718,10 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Read VM memory configuration (MiB) and editability conditions.</value>
   </data>
   <data name="Tool_vm_memory_set_Title" xml:space="preserve">
-    <value>Update VM Memory Settings</value>
+    <value>Configure dynamic memory and other fields by GUID</value>
   </data>
   <data name="Tool_vm_memory_set_Desc" xml:space="preserve">
-    <value>Update specified memory fields in MiB while preserving others.</value>
+    <value>Update selected memory fields in MiB by GUID, preserving others. Prefer vm_set_memory for startup memory alone by name.</value>
   </data>
   <data name="Tool_vm_memory_set_Param_startupMiB" xml:space="preserve">
     <value>Startup memory in MiB.</value>
@@ -1748,10 +1748,10 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Read vCPU config (Reservation/Limit in 0.001%, 100000 = 100%).</value>
   </data>
   <data name="Tool_vm_processor_set_Title" xml:space="preserve">
-    <value>Update VM Processor Settings</value>
+    <value>Configure advanced CPU settings by GUID</value>
   </data>
   <data name="Tool_vm_processor_set_Desc" xml:space="preserve">
-    <value>Update specified processor fields (ratios in 0.001%, 100000 = 100%).</value>
+    <value>Update processor fields by GUID (ratios in 0.001%, 100000 = 100%). Prefer vm_set_cpu for count alone by name.</value>
   </data>
   <data name="Tool_vm_processor_set_Param_count" xml:space="preserve">
     <value>Number of virtual processors.</value>
@@ -1835,7 +1835,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Read raw Core snapshot nodes (prefer vm_checkpoint_list/create/apply/delete).</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Title" xml:space="preserve">
-    <value>List VM Checkpoints</value>
+    <value>List VM checkpoints (snapshots)</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Desc" xml:space="preserve">
     <value>List checkpoints by exact VM name or GUID. Read snapshotCount or count only nodes with isLogicalNode=false.</value>
@@ -3027,5 +3027,53 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="Access_WriteArguments" xml:space="preserve">
     <value>For nested calls only. Do not mix with top-level tool parameters.</value>
+  </data>
+  <data name="Tool_capability_cleanup_Title" xml:space="preserve">
+    <value>Cancel operations or release resources</value>
+  </data>
+  <data name="Tool_capability_cleanup_Desc" xml:space="preserve">
+    <value>Only call tools with via capability_cleanup to cancel operations or release records and handles.</value>
+  </data>
+  <data name="Intent_Polite" xml:space="preserve">
+    <value>please</value>
+  </data>
+  <data name="Intent_Read" xml:space="preserve">
+    <value>list,show,get,read,check,view</value>
+  </data>
+  <data name="Intent_Write" xml:space="preserve">
+    <value>set,change,update,configure</value>
+  </data>
+  <data name="Intent_All" xml:space="preserve">
+    <value>all,the</value>
+  </data>
+  <data name="Intent_Vm" xml:space="preserve">
+    <value>virtual machine,vm,vm’s,vm's</value>
+  </data>
+  <data name="Intent_List" xml:space="preserve">
+    <value>virtual machines,virtual machine,vms,vm,vm list,list of vms</value>
+  </data>
+  <data name="Intent_Memory" xml:space="preserve">
+    <value>memory,ram,startup memory</value>
+  </data>
+  <data name="Intent_Dynamic" xml:space="preserve">
+    <value>dynamic memory,memory settings,memory configuration,memory limit</value>
+  </data>
+  <data name="Intent_Cpu" xml:space="preserve">
+    <value>cpu,cpu count,processor,processor count</value>
+  </data>
+  <data name="Intent_Processor" xml:space="preserve">
+    <value>cpu settings,processor settings</value>
+  </data>
+  <data name="Intent_Checkpoint" xml:space="preserve">
+    <value>checkpoint,checkpoints,snapshot,snapshots</value>
+  </data>
+  <data name="Intent_Raw" xml:space="preserve">
+    <value>raw snapshot nodes</value>
+  </data>
+  <data name="Intent_Host" xml:space="preserve">
+    <value>host info,host system info</value>
+  </data>
+  <data name="Intent_Network" xml:space="preserve">
+    <value>network adapters,network adapter</value>
   </data>
 </root>

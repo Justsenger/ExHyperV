@@ -9,6 +9,20 @@ namespace ExHyperV.Mcp.Tests.Hosting;
 public sealed class ToolRegistryTests
 {
     [TestMethod]
+    [DataRow("list VMs", "vm_inspect")]
+    [DataRow("列出虚拟机", "vm_inspect")]
+    [DataRow("查看虚拟机的内存配置", "vm_memory_get")]
+    [DataRow("set startup memory", "vm_set_memory")]
+    [DataRow("设置动态内存", "vm_memory_set")]
+    [DataRow("configure dynamic memory", "vm_memory_set")]
+    [DataRow("list snapshots", "vm_checkpoint_list")]
+    [DataRow("原始快照节点", "vm_checkpoints")]
+    [DataRow("GetVmMemorySettingsAsync", null)]
+    [DataRow("vm_memory_set", null)]
+    public void TaskPreferencesDistinguishSimpleAndAdvancedOperations(string query, string? expected)
+        => Assert.AreEqual(expected, CapabilityIntent.Preferred(query));
+
+    [TestMethod]
     public void DiscoveryAndToolSelectionDoNotBuildSchemasBeforeFirstUse()
     {
         foreach (string[] args in new string[][] {
@@ -39,12 +53,12 @@ public sealed class ToolRegistryTests
             Assert.AreEqual(access == "manage", policy.HasTool("vm_set_memory"));
             var before = plan.Where(t => t.IsCreated).Select(t => t.Name).ToArray();
             CollectionAssert.AreEqual(plan.Where(t => names.Contains(t.Name)).Select(t => t.Name).ToArray(), before);
-            var memory = plan.Single(t => t.Name == "vm_memory_get");
-            Assert.IsFalse(memory.IsCreated);
-            var copies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => memory.Tool)));
-            Assert.IsTrue(copies.All(tool => ReferenceEquals(tool, memory.Tool)));
+            var deferred = plan.Single(t => t.Name == "vm_query_fields");
+            Assert.IsFalse(deferred.IsCreated);
+            var copies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => deferred.Tool)));
+            Assert.IsTrue(copies.All(tool => ReferenceEquals(tool, deferred.Tool)));
             Assert.AreEqual(before.Length + 1, plan.Count(t => t.IsCreated));
-            Assert.AreSame(memory.Tool, options.Targets.Single(t => t.ProtocolTool.Name == memory.Name));
+            Assert.AreSame(deferred.Tool, options.Targets.Single(t => t.ProtocolTool.Name == deferred.Name));
             foreach (var item in plan)
             {
                 Assert.AreEqual(item.ReadOnly, item.Tool.ProtocolTool.Annotations?.ReadOnlyHint == true, item.Name);
@@ -114,7 +128,10 @@ public sealed class ToolRegistryTests
             Assert.IsTrue(names.Contains("capability_search") && names.Contains("capability_query"));
             Assert.AreEqual(access == "manage", names.Contains("capability_execute"));
             Assert.IsFalse(names.Contains("vm_memory_set"));
-            Assert.IsLessThanOrEqualTo(11, names.Count);
+            Assert.AreEqual(access == "read" ? 12 : 13, names.Count);
+            Assert.IsTrue(names.IsSupersetOf(["vm_memory_get", "vm_processor_get", "vm_query",
+                "host_system_info", "vm_checkpoint_list", "capability_cleanup"]));
+            Assert.IsFalse(names.Any(ToolRegistry.IsCleanup));
             var expected = McpLaunchOptions.Parse(access == "read" ? ["--profile", "full", "--access", "read", "--loading", "all"] : ["--access", "manage", "--loading", "all", "--profile", "full"]);
             CollectionAssert.AreEqual(expected.Targets.Select(t => t.ProtocolTool.Name).ToArray(),
                 options.Targets.Select(t => t.ProtocolTool.Name).ToArray());
@@ -238,7 +255,7 @@ public sealed class ToolRegistryTests
             var initial = McpLaunchOptions.Parse(args);
             Assert.IsTrue(initial.ReadOnly);
             Assert.AreEqual("read", initial.Access);
-            Assert.AreEqual(10, ToolRegistry.Create(initial).Count);
+            Assert.AreEqual(12, ToolRegistry.Create(initial).Count);
         }
         var custom = ToolRegistry.Create(McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--tools", "vm_power,vm_query"]));
         CollectionAssert.AreEquivalent(new[] { "vm_power", "vm_query", "server_requests" }, custom.Select(t => t.ProtocolTool.Name).ToArray());

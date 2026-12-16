@@ -345,7 +345,7 @@ public sealed class TransportTests
             using (var listDoc = JsonDocument.Parse(listLine))
             {
                 var initial = listDoc.RootElement.GetProperty("result").GetProperty("tools");
-                Assert.AreEqual(10, initial.GetArrayLength());
+                Assert.AreEqual(12, initial.GetArrayLength());
                 Assert.IsFalse(initial.EnumerateArray().Any(t => t.GetProperty("name").ValueEquals("capability_execute")));
                 Assert.IsTrue(initial.EnumerateArray().Any(t => t.GetProperty("name").ValueEquals("vm_inspect")));
                 Assert.IsTrue(initial.EnumerateArray().Any(t => t.GetProperty("name").ValueEquals("server_requests")));

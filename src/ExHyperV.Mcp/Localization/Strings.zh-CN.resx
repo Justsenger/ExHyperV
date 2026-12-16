@@ -138,7 +138,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>查看虚拟机</value>
   </data>
   <data name="Tool_vm_inspect_Desc" xml:space="preserve">
-    <value>首先查询目标。返回状态、内存、CPU、网络、检查点和最近调整回执。</value>
+    <value>不传参数列出虚拟机。传完整名称查单台状态、内存、CPU、网络、检查点和最近调整回执。</value>
   </data>
   <data name="Tool_vm_inspect_Param_name" xml:space="preserve">
     <value>完整名称，省略列出全部可见虚拟机。</value>
@@ -207,7 +207,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>目标虚拟处理器数量。</value>
   </data>
   <data name="Tool_vm_set_memory_Title" xml:space="preserve">
-    <value>设置启动内存</value>
+    <value>按名称设置并核实启动内存</value>
   </data>
   <data name="Tool_vm_set_memory_Desc" xml:space="preserve">
     <value>按名称设置关机虚拟机的启动内存并核实。</value>
@@ -1718,10 +1718,10 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>读取虚拟机内存配置（单位 MiB）及可编辑条件。</value>
   </data>
   <data name="Tool_vm_memory_set_Title" xml:space="preserve">
-    <value>修改虚拟机内存配置</value>
+    <value>按 GUID 调整动态内存等配置</value>
   </data>
   <data name="Tool_vm_memory_set_Desc" xml:space="preserve">
-    <value>按 MiB 更新指定内存字段，未传字段保持不变。</value>
+    <value>用 GUID 修改动态内存、上下限等字段，未传字段保持不变。按名称只改启动内存优先用 vm_set_memory。</value>
   </data>
   <data name="Tool_vm_memory_set_Param_startupMiB" xml:space="preserve">
     <value>启动内存，MiB。</value>
@@ -1748,10 +1748,10 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>读取虚拟 CPU 配置（预留/上限单位 0.001%，100000=100%）。</value>
   </data>
   <data name="Tool_vm_processor_set_Title" xml:space="preserve">
-    <value>修改虚拟机 CPU 配置</value>
+    <value>按 GUID 调整 CPU 高级配置</value>
   </data>
   <data name="Tool_vm_processor_set_Desc" xml:space="preserve">
-    <value>更新指定 CPU 字段（比例单位 0.001%，100000=100%）。</value>
+    <value>按 GUID 更新指定 CPU 字段（比例单位 0.001%，100000=100%）。按名称只改数量优先用 vm_set_cpu。</value>
   </data>
   <data name="Tool_vm_processor_set_Param_count" xml:space="preserve">
     <value>虚拟 CPU 数量。</value>
@@ -1829,13 +1829,13 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>读取虚拟机网卡身份、连接与配置，后续查询可通过 vm_query 选择 Network 字段。</value>
   </data>
   <data name="Tool_vm_checkpoints_Title" xml:space="preserve">
-    <value>读取虚拟机快照</value>
+    <value>读取原始快照节点</value>
   </data>
   <data name="Tool_vm_checkpoints_Desc" xml:space="preserve">
     <value>读取原始 Core 快照节点（常规场景优先用 vm_checkpoint_list 等工具）。</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Title" xml:space="preserve">
-    <value>列出虚拟机检查点</value>
+    <value>列出虚拟机检查点（快照）</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Desc" xml:space="preserve">
     <value>直接传虚拟机完整名称或 GUID 查询检查点。snapshotCount 是实际数量，nodes 中只统计 isLogicalNode=false 的检查点。</value>
@@ -3027,5 +3027,53 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Access_WriteArguments" xml:space="preserve">
     <value>仅在 nested 调用时使用。不能与外层业务参数混用。</value>
+  </data>
+  <data name="Tool_capability_cleanup_Title" xml:space="preserve">
+    <value>取消操作或释放资源</value>
+  </data>
+  <data name="Tool_capability_cleanup_Desc" xml:space="preserve">
+    <value>仅调用 via 为 capability_cleanup 的工具，取消操作或释放记录与句柄。</value>
+  </data>
+  <data name="Intent_Polite" xml:space="preserve">
+    <value>请,帮我</value>
+  </data>
+  <data name="Intent_Read" xml:space="preserve">
+    <value>查看,查询,显示,列出,获取,读取,检查</value>
+  </data>
+  <data name="Intent_Write" xml:space="preserve">
+    <value>修改,设置,调整,更改</value>
+  </data>
+  <data name="Intent_All" xml:space="preserve">
+    <value>所有,全部</value>
+  </data>
+  <data name="Intent_Vm" xml:space="preserve">
+    <value>虚拟机的,虚拟机</value>
+  </data>
+  <data name="Intent_List" xml:space="preserve">
+    <value>虚拟机,虚拟机列表,有哪些虚拟机</value>
+  </data>
+  <data name="Intent_Memory" xml:space="preserve">
+    <value>内存,启动内存</value>
+  </data>
+  <data name="Intent_Dynamic" xml:space="preserve">
+    <value>动态内存,动态内存配置,内存上限,内存下限,内存配置</value>
+  </data>
+  <data name="Intent_Cpu" xml:space="preserve">
+    <value>处理器,cpu 数量,cpu数量,处理器数,处理器数量</value>
+  </data>
+  <data name="Intent_Processor" xml:space="preserve">
+    <value>cpu配置,处理器配置</value>
+  </data>
+  <data name="Intent_Checkpoint" xml:space="preserve">
+    <value>快照,检查点,快照列表,检查点列表</value>
+  </data>
+  <data name="Intent_Raw" xml:space="preserve">
+    <value>原始快照节点</value>
+  </data>
+  <data name="Intent_Host" xml:space="preserve">
+    <value>宿主机信息,主机信息</value>
+  </data>
+  <data name="Intent_Network" xml:space="preserve">
+    <value>网卡,网络适配器</value>
   </data>
 </root>

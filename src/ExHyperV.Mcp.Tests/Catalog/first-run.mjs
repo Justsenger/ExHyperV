@@ -53,21 +53,31 @@ async function check(args,empty){
         const page=await search({query});
         const match=page.entries.find(e=>e.tool==='vm_memory_get');
         assert(match?.inputSchema?.properties.vmId, JSON.stringify(page).slice(0,500));
-        assert.equal(match.via,'capability_query');
+        assert.equal(match.via,'vm_memory_get');
       }
       const exact=await search({query:'vm_memory_get'});
-      assert.equal(exact.via,'capability_query');
+      assert.equal(exact.via,'vm_memory_get');
       assert(exact.inputSchema.properties.vmId);
       assert.equal((await search({query:'vm_set_memory'})).total,0);
       assert((await search({group:'api',query:'memory'})).page);
       const fallback=await search({query:'GetVmMemorySettingsAsync'});
       assert.equal(fallback.group,'api');
       const shortcut=fallback.page.entries.find(e=>e.recommendedTool==='vm_memory_get');
-      assert.equal(shortcut?.via,'capability_query');
+      assert.equal(shortcut?.via,'vm_memory_get');
       assert(shortcut.inputSchema.properties.vmId);
-      const routed=await call('capability_query',{tool:'vm_query'});
+      assert.equal(names.length,12);
+      for(const [query,tool] of [['列出虚拟机','vm_inspect'],['list VMs','vm_inspect'],['list virtual machines','vm_inspect'],
+        ['查看内存','vm_memory_get'],['查看虚拟机的内存配置','vm_memory_get'],['show VM RAM','vm_memory_get'],
+        ['查询处理器','vm_processor_get'],['快照','vm_checkpoint_list'],['list snapshots','vm_checkpoint_list']]){
+        const first=(await search({query})).entries[0];
+        assert.deepEqual([first.tool,first.via,first.layout],[tool,tool,'direct'],query);
+      }
+      assert.equal((await search({query:'core_object_release'})).via,'capability_cleanup');
+      assert.equal((await call('capability_query',{tool:'vm_query'})).isError,true);
+      assert.equal((await call('capability_cleanup',{tool:'vm_query'})).isError,true);
+      const routed=await call('capability_query',{tool:'vm_query_fields'});
       assert(routed.structuredContent.success, JSON.stringify(routed));
-      for(const p of [{tool:'vm_set_memory'},{tool:'capability_query'},{tool:'vm_query',arguments:{unknown:true}},{tool:'vm_memory_get'}, {tool:'vm_query',unexpected:true}])
+      for(const p of [{tool:'vm_set_memory'},{tool:'capability_query'},{tool:'vm_query_fields',arguments:{unknown:true}},{tool:'vm_network_adapters'}, {tool:'vm_query_fields',unexpected:true}])
         assert.equal((await call('capability_query',p)).isError,true);
       for(const p of [{offset:-1},{group:'unknown'},{query:'x'.repeat(161)}])
         assert.equal((await call('capability_search',p)).isError,true);

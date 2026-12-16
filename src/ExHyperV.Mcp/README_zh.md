@@ -73,7 +73,7 @@ claude mcp add --scope local exhyperv -- "C:\Tools\ExHyperV\ExHyperV.Mcp.exe" --
 .\ExHyperV.Mcp.exe --print-config --access manage --vm-allowlist "Lab"
 ```
 
-接入后可直接让 Agent 列出虚拟机。其他操作由 Agent 用 `capability_search` 搜索，例如 `{"query":"内存"}`。按返回的 inputSchema 和 via 调用。缺少参数定义时再查完整名称。按 via 直接调用，或将 `{"tool":"vm_memory_get","arguments":{"vmId":"实际GUID"}}` 传给 `capability_query`。没有匹配时自动查找底层方法，也可用 `group=api` 搜索底层接口。
+默认只读连接可直接调用 vm_inspect 列出虚拟机，用 vm_query 批量查询，用 vm_memory_get 和 vm_processor_get 查看配置，用 vm_checkpoint_list 列出检查点，用 host_system_info 查询宿主机。其他任务用 capability_search 搜索，例如 {"query":"查看虚拟机的内存配置"}。按返回的 via 和 layout 调用。direct 直接调用工具，nested 将 tool 和 arguments 传给指定入口。取消操作或释放资源用 capability_cleanup。缺少参数定义时再查完整工具名。没有匹配时自动查找底层方法，也可用 group=api 搜索底层接口。
 
 仅需特定操作时，运行 `.\ExHyperV.Mcp.exe --print-config --access manage --loading all --tools vm_set_memory --vm-allowlist 测试机`。客户端只会看到改内存、查询虚拟机和查询收据三个工具，可逐项授权。按需替换名称。按需加载且未指定工具清单的管理连接通过 `capability_execute` 共享写入口，审批时请核对内部 tool、目标和参数，避免整体自动批准。
 

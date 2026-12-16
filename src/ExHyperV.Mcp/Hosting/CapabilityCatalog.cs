@@ -15,6 +15,7 @@ internal sealed class CapabilityCatalog
 {
     private const string Search = "capability_search";
     private const string Query = "capability_query";
+    private const string Cleanup = "capability_cleanup";
     private const string Execute = "capability_execute";
     private readonly Dictionary<string, Entry> entries;
 
@@ -34,15 +35,18 @@ internal sealed class CapabilityCatalog
                 && !Definition.InputSchema.GetProperty("properties").TryGetProperty("writeKey", out _) ? "flat" : "nested";
     }
 
+    private static bool FrequentQuery(string name) => name is
+        "vm_query" or "vm_memory_get" or "vm_processor_get" or "vm_checkpoint_list" or "host_system_info";
+
     private CapabilityCatalog(McpLaunchOptions launch)
     {
         entries = launch.Definitions.Select(tool =>
         {
             string name = tool.Name;
             bool direct = name is "vm_inspect" or "host_hyperv_status" or "server_info" or "server_requests"
-                || ToolRegistry.IsCleanup(name)
+                || FrequentQuery(name)
                 || launch.Tools != null && !tool.ReadOnly;
-            string route = direct ? name : tool.ReadOnly ? Query : Execute;
+            string route = direct ? name : ToolRegistry.IsCleanup(name) ? Cleanup : tool.ReadOnly ? Query : Execute;
             if ((launch.ReadOnly || launch.Tools != null) && route == Execute) throw new InvalidOperationException(L.Get("Access_Denied"));
             return new Entry(tool, route);
         }).ToDictionary(e => e.Name, StringComparer.Ordinal);
@@ -53,7 +57,7 @@ internal sealed class CapabilityCatalog
         var catalog = new CapabilityCatalog(launch);
         var list = catalog.entries.Values.Where(e => e.Route == e.Name).Select(e => e.Tool).ToList();
         list.Add(new Gateway(catalog, Search));
-        foreach (string route in new[] { Query, Execute })
+        foreach (string route in new[] { Query, Cleanup, Execute })
             if (catalog.entries.Values.Any(e => e.Route == route)) list.Add(new Gateway(catalog, route));
         return list.OrderBy(t => t.ProtocolTool.Name, StringComparer.Ordinal).ToArray();
     }
@@ -95,7 +99,7 @@ internal sealed class CapabilityCatalog
         return new Tool
         {
             Name = route, Title = L.Get($"Tool_{route}_Title"), Description = L.Get($"Tool_{route}_Desc"),
-            Annotations = new() { ReadOnlyHint = route != Execute, DestructiveHint = route == Execute, OpenWorldHint = !search },
+            Annotations = new() { ReadOnlyHint = route is Search or Query, DestructiveHint = route is Execute or Cleanup, OpenWorldHint = !search },
             InputSchema = McpJson.Element(input), OutputSchema = McpJson.Element(ToolRegistry.OutputSchema(route))
         };
     }
@@ -159,8 +163,9 @@ internal sealed class CapabilityCatalog
                 readOnly = exact.Definition.Annotations?.ReadOnlyHint == true
             });
         string[] terms = query.Split([' ', '\t', '-', '.'], StringSplitOptions.RemoveEmptyEntries);
+        var preferred = CapabilityIntent.Preferred(query);
         var hits = entries.Values.Where(e => group == null || ToolRegistry.Group(e.Name) == group)
-            .Select(e => (entry: e, rank: Rank(e, terms))).Where(x => x.rank >= 0)
+            .Select(e => (entry: e, rank: e.Name == preferred ? int.MaxValue : Rank(e, terms))).Where(x => x.rank >= 0)
             .OrderByDescending(x => x.rank).ThenBy(x => x.entry.Name, StringComparer.Ordinal)
             .Select(x => x.entry).ToArray();
         if (hits.Length == 0 && group == null && query.Length > 0 && !query.Contains('_')
