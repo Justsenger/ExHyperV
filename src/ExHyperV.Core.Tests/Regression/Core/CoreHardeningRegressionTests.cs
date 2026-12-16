@@ -7,6 +7,7 @@ using ExHyperV.Tools;
 namespace ExHyperV.Core.Tests.Regression.Core;
 
 [TestClass]
+[TestCategory("Regression")]
 public sealed class CoreHardeningRegressionTests
 {
     [TestMethod]

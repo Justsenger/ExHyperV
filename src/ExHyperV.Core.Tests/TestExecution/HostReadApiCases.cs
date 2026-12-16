@@ -13,7 +13,9 @@ internal static class HostReadApiCases
     internal static bool Supports(string api) => api is "HyperVHostService.GetVmmsStatus()" or "HyperVHostService.IsHypervisorPresent()"
         or "HyperVHostService.IsHyperVWmiNamespaceAvailable()"
         or "HostNvmeService.IsNativeNvmeEnabled()" or "HostOpenHclService.IsFirmwareLoadFromFileEnabled()"
-        or "HostProductTypeService.IsServerSystem()" or "HostProcessorPlatformService.GetManufacturersAsync()"
+        or "HostProductTypeService.IsServerSystem()" or "HostProductTypeService.ReadEditionId()"
+        or "HostProductTypeService.IsGenuineServerSystem()" or "HostProductTypeService.IsServerSwitchApplicable()"
+        or "HostProcessorPlatformService.GetManufacturersAsync()"
         or "HostDiskService.GetHostOpticalDrivesAsync()" or "HyperVHostService.IsIommuEnabled()"
         or "HyperVHostService.IsVirtualizationEnabled()";
 
@@ -40,6 +42,32 @@ internal static class HostReadApiCases
                 var value = ReadRegistry(@"SYSTEM\CurrentControlSet\Control\ProductOptions", "ProductType") as string;
                 if (value is null) throw new ApiCheckSkippedException("系统产品类型缺少独立基准。");
                 context.Equal(!value.Equals("WinNT", StringComparison.OrdinalIgnoreCase), context.Call(HostProductTypeService.IsServerSystem), "系统产品类型 " + value);
+                break;
+            }
+            case "HostProductTypeService.ReadEditionId()":
+            {
+                string expected = (ReadRegistry(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID") as string)?.Trim() ?? string.Empty;
+                context.Equal(expected, context.Call(HostProductTypeService.ReadEditionId), "64 位注册表真实 EditionID 对照");
+                break;
+            }
+            case "HostProductTypeService.IsGenuineServerSystem()":
+            {
+                string edition = (ReadRegistry(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID") as string)?.Trim() ?? string.Empty;
+                bool expected = edition.StartsWith("Server", StringComparison.OrdinalIgnoreCase) && !edition.Equals("ServerRdsh", StringComparison.OrdinalIgnoreCase);
+                context.Equal(expected, context.Call(HostProductTypeService.IsGenuineServerSystem), "原生 Windows Server 判定：" + edition);
+                break;
+            }
+            case "HostProductTypeService.IsServerSwitchApplicable()":
+            {
+                string edition = (ReadRegistry(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID") as string)?.Trim() ?? string.Empty;
+                bool genuineServer = edition.StartsWith("Server", StringComparison.OrdinalIgnoreCase) && !edition.Equals("ServerRdsh", StringComparison.OrdinalIgnoreCase);
+                bool excluded = string.IsNullOrWhiteSpace(edition) || genuineServer
+                    || edition.StartsWith("Core", StringComparison.OrdinalIgnoreCase)
+                    || edition.Equals("Professional", StringComparison.OrdinalIgnoreCase)
+                    || edition.Equals("ProfessionalN", StringComparison.OrdinalIgnoreCase)
+                    || edition.Equals("Enterprise", StringComparison.OrdinalIgnoreCase)
+                    || edition.Equals("EnterpriseN", StringComparison.OrdinalIgnoreCase);
+                context.Equal(!excluded, context.Call(HostProductTypeService.IsServerSwitchApplicable), "系统服务器标识切换适用性：" + edition);
                 break;
             }
             case "HostProcessorPlatformService.GetManufacturersAsync()":

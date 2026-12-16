@@ -34,7 +34,7 @@ export function createSocketStream(context) {
         session.closing = new Promise(resolve => {
           const finish = () => {
             clearTimeout(timer);
-            ws.removeEventListener('close', finish);
+            ws.removeEventListener?.('close', finish);
             resolve(undefined);
           };
           const timer = setTimeout(finish, 3000);

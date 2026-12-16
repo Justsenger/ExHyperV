@@ -2203,6 +2203,12 @@ test('console controller resets frame dimensions across Basic to Enhanced switch
       if (!this._listeners.has(type)) this._listeners.set(type, []);
       this._listeners.get(type).push(fn);
     }
+    removeEventListener(type, fn) {
+      const list = this._listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    }
     send(data) { this.sent.push(JSON.parse(String(data))); }
     close() {
       this.readyState = MockWebSocket.CLOSED;
@@ -2421,6 +2427,12 @@ test('console controller defaults auto HiDPI, preserves H264 across idle deflate
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, []);
       this._listeners.get(type).push(fn);
+    }
+    removeEventListener(type, fn) {
+      const list = this._listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
     }
     send(data) { this.sent.push(JSON.parse(String(data))); }
     close() {
