@@ -111,7 +111,6 @@ public sealed partial class VmDashboardView
         public bool Busy { get; set; }
     }
 
-    private static readonly string[] PreloadableDeviceKeys = ["gpu", "storage", "network", "serial", "vtpm", "pcie", "npu"];
     private readonly Dictionary<string, CachedSubView> subViewCache = new(StringComparer.Ordinal);
     private CachedSubView? activeSubView;
     private Guid subViewCacheVmId;
@@ -328,6 +327,7 @@ public sealed partial class VmDashboardView
         if (current is not { } vm || stopSettings != null) return;
         if (activeTopKey == "overview" && topKey != "overview")
             MarkOverviewHidden();
+        cache?.Settings.Touch(vm.Id);
         activeTopKey = topKey;
 
         if (topKey == "devices")
@@ -341,7 +341,6 @@ public sealed partial class VmDashboardView
             ConfigureSubNavigation(items, subKey);
             BeginDeviceAccess(vm);
             ActivateCachedSubView(vm, "devices", subKey);
-            PreloadDeviceSubViews(vm, excludeKey: subKey);
         }
         else if (topKey == "advanced")
         {
@@ -407,6 +406,8 @@ public sealed partial class VmDashboardView
         void Changed(object? sender, EventArgs args)
         {
             if (viewKey == "console") return;
+            if (viewKey is "gpu" or "npu" or "pcie" or "compat" or "security")
+                cache?.Settings.InvalidateCompute(vm.Id);
             cache?.Invalidate(vm.Id);
             if (!IsLoaded || current?.Id != vm.Id) return;
             EnqueueRefreshConfiguration(vm.Id);
@@ -467,6 +468,7 @@ public sealed partial class VmDashboardView
             ((IDashboardFeedbackHost)this).ShowSettingsNotice(slot.Feedback.NoticeText, slot.Feedback.NoticeSeverity, slot.Feedback.NoticeAction, slot.Feedback.NoticeDetail);
         else
             ClearSettingsNotice();
+        cache?.Settings.Touch(vm.Id);
         slot.View.Preload(revisit: true);
         SetSettingsBusy(slot.Busy);
         SetPageTabsTrailingAction(slot.Feedback.TrailingAction);
@@ -486,16 +488,6 @@ public sealed partial class VmDashboardView
         }
         settingsWork.RemoveAll(task => task.IsCompleted);
         settingsWork.Add(WarmAsync());
-    }
-
-    private void PreloadDeviceSubViews(VmListItem vm, string excludeKey)
-    {
-        foreach (string key in PreloadableDeviceKeys)
-        {
-            if (string.Equals(key, excludeKey, StringComparison.Ordinal)) continue;
-            var slot = GetOrCreateCachedSubView(vm, "devices", key);
-            slot.View.Preload();
-        }
     }
 
     private async Task StopCachedSubViewsAsync()
@@ -597,6 +589,7 @@ public sealed partial class VmDashboardView
 
         void Changed(object? sender, EventArgs args)
         {
+            if (viewKey == "checkpoints") cache?.Settings.InvalidateVm(vm.Id);
             // The console page reads back its own settings. None are part of ConfigurationFields.
             if (viewKey == "console") return;
             cache?.Invalidate(vm.Id);

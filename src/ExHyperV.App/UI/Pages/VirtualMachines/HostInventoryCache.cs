@@ -22,6 +22,22 @@ internal sealed class HostInventoryCache
         internal QueryCacheEntry<IReadOnlyDictionary<Guid, uint>> SwitchIovCapacities { get; } = new(readSwitchIovCapacities, clock);
     }
 
+    private sealed class ComputeInventory(IHyperVBackend backend)
+    {
+        private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+        internal readonly QueryCacheEntry<VmProcessorService.HostCapabilities> Capabilities =
+            new(() => CacheRead.DataAsync(backend.Settings.GetHostCapabilitiesAsync()), TimeProvider.System, Lifetime);
+        internal readonly QueryCacheEntry<IReadOnlyList<HostAffinityProcessor>> Processors =
+            new(() => CacheRead.DataAsync(backend.Host.GetAffinityProcessorsAsync()), TimeProvider.System, Lifetime);
+    }
+
+    private readonly ConditionalWeakTable<IHyperVBackend, ComputeInventory> compute = new();
+    private ComputeInventory Compute => compute.GetValue(AppBackend.Current, static backend => new(backend));
+    public Task<VmProcessorService.HostCapabilities> GetCapabilitiesAsync(CancellationToken token) =>
+        Compute.Capabilities.GetAsync(false, token);
+    public Task<IReadOnlyList<HostAffinityProcessor>> GetProcessorsAsync(CancellationToken token) =>
+        Compute.Processors.GetAsync(false, token);
+
     private readonly ConditionalWeakTable<IHyperVBackend, Entries> entries = new();
     private readonly Entries? fixedEntries;
 

@@ -40,10 +40,29 @@ public abstract partial class VmSettingsView : UserControl
     protected virtual bool CanRevalidateOnFocus => CanRevalidate;
     protected virtual bool HasPendingEdits => false;
     protected virtual TimeSpan? PeriodicRevalidateInterval => CanRevalidate ? TimeSpan.FromSeconds(15) : null;
-    protected bool IsSilentLoading { get; private set; }
+    private int? silentVersion;
+    protected bool IsSilentLoading => silentVersion == operationVersion;
     private Task? stopping;
     private readonly List<string> stopFailures = [];
-    private VmProcessorService.HostCapabilities? hostCapabilities;
+    private bool forceFormRead;
+    protected int FormVersion => operationVersion;
+    protected bool CanApplyForm(int version) => !IsStopped && version == operationVersion &&
+        (!IsSilentLoading || (!IsBusy && !HasPendingEdits && !HasFocusedInputOrPopup(this)));
+
+    private protected Task<T> ReadFormAsync<T>(SettingsDomain<T> domain) =>
+        SettingsCache.LoadAsync(VmId, domain, CancellationToken, forceRefresh: IsSilentLoading && forceFormRead);
+
+    protected virtual bool FormNeedsRefresh => false;
+
+    protected void InvalidateCompute() => SettingsCache.InvalidateCompute(VmId);
+
+    protected void CheckEditBaseline(bool unchanged)
+    {
+        if (unchanged) return;
+        InvalidateCompute();
+        throw new InvalidOperationException(L10n.Get("Err_SettingsChangedDuringEdit"));
+    }
+
     private bool changedDuringOperation;
     private bool loaded;
     private bool stopped;
@@ -102,7 +121,7 @@ public abstract partial class VmSettingsView : UserControl
     protected virtual void OnPowerStateChanged(VmState resolvedPower, bool isActiveView)
     {
         if (!loaded || stopped) return;
-        if (isActiveView && !IsBusy)
+        if (isActiveView && !IsBusy && !HasPendingEdits)
         {
             powerStateStale = false;
             _ = RunAsync(LoadAsync);
@@ -215,6 +234,8 @@ public abstract partial class VmSettingsView : UserControl
     internal virtual void TrySilentRevalidate(bool fromFocus)
     {
         if (stopped || !loaded || IsBusy || HasActiveSettingsWrite) return;
+        if (fromFocus && silentRevalidators.Count == 0 && lastRevalidateTimestamp != 0 &&
+            Stopwatch.GetElapsedTime(lastRevalidateTimestamp) < TimeSpan.FromSeconds(5) && !FormNeedsRefresh) return;
         if (!fromFocus)
         {
             if (PeriodicRevalidateInterval is not { } interval || !CanRevalidate) return;
@@ -235,19 +256,20 @@ public abstract partial class VmSettingsView : UserControl
             return;
         }
 
-        if (fromFocus && CanRevalidateOnFocus)
+        if (silentVersion == null && (fromFocus ? CanRevalidateOnFocus : FormNeedsRefresh))
         {
             lastRevalidateTimestamp = Stopwatch.GetTimestamp();
-            TrackBackground(SilentReloadFormAsync(operationVersion));
+            TrackBackground(SilentReloadFormAsync(operationVersion, fromFocus));
         }
     }
 
-    private async Task SilentReloadFormAsync(int expectedVersion)
+    private async Task SilentReloadFormAsync(int expectedVersion, bool force)
     {
         if (stopped || expectedVersion != operationVersion || IsBusy || HasActiveSettingsWrite ||
             HasPendingEdits || HasFocusedInputOrPopup(this))
             return;
-        IsSilentLoading = true;
+        forceFormRead = force;
+        silentVersion = expectedVersion;
         try
         {
             await LoadAsync();
@@ -259,7 +281,8 @@ public abstract partial class VmSettingsView : UserControl
         }
         finally
         {
-            IsSilentLoading = false;
+            forceFormRead = false;
+            silentVersion = null;
         }
     }
 
@@ -595,15 +618,8 @@ public abstract partial class VmSettingsView : UserControl
         return (state.Generation, state.State, state.IsRunning, state.Version);
     }
 
-    protected async Task<VmProcessorService.HostCapabilities> ReadHostCapabilitiesAsync()
-    {
-        // Hardware capabilities only guide this page's editors. Core revalidates writes
-        // against the current host; reopening the page also reads a fresh snapshot.
-        if (hostCapabilities != null) return hostCapabilities;
-        var result = await AppBackend.Current.Settings.GetHostCapabilitiesAsync().WaitAsync(CancellationToken);
-        if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
-        return hostCapabilities = result.Data!;
-    }
+    protected Task<VmProcessorService.HostCapabilities> ReadHostCapabilitiesAsync() =>
+        HostInventory.GetCapabilitiesAsync(CancellationToken);
 
     protected static Brush Brush(string key) => ThemeHelper.ResourceBrush(key);
 

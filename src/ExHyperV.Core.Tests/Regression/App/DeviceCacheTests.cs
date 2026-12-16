@@ -167,4 +167,97 @@ public sealed class DeviceCacheTests
         Assert.IsFalse(cache.TryGet(id, domain)!.IsFresh);
         Assert.AreEqual(3, await cache.LoadAsync(id, domain, default));
     }
+
+    [TestMethod]
+    public async Task SizeBudgetEvictsOlderMachinesBeforeCountLimit()
+    {
+        var clock = new Clock();
+        var cache = new VmSettingsCache(clock);
+        var domain = new SettingsDomain<IReadOnlyList<VmGpuAssignment>>(_ =>
+            Task.FromResult<IReadOnlyList<VmGpuAssignment>>(new VmGpuAssignment[2100]));
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await cache.LoadAsync(first, domain, default);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await cache.LoadAsync(second, domain, default);
+        Assert.IsNull(cache.TryGet(first, domain));
+        Assert.AreEqual(2100, cache.TryGet(second, domain)!.Value.Count);
+    }
+
+    [TestMethod]
+    public async Task ReadAgeIsIndependentOfNavigation()
+    {
+        var clock = new Clock();
+        var cache = new VmSettingsCache(clock);
+        var id = Guid.NewGuid();
+        int calls = 0;
+        var domain = new SettingsDomain<int>(_ => Task.FromResult(++calls));
+        await cache.LoadAsync(id, domain, default);
+        clock.Advance(TimeSpan.FromSeconds(29));
+        cache.Touch(id);
+        Assert.AreEqual(1, await cache.LoadAsync(id, domain, default));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(cache.TryGet(id, domain)!.IsFresh);
+        clock.Advance(TimeSpan.FromSeconds(89));
+        Assert.AreEqual(1, cache.TryGet(id, domain)!.Value);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsNull(cache.TryGet(id, domain));
+        Assert.AreEqual(2, await cache.LoadAsync(id, domain, default));
+    }
+
+    [TestMethod]
+    public async Task RecentlyVisitedMachinesSurviveBoundedCacheChurn()
+    {
+        var clock = new Clock();
+        var cache = new VmSettingsCache(clock);
+        var ids = Enumerable.Range(0, 100).Select(_ => Guid.NewGuid()).ToArray();
+        var domain = new SettingsDomain<Guid>(id => Task.FromResult(id));
+        for (int round = 0; round < 10; round++)
+        foreach (var id in ids)
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            Assert.AreEqual(id, await cache.LoadAsync(id, domain, default));
+        }
+        Assert.AreEqual(8, ids.Count(id => cache.TryGet(id, domain) != null));
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        cache.Touch(ids[^8]);
+        await cache.LoadAsync(ids[0], domain, default);
+        Assert.IsNull(cache.TryGet(ids[^7], domain));
+        Assert.AreEqual(ids[^8], cache.TryGet(ids[^8], domain)!.Value);
+    }
+
+    [TestMethod]
+    public async Task IdleExpiryRejectsLateResultsEvenForRecreatedKeys()
+    {
+        var clock = new Clock();
+        var cache = new VmSettingsCache(clock);
+        var id = Guid.NewGuid();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var old = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var domain = new SettingsDomain<int>(_ => started.TrySetResult() ? old.Task : Task.FromResult(2));
+        var pending = cache.LoadAsync(id, domain, default);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.AreEqual(2, await cache.LoadAsync(id, domain, default));
+        old.SetResult(1);
+        await Assert.ThrowsAsync<CacheInvalidatedException>(() => pending);
+        Assert.AreEqual(2, cache.TryGet(id, domain)!.Value);
+    }
+
+    [TestMethod]
+    public async Task HostAndAffinityHaveIndependentFreshness()
+    {
+        var clock = new Clock();
+        int reads = 0;
+        var host = new QueryCacheEntry<int>(() => Task.FromResult(++reads), clock, TimeSpan.FromMinutes(5));
+        var affinity = new QueryCacheEntry<int>(() => Task.FromResult(++reads), clock, VmSettingsCache.Affinity.Freshness);
+        Assert.AreEqual(1, await host.GetAsync(false, default));
+        Assert.AreEqual(2, await affinity.GetAsync(false, default));
+        clock.Advance(TimeSpan.FromSeconds(15));
+        Assert.AreEqual(3, await affinity.GetAsync(false, default));
+        clock.Advance(TimeSpan.FromSeconds(284));
+        Assert.AreEqual(1, await host.GetAsync(false, default));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(4, await host.GetAsync(false, default));
+    }
 }

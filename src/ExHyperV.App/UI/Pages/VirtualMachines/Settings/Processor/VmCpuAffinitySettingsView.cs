@@ -39,6 +39,15 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     internal UIElement TrailingActions => trailingActions;
     private HashSet<int> initialSelection = [];
     private bool initialReselectionRequired;
+    private CpuAffinityService.AffinityState? baseline;
+    private IReadOnlyList<HostAffinityProcessor>? displayedProcessors;
+
+    private bool MatchesBaseline(CpuAffinityService.AffinityState latest) =>
+        baseline is { } original && original.State == latest.State &&
+        original.SavedPreferenceStatus == latest.SavedPreferenceStatus &&
+        original.SavedPreferenceIssue == latest.SavedPreferenceIssue &&
+        SnapshotsEqual(original.SavedProcessors, latest.SavedProcessors) &&
+        SnapshotsEqual(original.AppliedProcessors, latest.AppliedProcessors);
     private bool validRead;
     private bool reselectionRequired;
     private uint? dragPointer;
@@ -48,6 +57,8 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     internal bool IsDirtyForSync => HasPendingEdits;
 
     protected override bool HasPendingEdits => dragPointer != null || HasUnknownOperation(VmId) || revert.IsEnabled;
+    protected override bool CanRevalidate => !HasPendingEdits;
+    protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Affinity);
     protected override bool CanRevalidateOnFocus => !HasPendingEdits;
 
     public static bool HasUnknownOperation(Guid vmId) => unknownOperations.ContainsKey(vmId);
@@ -56,6 +67,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
 
     private Task UnlockAndReloadAsync()
     {
+        InvalidateCompute();
         ClearUnknownOperation(VmId);
         return RunAsync(LoadAsync);
     }
@@ -198,14 +210,21 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
 
     protected override async Task LoadAsync()
     {
-        validRead = false;
-        UpdateActions();
-        var processorsTask = Task.Run(() => AppBackend.Current.Host.GetAffinityProcessorsAsync());
-        var stateTask = Task.Run(() => AppBackend.Current.Settings.ReadCpuAffinityAsync(VmId));
+        int version = FormVersion;
+        if (!IsSilentLoading)
+        {
+            validRead = false;
+            UpdateActions();
+        }
+        var processorsTask = HostInventory.GetProcessorsAsync(CancellationToken);
+        var stateTask = ReadFormAsync(VmSettingsCache.Affinity);
         await Task.WhenAll(processorsTask, stateTask).WaitAsync(CancellationToken);
-        var available = (await processorsTask).RequireData();
-        var state = (await stateTask).RequireData();
-        if (IsStopped) return;
+        if (!CanApplyForm(version)) return;
+        var available = await processorsTask;
+        var state = await stateTask;
+        if (IsSilentLoading && validRead && ReferenceEquals(displayedProcessors, available) && MatchesBaseline(state)) return;
+        displayedProcessors = available;
+        baseline = state;
         if (available.Count == 0) throw new InvalidOperationException(L10n.Get("Affinity_NoHostProcessors"));
         reselectionRequired = state.AppliedProcessors == null && state.SavedPreferenceStatus is
             CpuAffinityService.PreferenceStatus.EnvironmentChanged or CpuAffinityService.PreferenceStatus.EnvironmentUnverified or CpuAffinityService.PreferenceStatus.InvalidConfiguration;
@@ -282,10 +301,13 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     {
         if (!validRead || reselectionRequired || HasUnknownOperation(VmId)) return;
         var selected = choices.Where(p => p.Choice.Selected).Select(p => p.Index).ToList();
+        var latest = (await AppBackend.Current.Settings.ReadCpuAffinityAsync(VmId).WaitAsync(CancellationToken)).RequireData();
+        CheckEditBaseline(MatchesBaseline(latest));
         CpuAffinitySaveOutcome? result = null;
         Exception? failure = null;
         try
         {
+            SettingsCache.Invalidate(VmId, VmSettingsCache.Affinity);
             result = await Task.Run(() => AppBackend.Current.Settings.SaveCpuAffinityAsync(VmId, selected));
             if (result.ErrorKind == BackendErrorKind.OutcomeUnknown || result.CleanupErrorKind == BackendErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
             if (result.Status != CpuAffinityService.SaveStatus.Failed || result.MetadataSaved) NotifyChanged();
@@ -295,16 +317,8 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
             failure = ex;
             if (ex is BackendOperationException operation && operation.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
         }
-        if (result is { MetadataSaved: true, Error: null or "", CleanupError: null or "", SavedPreferenceIssue: null or "" }
-            && result.Status is CpuAffinityService.SaveStatus.Applied or CpuAffinityService.SaveStatus.Queued
-            && selected.Count > 0 && !HasUnknownOperation(VmId))
-        {
-            initialSelection = selected.ToHashSet();
-            initialReselectionRequired = false;
-            source.SetDescription(L10n.Get("Affinity_Desc"));
-            UpdateActions();
-        }
-        else if (!IsStopped)
+        finally { SettingsCache.Invalidate(VmId, VmSettingsCache.Affinity); }
+        if (!IsStopped)
         {
             try { await LoadAsync(); }
             catch (OperationCanceledException) when (IsStopped) { }

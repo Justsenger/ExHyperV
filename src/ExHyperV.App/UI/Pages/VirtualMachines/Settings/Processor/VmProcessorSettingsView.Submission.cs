@@ -14,6 +14,7 @@ public sealed partial class VmProcessorSettingsView
 {
     private async Task UnlockAndReloadAsync()
     {
+        InvalidateCompute();
         uncertain = false;
         await RunAsync(LoadAsync);
     }
@@ -35,21 +36,24 @@ public sealed partial class VmProcessorSettingsView
 
     protected override async Task LoadAsync()
     {
+        int version = FormVersion;
         if (!IsSilentLoading)
         {
             snapshot = null;
             foreach (var field in fields) field.Editor.SetAvailability(false, null);
         }
-        var settingsTask = AppBackend.Current.Settings.GetVmProcessorAsync(VmId, includePreviewSettings: true);
+        var settingsTask = ReadFormAsync(VmSettingsCache.Processor);
         var hostTask = ReadHostCapabilitiesAsync();
-        var contextTask = ReadContextWithVersionAsync();
-        var maxCpuTask = AppBackend.Current.Settings.GetHostMaxVirtualCpuCountAsync(VmId);
-        var memTask = AppBackend.Current.Settings.GetVmMemorySettingsAsync(VmId);
+        var contextTask = ReadFormAsync(VmSettingsCache.Context);
+        var maxCpuTask = ReadFormAsync(VmSettingsCache.MaxProcessors);
+        var memTask = ReadFormAsync(VmSettingsCache.Memory);
         await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask, memTask).WaitAsync(CancellationToken);
-        var observation = (await settingsTask).RequireData();
+        if (!CanApplyForm(version)) return;
+        var observation = await settingsTask;
         var settings = observation.Values;
         var memObs = await memTask;
-        dynamicMemoryEnabled = memObs.HasData && memObs.Data.Values.DynamicMemoryEnabled;
+        dynamicMemoryEnabled = memObs.States.GetValueOrDefault(nameof(VmMemorySettings.DynamicMemoryEnabled)) != VmQueryValueState.Available
+            || memObs.Values.DynamicMemoryEnabled;
         host = await hostTask;
         var ctx = await contextTask;
         powerState = ctx.State;
@@ -130,17 +134,30 @@ public sealed partial class VmProcessorSettingsView
         }
         if (changed.Count == 0) return false;
         ValidateProcessorSubmission(proposed, changed);
+        // A cache hit is not a write precondition. Read through to the backend before committing.
+        var cpuRead = AppBackend.Current.Settings.GetVmProcessorAsync(VmId, includePreviewSettings: true);
+        var memoryRead = AppBackend.Current.Settings.GetVmMemorySettingsAsync(VmId);
+        await Task.WhenAll(cpuRead, memoryRead).WaitAsync(CancellationToken);
+        var current = (await cpuRead).RequireData();
+        var values = current.Values;
+        var memory = (await memoryRead).RequireData();
+        CheckEditBaseline(submitted.All(f => fieldStates.GetValueOrDefault(f.Property.Name) == current.States.GetValueOrDefault(f.Property.Name)
+            && SnapshotsEqual(f.Property.GetValue(snapshot), f.Property.GetValue(values))) &&
+            dynamicMemoryEnabled == (memory.States.GetValueOrDefault(nameof(VmMemorySettings.DynamicMemoryEnabled)) != VmQueryValueState.Available
+                || memory.Values.DynamicMemoryEnabled));
         var otherDrafts = fields.Select(f => f.Editor).Where(f => f.HasPendingEdit && !submitted.Contains(f))
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
         BackendResult? result = null;
         Exception? failure = null;
         try
         {
+            InvalidateCompute();
             result = await AppBackend.Current.Settings.SetVmProcessorAsync(VmId, proposed, changed);
             if (result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true;
             if (result.Success) NotifyChanged();
         }
         catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
+        finally { InvalidateCompute(); }
         try { if (!IsStopped) await LoadAsync(); }
         catch (OperationCanceledException) when (IsStopped) { }
         catch (Exception ex) { failure ??= ex; }

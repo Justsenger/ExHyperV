@@ -9,9 +9,10 @@ internal interface IQueryCacheEntry
     void Retire();
 }
 
-internal sealed class QueryCacheEntry<T>(Func<Task<T>> read, TimeProvider clock) : IQueryCacheEntry
+internal sealed class QueryCacheEntry<T>(Func<Task<T>> read, TimeProvider clock, TimeSpan? freshness = null) : IQueryCacheEntry
 {
-    private static readonly TimeSpan Freshness = TimeSpan.FromSeconds(30);
+    private readonly TimeSpan freshFor = freshness ?? TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MaxDisplayAge = TimeSpan.FromMinutes(2);
     private readonly object gate = new();
     private long revision;
     private long timestamp;
@@ -22,7 +23,12 @@ internal sealed class QueryCacheEntry<T>(Func<Task<T>> read, TimeProvider clock)
 
     public CacheSnapshot<T>? TryGet()
     {
-        lock (gate) return hasValue ? new(value, IsFresh()) : null;
+        lock (gate)
+        {
+            if (!hasValue) return null;
+            var age = clock.GetElapsedTime(timestamp);
+            return age < freshFor || age < MaxDisplayAge ? new(value, age < freshFor) : null;
+        }
     }
 
     public Task<T> GetAsync(bool forceRefresh, CancellationToken token)
@@ -39,7 +45,7 @@ internal sealed class QueryCacheEntry<T>(Func<Task<T>> read, TimeProvider clock)
         }
     }
 
-    private bool IsFresh() => clock.GetElapsedTime(timestamp) < Freshness;
+    private bool IsFresh() => clock.GetElapsedTime(timestamp) < freshFor;
 
     private async Task<T> ReadAsync(long version)
     {

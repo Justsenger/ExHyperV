@@ -390,6 +390,9 @@
   <data name="Err_PartialReadUnavailable" xml:space="preserve">
     <value>部分配置读取失败，相关项已禁用</value>
   </data>
+  <data name="Err_SettingsChangedDuringEdit" xml:space="preserve">
+    <value>编辑期间设置已变化。请重新打开设置并核对后再提交。</value>
+  </data>
   <data name="Err_NoValidData" xml:space="preserve">
     <value>未取得有效数据</value>
   </data>

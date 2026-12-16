@@ -390,6 +390,9 @@ Editing is paused, refresh status first.</value>
   <data name="Err_PartialReadUnavailable" xml:space="preserve">
     <value>Some settings could not be read and are disabled. Refresh to retry.</value>
   </data>
+  <data name="Err_SettingsChangedDuringEdit" xml:space="preserve">
+    <value>Settings changed while you were editing. Reopen settings and review the changes before applying.</value>
+  </data>
   <data name="Err_NoValidData" xml:space="preserve">
     <value>No valid data returned</value>
   </data>

@@ -272,6 +272,15 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
                 // 同一虚拟机沿用原列表对象，刷新不应被视为切换虚拟机并结束设置流程。
                 var item = old ?? new VmListItem(id, id.ToString(), null, L10n.Get("VmList_UptimeUnavailable"));
                 if (name.HasValue) item.Name = name.Value!;
+                // The dashboard only monitors the selected VM. Also retire snapshots for off-screen restarts.
+                if (old != null && ((state.HasValue && old.PowerState != state.Value) ||
+                    (uptime.HasValue && TimeSpan.TryParseExact(old.Uptime, @"d\.hh\:mm\:ss",
+                        System.Globalization.CultureInfo.InvariantCulture, out var previousUptime) &&
+                     uptime.Value < previousUptime)))
+                {
+                    Cache.Invalidate(id);
+                    Cache.Settings.InvalidateVm(id);
+                }
                 if (state.HasValue) item.PowerState = state.Value;
                 if (uptime.HasValue) item.Uptime = uptime.Value.ToString(@"d\.hh\:mm\:ss");
                 if (OsIconSource.ReadName(row) is { } iconName) item.OsIconName = iconName;

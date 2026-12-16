@@ -906,7 +906,16 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             if (stopped || !IsLoaded || current?.Id != id || !result.HasData) return;
             if (result.Data!.VirtualMachines.FirstOrDefault() is not { } row) return;
 
-            cache?.UpdateDetailsIfUnchanged(id, expectedRev, row);
+            if (cache?.UpdateDetailsIfUnchanged(id, expectedRev, row) == false) return;
+            if (displayedConfiguration is { } previous &&
+                (!FieldEqual(previous, row, VmProcessorFields.Count) ||
+                 !FieldEqual(previous, row, VmProcessorFields.ExposeVirtualizationExtensions) ||
+                 !FieldEqual(previous, row, VmProcessorFields.SmtMode) ||
+                 !FieldEqual(previous, row, VmMemoryFields.Startup) ||
+                 !FieldEqual(previous, row, VmMemoryFields.DynamicMemoryEnabled) ||
+                 !FieldEqual(previous, row, VmMemoryFields.Minimum) ||
+                 !FieldEqual(previous, row, VmMemoryFields.Maximum)))
+                cache?.Settings.InvalidateCompute(id);
             if (ConfigurationHasChanged(displayedConfiguration, row))
             {
                 ShowConfiguration(row, preserveLiveIdentity: true);
@@ -1277,6 +1286,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 VmCpuAffinitySettingsView.MarkUnknownOperation(vmId);
             if (current?.Id == vmId) ShowError(L10n.Format("Dash_AffinityRestoreError", CoreMessageResolver.ResolveError(exception.Result)));
         }
+        finally { cache?.Settings.Invalidate(vmId, VmSettingsCache.Affinity); }
     }
 
     private void ApplyLocalization()

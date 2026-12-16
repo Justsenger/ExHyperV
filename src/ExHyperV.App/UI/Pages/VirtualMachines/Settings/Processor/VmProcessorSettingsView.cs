@@ -33,12 +33,26 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
     protected override bool HasPendingEdits =>
         uncertain || fields.Any(f => f.Editor.HasPendingEdit) || (affinityView != null && affinityView.IsDirtyForSync);
 
+    private bool showingAffinity;
+    protected override bool CanRevalidate => !HasPendingEdits;
+    protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Processor)
+        || !SettingsCache.IsFresh(VmId, VmSettingsCache.Memory)
+        || !SettingsCache.IsFresh(VmId, VmSettingsCache.Context)
+        || !SettingsCache.IsFresh(VmId, VmSettingsCache.MaxProcessors);
     protected override bool CanRevalidateOnFocus => !HasPendingEdits;
 
     internal override void TrySilentRevalidate(bool fromFocus)
     {
-        base.TrySilentRevalidate(fromFocus);
-        if (fromFocus) affinityView?.TrySilentRevalidate(fromFocus: true);
+        if (showingAffinity) affinityView?.TrySilentRevalidate(fromFocus);
+        else base.TrySilentRevalidate(fromFocus);
+    }
+
+    protected override void OnPowerStateChanged(VmState resolvedPower, bool isActiveView)
+    {
+        if (isActiveView && showingAffinity)
+            affinityView?.TrySilentRevalidate(fromFocus: true);
+        else
+            base.OnPowerStateChanged(resolvedPower, isActiveView);
     }
 
     public VmProcessorSettingsView(Guid vmId) : base(vmId)
@@ -109,9 +123,13 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
 
     protected override void OnSectionShown(int index)
     {
+        bool returning = showingAffinity && index != 1;
+        showingAffinity = index == 1;
+        if (returning) base.TrySilentRevalidate(fromFocus: false);
+        if (showingAffinity && affinityView != null) affinityView.TrySilentRevalidate(fromFocus: false);
         if (index == 1 && affinityView == null && !IsStopped)
         {
-            affinityView = new VmCpuAffinitySettingsView(VmId);
+            affinityView = new VmCpuAffinitySettingsView(VmId) { SettingsCache = SettingsCache };
             BindChildFeedback(affinityView);
             affinityView.Changed += (_, _) => NotifyChanged();
             affinityView.BusyChanged += SetNestedBusy;

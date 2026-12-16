@@ -43,6 +43,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private Task UnlockAndReloadAsync()
     {
+        InvalidateCompute();
         uncertain = false;
         return RunAsync(LoadAsync);
     }
@@ -50,6 +51,10 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     protected override bool HasPendingEdits =>
         uncertain || fields.Any(f => f.HasPendingEdit) || mmioFields.Any(f => f.HasPendingEdit);
 
+    protected override bool CanRevalidate => !HasPendingEdits;
+    protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Memory)
+        || !SettingsCache.IsFresh(VmId, VmSettingsCache.Mmio)
+        || !SettingsCache.IsFresh(VmId, VmSettingsCache.Context);
     protected override bool CanRevalidateOnFocus => !HasPendingEdits;
 
     private Exception CreateApplyFailure(string? message, Exception? reloadFailure)
@@ -636,6 +641,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     protected override async Task LoadAsync()
     {
+        int version = FormVersion;
         if (!IsSilentLoading)
         {
             snapshot = null;
@@ -643,15 +649,16 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             foreach (var field in fields.Concat(mmioFields)) field.SetAvailability(false, null);
         }
 
-        var memoryTask = AppBackend.Current.Settings.GetVmMemorySettingsAsync(VmId);
-        var mmioTask = AppBackend.Current.Settings.GetMmioSettingsAsync(VmId);
+        var memoryTask = ReadFormAsync(VmSettingsCache.Memory);
+        var mmioTask = ReadFormAsync(VmSettingsCache.Mmio);
         var hostTask = ReadHostCapabilitiesAsync();
-        var contextTask = ReadContextWithVersionAsync();
+        var contextTask = ReadFormAsync(VmSettingsCache.Context);
         await Task.WhenAll(memoryTask, mmioTask, hostTask, contextTask).WaitAsync(CancellationToken);
 
-        var observation = (await memoryTask).RequireData();
+        if (!CanApplyForm(version)) return;
+        var observation = await memoryTask;
         var memory = observation.Values;
-        var mmio = (await mmioTask).RequireData();
+        var mmio = (await mmioTask).Clone();
         host = await hostTask;
         var ctx = await contextTask;
         powerState = ctx.State;
@@ -728,6 +735,10 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         }
         if (changed.Count == 0) return false;
         ValidateMemoryConstraints(proposed, changed);
+        var current = (await AppBackend.Current.Settings.GetVmMemorySettingsAsync(VmId).WaitAsync(CancellationToken)).RequireData();
+        var values = current.Values;
+        CheckEditBaseline(submitted.All(f => fieldStates.GetValueOrDefault(f.Property.Name) == current.States.GetValueOrDefault(f.Property.Name)
+            && SnapshotsEqual(f.Property.GetValue(snapshot), f.Property.GetValue(values))));
 
         var otherDrafts = fields.Concat(mmioFields).Where(f => f.HasPendingEdit && !submitted.Contains(f))
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
@@ -736,11 +747,13 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         Exception? failure = null;
         try
         {
+            InvalidateCompute();
             result = await AppBackend.Current.Settings.SetVmMemorySettingsAsync(VmId, proposed, changed);
             if (result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true;
             if (result.Success || result.Steps.Any(s => s.State == BackendStepState.Succeeded && s.Name != "RecoverVmms")) NotifyChanged();
         }
         catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
+        finally { InvalidateCompute(); }
         try { await LoadAsync(); }
         catch (Exception ex) { failure ??= ex; }
 
@@ -767,6 +780,8 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         }
         if (changed.Count == 0) return false;
 
+        var current = (await AppBackend.Current.Settings.GetMmioSettingsAsync(VmId).WaitAsync(CancellationToken)).RequireData();
+        CheckEditBaseline(changed.All(f => SnapshotsEqual(f.Property.GetValue(mmioSnapshot), f.Property.GetValue(current))));
         var otherMemoryDrafts = fields.Where(f => f.HasPendingEdit)
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
 
@@ -775,6 +790,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         bool anySucceeded = false;
         try
         {
+            InvalidateCompute();
             foreach (var field in changed)
             {
                 result = await AppBackend.Current.Settings.SetMmioSettingAsync(VmId, proposed, field.Property.Name);
@@ -789,6 +805,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             if (anySucceeded) NotifyChanged();
         }
         catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
+        finally { InvalidateCompute(); }
         try { await LoadAsync(); }
         catch (Exception ex) { failure ??= ex; }
 
