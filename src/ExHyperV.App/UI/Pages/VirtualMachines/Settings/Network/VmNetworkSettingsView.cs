@@ -554,7 +554,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         await FinishWriteAsync(L10n.Format("Net_Removed", adapter.Name), result.Success ? null : CoreMessageResolver.ResolveError(result), result.ErrorKind);
     }
 
-    private async Task FinishWriteAsync(string success, string? error, BackendErrorKind kind)
+    private async Task FinishWriteAsync(string success, string? error, BackendErrorKind kind, Action? afterReload = null)
     {
         adding = false;
         if (kind == BackendErrorKind.OutcomeUnknown)
@@ -569,6 +569,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             ShowError(detail, L10n.Get("Common_Reload"), () => RunAsync(LoadAsync));
             return;
         }
+        afterReload?.Invoke();
         if (UncertainOperations.TryGetValue(VmId, out var uncertainMessage))
             ShowError(uncertainMessage, L10n.Get("Common_Reload"), UnlockAndReloadAsync);
         else if (error != null) ShowError(error);

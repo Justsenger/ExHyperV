@@ -341,8 +341,15 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
 
     private void RebuildSidebarEntries(VmListItem[] visible)
     {
-        var existingGroups = SidebarEntries.OfType<VmGroupSidebarEntry>().ToDictionary(g => g.Id);
-        var existingItems = SidebarEntries.OfType<VmItemSidebarEntry>().ToDictionary(i => i.Vm.Id);
+        var existingGroups = new Dictionary<Guid, VmGroupSidebarEntry>();
+        var existingItems = new Dictionary<(Guid? GroupId, Guid VmId), VmItemSidebarEntry>();
+        foreach (var entry in SidebarEntries)
+        {
+            if (entry is VmGroupSidebarEntry groupEntry)
+                existingGroups.TryAdd(groupEntry.Id, groupEntry);
+            else if (entry is VmItemSidebarEntry itemEntry)
+                existingItems.TryAdd((itemEntry.GroupId, itemEntry.Vm.Id), itemEntry);
+        }
         var desired = new List<VmSidebarEntry>(visible.Length + groups.Count);
 
         var visibleById = visible.ToDictionary(v => v.Id);
@@ -353,6 +360,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
         {
             if (group.Kind != VmGroupKind.VirtualMachines) continue;
             var members = group.VmIds
+                .Distinct()
                 .Where(visibleById.ContainsKey)
                 .Select(id => visibleById[id])
                 .OrderByDescending(v => v.IsRunning)
@@ -381,14 +389,8 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
             {
                 foreach (var member in members)
                 {
-                    if (existingItems.TryGetValue(member.Id, out var itemEntry))
-                    {
-                        itemEntry.GroupId = group.Id;
-                    }
-                    else
-                    {
+                    if (!existingItems.TryGetValue((group.Id, member.Id), out var itemEntry))
                         itemEntry = new VmItemSidebarEntry(member, group.Id);
-                    }
                     desired.Add(itemEntry);
                 }
             }
@@ -398,9 +400,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
         {
             if (!groupedIds.Contains(vm.Id))
             {
-                if (existingItems.TryGetValue(vm.Id, out var itemEntry))
-                    itemEntry.GroupId = null;
-                else
+                if (!existingItems.TryGetValue((null, vm.Id), out var itemEntry))
                     itemEntry = new VmItemSidebarEntry(vm, null);
                 desired.Add(itemEntry);
             }

@@ -744,13 +744,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         try { await LoadAsync(); }
         catch (Exception ex) { failure ??= ex; }
 
-        Updating = true;
-        try
-        {
-            foreach (var (field, draft) in otherDrafts)
-                if (field.IsFieldEnabled && !Equals(field.Read(), draft)) field.RestoreDraft(draft);
-        }
-        finally { Updating = false; }
+        RestoreOtherDrafts(otherDrafts);
         UpdateGroupActions();
 
         if (result is { Success: false }) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result), failure);
@@ -798,18 +792,42 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         try { await LoadAsync(); }
         catch (Exception ex) { failure ??= ex; }
 
-        Updating = true;
-        try
-        {
-            foreach (var (field, draft) in otherMemoryDrafts)
-                if (field.IsFieldEnabled && !Equals(field.Read(), draft)) field.RestoreDraft(draft);
-        }
-        finally { Updating = false; }
+        RestoreOtherDrafts(otherMemoryDrafts);
         UpdateGroupActions();
 
         if (result is { Success: false }) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result), failure);
         if (failure != null) throw uncertain ? new ActionableException(CoreMessageResolver.ResolveException(failure), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync) : failure;
         return result?.Success ?? false;
+    }
+
+    private void RestoreOtherDrafts((SettingFieldEditor Field, object? Draft)[] otherDrafts)
+    {
+        if (otherDrafts.Length == 0) return;
+        static bool IsPrerequisite(SettingFieldEditor field) => field.Property.Name is
+            nameof(VmMemorySettings.DynamicMemoryEnabled) or
+            nameof(VmMemorySettings.BackingType) or
+            nameof(VmMemorySettings.MemoryAccessTrackingState) or
+            nameof(VmMemorySettings.SgxEnabled);
+
+        Updating = true;
+        try
+        {
+            foreach (var (field, draft) in otherDrafts)
+                if (IsPrerequisite(field) && field.IsFieldEnabled && !Equals(field.Read(), draft))
+                    field.RestoreDraft(draft);
+        }
+        finally { Updating = false; }
+
+        UpdateDependentAvailability();
+
+        Updating = true;
+        try
+        {
+            foreach (var (field, draft) in otherDrafts)
+                if (!IsPrerequisite(field) && field.IsFieldEnabled && !Equals(field.Read(), draft))
+                    field.RestoreDraft(draft);
+        }
+        finally { Updating = false; }
     }
 
     private static void ValidateMemoryConstraints(VmMemorySettings proposed, IReadOnlyCollection<string> changed)

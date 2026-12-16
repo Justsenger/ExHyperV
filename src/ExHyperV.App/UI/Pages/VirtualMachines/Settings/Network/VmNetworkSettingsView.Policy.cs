@@ -68,7 +68,8 @@ public sealed partial class VmNetworkSettingsView
         switch (tab)
         {
             case PolicyTab.Connection:
-                cards.Children.Add(SwitchRow(draft.SwitchId, draft.Saved.SwitchName, id => { draft.SwitchId = id; UpdatePolicy(); }));
+                cards.Children.Add(SwitchRow(draft.SwitchId, draft.Saved.SwitchName, id => { draft.SwitchId = id; UpdatePolicy(); },
+                    FeatureLock(false, nameof(VmNetworkAdapter.BandwidthLimitBitsPerSecond))));
                 cards.Children.Add(MacRow(draft.Values, UpdatePolicy));
                 cards.Children.Add(RateCard(draft, bandwidth: true));
                 bypassNotice = InlineBanner(L10n.Get("Net_SriovBandwidthCaution"), InfoBarSeverity.Warning);
@@ -147,9 +148,11 @@ public sealed partial class VmNetworkSettingsView
         return box;
     }
 
-    private Border EnergyCard(string title, string help, FrameworkElement value, SettingsEnergySlider slider)
+    private Border EnergyCard(string title, string help, FrameworkElement value, SettingsEnergySlider slider, string? lockReason = null)
     {
-        var head = Split(SettingLabel(title, help), value);
+        var label = SettingLabel(title, help, out var info);
+        info.SetDescription(help, lockReason, SettingDisabledTone.ActionRequired);
+        var head = Split(label, value);
         head.ColumnSpacing = 10;
         var content = new Grid { RowSpacing = 16 };
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -159,7 +162,13 @@ public sealed partial class VmNetworkSettingsView
         slider.VerticalAlignment = VerticalAlignment.Bottom;
         slider.HorizontalAlignment = HorizontalAlignment.Stretch;
         content.Children.Add(slider);
-        return PortCard(content, energy: true);
+        var card = PortCard(content, energy: true);
+        if (lockReason != null)
+        {
+            card.Opacity = 0.55;
+            ToolTipService.SetToolTip(card, lockReason);
+        }
+        return card;
     }
 
     // The shared slider exposes integer positions. Subdividing each interval lets
@@ -207,10 +216,13 @@ public sealed partial class VmNetworkSettingsView
         string zero = bandwidth ? L10n.Get("Net_UnlimitedRate") : L10n.Get("Net_NoLimit");
         string title = bandwidth ? L10n.Get("Net_OutboundLimit") : L10n.Get("Net_StormLimit");
         string help = bandwidth ? L10n.Get("Net_OutboundLimitHelp") : L10n.Get("Net_StormLimitHelp");
+        string? lockReason = FeatureLock(draft.Values.IsLegacy,
+            bandwidth ? nameof(VmNetworkAdapter.BandwidthLimitBitsPerSecond) : nameof(VmNetworkAdapter.StormLimit));
         decimal Amount() => bandwidth ? draft.Values.BandwidthLimitBitsPerSecond / 1_000_000m : draft.Values.StormLimit;
         var box = InlineNumberBox(bandwidth ? bandwidthText : stormText, L10n.Format("Net_FieldValue", title));
         box.MaxWidth = bandwidth ? 280 : 150;
-        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false);
+        box.IsEnabled = lockReason == null;
+        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false) { IsEnabled = lockReason == null };
         slider.SetRange(0, (stops.Length - 1) * PositionsPerStop);
         slider.SnapValue = pos => (pos + PositionsPerStop / 2) / PositionsPerStop * PositionsPerStop;
         slider.CustomHintFormatter = _ => Amount() == 0 ? zero : $"{Amount():0.######} {unit}";
@@ -276,25 +288,26 @@ public sealed partial class VmNetworkSettingsView
             VerticalAlignment = VerticalAlignment.Center,
             Children = { box, units }
         };
-        return EnergyCard(title, help, valueStack, slider);
+        return EnergyCard(title, help, valueStack, slider, lockReason);
     }
 
-    private FrameworkElement PillCard<T>(string title, string help, T selected, Action<T> change, params (T Value, string Label)[] choices)
+    private FrameworkElement PillCard<T>(string title, string help, T selected, Action<T> change, string? lockReason, params (T Value, string Label)[] choices)
         where T : struct, Enum
     {
-        var pill = new SettingsSegmentedPill { MinWidth = choices.Length * 80 };
+        var pill = new SettingsSegmentedPill { MinWidth = choices.Length * 80, IsEnabled = lockReason == null };
         if (pill.Content is Border track) track.Height = 38;
         pill.SetOptions(choices.Select(item => new SettingOption(item.Value, item.Label)));
         pill.SelectedValue = selected;
         pill.SelectionChanged += value => { if (value is T next) change(next); };
-        return PortSetting(title, help, pill);
+        return PortSetting(title, help, pill, lockReason);
     }
 
     private void BuildVlan(VmNetworkPolicyDraft draft, StackPanel cards, StackPanel group)
     {
         var a = draft.Values;
+        string? vlanLock = FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.VlanMode));
         cards.Children.Add(PillCard(L10n.Get("Net_VlanMode"), L10n.Get("Net_VlanModeHelp"), a.VlanMode,
-            mode => { a.VlanMode = mode; RenderPolicy(); },
+            mode => { a.VlanMode = mode; RenderPolicy(); }, vlanLock,
             (VlanOperationMode.Off, L10n.Get("Common_Off")), (VlanOperationMode.Access, "Access"), (VlanOperationMode.Trunk, "Trunk"), (VlanOperationMode.Private, "PVLAN")));
         if (a.VlanMode == VlanOperationMode.Off) return;
 
@@ -327,25 +340,25 @@ public sealed partial class VmNetworkSettingsView
         switch (a.VlanMode)
         {
             case VlanOperationMode.Access:
-                cards.Children.Add(VlanIdCard(draft, nameof(a.AccessVlanId), L10n.Get("Net_AccessVlanId"), L10n.Get("Net_AccessVlanHelp"), a.AccessVlanId, id => a.AccessVlanId = id));
+                cards.Children.Add(VlanIdCard(draft, nameof(a.AccessVlanId), L10n.Get("Net_AccessVlanId"), L10n.Get("Net_AccessVlanHelp"), a.AccessVlanId, id => a.AccessVlanId = id, vlanLock));
                 break;
             case VlanOperationMode.Trunk:
-                cards.Children.Add(VlanIdCard(draft, nameof(a.NativeVlanId), L10n.Get("Net_NativeVlan"), L10n.Get("Net_NativeVlanHelp"), a.NativeVlanId, id => a.NativeVlanId = id));
-                cards.Children.Add(VlanListCard(L10n.Get("Net_AllowedVlans"), draft.AllowedVlans, value => { draft.AllowedVlans = value; UpdateNotice(); }));
+                cards.Children.Add(VlanIdCard(draft, nameof(a.NativeVlanId), L10n.Get("Net_NativeVlan"), L10n.Get("Net_NativeVlanHelp"), a.NativeVlanId, id => a.NativeVlanId = id, vlanLock));
+                cards.Children.Add(VlanListCard(L10n.Get("Net_AllowedVlans"), draft.AllowedVlans, value => { draft.AllowedVlans = value; UpdateNotice(); }, vlanLock));
                 break;
             case VlanOperationMode.Private:
                 cards.Children.Add(PillCard(L10n.Get("Net_PrivateVlanRole"), L10n.Get("Net_PrivateVlanRoleHelp"), a.PvlanMode,
-                    role => { a.PvlanMode = role; RenderPolicy(); },
+                    role => { a.PvlanMode = role; RenderPolicy(); }, vlanLock,
                     (PvlanMode.Isolated, L10n.Get("Net_IsolatedPort")), (PvlanMode.Community, L10n.Get("Net_CommunityPort")), (PvlanMode.Promiscuous, L10n.Get("Net_PromiscuousPort"))));
-                var primary = VlanIdCard(draft, nameof(a.PvlanPrimaryId), L10n.Get("Net_PrimaryVlanId"), L10n.Get("Net_PrimaryVlanHelp"), a.PvlanPrimaryId, id => a.PvlanPrimaryId = id);
+                var primary = VlanIdCard(draft, nameof(a.PvlanPrimaryId), L10n.Get("Net_PrimaryVlanId"), L10n.Get("Net_PrimaryVlanHelp"), a.PvlanPrimaryId, id => a.PvlanPrimaryId = id, vlanLock);
                 if (a.PvlanMode == PvlanMode.Promiscuous)
                 {
                     cards.Children.Add(primary);
-                    cards.Children.Add(VlanListCard(L10n.Get("Net_SecondaryList"), draft.SecondaryVlans, value => draft.SecondaryVlans = value));
+                    cards.Children.Add(VlanListCard(L10n.Get("Net_SecondaryList"), draft.SecondaryVlans, value => draft.SecondaryVlans = value, vlanLock));
                 }
                 else
                 {
-                    var secondary = VlanIdCard(draft, nameof(a.PvlanSecondaryId), L10n.Get("Net_SecondaryVlanId"), L10n.Get("Net_SecondaryVlanHelp"), a.PvlanSecondaryId, id => a.PvlanSecondaryId = id);
+                    var secondary = VlanIdCard(draft, nameof(a.PvlanSecondaryId), L10n.Get("Net_SecondaryVlanId"), L10n.Get("Net_SecondaryVlanHelp"), a.PvlanSecondaryId, id => a.PvlanSecondaryId = id, vlanLock);
                     cards.Children.Add(new SettingsFieldPanel { Spacing = 12, Children = { primary, secondary } });
                 }
                 break;
@@ -358,15 +371,16 @@ public sealed partial class VmNetworkSettingsView
         group.Children.Add(notice);
     }
 
-    private Border VlanIdCard(VmNetworkPolicyDraft draft, string field, string title, string help, int current, Action<int> set)
+    private Border VlanIdCard(VmNetworkPolicyDraft draft, string field, string title, string help, int current, Action<int> set, string? lockReason = null)
     {
-        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false);
+        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false) { IsEnabled = lockReason == null };
         slider.SetRange(1, 4094);
         slider.CustomHintFormatter = value => $"VLAN {value}";
         slider.Value = current > 0 ? current : 1;
         AutomationProperties.SetName(slider, title);
         var invalid = draft.InvalidVlanText;
         var box = InlineNumberBox(invalid.GetValueOrDefault(field) ?? current.ToString(CultureInfo.InvariantCulture), L10n.Format("Net_FieldValue", title));
+        box.IsEnabled = lockReason == null;
         void MarkInvalid() => box.Foreground = ThemeHelper.ThemeBrush(this, "SystemFillColorCriticalBrush");
         if (invalid.ContainsKey(field)) MarkInvalid();
         box.TextChanged += (_, _) =>
@@ -389,14 +403,15 @@ public sealed partial class VmNetworkSettingsView
             UpdatePolicy();
         };
         BindSliderSteps(slider, 1, 4094, 1, id => box.Text = id.ToString(CultureInfo.InvariantCulture));
-        return EnergyCard(title, L10n.Format("Net_VlanRangeHelp", help), box, slider);
+        return EnergyCard(title, L10n.Format("Net_VlanRangeHelp", help), box, slider, lockReason);
     }
 
-    private FrameworkElement VlanListCard(string title, string text, Action<string> set)
+    private FrameworkElement VlanListCard(string title, string text, Action<string> set, string? lockReason = null)
     {
         var input = CompactTextBox(text, "10, 20-30", 240, height: 32);
+        input.IsEnabled = lockReason == null;
         input.TextChanged += (_, _) => { set(input.Text); UpdatePolicy(); };
-        return PortSetting(title, L10n.Get("Net_VlanRangeExamples"), input);
+        return PortSetting(title, L10n.Get("Net_VlanRangeExamples"), input, lockReason);
     }
 
     private string? FeatureLock(bool isLegacy, string propertyName)
@@ -449,6 +464,7 @@ public sealed partial class VmNetworkSettingsView
         });
         cards.Children.Add(PillCard(L10n.Get("Net_PortMirroring"), L10n.Get("Net_PortMirroringHelp"),
             a.MonitorMode, mode => { a.MonitorMode = mode; UpdatePolicy(); },
+            FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.MonitorMode)),
             (PortMonitorMode.None, L10n.Get("Common_Disable")), (PortMonitorMode.Source, L10n.Get("Net_SourcePort")), (PortMonitorMode.Destination, L10n.Get("Net_DestinationPort"))));
         cards.Children.Add(RateCard(draft, bandwidth: false));
 
@@ -503,30 +519,38 @@ public sealed partial class VmNetworkSettingsView
             return;
         }
 
-        var steps = new List<(string Label, Func<Task<BackendResult>> Write)>();
+        var steps = new List<(PolicyStepKind Kind, string Label, Func<Task<BackendResult>> Write)>();
         if (draft.ConnectionChanged)
         {
             a.IsConnected = draft.SwitchId.HasValue;
-            steps.Add((L10n.Get("Net_SwitchConnection"), () => AppBackend.Current.Settings.UpdateConnectionAsync(VmId, a, draft.SwitchId)));
+            steps.Add((PolicyStepKind.Connection, L10n.Get("Net_SwitchConnection"), () => AppBackend.Current.Settings.UpdateConnectionAsync(VmId, a, draft.SwitchId)));
         }
-        if (draft.MacChanged) steps.Add((L10n.Get("Dev_Mac"), () => AppBackend.Current.Settings.SetMacAddressAsync(VmId, a, mac!)));
-        if (vlan.Count > 0) steps.Add(("VLAN", () => AppBackend.Current.Settings.ApplyVlanSettingsAsync(VmId, a, vlan)));
-        if (draft.BandwidthChanged) steps.Add((L10n.Get("Net_OutboundLimit"), () => AppBackend.Current.Settings.ApplyBandwidthSettingsAsync(VmId, a, (string[])[nameof(a.BandwidthLimitBitsPerSecond)])));
+        if (draft.MacChanged) steps.Add((PolicyStepKind.Mac, L10n.Get("Dev_Mac"), () => AppBackend.Current.Settings.SetMacAddressAsync(VmId, a, mac!)));
+        if (vlan.Count > 0) steps.Add((PolicyStepKind.Vlan, "VLAN", () => AppBackend.Current.Settings.ApplyVlanSettingsAsync(VmId, a, vlan)));
+        if (draft.BandwidthChanged) steps.Add((PolicyStepKind.Bandwidth, L10n.Get("Net_OutboundLimit"), () => AppBackend.Current.Settings.ApplyBandwidthSettingsAsync(VmId, a, (string[])[nameof(a.BandwidthLimitBitsPerSecond)])));
 
         var completed = new List<string>();
+        var succeededKinds = new HashSet<PolicyStepKind>();
+        bool securityPartApplied = false;
         var security = draft.SecurityChanges();
         if (security.Count > 0)
         {
-            steps.Add((L10n.Get("Net_SecurityAndPassthrough"), async () =>
+            steps.Add((PolicyStepKind.Security, L10n.Get("Net_SecurityAndPassthrough"), async () =>
             {
                 var result = await AppBackend.Current.Settings.ApplySecurityAndOffloadSettingsWithResultAsync(VmId, a, security);
                 if (result.Success) return BackendResult.Ok();
-                if (result.SecurityApplied) completed.Add(L10n.Get("Net_PortSecurity"));
+                if (result.SecurityApplied)
+                {
+                    securityPartApplied = true;
+                    completed.Add(L10n.Get("Net_PortSecurity"));
+                }
                 return BackendResult.Fail(result.Message, result.Failure?.Code ?? -1, result.Failure?.Source ?? BackendErrorSource.None,
                     kind: result.Failure?.Kind ?? BackendErrorKind.OperationFailed);
             }));
         }
-        foreach (var (label, write) in steps)
+        string prevBandwidthText = bandwidthText;
+        string prevStormText = stormText;
+        foreach (var (stepKind, label, write) in steps)
         {
             BackendResult result;
             try { result = await write(); }
@@ -534,14 +558,73 @@ public sealed partial class VmNetworkSettingsView
             if (!result.Success)
             {
                 string applied = completed.Count == 0 ? "" : L10n.Format("Net_AppliedStep", string.Join(L10n.Get("Common_ListSeparator"), completed));
-                await FinishWriteAsync("", L10n.Format("Net_StepIncomplete", applied, label, CoreMessageResolver.ResolveError(result)), result.ErrorKind);
+                await FinishWriteAsync("", L10n.Format("Net_StepIncomplete", applied, label, CoreMessageResolver.ResolveError(result)), result.ErrorKind,
+                    afterReload: () => RestoreUnappliedPolicyDrafts(draft, prevBandwidthText, prevStormText, succeededKinds, securityPartApplied));
                 return;
             }
+            succeededKinds.Add(stepKind);
             completed.Add(label);
         }
         string successText = completed.Count is > 0 and <= 2
             ? L10n.Format("Net_SettingsAppliedItems", a.Name, string.Join(L10n.Get("Common_ListSeparator"), completed))
             : L10n.Format("Net_PortPolicyApplied", a.Name);
         await FinishWriteAsync(successText, null, BackendErrorKind.None);
+    }
+
+    private enum PolicyStepKind { Connection, Mac, Vlan, Bandwidth, Security }
+
+    private void RestoreUnappliedPolicyDrafts(
+        VmNetworkPolicyDraft previous,
+        string prevBandwidthText,
+        string prevStormText,
+        HashSet<PolicyStepKind> succeededKinds,
+        bool securityPartApplied)
+    {
+        if (policy is not { } current || current.Saved.DeviceId != previous.Saved.DeviceId) return;
+
+        if (!succeededKinds.Contains(PolicyStepKind.Connection) && previous.ConnectionChanged)
+            current.SwitchId = previous.SwitchId;
+
+        if (!succeededKinds.Contains(PolicyStepKind.Mac) && previous.MacChanged && MacLock == null)
+        {
+            current.Values.IsStaticMac = previous.Values.IsStaticMac;
+            current.Values.MacAddress = previous.Values.MacAddress;
+        }
+
+        if (!succeededKinds.Contains(PolicyStepKind.Bandwidth) && previous.BandwidthChanged)
+        {
+            current.Values.BandwidthLimitBitsPerSecond = previous.Values.BandwidthLimitBitsPerSecond;
+            bandwidthText = prevBandwidthText;
+        }
+
+        if (!succeededKinds.Contains(PolicyStepKind.Vlan) && (previous.VlanChanges().Count > 0 || previous.HasInvalidVlanId))
+        {
+            current.Values.VlanMode = previous.Values.VlanMode;
+            current.Values.AccessVlanId = previous.Values.AccessVlanId;
+            current.Values.NativeVlanId = previous.Values.NativeVlanId;
+            current.Values.PvlanMode = previous.Values.PvlanMode;
+            current.Values.PvlanPrimaryId = previous.Values.PvlanPrimaryId;
+            current.Values.PvlanSecondaryId = previous.Values.PvlanSecondaryId;
+            current.AllowedVlans = previous.AllowedVlans;
+            current.SecondaryVlans = previous.SecondaryVlans;
+            foreach (var (k, v) in previous.InvalidVlanText) current.InvalidVlanText[k] = v;
+        }
+
+        if (!succeededKinds.Contains(PolicyStepKind.Security) && previous.SecurityChanges().Count > 0)
+        {
+            if (!securityPartApplied)
+            {
+                current.Values.MacSpoofingAllowed = previous.Values.MacSpoofingAllowed;
+                current.Values.TeamingAllowed = previous.Values.TeamingAllowed;
+                current.Values.DhcpGuardEnabled = previous.Values.DhcpGuardEnabled;
+                current.Values.RouterGuardEnabled = previous.Values.RouterGuardEnabled;
+                current.Values.MonitorMode = previous.Values.MonitorMode;
+                current.Values.StormLimit = previous.Values.StormLimit;
+                stormText = prevStormText;
+            }
+            current.Values.SriovEnabled = previous.Values.SriovEnabled;
+        }
+
+        RenderPolicy();
     }
 }

@@ -568,6 +568,7 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
         rootBorder.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(rootBorder).Properties.IsLeftButtonPressed) return;
+            e.Handled = true;
             selectedLp = selectedLp == capturedLp ? null : capturedLp;
             UpdateLiveValues();
         };

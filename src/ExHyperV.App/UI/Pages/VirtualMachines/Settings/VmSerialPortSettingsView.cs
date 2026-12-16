@@ -110,8 +110,11 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
                 return;
             }
             string path = toggle.IsOn ? BuildDefaultPipePath(vmName, port.PortNumber) : "";
+            bool clearDebug = !toggle.IsOn && port.DebuggerModeAvailable && port.DebuggerMode;
             await ApplyAsync(
-                () => AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path),
+                () => clearDebug
+                    ? AppBackend.Current.Settings.SetPortSettingsAsync(VmId, port.PortNumber, "", false)
+                    : AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path),
                 rollback: () =>
                 {
                     if (IsStopped) return;
@@ -272,7 +275,10 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             bool pipeChanged = PipeChanged(), debugChanged = DebugChanged();
             if (!pipeChanged && !debugChanged) return;
             var path = input.Text;
-            bool mode = debug.IsOn;
+            bool clearingPipe = string.IsNullOrWhiteSpace(path);
+            bool mode = clearingPipe ? false : debug.IsOn;
+            if (clearingPipe && port.DebuggerModeAvailable && port.DebuggerMode)
+                debugChanged = true;
             await ApplyAsync(() => pipeChanged && debugChanged
                 ? AppBackend.Current.Settings.SetPortSettingsAsync(VmId, port.PortNumber, path, mode)
                 : pipeChanged ? AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path)

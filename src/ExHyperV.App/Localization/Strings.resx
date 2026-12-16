@@ -3271,7 +3271,7 @@ Refresh failed: {1}</value>
 </value>
   </data>
   <data name="Net_StepIncomplete" xml:space="preserve">
-    <value>{0}{1} did not complete. {2}</value>
+    <value>{0}{2}</value>
   </data>
   <data name="Net_PortPolicyApplied" xml:space="preserve">
     <value>Saved adapter settings for "{0}"</value>

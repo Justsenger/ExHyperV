@@ -3272,7 +3272,7 @@
 </value>
   </data>
   <data name="Net_StepIncomplete" xml:space="preserve">
-    <value>{0}{1}未完成。{2}</value>
+    <value>{0}{2}</value>
   </data>
   <data name="Net_PortPolicyApplied" xml:space="preserve">
     <value>已保存“{0}”的网卡设置</value>
