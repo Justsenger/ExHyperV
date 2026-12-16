@@ -8,6 +8,9 @@
     <Version>2.0.0-Beta1216</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <UseWinUI>true</UseWinUI>
+    <!-- IntelliSense updates .g.i.cs without regenerating the build's .g.cs files.
+         Keep its XAML timestamps separate so a real build cannot skip stale pages. -->
+    <XamlSavedStateFileName Condition="'$(DesignTimeBuild)' != 'true'">XamlBuildState.xml</XamlSavedStateFileName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en;zh-Hans;zh-CN</SatelliteResourceLanguages>
     <Platforms>x64;ARM64</Platforms>
@@ -54,7 +57,9 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.5" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <ProjectReference Include="..\ExHyperV.Core\ExHyperV.Core.csproj">
-      <AdditionalProperties Condition="'$(PublishAot)' == 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
+      <!-- Visual Studio builds Core separately in the solution configuration. Only request
+           the RID-specific output when MSBuild also builds that project reference. -->
+      <AdditionalProperties Condition="'$(PublishAot)' == 'true' And '$(BuildingInsideVisualStudio)' != 'true' And '$(DesignTimeBuild)' != 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
     </ProjectReference>
     <EmbeddedResource Include="..\ExHyperV.Core\Contracts\ExtensionCatalog.json" LogicalName="ExHyperV.Extensions.Catalog.json" />
     <EmbeddedResource Condition="'$(Configuration)' == 'Debug'" Include="..\ExHyperV.Core\Contracts\Fixtures\extensions.json" LogicalName="ExHyperV.Extensions.Fixture.json" />
