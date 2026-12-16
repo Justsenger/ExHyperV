@@ -63,7 +63,7 @@ internal sealed partial class SettingsEnergySlider : UserControl
         FontWeight = FontWeights.Normal
     };
 
-    private readonly EnergyBubbleField bubbles = new();
+    private EnergyBubbleField? bubbles;
     private readonly RectangleGeometry fillClip = new();
     private bool isRendering;
     private long lastRenderTicks;
@@ -135,7 +135,6 @@ internal sealed partial class SettingsEnergySlider : UserControl
         root.Children.Add(tooltipPopup);
         Content = root;
 
-        InitBubbles();
         ApplyThemeBrushes();
         ActualThemeChanged += (_, _) => ApplyThemeBrushes();
         Loaded += OnSliderLoaded;
@@ -198,8 +197,6 @@ internal sealed partial class SettingsEnergySlider : UserControl
         UpdateVisuals();
     }
 
-    private void InitBubbles() => bubbles.Attach(bubbleCanvas);
-
     private void StartRendering()
     {
         if (isRendering) return;
@@ -241,11 +238,17 @@ internal sealed partial class SettingsEnergySlider : UserControl
 
         if (!isDragging) return;
 
-        bubbles.Advance(dt, fill.Width, trackHeight);
+        bubbles?.Advance(dt, fill.Width, trackHeight);
     }
 
     private void StartBubblesAndTooltip()
     {
+        // Most sliders are never dragged. Keep the seven shapes off the visual tree until first use.
+        if (bubbles == null)
+        {
+            bubbles = new EnergyBubbleField();
+            bubbles.Attach(bubbleCanvas);
+        }
         bubbles.SetVisible(true, fill.Width, trackHeight);
         StartRendering();
         if (XamlRoot != null)
@@ -260,7 +263,7 @@ internal sealed partial class SettingsEnergySlider : UserControl
         isDragging = false;
         hittingConstraint = false;
         capturedPointerId = null;
-        bubbles.SetVisible(false);
+        bubbles?.SetVisible(false);
         tooltipPopup.IsOpen = false;
         if (forceStopRendering || Math.Abs(targetRatio - displayRatio) <= 0.0003)
         {

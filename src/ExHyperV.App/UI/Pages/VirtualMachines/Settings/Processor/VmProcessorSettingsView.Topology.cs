@@ -172,6 +172,10 @@ public sealed partial class VmProcessorSettingsView
             ((SettingFieldEditor)liveRow.Tag).ValueEdited += () => SyncTopologySlidersAndPreview();
 
         topologyPreview = new VmProcessorTopologyPreview();
+        topologyPreview.Loaded += (_, _) =>
+        {
+            if (snapshot != null && !IsStopped) SyncTopologySlidersAndPreview();
+        };
         SettingsFieldPanel.SetSpan2(topologyPreview, true);
 
         var grouped = new[]
@@ -420,7 +424,9 @@ public sealed partial class VmProcessorSettingsView
         }
         finally { updatingTopologySliders = false; }
 
-        topologyPreview.Update(vcpu, smt, effectiveMaxPerNuma, effectiveMaxNumaPerSocket, maxPerL3, maxClusters, l3Policy);
+        // Keep editor dependencies current, but build the diagram only while its section is mounted.
+        if (topologyPreview.IsLoaded)
+            topologyPreview.Update(vcpu, smt, effectiveMaxPerNuma, effectiveMaxNumaPerSocket, maxPerL3, maxClusters, l3Policy);
     }
 
     private static void SyncTopoCardAvailability(
