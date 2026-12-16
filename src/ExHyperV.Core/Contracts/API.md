@@ -663,9 +663,9 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 1f16410f9ac1387db58a8fff3c41d8d483518ad6a538aacb4636e294868fd074 -->
+<!-- source-sha256: 1ad00c73c4880c32fec80b3570113955b40f70aca79ee8853f111de7ec8d098c -->
 
-程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
+程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
 本参考收录公开及受保护的自有成员，包括生成属性、命令和 record 主构造器。继承成员、record 编译器基础方法、隐式默认构造器及资源文案访问器不重复列出。`DEBUG` 专用成员不属于发布接口。
 

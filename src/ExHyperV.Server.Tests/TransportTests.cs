@@ -60,9 +60,9 @@ public sealed class TransportTests
     [TestMethod]
     public async Task CliPersistsPasswordVerifiesFingerprintAndRejectsUnprotectedRemoteBinding()
     {
-        Assert.AreEqual("2.0.0-Alpha", (await Command(null, "--version")).Output.Trim());
-        Assert.AreEqual("2.0.0-Alpha", (await Command(null, "-v")).Output.Trim());
-        Assert.AreEqual("2.0.0-Alpha", (await Command(null, "-V")).Output.Trim());
+        Assert.AreEqual("2.0.0-Beta1216", (await Command(null, "--version")).Output.Trim());
+        Assert.AreEqual("2.0.0-Beta1216", (await Command(null, "-v")).Output.Trim());
+        Assert.AreEqual("2.0.0-Beta1216", (await Command(null, "-V")).Output.Trim());
         StringAssert.Contains((await Command(null, "-h")).Output, "--cors-origins");
         var verified = await Command(null, "--verify-contracts");
         Assert.AreEqual(0, verified.Code, verified.Errors);

@@ -3,7 +3,7 @@
     <TargetFramework>net11.0-windows</TargetFramework>
     <DefaultItemExcludes>$(DefaultItemExcludes);external\**\runtimes\*\native\**;Contracts\**</DefaultItemExcludes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>2.0.0-Alpha</Version>
+    <Version>2.0.0-Beta1216</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RootNamespace>ExHyperV</RootNamespace>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

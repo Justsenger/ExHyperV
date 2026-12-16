@@ -148,7 +148,7 @@ export function createAppSettings(appCtx) {
           </div>
           <div class="app-settings-about-title-row">
             <span class="app-settings-about-name is-grand">ExHyperV</span>
-            <button type="button" class="app-settings-about-ver about-ver-copy" id="settingsCopyVersionBtn" title="${t('点击复制版本号')}">2.0.0-Alpha</button>
+            <button type="button" class="app-settings-about-ver about-ver-copy" id="settingsCopyVersionBtn" title="${t('点击复制版本号')}">2.0.0-Beta1216</button>
           </div>
         </div>
         <div class="about-open-panel is-w480">
@@ -430,11 +430,11 @@ export function createAppSettings(appCtx) {
       appCtx.showNotice(t('已打开配置目录 %LocalAppData%\\ExHyperV'), 'success');
     });
     root.querySelector('#settingsCheckUpdateBtn')?.addEventListener('click', () => {
-      appCtx.showNotice(t('当前版本为 2.0.0-Alpha，暂无更新的稳定版本'), 'success');
+      appCtx.showNotice(t('当前版本为 2.0.0-Beta1216，暂无更新的稳定版本'), 'success');
     });
     root.querySelector('#settingsCopyVersionBtn')?.addEventListener('click', async () => {
       try {
-        await navigator.clipboard?.writeText('ExHyperV 2.0.0-Alpha');
+        await navigator.clipboard?.writeText('ExHyperV 2.0.0-Beta1216');
       } catch {}
       appCtx.showNotice(t('已复制版本信息'), 'success');
     });

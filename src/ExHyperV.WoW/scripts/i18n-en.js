@@ -686,7 +686,7 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "当前浏览器不支持 WebCodecs VideoDecoder": "This browser does not support WebCodecs VideoDecoder",
   "当前浏览器不支持解析压缩包内容": "This browser does not support inspecting archive contents",
   "当前浏览器环境不支持麦克风采集（需 localhost 或 HTTPS 上下文）": "Microphone capture is not supported in this browser context (requires localhost or HTTPS)",
-  "当前版本为 2.0.0-Alpha，暂无更新的稳定版本": "Running 2.0.0-Alpha with no newer stable release available",
+  "当前版本为 2.0.0-Beta1216，暂无更新的稳定版本": "Running 2.0.0-Beta1216 with no newer stable release available",
   "当前物理盘处于脱机状态。": "This physical disk is currently offline",
   "当前物理盘已脱机（{0}）": "Physical disk is offline ({0})",
   "当前环境不支持直接读取本机剪贴板，请在下方输入框粘贴后发送": "Direct clipboard reading is not supported in this environment. Paste into the input box below to send.",

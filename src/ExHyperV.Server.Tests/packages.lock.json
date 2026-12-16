@@ -317,7 +317,7 @@
       "exhyperv.server": {
         "type": "Project",
         "dependencies": {
-          "ExHyperV.Core": "[2.0.0-Alpha, )",
+          "ExHyperV.Core": "[2.0.0-Beta1216, )",
           "Microsoft.Extensions.Hosting.WindowsServices": "[9.0.9, )"
         }
       }

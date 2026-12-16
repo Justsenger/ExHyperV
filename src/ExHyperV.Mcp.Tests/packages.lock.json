@@ -172,7 +172,7 @@
       "exhyperv.mcp": {
         "type": "Project",
         "dependencies": {
-          "ExHyperV.Core": "[2.0.0-Alpha, )",
+          "ExHyperV.Core": "[2.0.0-Beta1216, )",
           "ModelContextProtocol": "[2.3.0, )",
           "ModelContextProtocol.AspNetCore": "[2.3.0, )",
           "ModelContextProtocol.Extensions.Tasks": "[2.3.0, )"

@@ -36,7 +36,7 @@ Due to limited personal time and hardware environments, some scenarios may not b
 
 [Desktop download](https://github.com/Justsenger/ExHyperV/releases/latest) | [Online Demo](https://demo.exhyperv.com/desktop/)
 
-**Hyper-V for AI agents** runs independently of the desktop app. Download the standalone MCP server for Windows [x64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Alpha/ExHyperV.Mcp_V2.0.0-Alpha_win-x64.zip) or [ARM64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Alpha/ExHyperV.Mcp_V2.0.0-Alpha_win-arm64.zip) (V2.0.0 Alpha). [Connect your agent](src/ExHyperV.Mcp/README.md) / [中文接入指南](src/ExHyperV.Mcp/README_zh.md).
+**Hyper-V for AI agents** runs independently of the desktop app. Download the standalone MCP server for Windows [x64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Beta1216/ExHyperV.Mcp_V2.0.0-Beta1216_win-x64.zip) or [ARM64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Beta1216/ExHyperV.Mcp_V2.0.0-Beta1216_win-arm64.zip) (V2.0.0 Beta1216). [Connect your agent](src/ExHyperV.Mcp/README.md) / [中文接入指南](src/ExHyperV.Mcp/README_zh.md).
 
 <p align="center">
   <img alt="ExHyperV preview" src=".github/assets/preview.png" width="100%" />

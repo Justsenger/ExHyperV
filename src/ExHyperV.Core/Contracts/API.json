@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "version": "2.0.0-Alpha",
+  "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "1f16410f9ac1387db58a8fff3c41d8d483518ad6a538aacb4636e294868fd074"
+    "contentSha256": "1ad00c73c4880c32fec80b3570113955b40f70aca79ee8853f111de7ec8d098c"
   },
   "defaultTypeId": "overview",
   "queryPath": [

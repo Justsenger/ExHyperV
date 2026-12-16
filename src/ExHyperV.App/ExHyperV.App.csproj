@@ -5,7 +5,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>ExHyperV.App</RootNamespace>
     <AssemblyName>ExHyperV</AssemblyName>
-    <Version>2.0.0-Alpha</Version>
+    <Version>2.0.0-Beta1216</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <UseWinUI>true</UseWinUI>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
