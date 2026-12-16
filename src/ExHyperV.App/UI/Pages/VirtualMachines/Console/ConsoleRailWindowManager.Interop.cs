@@ -33,6 +33,16 @@ internal sealed partial class ConsoleRailWindowManager
     private struct BitmapInfoHeader { public uint Size; public int Width, Height; public ushort Planes, BitCount; public uint Compression, SizeImage; public int XPelsPerMeter, YPelsPerMeter; public uint ClrUsed, ClrImportant; }
     [StructLayout(LayoutKind.Sequential)]
     private struct IconInfo { [MarshalAs(UnmanagedType.Bool)] public bool IsIcon; public uint HotX, HotY; public nint MaskBitmap, ColorBitmap; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PaintStruct
+    {
+        public nint Hdc;
+        [MarshalAs(UnmanagedType.Bool)] public bool Erase;
+        public Rect PaintRect;
+        [MarshalAs(UnmanagedType.Bool)] public bool Restore;
+        [MarshalAs(UnmanagedType.Bool)] public bool IncUpdate;
+        public ulong Reserved0, Reserved1, Reserved2, Reserved3;
+    }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
     private static extern uint GetCurrentThreadId();
@@ -134,6 +144,26 @@ internal sealed partial class ConsoleRailWindowManager
     private static extern int CombineRgn(nint dst, nint src1, nint src2, int mode);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyCursor(nint hCursor);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nuint SetTimer(nint hwnd, nuint idEvent, uint elapse, nint timerFunc);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool KillTimer(nint hwnd, nuint idEvent);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint crKey, byte alpha, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmSetWindowAttribute(nint hwnd, uint attr, ref int value, int size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint BeginPaint(nint hwnd, out PaintStruct ps);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool EndPaint(nint hwnd, ref PaintStruct ps);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int FillRect(nint hdc, ref Rect rect, nint brush);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern nint CreateSolidBrush(uint colorRef);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetClientRect(nint hwnd, out Rect rect);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool InvalidateRect(nint hwnd, nint rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
 
     private sealed class ProxyWindow(uint windowId) : IDisposable
     {
@@ -148,6 +178,10 @@ internal sealed partial class ConsoleRailWindowManager
         internal RailRect16[]? VisibilityRects;
         internal bool HasOwnSurface, UseGpuSurface, IsGpuHwnd, GpuAttached, Topmost, SnapStripSuppressed, WasHostMinimized, HostMinimizedLocally, PendingRestoreActivate;
         internal ConsoleRailHostShowTransition HostShowTransition;
+        internal ConsoleRailGeometryGuard GeometryGuard;
+        internal ConsoleRailFrameInset FrameInset;
+        internal bool HasCalibratedFrameInset;
+        internal int LearnedMinW, LearnedMinH;
         internal int SurfaceWidth, SurfaceHeight, CommittedX, CommittedY, CommittedW, CommittedH;
         internal int HaloX, HaloY, HaloW, HaloH, HaloHoleL, HaloHoleT, HaloHoleR, HaloHoleB;
         internal bool HaloVisible;

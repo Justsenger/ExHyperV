@@ -46,6 +46,7 @@
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSessionState.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleAppShortcutService.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleRailWindowPolicy.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleRailLocalMoveSize.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleRailImeSuppressor.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/FramePresenter.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleCompositorBoost.cs" Link="Scenarios/%(Filename)%(Extension)" />

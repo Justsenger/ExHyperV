@@ -25,6 +25,23 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
     public IConsoleNativeConnection Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback)
         => new Connection(GetApi(), options, enhanced, callback, frameCallback);
 
+    // HiDef RemoteApp (RAIL) creates per-window RDPGFX surfaces (including tiny or odd-sized tool
+    // windows). Negotiating HEVC420 / ThinClient (quality mode 0) triggers MF_E_UNSUPPORTED_D3D_TYPE
+    // (0xC00D6D76) inside guest RdpCoreTS, disconnecting with 0x0001112F / 0x0002000D.
+    // Clamp FrameRate to Balanced for RAIL to keep AVC444/AVCMM + ClearCodec without HEVC420.
+    internal static ConsoleEnhancedQuality ResolveRailEnhancedQuality(ConsoleEnhancedQuality requested) =>
+        requested == ConsoleEnhancedQuality.FrameRate ? ConsoleEnhancedQuality.Balanced : requested;
+
+    internal static uint BuildRailModeFlags(ConsoleConnectionOptions options)
+    {
+        uint modeFlags = 1u;
+        if (!options.RedirectClipboard) modeFlags |= 2u;
+        if (!options.RedirectAudioOutput) modeFlags |= 4u;
+        if (!options.RedirectAudioInput) modeFlags |= 8u;
+        modeFlags |= ((uint)ResolveRailEnhancedQuality(options.EnhancedQuality) & 3u) << 4;
+        return modeFlags;
+    }
+
     internal static IConsoleNativeConnection CreateRail(
         ConsoleConnectionOptions options,
         string? domain,
@@ -121,11 +138,7 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
                 }
                 catch (Exception diagnosticError) { CoreDiagnostics.Report("NativeCallbackFailed", error: diagnosticError); }
             };
-            uint modeFlags = 1u;
-            if (!options.RedirectClipboard) modeFlags |= 2u;
-            if (!options.RedirectAudioOutput) modeFlags |= 4u;
-            if (!options.RedirectAudioInput) modeFlags |= 8u;
-            modeFlags |= ((uint)options.EnhancedQuality & 3u) << 4;
+            uint modeFlags = BuildRailModeFlags(options);
             handle = api.CreateRail(options.VmId.ToString("D"), modeFlags,
                 (uint)options.Width, (uint)options.Height, options.DesktopScale,
                 (uint)Math.Ceiling(options.ConnectTimeout.TotalMilliseconds),

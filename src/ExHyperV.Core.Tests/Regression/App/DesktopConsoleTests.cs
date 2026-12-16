@@ -841,6 +841,35 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
+    public void RailModeFlagsAvoidHevcFrameRateAndPreserveBalancedAndQuality()
+    {
+        Guid vmId = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, FreeRdpNative.ResolveRailEnhancedQuality(ConsoleEnhancedQuality.FrameRate));
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, FreeRdpNative.ResolveRailEnhancedQuality(ConsoleEnhancedQuality.Balanced));
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, FreeRdpNative.ResolveRailEnhancedQuality(ConsoleEnhancedQuality.Quality));
+
+        uint frameRateFlags = FreeRdpNative.BuildRailModeFlags(new ConsoleConnectionOptions
+        {
+            VmId = vmId,
+            EnhancedQuality = ConsoleEnhancedQuality.FrameRate,
+            RedirectClipboard = true,
+            RedirectAudioOutput = true,
+            RedirectAudioInput = true
+        });
+        Assert.AreEqual(1u | ((uint)ConsoleEnhancedQuality.Balanced << 4), frameRateFlags);
+
+        uint qualityFlags = FreeRdpNative.BuildRailModeFlags(new ConsoleConnectionOptions
+        {
+            VmId = vmId,
+            EnhancedQuality = ConsoleEnhancedQuality.Quality,
+            RedirectClipboard = false,
+            RedirectAudioOutput = false,
+            RedirectAudioInput = false
+        });
+        Assert.AreEqual(1u | 2u | 4u | 8u | ((uint)ConsoleEnhancedQuality.Quality << 4), qualityFlags);
+    }
+
+    [TestMethod]
     public async Task RenderWorkerRunsFramesOnDedicatedBackgroundThread()
     {
         int callerThread = Environment.CurrentManagedThreadId;
@@ -2258,6 +2287,10 @@ public sealed class DesktopConsoleTests
             "RAIL shutdown must route through the message-only HWND and cancel modal loops.");
         Assert.IsFalse(railSrc.Contains("ScMove", StringComparison.Ordinal),
             "HandleLocalMoveSize must not start a host SC_MOVE modal loop on guest move/size events.");
+        Assert.IsTrue(railSrc.Contains("ConsoleRailLocalMoveSizeSession", StringComparison.Ordinal),
+            "RAIL window manager must drive host-local non-modal move/resize without guest per-pixel storms.");
+        Assert.IsTrue(railSrc.Contains("ConsolePointerMovePacer", StringComparison.Ordinal),
+            "RAIL window manager must pace raw mouse moves so high-polling mice do not flood VMBus.");
         Assert.IsTrue(railSrc.Contains("RefreshWindowTaskbarButtonAsync", StringComparison.Ordinal),
             "Taskbar COM refresh must not block ExHyperV.RailWindows on explorer.exe.");
 
@@ -2402,6 +2435,202 @@ public sealed class DesktopConsoleTests
         {
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
+    }
+
+    [TestMethod]
+    public void RailFrameInsetMatchesWindowsDpiFormulaAndSelfCalibrates()
+    {
+        const uint normalStyle = 0x000F0000;
+        const uint dialogStyle = 0x800A0000;
+
+        // Verified Windows 10/11 DWM extended-frame insets across standard DPI stops.
+        Assert.AreEqual(new ConsoleRailFrameInset(7, 0, 7, 7), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 96));
+        Assert.AreEqual(new ConsoleRailFrameInset(8, 0, 8, 8), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 120));
+        Assert.AreEqual(new ConsoleRailFrameInset(9, 0, 9, 9), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 144));
+        Assert.AreEqual(new ConsoleRailFrameInset(10, 0, 10, 10), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 168));
+        Assert.AreEqual(new ConsoleRailFrameInset(11, 0, 11, 11), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 192));
+        Assert.AreEqual(new ConsoleRailFrameInset(13, 0, 13, 13), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 240));
+        Assert.AreEqual(new ConsoleRailFrameInset(15, 0, 15, 15), ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0, 288));
+        Assert.AreEqual(new ConsoleRailFrameInset(9, 0, 9, 9), ConsoleRailFrameInset.EstimateForWindow(dialogStyle, 0, 144));
+
+        // Tool windows, children, and frameless popups have zero outer DWM inset.
+        Assert.AreEqual(ConsoleRailFrameInset.Zero, ConsoleRailFrameInset.EstimateForWindow(normalStyle, 0x00000080, 144));
+        Assert.AreEqual(ConsoleRailFrameInset.Zero, ConsoleRailFrameInset.EstimateForWindow(0x40000000 | normalStyle, 0, 144));
+        Assert.AreEqual(ConsoleRailFrameInset.Zero, ConsoleRailFrameInset.EstimateForWindow(0x80000000, 0, 144));
+
+        // InflateForMoveWindow expands visible bounds outward so guest DWMWA_EXTENDED_FRAME_BOUNDS lands exact.
+        var inset150 = new ConsoleRailFrameInset(9, 0, 9, 9);
+        var wire = inset150.InflateForMoveWindow(ConsoleRailBounds.FromSize(300, 200, 1000, 700));
+        Assert.AreEqual(((short)291, (short)200, (short)1309, (short)909), wire);
+
+        // Self-calibration measures exact 9px, borderless 0px, or future 12px insets, and rejects asymmetric clamps.
+        Assert.IsTrue(ConsoleRailFrameInset.TryCalibrate(
+            new ConsoleRailBounds(291, 200, 1309, 909),
+            new ConsoleRailBounds(300, 200, 1300, 900),
+            out var cal9));
+        Assert.AreEqual(new ConsoleRailFrameInset(9, 0, 9, 9), cal9);
+
+        Assert.IsTrue(ConsoleRailFrameInset.TryCalibrate(
+            new ConsoleRailBounds(300, 200, 1300, 900),
+            new ConsoleRailBounds(300, 200, 1300, 900),
+            out var cal0));
+        Assert.AreEqual(ConsoleRailFrameInset.Zero, cal0);
+
+        Assert.IsFalse(ConsoleRailFrameInset.TryCalibrate(
+            new ConsoleRailBounds(291, 200, 500, 909),
+            new ConsoleRailBounds(300, 200, 621, 900),
+            out _), "Min-size clamped response must not poison frame inset calibration.");
+    }
+
+    [TestMethod]
+    public void RailMoveSizeGeometryMapsAllEdgesPinsOppositeBordersAndClampsSafely()
+    {
+        // Protocol MS-RDPERP RAIL_WMSZ mapping (1..8 resize, 9 move, 10/11 keyboard ignored).
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Left, ConsoleRailMoveSizeGeometry.FromProtocolType(1));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Right, ConsoleRailMoveSizeGeometry.FromProtocolType(2));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Top, ConsoleRailMoveSizeGeometry.FromProtocolType(3));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.TopLeft, ConsoleRailMoveSizeGeometry.FromProtocolType(4));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.TopRight, ConsoleRailMoveSizeGeometry.FromProtocolType(5));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Bottom, ConsoleRailMoveSizeGeometry.FromProtocolType(6));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.BottomLeft, ConsoleRailMoveSizeGeometry.FromProtocolType(7));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.BottomRight, ConsoleRailMoveSizeGeometry.FromProtocolType(8));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Move, ConsoleRailMoveSizeGeometry.FromProtocolType(9));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.None, ConsoleRailMoveSizeGeometry.FromProtocolType(10));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.None, ConsoleRailMoveSizeGeometry.FromProtocolType(11));
+
+        // Halo hit-testing classifies all 8 outer strips/corners and returns None inside window bounds.
+        Assert.AreEqual(ConsoleRailMoveSizeMode.TopLeft, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(196, 98, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.TopRight, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(1002, 102, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.BottomLeft, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(196, 698, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.BottomRight, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(1004, 704, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Left, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(196, 400, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Right, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(1004, 400, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Top, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(600, 97, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.Bottom, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(600, 704, 200, 100, 800, 600, 11));
+        Assert.AreEqual(ConsoleRailMoveSizeMode.None, ConsoleRailMoveSizeGeometry.HitTestHaloEdge(600, 400, 200, 100, 800, 600, 11));
+
+        // Shrinking Left/Top past minimum pins Right/Bottom strictly and stops at minWidth/minHeight.
+        var origin = ConsoleRailBounds.FromSize(300, 200, 600, 500);
+        var shrunkTopLeft = ConsoleRailMoveSizeGeometry.ComputeUpdatedBounds(
+            ConsoleRailMoveSizeMode.TopLeft, origin, dx: 900, dy: 900,
+            minWidth: 320, minHeight: 240, desktopWidth: 2560, desktopHeight: 1600);
+        Assert.AreEqual(new ConsoleRailBounds(580, 460, 900, 700), shrunkTopLeft);
+
+        // Growing BottomRight clamps cleanly to desktop bounds while pinning Left/Top.
+        var grownBottomRight = ConsoleRailMoveSizeGeometry.ComputeUpdatedBounds(
+            ConsoleRailMoveSizeMode.BottomRight, origin, dx: 3000, dy: 3000,
+            minWidth: 180, minHeight: 144, desktopWidth: 2560, desktopHeight: 1600);
+        Assert.AreEqual(new ConsoleRailBounds(300, 200, 2560, 1600), grownBottomRight);
+
+        // Move keeps titlebar reachable inside desktop bounds (top >= 0, bottom <= desktopH - 40).
+        var movedHigh = ConsoleRailMoveSizeGeometry.ComputeUpdatedBounds(
+            ConsoleRailMoveSizeMode.Move, origin, dx: 0, dy: -500,
+            minWidth: 600, minHeight: 500, desktopWidth: 2560, desktopHeight: 1600);
+        Assert.AreEqual(new ConsoleRailBounds(300, 0, 900, 500), movedHigh);
+
+        var movedLow = ConsoleRailMoveSizeGeometry.ComputeUpdatedBounds(
+            ConsoleRailMoveSizeMode.Move, origin, dx: 0, dy: 2000,
+            minWidth: 600, minHeight: 500, desktopWidth: 2560, desktopHeight: 1600);
+        Assert.AreEqual(new ConsoleRailBounds(300, 1560, 900, 2060), movedLow);
+    }
+
+    [TestMethod]
+    public void RailLocalMoveSizeSessionHandlesCommitPauseSettleAndEscapeCancelCleanly()
+    {
+        var session = new ConsoleRailLocalMoveSizeSession();
+        var preNudge = ConsoleRailBounds.FromSize(200, 150, 800, 600);
+        var nudgedOrigin = ConsoleRailBounds.FromSize(212, 162, 800, 600);
+
+        // 1. Move commit sends final dropped position and resets cleanly.
+        session.BeginMove(0x101, nudgedOrigin, cursorX: 400, cursorY: 180, desktopW: 2560, desktopH: 1600,
+            guestNudgedBeforeTakeover: true, cancelBounds: preNudge);
+        Assert.IsTrue(session.IsMoving(0x101));
+        Assert.IsTrue(session.UpdateCursor(700, 380, out var moved));
+        Assert.AreEqual(ConsoleRailBounds.FromSize(512, 362, 800, 600), moved);
+        Assert.IsTrue(session.TryCompleteCommit(out uint wid, out var mode, out var finalRect, out bool needsSend));
+        Assert.AreEqual((0x101u, ConsoleRailMoveSizeMode.Move, moved, true), (wid, mode, finalRect, needsSend));
+        Assert.IsFalse(session.IsActive);
+
+        // 2. Move Escape cancel restores exact pre-nudge origin and requests guest restore.
+        session.BeginMove(0x101, nudgedOrigin, cursorX: 400, cursorY: 180, desktopW: 2560, desktopH: 1600,
+            guestNudgedBeforeTakeover: true, cancelBounds: preNudge);
+        session.UpdateCursor(900, 500, out _);
+        Assert.IsTrue(session.TryCancel(out wid, out mode, out var restored, out bool needsRestore));
+        Assert.AreEqual((0x101u, ConsoleRailMoveSizeMode.Move, preNudge, true), (wid, mode, restored, needsRestore));
+
+        // 3. Halo resize zero-delta click emits NO MoveWindow.
+        session.BeginResize(0x202, ConsoleRailMoveSizeMode.Right, preNudge, cursorX: 1002, cursorY: 400,
+            learnedMinWidth: 0, learnedMinHeight: 0, desktopW: 2560, desktopH: 1600, guestNudgedBeforeTakeover: false);
+        Assert.IsFalse(session.TryTakePauseSettleTarget(out _));
+        Assert.IsTrue(session.TryCompleteCommit(out wid, out mode, out finalRect, out needsSend));
+        Assert.IsFalse(needsSend);
+
+        // 4. Halo resize pause-settle commits once mid-drag; releasing without further motion skips duplicate send.
+        session.BeginResize(0x202, ConsoleRailMoveSizeMode.BottomRight, preNudge, cursorX: 1002, cursorY: 752,
+            learnedMinWidth: 320, learnedMinHeight: 470, desktopW: 2560, desktopH: 1600, guestNudgedBeforeTakeover: false);
+        Assert.IsTrue(session.UpdateCursor(1202, 952, out var resized));
+        Assert.AreEqual(ConsoleRailBounds.FromSize(200, 150, 1000, 800), resized);
+        Assert.IsTrue(session.TryTakePauseSettleTarget(out var settledTarget));
+        Assert.AreEqual(resized, settledTarget);
+        Assert.IsFalse(session.TryTakePauseSettleTarget(out _), "Unchanged target must not emit duplicate pause-settle.");
+        Assert.IsTrue(session.TryCompleteCommit(out wid, out mode, out finalRect, out needsSend));
+        Assert.AreEqual(resized, finalRect);
+        Assert.IsFalse(needsSend, "Final release matching already-settled rect must not send redundant MoveWindow.");
+
+        // 5. Halo resize Escape AFTER a pause-settle restores origin via MoveWindow; BEFORE pause-settle sends nothing.
+        session.BeginResize(0x202, ConsoleRailMoveSizeMode.Right, preNudge, cursorX: 1002, cursorY: 400,
+            learnedMinWidth: 0, learnedMinHeight: 0, desktopW: 2560, desktopH: 1600, guestNudgedBeforeTakeover: false);
+        session.UpdateCursor(1302, 400, out _);
+        Assert.IsTrue(session.TryCancel(out _, out _, out restored, out needsRestore));
+        Assert.AreEqual(preNudge, restored);
+        Assert.IsFalse(needsRestore, "Canceling a halo resize before any guest commit must send zero orders.");
+
+        session.BeginResize(0x202, ConsoleRailMoveSizeMode.Right, preNudge, cursorX: 1002, cursorY: 400,
+            learnedMinWidth: 0, learnedMinHeight: 0, desktopW: 2560, desktopH: 1600, guestNudgedBeforeTakeover: false);
+        session.UpdateCursor(1302, 400, out _);
+        Assert.IsTrue(session.TryTakePauseSettleTarget(out _));
+        Assert.IsTrue(session.TryCancel(out _, out _, out restored, out needsRestore));
+        Assert.AreEqual(preNudge, restored);
+        Assert.IsTrue(needsRestore, "Canceling after a pause-settle commit must restore original bounds in guest.");
+    }
+
+    [TestMethod]
+    public void RailGeometryGuardSuppressesStaleBounceCalibratesInsetAndLearnsMinSize()
+    {
+        var guard = new ConsoleRailGeometryGuard();
+        var target = ConsoleRailBounds.FromSize(520, 340, 1200, 800);
+        var wire = new ConsoleRailBounds(511, 340, 1729, 1149);
+
+        // 1. Stale pre-drag WindowUpdate must stay guarded without clearing.
+        guard.Begin(target, wire, expectResize: false, nowTick: 1000);
+        Assert.IsTrue(guard.IsHoldingPosition(1010));
+        Assert.IsFalse(guard.IsHoldingSize(1010));
+        Assert.IsFalse(guard.OnGuestBounds(ConsoleRailBounds.FromSize(120, 90, 1200, 800), 1015, out var inset, out _, out _));
+        Assert.IsNull(inset);
+        Assert.IsTrue(guard.IsHoldingPosition(1020));
+
+        // 2. Matching guest echo settles immediately and self-calibrates DWM inset (9,0,9,9).
+        Assert.IsTrue(guard.OnGuestBounds(target, 1030, out inset, out var minW, out var minH));
+        Assert.AreEqual(new ConsoleRailFrameInset(9, 0, 9, 9), inset);
+        Assert.IsNull(minW);
+        Assert.IsNull(minH);
+        Assert.IsFalse(guard.IsHoldingPosition(1031));
+
+        // 3. Guest WM_GETMINMAXINFO clamp (e.g. Calculator 321x473) settles and teaches MinWidth/MinHeight.
+        var shrinkTarget = ConsoleRailBounds.FromSize(300, 200, 200, 220);
+        var shrinkWire = new ConsoleRailBounds(291, 200, 509, 429);
+        guard.Begin(shrinkTarget, shrinkWire, expectResize: true, nowTick: 2000);
+        Assert.IsTrue(guard.IsHoldingSize(2010));
+        Assert.IsTrue(guard.OnGuestBounds(ConsoleRailBounds.FromSize(300, 200, 321, 473), 2035, out inset, out minW, out minH));
+        Assert.IsNull(inset);
+        Assert.AreEqual(321, minW);
+        Assert.AreEqual(473, minH);
+        Assert.IsFalse(guard.IsActive(2036));
+
+        // 4. Safety expiry clears guard if guest rejects MoveWindow silently.
+        guard.Begin(target, wire, expectResize: true, nowTick: 5000, guardMs: 700);
+        Assert.IsTrue(guard.IsActive(5699));
+        Assert.IsFalse(guard.IsActive(5700));
     }
 
     [System.Runtime.InteropServices.DllImport("imm32.dll", ExactSpelling = true)]

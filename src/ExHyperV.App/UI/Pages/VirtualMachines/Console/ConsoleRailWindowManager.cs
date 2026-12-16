@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using ExHyperV.App.Backend;
 using ExHyperV.Services;
@@ -8,9 +9,11 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 internal sealed partial class ConsoleRailWindowManager : IDisposable
 {
     private const string WindowClassName = "ExHyperV.RailProxyWindow";
+    private const string ResizePreviewClassName = "ExHyperV.RailResizePreview";
     private const uint WmAppDispatch = 0x8001;
     private const uint WmAppShutdown = 0x8002;
     private const uint WmSize = 0x0005;
+    private const uint WmPaint = 0x000F;
     private const uint WmQuit = 0x0012;
     private const uint WmClose = 0x0010;
     private const uint WmShowWindow = 0x0018;
@@ -23,6 +26,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private const uint WmImeComposition = 0x010F;
     private const uint WmImeSetContext = 0x0281;
     private const uint WmSysCommand = 0x0112;
+    private const uint WmTimer = 0x0113;
     private const uint WmEraseBkgnd = 0x0014;
     private const uint WmSetIcon = 0x0080;
     private const uint WmKeyDown = 0x0100;
@@ -41,6 +45,13 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private const uint WmEnterSizeMove = 0x0231;
     private const uint WmExitSizeMove = 0x0232;
     private const uint WmSetCursor = 0x0020;
+    private const int VkEscape = 0x1B;
+    private const uint CsHRedraw = 0x0002, CsVRedraw = 0x0001;
+    private const uint LwaAlpha = 0x0002;
+    private const uint DwmwaWindowCornerPreference = 33, DwmwaBorderColor = 34;
+    private const int DwmwcpRound = 2;
+    private const nuint PointerFlushTimerId = 1, ResizeSettleTimerId = 2, PreviewHideTimerId = 3;
+    private const uint PointerFlushIntervalMs = 4, ResizeSettleDelayMs = 160, PreviewHideTimeoutMs = 260;
     private const int MaNoActivate = 3;
     private const int RgnDiff = 4;
     private const int SizeMinimized = 1;
@@ -57,7 +68,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private const uint WsExNoActivate = 0x08000000;
     private const uint WsExTopMost = 0x00000008;
 
-    private const uint SwHide = 0, SwShowMinimized = 2, SwShowNoActivate = 4, SwMinimize = 6, SwRestore = 9;
+    private const uint SwHide = 0, SwShowMinimized = 2, SwShowMaximized = 3, SwShowNoActivate = 4, SwMinimize = 6, SwRestore = 9;
 
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
@@ -107,6 +118,8 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private readonly HashSet<uint> activeUserWindowIds = [];
     private readonly Queue<(RailAppIdentity Identity, long ExpiresAt)> pendingIdentities = new();
     private readonly ConsoleRailInitialWindowFilter initialWindowFilter = new();
+    private readonly ConsolePointerMovePacer pointerMovePacer = new(TimeSpan.FromMilliseconds(PointerFlushIntervalMs));
+    private readonly ConsoleRailLocalMoveSizeSession localMoveSize = new();
     private ConsoleRailImeSuppressor? imeSuppressor;
 
     private uint uiThreadId;
@@ -124,6 +137,16 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private uint haloDragWindowId;
     private int haloDragOffsetX, haloDragOffsetY;
     private nint haloDragCursor;
+    private nint resizePreviewHwnd, resizeFillBrush, resizeBorderBrush;
+    private bool resizePreviewVisible;
+    private uint resizePreviewTargetWindowId;
+    private bool pointerFlushTimerArmed, resizeSettleTimerArmed, previewHideTimerArmed;
+    private uint pendingUnmaximizeMoveWindowId;
+    private uint preDragWindowId;
+    private ConsoleRailBounds preDragBounds;
+    private nint leftButtonDownHwnd;
+    private int lastForwardedX, lastForwardedY;
+    private bool hasLastForwardedPointer;
     private ConsoleCursor? lastCursorShape;
     private volatile bool railHiDef;
     private volatile bool receivedPreRailDesktop;
@@ -457,10 +480,17 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
 
         if (msgHwnd != 0)
         {
+            KillDispatchTimer(PointerFlushTimerId, ref pointerFlushTimerArmed);
+            KillDispatchTimer(ResizeSettleTimerId, ref resizeSettleTimerArmed);
+            KillDispatchTimer(PreviewHideTimerId, ref previewHideTimerArmed);
             Volatile.Write(ref dispatchHwnd, 0);
             HwndOwners.TryRemove(msgHwnd, out _);
             DestroyWindow(msgHwnd);
         }
+        DestroyResizePreviewOverlay();
+        localMoveSize.Reset();
+        pointerMovePacer.Reset();
+        pendingUnmaximizeMoveWindowId = 0;
 
         foreach (var pw in windows.Values.ToArray())
         {
@@ -509,6 +539,16 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 ClassName = WindowClassName
             };
             RegisterClassExW(ref proxyClass);
+            var previewClass = new WndClassExW
+            {
+                Size = (uint)Marshal.SizeOf<WndClassExW>(),
+                Style = CsHRedraw | CsVRedraw,
+                WndProc = Marshal.GetFunctionPointerForDelegate(StaticProxyWndProcDelegate),
+                Instance = hInst,
+                Cursor = arrow,
+                ClassName = ResizePreviewClassName
+            };
+            RegisterClassExW(ref previewClass);
             classesRegistered = true;
         }
     }
@@ -553,8 +593,31 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             if (st.ShowState is SwHide or SwShowMinimized)
                 pw.HostMinimizedLocally = false;
         }
-        if ((st.FieldFlags & FieldWndOffset) != 0) { pw.X = st.OffsetX; pw.Y = st.OffsetY; }
-        if ((st.FieldFlags & FieldWndSize) != 0) { pw.Width = (int)st.Width; pw.Height = (int)st.Height; }
+        long now = Environment.TickCount64;
+        int incomingX = (st.FieldFlags & FieldWndOffset) != 0 ? st.OffsetX : pw.X;
+        int incomingY = (st.FieldFlags & FieldWndOffset) != 0 ? st.OffsetY : pw.Y;
+        int incomingW = (st.FieldFlags & FieldWndSize) != 0 ? (int)st.Width : pw.Width;
+        int incomingH = (st.FieldFlags & FieldWndSize) != 0 ? (int)st.Height : pw.Height;
+        bool settledCommit = false;
+        if ((st.FieldFlags & (FieldWndOffset | FieldWndSize)) != 0 && pw.GeometryGuard.IsActive(now))
+        {
+            var guestBounds = ConsoleRailBounds.FromSize(incomingX, incomingY, incomingW, incomingH);
+            settledCommit = pw.GeometryGuard.OnGuestBounds(
+                guestBounds, now,
+                out var calibratedInset, out var learnedMinW, out var learnedMinH);
+            if (calibratedInset is { } inset)
+            {
+                pw.FrameInset = inset;
+                pw.HasCalibratedFrameInset = true;
+            }
+            if (learnedMinW is > 0) pw.LearnedMinW = Math.Max(pw.LearnedMinW, learnedMinW.Value);
+            if (learnedMinH is > 0) pw.LearnedMinH = Math.Max(pw.LearnedMinH, learnedMinH.Value);
+        }
+
+        bool holdPos = localMoveSize.IsMoving(pw.WindowId) || (!settledCommit && pw.GeometryGuard.IsHoldingPosition(now));
+        bool holdSize = !settledCommit && pw.GeometryGuard.IsHoldingSize(now);
+        if ((st.FieldFlags & FieldWndOffset) != 0 && !holdPos) { pw.X = st.OffsetX; pw.Y = st.OffsetY; }
+        if ((st.FieldFlags & FieldWndSize) != 0 && !holdSize) { pw.Width = (int)st.Width; pw.Height = (int)st.Height; }
         if ((st.FieldFlags & FieldVisOffset) != 0) { pw.HasVisOffset = true; pw.VisOffsetX = st.VisibleOffsetX; pw.VisOffsetY = st.VisibleOffsetY; }
         if ((st.FieldFlags & FieldTitle) != 0 && st.Title != null) pw.Title = st.Title;
         if ((st.FieldFlags & FieldVisibility) != 0)
@@ -586,6 +649,23 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             if (pw.UsedFallbackIdentity) TryUpgradeWindowIdentity(pw);
         }
         PresentProxyWindow(pw);
+
+        if (pendingUnmaximizeMoveWindowId == pw.WindowId &&
+            pw.ShowState != SwShowMaximized &&
+            pw.ShowState is not (SwHide or SwShowMinimized))
+        {
+            pendingUnmaximizeMoveWindowId = 0;
+            preDragWindowId = 0;
+            nint cap = GetCapture();
+            if (leftButtonDown && !localMoveSize.IsActive && pw.Hwnd != 0 &&
+                (cap == pw.Hwnd || (cap == 0 && leftButtonDownHwnd == pw.Hwnd)))
+                TryBeginHostLocalMove(pw, cancelGuestLoop: true);
+        }
+        if (settledCommit && !localMoveSize.IsResize && resizePreviewVisible && resizePreviewTargetWindowId == pw.WindowId &&
+            (!pw.UseGpuSurface || (Math.Abs(pw.SurfaceWidth - pw.Width) <= 28 && Math.Abs(pw.SurfaceHeight - pw.Height) <= 28)))
+        {
+            HideResizePreviewOverlay();
+        }
     }
 
     private void PresentProxyWindow(ProxyWindow pw)
@@ -688,10 +768,13 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
         }
         bool topmost = (pw.RemoteExStyle & WsExTopMost) != 0;
         bool firstShow = !IsWindowVisible(pw.Hwnd);
+        bool hostMoving = localMoveSize.IsMoving(pw.WindowId);
+        bool hostResizing = localMoveSize.IsResizing(pw.WindowId);
+        bool holdPos = hostMoving || pw.GeometryGuard.IsHoldingPosition(now);
         var (targetW, targetH) = ConsoleRailWindowPolicy.ResolveGpuProxyWindowSize(
             pw.ShowState, pw.Width, pw.Height, pw.SurfaceWidth, pw.SurfaceHeight, desktopWidth, desktopHeight);
-        bool moved = pw.UseGpuSurface && pw.X > -30000 && pw.Y > -30000 && (pw.X != pw.CommittedX || pw.Y != pw.CommittedY);
-        bool resized = pw.UseGpuSurface && (targetW != pw.CommittedW || targetH != pw.CommittedH);
+        bool moved = pw.UseGpuSurface && !holdPos && pw.X > -30000 && pw.Y > -30000 && (pw.X != pw.CommittedX || pw.Y != pw.CommittedY);
+        bool resized = pw.UseGpuSurface && !hostMoving && (targetW != pw.CommittedW || targetH != pw.CommittedH);
         bool needsPos = firstShow || pw.Topmost != topmost || moved || resized || (wasRestored && !restoreForTaskbar);
         if (needsPos)
         {
@@ -719,7 +802,12 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
         {
             SetForegroundWindow(pw.Hwnd);
         }
-        SyncResizeHalo(pw);
+        if (hostMoving || hostResizing)
+            HideResizeHalo(pw);
+        else
+            SyncResizeHalo(pw);
+        if (!hostResizing && resizePreviewVisible && resizePreviewTargetWindowId == pw.WindowId && resized)
+            HideResizePreviewOverlay();
         SyncVisibleWindowState();
         if ((firstShow || wasRestored) && !initialWindowFilter.IsSuppressing &&
             pw.OwnerWindowId == 0 && (pw.RemoteExStyle & (WsExToolWindow | WsExNoActivate)) == 0)
@@ -916,6 +1004,14 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
 
     private void DestroyProxyWindow(uint windowId)
     {
+        if (pendingUnmaximizeMoveWindowId == windowId)
+            pendingUnmaximizeMoveWindowId = 0;
+        if (preDragWindowId == windowId)
+            preDragWindowId = 0;
+        if (localMoveSize.IsControlling(windowId))
+            AbortLocalMoveSizeForDestroyedWindow();
+        else if (resizePreviewVisible && resizePreviewTargetWindowId == windowId)
+            HideResizePreviewOverlay();
         initialWindowFilter.OnWindowDeleted(windowId);
         pendingMinimizeCount = initialWindowFilter.PendingMinimizeCount;
         if (activeUserWindowIds.Remove(windowId))
@@ -1027,10 +1123,38 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private void HandleLocalMoveSize(uint windowId, bool isStart, ushort moveSizeType)
     {
         if (!windows.TryGetValue(windowId, out var pw) || pw.Hwnd == 0) return;
-        // Guest drags and resize-halo drags run directly via forwarded pointer events;
-        // do not enter a host SC_MOVE modal loop (and cancel any active local loop when guest ends).
-        if (!isStart && inLocalSizeMove)
-            PostMessageW(pw.Hwnd, WmCancelMode, 0, 0);
+        if (!isStart)
+        {
+            if (inLocalSizeMove)
+                PostMessageW(pw.Hwnd, WmCancelMode, 0, 0);
+            return;
+        }
+
+        var mode = ConsoleRailMoveSizeGeometry.FromProtocolType(moveSizeType);
+        if (mode == ConsoleRailMoveSizeMode.None || localMoveSize.IsActive || !leftButtonDown || IsIconic(pw.Hwnd))
+            return;
+
+        nint cap = GetCapture();
+        bool ownedByWindow = cap == pw.Hwnd
+            || (pw.HaloHwnd != 0 && cap == pw.HaloHwnd)
+            || (cap == 0 && leftButtonDownHwnd == pw.Hwnd);
+        if (!ownedByWindow)
+            return;
+
+        if (mode == ConsoleRailMoveSizeMode.Move)
+        {
+            if (pw.ShowState == SwShowMaximized)
+            {
+                pendingUnmaximizeMoveWindowId = windowId;
+                return;
+            }
+            TryBeginHostLocalMove(pw, cancelGuestLoop: true);
+        }
+        else if (ConsoleRailMoveSizeGeometry.IsResize(mode) && pw.ShowState != SwShowMaximized)
+        {
+            if (TryGetCurrentCursorScreenPos(out int cx, out int cy))
+                TryBeginHostLocalResize(pw, mode, cx, cy, cancelGuestLoop: true);
+        }
     }
 
     private static (int Width, int Height) GetGuestBoundsSize(ProxyWindow pw)
@@ -1335,8 +1459,16 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 DrainActions();
                 return 0;
             }
+            if (msg == WmTimer)
+            {
+                HandleDispatchTimer((nuint)wParam.ToInt64());
+                return 0;
+            }
             if (msg == WmAppShutdown)
             {
+                if (localMoveSize.IsActive)
+                    CompleteLocalMoveSize(commit: false, releaseCapture: true);
+                HideResizePreviewOverlay();
                 foreach (var pw in windows.Values)
                     if (pw.Hwnd != 0) PostMessageW(pw.Hwnd, WmCancelMode, 0, 0);
                 PostQuitMessage(0);
@@ -1344,6 +1476,8 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             }
             return DefWindowProcW(hwnd, msg, wParam, lParam);
         }
+        if (hwnd == resizePreviewHwnd && resizePreviewHwnd != 0)
+            return ResizePreviewWndProc(hwnd, msg, wParam, lParam);
         if (haloHwndToId.TryGetValue(hwnd, out uint haloWindowId))
             return HaloWndProc(hwnd, haloWindowId, msg, wParam, lParam);
         if (!hwndToId.TryGetValue(hwnd, out uint windowId))
@@ -1354,6 +1488,14 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             case WmNcDestroy:
                 // DestroyWindow on an owner also tears down its owned HWNDs. The
                 // guest may not send their WindowDelete orders until later.
+                if (pendingUnmaximizeMoveWindowId == windowId)
+                    pendingUnmaximizeMoveWindowId = 0;
+                if (preDragWindowId == windowId)
+                    preDragWindowId = 0;
+                if (localMoveSize.IsControlling(windowId))
+                    AbortLocalMoveSizeForDestroyedWindow();
+                else if (resizePreviewVisible && resizePreviewTargetWindowId == windowId)
+                    HideResizePreviewOverlay();
                 imeSuppressor?.DetachWindow(hwnd);
                 if (Volatile.Read(ref activeProxyHwnd) == hwnd)
                     Volatile.Write(ref activeProxyHwnd, 0);
@@ -1405,7 +1547,12 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 {
                     if (Volatile.Read(ref activeProxyHwnd) == hwnd)
                         Volatile.Write(ref activeProxyHwnd, 0);
+                    pendingUnmaximizeMoveWindowId = 0;
+                    if (localMoveSize.IsControlling(windowId))
+                        CompleteLocalMoveSize(commit: true, releaseCapture: GetCapture() == hwnd);
                     leftButtonDown = false;
+                    leftButtonDownHwnd = 0;
+                    ResetPointerPacer();
                     session.ReleaseAllInputs();
                     session.ActivateWindow(windowId, false);
                     ProxyActivationChanged?.Invoke(false);
@@ -1420,12 +1567,27 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             case WmImeStartComposition:
             case WmImeComposition:
                 return 0;
+            case WmCancelMode:
+                pendingUnmaximizeMoveWindowId = 0;
+                if (localMoveSize.IsControlling(windowId))
+                {
+                    CompleteLocalMoveSize(commit: false, releaseCapture: GetCapture() == hwnd);
+                    return 0;
+                }
+                break;
             case WmCaptureChanged:
+                pendingUnmaximizeMoveWindowId = 0;
+                if (!releasingCapture && localMoveSize.IsControlling(windowId))
+                {
+                    CompleteLocalMoveSize(commit: true, releaseCapture: false);
+                    break;
+                }
                 if (!releasingCapture && leftButtonDown)
                 {
                     leftButtonDown = false;
+                    leftButtonDownHwnd = 0;
                     if ((lParam == 0 || !IsManagedHwnd(lParam)) && GetCursorPos(out var pt))
-                        ForwardScreenPointer(pt.X, pt.Y, ConsolePointerButton.Left, false, 0);
+                        ForwardScreenPointerDiscrete(pt.X, pt.Y, ConsolePointerButton.Left, false, 0);
                 }
                 break;
             case WmClose:
@@ -1484,6 +1646,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 inLocalSizeMove = false;
                 if (GetWindowRect(hwnd, out var rect))
                 {
+                    var bounds = new ConsoleRailBounds(rect.Left, rect.Top, rect.Right, rect.Bottom);
                     if (windows.TryGetValue(windowId, out var pw))
                     {
                         pw.X = rect.Left;
@@ -1491,60 +1654,103 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                         pw.CommittedX = rect.Left;
                         pw.CommittedY = rect.Top;
                         SyncResizeHalo(pw);
+                        SendCompensatedMoveWindow(pw, bounds, expectSizeChange: false);
                     }
-                    session.MoveWindow(windowId,
-                        (short)Math.Clamp(rect.Left, short.MinValue, short.MaxValue),
-                        (short)Math.Clamp(rect.Top, short.MinValue, short.MaxValue),
-                        (short)Math.Clamp(rect.Right, short.MinValue, short.MaxValue),
-                        (short)Math.Clamp(rect.Bottom, short.MinValue, short.MaxValue));
+                    else
+                    {
+                        session.MoveWindow(windowId,
+                            (short)Math.Clamp(rect.Left, short.MinValue, short.MaxValue),
+                            (short)Math.Clamp(rect.Top, short.MinValue, short.MaxValue),
+                            (short)Math.Clamp(rect.Right, short.MinValue, short.MaxValue),
+                            (short)Math.Clamp(rect.Bottom, short.MinValue, short.MaxValue));
+                    }
                 }
                 return 0;
             case WmMouseMove:
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.None, false, 0);
+                if (localMoveSize.IsControlling(windowId))
+                {
+                    if (TryResolveMessageCursorScreenPos(hwnd, lParam, out int mx, out int my))
+                        UpdateHostLocalMoveSize(mx, my);
+                    return 0;
+                }
+                ForwardProxyPointerPaced(hwnd, lParam);
                 return 0;
             case WmLButtonDown:
+                pendingUnmaximizeMoveWindowId = 0;
+                if (windows.TryGetValue(windowId, out var downPw) && downPw.Hwnd != 0)
+                {
+                    preDragWindowId = windowId;
+                    preDragBounds = GetCurrentWindowBounds(downPw);
+                }
                 leftButtonDown = true;
+                leftButtonDownHwnd = hwnd;
                 SetCapture(hwnd);
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Left, true, 0);
+                ForwardProxyPointerDiscrete(hwnd, lParam, ConsolePointerButton.Left, true, 0);
                 return 0;
             case WmLButtonUp:
+                pendingUnmaximizeMoveWindowId = 0;
+                if (localMoveSize.IsControlling(windowId))
+                {
+                    if (TryResolveMessageCursorScreenPos(hwnd, lParam, out int ux, out int uy))
+                        UpdateHostLocalMoveSize(ux, uy);
+                    CompleteLocalMoveSize(commit: true, releaseCapture: true);
+                    return 0;
+                }
                 leftButtonDown = false;
+                leftButtonDownHwnd = 0;
                 releasingCapture = true;
                 try { ReleaseCapture(); }
                 finally { releasingCapture = false; }
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Left, false, 0);
+                ForwardProxyPointerDiscrete(hwnd, lParam, ConsolePointerButton.Left, false, 0);
                 return 0;
             case WmRButtonDown:
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Right, true, 0);
+                if (localMoveSize.IsControlling(windowId)) return 0;
+                ForwardProxyPointerDiscrete(hwnd, lParam, ConsolePointerButton.Right, true, 0);
                 return 0;
             case WmRButtonUp:
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Right, false, 0);
+                if (localMoveSize.IsControlling(windowId)) return 0;
+                ForwardProxyPointerDiscrete(hwnd, lParam, ConsolePointerButton.Right, false, 0);
                 return 0;
             case WmMButtonDown:
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Middle, true, 0);
+                if (localMoveSize.IsControlling(windowId)) return 0;
+                ForwardProxyPointerDiscrete(hwnd, lParam, ConsolePointerButton.Middle, true, 0);
                 return 0;
             case WmMButtonUp:
-                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Middle, false, 0);
+                if (localMoveSize.IsControlling(windowId)) return 0;
+                ForwardProxyPointerDiscrete(hwnd, lParam, ConsolePointerButton.Middle, false, 0);
                 return 0;
             case WmMouseWheel:
             {
+                if (localMoveSize.IsControlling(windowId)) return 0;
                 short delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
                 short clamped = (short)Math.Clamp((int)delta, -255, 255);
                 if (GetCursorPos(out var pt))
-                    ForwardScreenPointer(pt.X, pt.Y, ConsolePointerButton.None, false, clamped);
+                    ForwardScreenPointerDiscrete(pt.X, pt.Y, ConsolePointerButton.None, false, clamped);
                 return 0;
             }
             case WmKeyDown:
             case WmSysKeyDown:
+                if (localMoveSize.IsActive && wParam == VkEscape)
+                {
+                    CompleteLocalMoveSize(commit: false, releaseCapture: true);
+                    return 0;
+                }
                 ForwardKey(wParam, lParam, down: true);
                 return 0;
             case WmKeyUp:
             case WmSysKeyUp:
+                if (localMoveSize.IsActive && wParam == VkEscape)
+                    return 0;
                 ForwardKey(wParam, lParam, down: false);
                 return 0;
             case WmEraseBkgnd:
                 return 1;
             case WmSetCursor:
+                if (localMoveSize.IsControlling(windowId) && localMoveSize.IsResize)
+                {
+                    SetCursor(ResolveCursorForMode(localMoveSize.Mode));
+                    return 1;
+                }
                 SetCursor(ActiveCursorHandle);
                 return 1;
         }
@@ -1586,13 +1792,13 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 if (!ClientToScreen(hwnd, ref pt)) return 0;
                 if (haloDragActive && haloDragWindowId == windowId && GetCapture() == hwnd)
                 {
-                    ForwardScreenPointer(pt.X + haloDragOffsetX, pt.Y + haloDragOffsetY, ConsolePointerButton.None, false, 0);
+                    ForwardScreenPointerPaced(pt.X + haloDragOffsetX, pt.Y + haloDragOffsetY);
                 }
                 else
                 {
                     var (guestW, guestH) = GetGuestBoundsSize(pw);
                     var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
-                    ForwardScreenPointer(gx, gy, ConsolePointerButton.None, false, 0);
+                    ForwardScreenPointerPaced(gx, gy);
                 }
                 return 0;
             }
@@ -1602,9 +1808,20 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
                 if (!ClientToScreen(hwnd, ref pt)) return 0;
                 var (guestW, guestH) = GetGuestBoundsSize(pw);
-                var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
+                var edge = ConsoleRailMoveSizeGeometry.HitTestHaloEdge(
+                    pt.X, pt.Y, pw.X, pw.Y, guestW, guestH, Math.Max(8, pw.HaloHoleL));
+
                 if (pw.Hwnd != 0 && GetForegroundWindow() != pw.Hwnd)
                     SetForegroundWindow(pw.Hwnd);
+
+                if (edge != ConsoleRailMoveSizeMode.None && pw.Hwnd != 0 && pw.ShowState != SwShowMaximized)
+                {
+                    session.ActivateWindow(windowId, true);
+                    TryBeginHostLocalResize(pw, edge, pt.X, pt.Y, cancelGuestLoop: false);
+                    return 0;
+                }
+
+                var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
                 haloDragActive = true;
                 haloDragWindowId = windowId;
                 haloDragOffsetX = gx - pt.X;
@@ -1612,8 +1829,8 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 haloDragCursor = ResolveHaloCursor(windowId);
                 leftButtonDown = true;
                 SetCapture(hwnd);
-                ForwardScreenPointer(gx, gy, ConsolePointerButton.None, false, 0);
-                ForwardScreenPointer(gx, gy, ConsolePointerButton.Left, true, 0);
+                ForwardScreenPointerDiscrete(gx, gy, ConsolePointerButton.None, false, 0);
+                ForwardScreenPointerDiscrete(gx, gy, ConsolePointerButton.Left, true, 0);
                 return 0;
             }
             case WmLButtonUp:
@@ -1626,18 +1843,19 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 haloDragOffsetX = 0;
                 haloDragOffsetY = 0;
                 leftButtonDown = false;
+                leftButtonDownHwnd = 0;
                 releasingCapture = true;
                 try { ReleaseCapture(); }
                 finally { releasingCapture = false; }
                 if (hasPt)
                 {
                     if (wasHaloDrag)
-                        ForwardScreenPointer(pt.X + ox, pt.Y + oy, ConsolePointerButton.Left, false, 0);
+                        ForwardScreenPointerDiscrete(pt.X + ox, pt.Y + oy, ConsolePointerButton.Left, false, 0);
                     else if (windows.TryGetValue(windowId, out var pwPt))
                     {
                         var (guestW, guestH) = GetGuestBoundsSize(pwPt);
                         var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pwPt.X, pwPt.Y, guestW, guestH);
-                        ForwardScreenPointer(gx, gy, ConsolePointerButton.Left, false, 0);
+                        ForwardScreenPointerDiscrete(gx, gy, ConsolePointerButton.Left, false, 0);
                     }
                 }
                 if (windows.TryGetValue(windowId, out var pw))
@@ -1653,7 +1871,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                 {
                     var (guestW, guestH) = GetGuestBoundsSize(pw);
                     var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
-                    ForwardScreenPointer(gx, gy, ConsolePointerButton.Right, msg == WmRButtonDown, 0);
+                    ForwardScreenPointerDiscrete(gx, gy, ConsolePointerButton.Right, msg == WmRButtonDown, 0);
                 }
                 return 0;
             }
@@ -1674,8 +1892,9 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
                     haloDragOffsetX = 0;
                     haloDragOffsetY = 0;
                     leftButtonDown = false;
+                    leftButtonDownHwnd = 0;
                     if ((lParam == 0 || !IsManagedHwnd(lParam)) && GetCursorPos(out var pt))
-                        ForwardScreenPointer(pt.X + (wasHaloDrag ? ox : 0), pt.Y + (wasHaloDrag ? oy : 0), ConsolePointerButton.Left, false, 0);
+                        ForwardScreenPointerDiscrete(pt.X + (wasHaloDrag ? ox : 0), pt.Y + (wasHaloDrag ? oy : 0), ConsolePointerButton.Left, false, 0);
                     if (windows.TryGetValue(windowId, out var pw))
                         SyncResizeHalo(pw);
                 }
@@ -1694,20 +1913,407 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             return ActiveCursorHandle;
         var (guestW, guestH) = GetGuestBoundsSize(pw);
         if (guestW <= 0 || guestH <= 0) return ActiveCursorHandle;
-        int corner = Math.Max(8, pw.HaloHoleL);
-        bool left = pt.X < pw.X;
-        bool right = pt.X >= pw.X + guestW;
-        bool top = pt.Y < pw.Y;
-        bool bottom = pt.Y >= pw.Y + guestH;
-        bool nearLeft = left || pt.X < pw.X + corner;
-        bool nearRight = right || pt.X >= pw.X + guestW - corner;
-        bool nearTop = top || pt.Y < pw.Y + corner;
-        bool nearBottom = bottom || pt.Y >= pw.Y + guestH - corner;
-        if ((nearLeft && nearTop) || (nearRight && nearBottom)) return sizeNwSeCursor != 0 ? sizeNwSeCursor : ActiveCursorHandle;
-        if ((nearRight && nearTop) || (nearLeft && nearBottom)) return sizeNeSwCursor != 0 ? sizeNeSwCursor : ActiveCursorHandle;
-        if (left || right) return sizeWeCursor != 0 ? sizeWeCursor : ActiveCursorHandle;
-        if (top || bottom) return sizeNsCursor != 0 ? sizeNsCursor : ActiveCursorHandle;
-        return ActiveCursorHandle;
+        var edge = ConsoleRailMoveSizeGeometry.HitTestHaloEdge(
+            pt.X, pt.Y, pw.X, pw.Y, guestW, guestH, Math.Max(8, pw.HaloHoleL));
+        return ResolveCursorForMode(edge);
+    }
+
+    private nint ResolveCursorForMode(ConsoleRailMoveSizeMode mode) => mode switch
+    {
+        ConsoleRailMoveSizeMode.TopLeft or ConsoleRailMoveSizeMode.BottomRight => sizeNwSeCursor != 0 ? sizeNwSeCursor : ActiveCursorHandle,
+        ConsoleRailMoveSizeMode.TopRight or ConsoleRailMoveSizeMode.BottomLeft => sizeNeSwCursor != 0 ? sizeNeSwCursor : ActiveCursorHandle,
+        ConsoleRailMoveSizeMode.Left or ConsoleRailMoveSizeMode.Right => sizeWeCursor != 0 ? sizeWeCursor : ActiveCursorHandle,
+        ConsoleRailMoveSizeMode.Top or ConsoleRailMoveSizeMode.Bottom => sizeNsCursor != 0 ? sizeNsCursor : ActiveCursorHandle,
+        _ => ActiveCursorHandle
+    };
+
+    private uint GetWindowDpiSafe(nint hwnd)
+    {
+        if (hwnd == 0) return 96;
+        uint dpi = GetDpiForWindow(hwnd);
+        return dpi >= 96 ? dpi : 96;
+    }
+
+    private static ConsoleRailBounds GetCurrentWindowBounds(ProxyWindow pw)
+    {
+        if (pw.Hwnd != 0 && GetWindowRect(pw.Hwnd, out var wr) && wr.Right > wr.Left && wr.Bottom > wr.Top)
+            return new ConsoleRailBounds(wr.Left, wr.Top, wr.Right, wr.Bottom);
+        var (guestW, guestH) = GetGuestBoundsSize(pw);
+        return ConsoleRailBounds.FromSize(pw.X, pw.Y, Math.Max(1, guestW), Math.Max(1, guestH));
+    }
+
+    private void SendCompensatedMoveWindow(ProxyWindow pw, ConsoleRailBounds targetVisible, bool expectSizeChange)
+    {
+        var inset = pw.HasCalibratedFrameInset
+            ? pw.FrameInset
+            : ConsoleRailFrameInset.EstimateForWindow(pw.RemoteStyle, pw.RemoteExStyle, GetWindowDpiSafe(pw.Hwnd));
+        var (wireL, wireT, wireR, wireB) = inset.InflateForMoveWindow(targetVisible);
+        var wireBounds = new ConsoleRailBounds(wireL, wireT, wireR, wireB);
+        pw.GeometryGuard.Begin(targetVisible, wireBounds, expectSizeChange, Environment.TickCount64);
+        session.MoveWindow(pw.WindowId, wireL, wireT, wireR, wireB);
+    }
+
+    private bool TryGetCurrentCursorScreenPos(out int x, out int y)
+    {
+        if (GetCursorPos(out var pt))
+        {
+            x = pt.X;
+            y = pt.Y;
+            return true;
+        }
+        if (hasLastForwardedPointer)
+        {
+            x = lastForwardedX;
+            y = lastForwardedY;
+            return true;
+        }
+        x = y = 0;
+        return false;
+    }
+
+    private bool TryResolveMessageCursorScreenPos(nint hwnd, nint lParam, out int x, out int y)
+    {
+        if (GetCursorPos(out var curPt))
+        {
+            x = curPt.X;
+            y = curPt.Y;
+            return true;
+        }
+        var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+        if (ClientToScreen(hwnd, ref pt))
+        {
+            x = pt.X;
+            y = pt.Y;
+            return true;
+        }
+        x = y = 0;
+        return false;
+    }
+
+    private void TryBeginHostLocalMove(ProxyWindow pw, bool cancelGuestLoop)
+    {
+        if (pw.Hwnd == 0 || !TryGetCurrentCursorScreenPos(out int cx, out int cy)) return;
+        var origin = GetCurrentWindowBounds(pw);
+        if (!origin.IsValid) return;
+
+        ConsoleRailBounds? cancelBounds = (preDragWindowId == pw.WindowId && preDragBounds.IsValid)
+            ? preDragBounds
+            : null;
+        localMoveSize.BeginMove(
+            pw.WindowId, origin, cx, cy, desktopWidth, desktopHeight,
+            guestNudgedBeforeTakeover: cancelGuestLoop, cancelBounds: cancelBounds);
+        HideResizeHalo(pw);
+        HideResizePreviewOverlay();
+        ResetPointerPacer();
+        if (cancelGuestLoop)
+        {
+            int relX = hasLastForwardedPointer ? lastForwardedX : cx;
+            int relY = hasLastForwardedPointer ? lastForwardedY : cy;
+            ForwardScreenPointerDiscrete(relX, relY, ConsolePointerButton.Left, false, 0);
+        }
+        Diagnostics.AppDiagnostics.Write("Rail", "LocalMoveStart",
+            $"id=0x{pw.WindowId:X} origin={origin.Left},{origin.Top} size={origin.Width}x{origin.Height}");
+    }
+
+    private void TryBeginHostLocalResize(ProxyWindow pw, ConsoleRailMoveSizeMode edge, int cursorX, int cursorY, bool cancelGuestLoop)
+    {
+        if (pw.Hwnd == 0 || !ConsoleRailMoveSizeGeometry.IsResize(edge)) return;
+        var origin = GetCurrentWindowBounds(pw);
+        if (!origin.IsValid) return;
+
+        ConsoleRailBounds? cancelBounds = (cancelGuestLoop && preDragWindowId == pw.WindowId && preDragBounds.IsValid)
+            ? preDragBounds
+            : null;
+        localMoveSize.BeginResize(
+            pw.WindowId, edge, origin, cursorX, cursorY,
+            pw.LearnedMinW, pw.LearnedMinH, desktopWidth, desktopHeight,
+            guestNudgedBeforeTakeover: cancelGuestLoop, cancelBounds: cancelBounds);
+
+        HideResizeHalo(pw);
+        ResetPointerPacer();
+        leftButtonDown = true;
+        leftButtonDownHwnd = pw.Hwnd;
+        if (GetCapture() != pw.Hwnd)
+        {
+            releasingCapture = true;
+            try { SetCapture(pw.Hwnd); }
+            finally { releasingCapture = false; }
+        }
+        if (cancelGuestLoop)
+        {
+            int relX = hasLastForwardedPointer ? lastForwardedX : cursorX;
+            int relY = hasLastForwardedPointer ? lastForwardedY : cursorY;
+            ForwardScreenPointerDiscrete(relX, relY, ConsolePointerButton.Left, false, 0);
+        }
+        UpdateResizePreviewOverlay(pw.Hwnd, pw.WindowId, origin);
+        SetCursor(ResolveCursorForMode(edge));
+        Diagnostics.AppDiagnostics.Write("Rail", "LocalResizeStart",
+            $"id=0x{pw.WindowId:X} edge={edge} origin={origin.Left},{origin.Top} size={origin.Width}x{origin.Height}");
+    }
+
+    private void UpdateHostLocalMoveSize(int cursorX, int cursorY)
+    {
+        if (!localMoveSize.IsActive) return;
+        if (!windows.TryGetValue(localMoveSize.WindowId, out var pw) || pw.Hwnd == 0)
+        {
+            AbortLocalMoveSizeForDestroyedWindow();
+            return;
+        }
+        if (!localMoveSize.UpdateCursor(cursorX, cursorY, out var next))
+            return;
+
+        if (localMoveSize.IsMove)
+        {
+            if (SetWindowPos(pw.Hwnd, 0, next.Left, next.Top, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate))
+            {
+                pw.X = next.Left;
+                pw.Y = next.Top;
+                pw.CommittedX = next.Left;
+                pw.CommittedY = next.Top;
+            }
+        }
+        else if (localMoveSize.IsResize)
+        {
+            UpdateResizePreviewOverlay(pw.Hwnd, pw.WindowId, next);
+            ArmDispatchTimer(ResizeSettleTimerId, ResizeSettleDelayMs, ref resizeSettleTimerArmed);
+        }
+    }
+
+    private void CompleteLocalMoveSize(bool commit, bool releaseCapture)
+    {
+        KillDispatchTimer(ResizeSettleTimerId, ref resizeSettleTimerArmed);
+        if (!localMoveSize.IsActive) return;
+
+        bool ok = commit
+            ? localMoveSize.TryCompleteCommit(out uint windowId, out var mode, out var target, out bool needsMoveWindow)
+            : localMoveSize.TryCancel(out windowId, out mode, out target, out needsMoveWindow);
+        if (!ok) return;
+
+        leftButtonDown = false;
+        leftButtonDownHwnd = 0;
+        preDragWindowId = 0;
+        if (releaseCapture)
+        {
+            releasingCapture = true;
+            try { ReleaseCapture(); }
+            finally { releasingCapture = false; }
+        }
+
+        bool isResize = ConsoleRailMoveSizeGeometry.IsResize(mode);
+        if (windows.TryGetValue(windowId, out var pw) && pw.Hwnd != 0)
+        {
+            if (!isResize)
+            {
+                if (SetWindowPos(pw.Hwnd, 0, target.Left, target.Top, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate))
+                {
+                    pw.X = target.Left;
+                    pw.Y = target.Top;
+                    pw.CommittedX = target.Left;
+                    pw.CommittedY = target.Top;
+                }
+                HideResizePreviewOverlay();
+                if (needsMoveWindow)
+                    SendCompensatedMoveWindow(pw, target, expectSizeChange: false);
+                SyncResizeHalo(pw);
+            }
+            else
+            {
+                if (needsMoveWindow)
+                {
+                    SendCompensatedMoveWindow(pw, target, expectSizeChange: true);
+                    if (commit)
+                        ArmDispatchTimer(PreviewHideTimerId, PreviewHideTimeoutMs, ref previewHideTimerArmed);
+                    else
+                        HideResizePreviewOverlay();
+                }
+                else
+                {
+                    HideResizePreviewOverlay();
+                }
+                SyncResizeHalo(pw);
+            }
+            Diagnostics.AppDiagnostics.Write("Rail", commit ? "LocalMoveSizeCommit" : "LocalMoveSizeCancel",
+                $"id=0x{windowId:X} mode={mode} target={target.Left},{target.Top} size={target.Width}x{target.Height} sent={needsMoveWindow}");
+        }
+        else
+        {
+            HideResizePreviewOverlay();
+        }
+    }
+
+    private void AbortLocalMoveSizeForDestroyedWindow()
+    {
+        KillDispatchTimer(ResizeSettleTimerId, ref resizeSettleTimerArmed);
+        localMoveSize.Reset();
+        leftButtonDown = false;
+        leftButtonDownHwnd = 0;
+        preDragWindowId = 0;
+        HideResizePreviewOverlay();
+    }
+
+    private void HandleDispatchTimer(nuint timerId)
+    {
+        if (timerId == PointerFlushTimerId)
+        {
+            KillDispatchTimer(PointerFlushTimerId, ref pointerFlushTimerArmed);
+            if (!localMoveSize.IsActive && pointerMovePacer.TryFlush(Stopwatch.GetTimestamp(), out ushort fx, out ushort fy))
+            {
+                lastForwardedX = fx;
+                lastForwardedY = fy;
+                hasLastForwardedPointer = true;
+                session.SendPointer(fx, fy, ConsolePointerButton.None, false, 0);
+            }
+            return;
+        }
+        if (timerId == ResizeSettleTimerId)
+        {
+            KillDispatchTimer(ResizeSettleTimerId, ref resizeSettleTimerArmed);
+            if (localMoveSize.IsResize &&
+                windows.TryGetValue(localMoveSize.WindowId, out var pw) &&
+                pw.Hwnd != 0 &&
+                localMoveSize.TryTakePauseSettleTarget(out var target))
+            {
+                Diagnostics.AppDiagnostics.Write("Rail", "LocalResizePauseSettle",
+                    $"id=0x{pw.WindowId:X} target={target.Left},{target.Top} size={target.Width}x{target.Height} surf={pw.SurfaceWidth}x{pw.SurfaceHeight}");
+                SendCompensatedMoveWindow(pw, target, expectSizeChange: true);
+            }
+            return;
+        }
+        if (timerId == PreviewHideTimerId)
+        {
+            KillDispatchTimer(PreviewHideTimerId, ref previewHideTimerArmed);
+            if (!localMoveSize.IsResize)
+                HideResizePreviewOverlay();
+        }
+    }
+
+    private void ArmDispatchTimer(nuint timerId, uint delayMs, ref bool armedFlag)
+    {
+        nint target = Volatile.Read(ref dispatchHwnd);
+        if (target == 0) return;
+        SetTimer(target, timerId, Math.Max(1u, delayMs), 0);
+        armedFlag = true;
+    }
+
+    private void KillDispatchTimer(nuint timerId, ref bool armedFlag)
+    {
+        if (!armedFlag) return;
+        armedFlag = false;
+        nint target = Volatile.Read(ref dispatchHwnd);
+        if (target != 0) KillTimer(target, timerId);
+    }
+
+    private void EnsureResizePreviewOverlay()
+    {
+        if (resizePreviewHwnd != 0) return;
+        nint hwnd = CreateWindowExW(
+            WsExLayered | WsExTransparent | WsExToolWindow | WsExNoActivate | WsExTopMost,
+            ResizePreviewClassName,
+            "",
+            WsPopup,
+            0, 0, 1, 1,
+            0, 0,
+            GetModuleHandleW(null),
+            0);
+        if (hwnd == 0) return;
+        imeSuppressor?.AttachWindow(hwnd);
+        SetLayeredWindowAttributes(hwnd, 0, 72, LwaAlpha);
+        int corner = DwmwcpRound;
+        _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref corner, sizeof(int));
+        int borderColor = unchecked((int)0x00FFAA40); // Windows accent blue (#40AAFF)
+        _ = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderColor, sizeof(int));
+        resizeFillBrush = CreateSolidBrush(0x00D27024);   // #2470D2 soft glass tint
+        resizeBorderBrush = CreateSolidBrush(0x00FFD880); // #80D8FF crisp outline
+        resizePreviewHwnd = hwnd;
+        HwndOwners[hwnd] = this;
+    }
+
+    private void UpdateResizePreviewOverlay(nint targetHwnd, uint windowId, ConsoleRailBounds bounds)
+    {
+        EnsureResizePreviewOverlay();
+        if (resizePreviewHwnd == 0 || !bounds.IsValid) return;
+        KillDispatchTimer(PreviewHideTimerId, ref previewHideTimerArmed);
+        resizePreviewTargetWindowId = windowId;
+        uint flags = SwpNoActivate | (resizePreviewVisible ? 0u : SwpShowWindow);
+        SetWindowPos(resizePreviewHwnd, -1, bounds.Left, bounds.Top, bounds.Width, bounds.Height, flags);
+        InvalidateRect(resizePreviewHwnd, 0, false);
+        resizePreviewVisible = true;
+        _ = targetHwnd;
+    }
+
+    private void HideResizePreviewOverlay()
+    {
+        KillDispatchTimer(PreviewHideTimerId, ref previewHideTimerArmed);
+        resizePreviewTargetWindowId = 0;
+        if (resizePreviewHwnd != 0 && (resizePreviewVisible || IsWindowVisible(resizePreviewHwnd)))
+            ShowWindow(resizePreviewHwnd, SwHide);
+        resizePreviewVisible = false;
+    }
+
+    private void DestroyResizePreviewOverlay()
+    {
+        HideResizePreviewOverlay();
+        if (resizePreviewHwnd != 0)
+        {
+            nint h = resizePreviewHwnd;
+            resizePreviewHwnd = 0;
+            HwndOwners.TryRemove(h, out _);
+            DestroyWindow(h);
+        }
+        if (resizeFillBrush != 0) { DeleteObject(resizeFillBrush); resizeFillBrush = 0; }
+        if (resizeBorderBrush != 0) { DeleteObject(resizeBorderBrush); resizeBorderBrush = 0; }
+    }
+
+    private nint ResizePreviewWndProc(nint hwnd, uint msg, nint wParam, nint lParam)
+    {
+        switch (msg)
+        {
+            case WmMouseActivate:
+                return MaNoActivate;
+            case WmEraseBkgnd:
+                return 1;
+            case WmPaint:
+            {
+                nint hdc = BeginPaint(hwnd, out var ps);
+                if (hdc != 0)
+                {
+                    if (GetClientRect(hwnd, out var rc))
+                    {
+                        if (resizeFillBrush != 0) FillRect(hdc, ref rc, resizeFillBrush);
+                        if (resizeBorderBrush != 0)
+                        {
+                            const int b = 2;
+                            var top = new Rect { Left = rc.Left, Top = rc.Top, Right = rc.Right, Bottom = Math.Min(rc.Bottom, rc.Top + b) };
+                            var bottom = new Rect { Left = rc.Left, Top = Math.Max(rc.Top, rc.Bottom - b), Right = rc.Right, Bottom = rc.Bottom };
+                            var left = new Rect { Left = rc.Left, Top = rc.Top, Right = Math.Min(rc.Right, rc.Left + b), Bottom = rc.Bottom };
+                            var right = new Rect { Left = Math.Max(rc.Left, rc.Right - b), Top = rc.Top, Right = rc.Right, Bottom = rc.Bottom };
+                            FillRect(hdc, ref top, resizeBorderBrush);
+                            FillRect(hdc, ref bottom, resizeBorderBrush);
+                            FillRect(hdc, ref left, resizeBorderBrush);
+                            FillRect(hdc, ref right, resizeBorderBrush);
+                        }
+                    }
+                    EndPaint(hwnd, ref ps);
+                }
+                return 0;
+            }
+            case WmNcDestroy:
+                imeSuppressor?.DetachWindow(hwnd);
+                HwndOwners.TryRemove(hwnd, out _);
+                if (resizePreviewHwnd == hwnd)
+                {
+                    resizePreviewHwnd = 0;
+                    resizePreviewVisible = false;
+                }
+                break;
+        }
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    private void ResetPointerPacer()
+    {
+        KillDispatchTimer(PointerFlushTimerId, ref pointerFlushTimerArmed);
+        pointerMovePacer.Reset();
     }
 
     private void ApplyCursorShape(ConsoleCursor? cursor)
@@ -1756,18 +2362,50 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             a.HotX == b.HotX && a.HotY == b.HotY &&
             a.Pixels.AsSpan().SequenceEqual(b.Pixels));
 
-    private void ForwardProxyPointer(nint hwnd, nint lParam, ConsolePointerButton button, bool down, short wheel)
+    private void ForwardProxyPointerPaced(nint hwnd, nint lParam)
     {
         var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
         if (ClientToScreen(hwnd, ref pt))
-            ForwardScreenPointer(pt.X, pt.Y, button, down, wheel);
+            ForwardScreenPointerPaced(pt.X, pt.Y);
     }
 
-    private void ForwardScreenPointer(int screenX, int screenY, ConsolePointerButton button, bool down, short wheel)
+    private void ForwardProxyPointerDiscrete(nint hwnd, nint lParam, ConsolePointerButton button, bool down, short wheel)
     {
-        int gx = Math.Clamp(screenX, 0, Math.Max(0, desktopWidth - 1));
-        int gy = Math.Clamp(screenY, 0, Math.Max(0, desktopHeight - 1));
-        session.SendPointer((ushort)gx, (ushort)gy, button, down, wheel);
+        var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+        if (ClientToScreen(hwnd, ref pt))
+            ForwardScreenPointerDiscrete(pt.X, pt.Y, button, down, wheel);
+    }
+
+    private void ForwardScreenPointerPaced(int screenX, int screenY)
+    {
+        ushort gx = (ushort)Math.Clamp(screenX, 0, Math.Max(0, desktopWidth - 1));
+        ushort gy = (ushort)Math.Clamp(screenY, 0, Math.Max(0, desktopHeight - 1));
+        var action = pointerMovePacer.Submit(gx, gy, Stopwatch.GetTimestamp(), out ushort sx, out ushort sy);
+        if (action == ConsolePointerMoveAction.SendNow)
+        {
+            KillDispatchTimer(PointerFlushTimerId, ref pointerFlushTimerArmed);
+            lastForwardedX = sx;
+            lastForwardedY = sy;
+            hasLastForwardedPointer = true;
+            session.SendPointer(sx, sy, ConsolePointerButton.None, false, 0);
+        }
+        else if (action == ConsolePointerMoveAction.Defer && !pointerFlushTimerArmed)
+        {
+            ArmDispatchTimer(PointerFlushTimerId, PointerFlushIntervalMs, ref pointerFlushTimerArmed);
+        }
+    }
+
+    private void ForwardScreenPointerDiscrete(int screenX, int screenY, ConsolePointerButton button, bool down, short wheel)
+    {
+        ushort gx = (ushort)Math.Clamp(screenX, 0, Math.Max(0, desktopWidth - 1));
+        ushort gy = (ushort)Math.Clamp(screenY, 0, Math.Max(0, desktopHeight - 1));
+        KillDispatchTimer(PointerFlushTimerId, ref pointerFlushTimerArmed);
+        if (pointerMovePacer.TryFlushForDiscreteEvent(gx, gy, Stopwatch.GetTimestamp(), out ushort fx, out ushort fy))
+            session.SendPointer(fx, fy, ConsolePointerButton.None, false, 0);
+        lastForwardedX = gx;
+        lastForwardedY = gy;
+        hasLastForwardedPointer = true;
+        session.SendPointer(gx, gy, button, down, wheel);
     }
 
     private void ForwardKey(nint wParam, nint lParam, bool down)
