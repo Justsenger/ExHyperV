@@ -117,7 +117,7 @@ export function renderGpuDeployment({
     }
     const partRows =
       activePartitions.length === 0
-        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);line-height:1.45;">${isQuotaOnlyMode ? t('仅支持未加密的 Windows 分区') : t('仅支持未加密的 Windows 或 Linux 分区')}</div>`
+        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);line-height:1.45;">${t('仅支持未加密的 Windows 分区')}</div>`
         : activePartitions.map((p, partIdx) => {
             const sel = (selectedPart?.id || '') === p.id;
             const isUnsupportedRow = !p.locked && p.osType !== 'Windows';
@@ -129,7 +129,7 @@ export function renderGpuDeployment({
             const helpText = p.locked
               ? t('分区已加密，请开机关闭 BitLocker 后重试')
               : isUnsupportedRow
-                ? (isQuotaOnlyMode ? t('GPU 配额仅支持未加密的 Windows 系统分区') : t('仅支持未加密的 Windows 或 Linux 分区'))
+                ? (isQuotaOnlyMode ? t('GPU 配额仅支持未加密的 Windows 系统分区') : t('仅支持未加密的 Windows 分区'))
                 : '';
             const statusTag = badgeText
               ? `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${escapeDeviceHtml(badgeText)}</span><button class="setting-info-btn" style="width:22px;height:22px;min-width:22px;min-height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(helpText)}" title="${escapeDeviceHtml(helpText)}" type="button"><span class="fi" style="font-size:13.5px;">&#xE946;</span></button></span>`

@@ -214,7 +214,6 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "仅支持 .iso 映像文件": "Only .iso image files are supported",
   "仅支持 .vhd / .vhdx 文件": "Only .vhd / .vhdx files are supported",
   "仅支持 http:// 或 https:// 协议的服务地址": "Only http:// or https:// service URLs are supported",
-  "仅支持未加密的 Windows 或 Linux 分区。": "Only unencrypted Windows or Linux partitions are supported",
   "仅服务 / WMI 异常": "Service / WMI error only",
   "仅根调度器支持查看每台虚拟机占用线程的情况。": "Per-VM thread usage is only available with the root scheduler",
   "仅第 1 代 IDE 支持物理光驱，第 2 代请用 ISO 映像": "Physical optical drives are only supported on Generation 1 IDE. Use an ISO image for Generation 2.",

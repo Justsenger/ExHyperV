@@ -2825,7 +2825,7 @@
     <value>{0} 分区 {1}</value>
   </data>
   <data name="Gpu_SelectUnsupportedNotice" xml:space="preserve">
-    <value>仅支持未加密的 Windows 或 Linux 分区</value>
+    <value>仅支持未加密的 Windows 分区</value>
   </data>
   <data name="Gpu_BundleOnline" xml:space="preserve">
     <value>在线获取</value>
