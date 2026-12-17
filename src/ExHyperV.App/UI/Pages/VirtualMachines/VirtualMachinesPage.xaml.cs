@@ -166,7 +166,7 @@ public sealed partial class VirtualMachinesPage : Page
 
     private void ShowNotice(string message, InfoBarSeverity severity) => ListNoticeBanner.Show(message, severity);
 
-    private void ShowNotice(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
+    private void ShowNotice(AppPresentedError presented, InfoBarSeverity? severity = null) =>
         ListNoticeBanner.Show(presented, severity);
 
     private void SyncRightPaneVisibility()

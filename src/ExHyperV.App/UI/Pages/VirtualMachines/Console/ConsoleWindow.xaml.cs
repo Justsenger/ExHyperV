@@ -56,6 +56,7 @@ public sealed partial class ConsoleWindow : Window
         closingToken = closingCts.Token;
         vm = target;
         InitializeComponent();
+        ExHyperV.App.UI.Shared.Feedback.WindowNoticePresenter.Install(this, Root);
         windowHwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragSpace);

@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
     private bool cleanupInProgress;
     private bool pendingCloseAfterPrepare;
     private WindowTrayIcon? tray;
+    private string? pendingStartupUpdate;
     private bool closed;
     private bool initialSizeApplied;
     private bool initialPaneClosed;
@@ -45,6 +46,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ExHyperV.App.UI.Shared.Feedback.WindowNoticePresenter.Install(this, Root);
         Navigation.DisplayModeChanged += OnNavigationDisplayModeChanged;
         Navigation.SizeChanged += OnNavigationSizeChanged;
         UpdateNavigationContentInset();
@@ -169,6 +171,7 @@ public sealed partial class MainWindow : Window
     {
         var appearance = ((App)Application.Current).Appearance;
         var current = (appearance.Settings.Theme, appearance.Settings.AccentEnabled, appearance.Settings.AccentColor);
+        if (!appearance.Settings.AutoCheckUpdate) pendingStartupUpdate = null;
         if (lastAppliedPalette == current) return;
         lastAppliedPalette = current;
         Root.RequestedTheme = current.Theme;
@@ -423,6 +426,12 @@ public sealed partial class MainWindow : Window
     private void RestoreWindow()
     {
         if (closed || closeAfterCleanup || cleanupInProgress) return;
+        ShowMainWindowCore();
+        ShowPendingStartupUpdate();
+    }
+
+    private void ShowMainWindowCore()
+    {
         ((App)Application.Current).MarkMainWindowShown();
         PerfCounterWarmup.Start();
         tray?.Dispose();
@@ -440,12 +449,18 @@ public sealed partial class MainWindow : Window
         {
             var update = await AppUpdates.CheckAsync();
             if (update == null || closed || !((App)Application.Current).Appearance.Settings.AutoCheckUpdate) return;
-            var open = new Button { Content = L10n.Get("Settings_ViewRelease") };
-            open.Click += async (_, _) => await UiEvent.RunAsync(() => AppUpdates.OpenLinkAsync(AppUpdates.ReleasePage),
-                message => ShellNotice.Show(message));
-            ShellNotice.Show(L10n.Format("Settings_UpdateFound", update), InfoBarSeverity.Informational, open);
+            pendingStartupUpdate = update;
+            ShowPendingStartupUpdate();
         }
         catch (Exception error) { Diagnostics.AppDiagnostics.Failure("Updates", "StartupCheckFailed", error); }
+    }
+
+    private void ShowPendingStartupUpdate()
+    {
+        if (pendingStartupUpdate == null || tray != null || !AppWindow.IsVisible || cleanupInProgress || closed) return;
+        string update = pendingStartupUpdate;
+        pendingStartupUpdate = null;
+        ShellNotice.Show(L10n.Format("Settings_UpdateFound", update), InfoBarSeverity.Informational);
     }
 
     private VirtualMachinesPage CreateVirtualMachinesPage()

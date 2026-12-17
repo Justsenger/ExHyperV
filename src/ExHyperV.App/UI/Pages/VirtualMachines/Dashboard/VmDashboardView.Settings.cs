@@ -58,14 +58,12 @@ public sealed partial class VmDashboardView
         public string? NoticeText { get; private set; }
         public string? NoticeDetail { get; private set; }
         public InfoBarSeverity NoticeSeverity { get; private set; } = InfoBarSeverity.Error;
-        public Button? NoticeAction { get; private set; }
 
         public bool HasSettingsError => IsActive ? owner.HasSettingsError : !string.IsNullOrWhiteSpace(NoticeText) && NoticeSeverity == InfoBarSeverity.Error;
 
         public void ShowSuccessToast(string? text = null)
         {
             if (!IsActive || HasSettingsError) return;
-            ClearSettingsNotice();
             owner.ShowSuccessToast(text);
         }
 
@@ -74,23 +72,18 @@ public sealed partial class VmDashboardView
             if (IsActive) owner.HideSuccessToast();
         }
 
-        public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null) =>
-            ShowSettingsNotice(text, severity, actionButton, null);
-
-        public void ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail)
+        public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null)
         {
             NoticeText = text;
             NoticeDetail = detail;
             NoticeSeverity = severity;
-            NoticeAction = actionButton;
-            if (IsActive) owner.ShowSettingsNotice(text, severity, actionButton, detail);
+            if (IsActive) owner.ShowSettingsNotice(text, severity, detail);
         }
 
         public void ClearSettingsNotice()
         {
             NoticeText = null;
             NoticeDetail = null;
-            NoticeAction = null;
             if (IsActive) owner.ClearSettingsNotice();
         }
 
@@ -454,7 +447,10 @@ public sealed partial class VmDashboardView
     private void ActivateCachedSubView(VmListItem vm, string topKey, string viewKey)
     {
         if (activeSubView != null)
+        {
             activeSubView.Feedback.IsActive = false;
+            ClearSettingsNotice();
+        }
 
         var slot = GetOrCreateCachedSubView(vm, topKey, viewKey);
         activeSubView = slot;
@@ -465,7 +461,7 @@ public sealed partial class VmDashboardView
 
         HideSuccessToast();
         if (!string.IsNullOrWhiteSpace(slot.Feedback.NoticeText))
-            ((IDashboardFeedbackHost)this).ShowSettingsNotice(slot.Feedback.NoticeText, slot.Feedback.NoticeSeverity, slot.Feedback.NoticeAction, slot.Feedback.NoticeDetail);
+            ((IDashboardFeedbackHost)this).ShowSettingsNotice(slot.Feedback.NoticeText, slot.Feedback.NoticeSeverity, slot.Feedback.NoticeDetail);
         else
             ClearSettingsNotice();
         cache?.Settings.Touch(vm.Id);
@@ -647,7 +643,6 @@ public sealed partial class VmDashboardView
     {
         bool edgeToEdge = settingsImmersive || string.Equals(activeTopKey, "checkpoints", StringComparison.Ordinal);
         SettingsArea.Margin = edgeToEdge ? new Thickness(0) : new Thickness(16, 0, 0, 16);
-        SyncNoticeBannerClearance();
     }
 
     internal void ExitFullscreen()
@@ -928,7 +923,7 @@ public sealed partial class VmDashboardView
         try { await CloseSettings(keepSettingsAreaVisible); return true; }
         catch (Exception exception)
         {
-            if (!DashboardNoticeBanner.IsOpen)
+            if (!DashboardNoticeBanner.IsOpen && !SettingsNoticeSource.IsOpen)
                 ShowError(CoreMessageResolver.ResolveException(exception));
             return false;
         }

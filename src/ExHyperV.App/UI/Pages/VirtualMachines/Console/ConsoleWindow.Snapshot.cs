@@ -124,7 +124,7 @@ public sealed partial class ConsoleWindow
                     TitleStrip.Visibility != Visibility.Visible || !SessionMode.IsEnabled ||
                     SessionModeLabel.Text != L10n.Get("Settings_AppSession") ||
                     Overlay.Visibility == Visibility.Visible || AppTiles.Children.Count != apps.Length ||
-                    !AppsSearch.IsEnabled || Notice.Visibility == Visibility.Visible ||
+                    !AppsSearch.IsEnabled || Notice.IsOpen ||
                     !activeTile.IsLaunching || !activeTile.Spinner.IsActive ||
                     activeTile.Spinner.Visibility != Visibility.Visible)
                     throw new InvalidOperationException("Opening a guest app must show the tile dots ring without bottom notice text.");

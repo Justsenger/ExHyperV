@@ -91,6 +91,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
     private IDashboardFeedbackHost? feedbackHost;
     private FloatingNoticeBanner? standaloneNotice;
+    private Button? retryButton;
     private readonly Dictionary<string, Point> positions = [];
     private readonly Dictionary<string, (Border Card, Button Host, bool IsCurrent, bool IsHistoricalDiskMounted)> cardVisuals = [];
     private List<CheckpointNode> nodes = [];
@@ -262,6 +263,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         busy = true;
         IsEnabled = false;
         BusyChanged?.Invoke(true);
+        if (retryButton != null) layout.Children.Remove(retryButton);
+        retryButton = null;
         standaloneNotice?.Hide();
         feedbackHost?.ClearSettingsNotice();
         try { await action(); }
@@ -608,7 +611,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         node = selected;
         if (action == "Cp_Restore" ? !CanApplySnapshotInState : !CanMutateSnapshotInState)
         {
-            ShowError(StateBlockedTooltip);
+            ShowError(StateBlockedTooltip, severity: InfoBarSeverity.Warning);
             return;
         }
         if (action == "Cp_Merge" && !AppBackend.Current.Settings.CanMergeHistoricalNode(node, nodes)) return;
@@ -647,13 +650,13 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             if (stopped) return;
             if (selected?.Id != node.Id || !affected.Select(n => n.Id).ToHashSet().SetEquals(Descendants(nodes, node.Id).Select(n => n.Id)))
             {
-                ShowError(L10n.Get("Cp_Changed"));
+                ShowError(L10n.Get("Cp_Changed"), severity: InfoBarSeverity.Warning);
                 return;
             }
             node = selected;
             if (action == "Cp_Merge" && !AppBackend.Current.Settings.CanMergeHistoricalNode(node, nodes))
             {
-                ShowError(L10n.Get("Cp_Changed"));
+                ShowError(L10n.Get("Cp_Changed"), severity: InfoBarSeverity.Warning);
                 return;
             }
         }
@@ -1399,9 +1402,9 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         return bitmap;
     }
 
-    private void ShowError(AppPresentedError presented) => ShowError(presented.Summary, presented.Detail);
+    private void ShowError(AppPresentedError presented) => ShowError(presented.Summary, presented.Detail, NoticePolicy.Failure(presented));
 
-    private void ShowError(string error, string? detail = null)
+    private void ShowError(string error, string? detail = null, InfoBarSeverity severity = InfoBarSeverity.Error)
     {
         string summary = string.IsNullOrWhiteSpace(error)
             ? L10n.Get("Cp_ReadWriteFailed")
@@ -1414,20 +1417,24 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             if (!stopFailures.Contains(summary)) stopFailures.Add(summary);
             return;
         }
-        Button? retryButton = null;
+        if (retryButton != null) layout.Children.Remove(retryButton);
+        retryButton = null;
         if (!stateAvailable)
         {
             retryButton = new Button { Content = L10n.Get("Common_ReadAgain"), Padding = new Thickness(10, 4, 10, 4), FontSize = 12.5 };
+            retryButton.HorizontalAlignment = HorizontalAlignment.Center;
+            retryButton.VerticalAlignment = VerticalAlignment.Center;
+            layout.Children.Add(retryButton);
             retryButton.Click += (_, _) => operation = RunAsync(() => LoadAsync(selected?.Id));
         }
         if (feedbackHost != null)
         {
-            feedbackHost.ShowSettingsNotice(summary, InfoBarSeverity.Error, retryButton, fullDetail);
+            feedbackHost.ShowSettingsNotice(summary, severity, fullDetail);
             return;
         }
         standaloneNotice ??= new FloatingNoticeBanner();
         if (!layout.Children.Contains(standaloneNotice)) layout.Children.Add(standaloneNotice);
-        standaloneNotice.Show(summary, InfoBarSeverity.Error, retryButton, fullDetail);
+        standaloneNotice.Show(summary, severity, fullDetail);
     }
 
     private static Brush Brush(string key) => ThemeHelper.ResourceBrush(key);

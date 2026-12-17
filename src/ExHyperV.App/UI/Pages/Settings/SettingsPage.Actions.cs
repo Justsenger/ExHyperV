@@ -70,8 +70,16 @@ public sealed partial class SettingsPage
         AutomationProperties.SetName(button, title);
         button.Click += async (_, _) =>
         {
+            int category = Categories.SelectedIndex;
             button.IsEnabled = false;
-            try { await UiEvent.RunAsync(action, message => Notice.Show(message)); }
+            try
+            {
+                await UiEvent.RunAsync(action, message =>
+                {
+                    if (button.IsLoaded && Categories.SelectedIndex == category)
+                        Notice.Show(message);
+                });
+            }
             finally { button.IsEnabled = true; }
         };
         return button;
@@ -123,7 +131,10 @@ public sealed partial class SettingsPage
         check.Height = 32;
         check.CornerRadius = new(16);
         check.Padding = new(16, 0, 16, 0);
-        AboutCheckUpdateHost.Child = check;
+        var updateActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        updateActions.Children.Add(ActionButton("Settings_ViewRelease", () => AppUpdates.OpenLinkAsync(AppUpdates.ReleasePage)));
+        updateActions.Children.Add(check);
+        AboutCheckUpdateHost.Child = updateActions;
 
         BindAboutBadge(AboutDocsButton, AboutDocsLabel, "Settings_Docs", "https://exhyperv.com");
         BindAboutBadge(AboutGithubButton, AboutGithubLabel, "Settings_GitHub", AppUpdates.Repository);
@@ -187,9 +198,8 @@ public sealed partial class SettingsPage
         string? update;
         try { update = await AppUpdates.CheckAsync(); }
         catch (OperationCanceledException) { throw new TimeoutException(L10n.Get("Settings_UpdateTimeout")); }
-        if (!IsLoaded) return;
-        if (update == null) ShowSuccess(L10n.Format("Settings_UpToDate", AppUpdates.CurrentVersion));
-        else Notice.Show(L10n.Format("Settings_UpdateFound", update), InfoBarSeverity.Informational,
-            ActionButton("Settings_ViewRelease", () => AppUpdates.OpenLinkAsync(AppUpdates.ReleasePage)));
+        if (!IsLoaded || AboutSection.Visibility != Visibility.Visible) return;
+        if (update == null) Notice.Show(L10n.Format("Settings_UpToDate", AppUpdates.CurrentVersion), InfoBarSeverity.Informational);
+        else Notice.Show(L10n.Format("Settings_UpdateFound", update), InfoBarSeverity.Informational);
     }
 }

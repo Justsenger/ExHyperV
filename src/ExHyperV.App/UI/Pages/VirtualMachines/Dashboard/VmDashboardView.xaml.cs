@@ -18,7 +18,6 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 
 public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHost
 {
-    private enum NoticeOrigin { Dashboard, Settings }
     private CancellationTokenSource? cancellation;
     private readonly HashSet<CancellationTokenSource> activeSources = [];
     private bool stopped;
@@ -223,7 +222,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             && action is VmPowerAction.TurnOff or VmPowerAction.Restart);
     private bool stateVerified;
     private bool transientServiceBanner;
-    private NoticeOrigin activeNoticeOrigin;
     private VmInfoCache? cache;
     private VmQueryRow? displayedConfiguration;
     public Task PendingWork { get; private set; } = Task.CompletedTask;
@@ -297,8 +295,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         InitializeNavigation();
         InitializeOverview();
         InitializeGpuCharts();
-        DashboardNoticeBanner.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncNoticeBannerClearance());
-        DashboardNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
         Loaded += (_, _) =>
         {
             CancelGraceStopTimer();
@@ -437,6 +433,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         HideSuccessToast();
         SetPageTabsTrailingAction(null);
         DashboardNoticeBanner.Hide();
+        SettingsNoticeSource.Hide();
         OverviewPane.Visibility = Visibility.Visible;
         LoadingBar.Visibility = Visibility.Visible;
         PowerButton.Visibility = Visibility.Collapsed;
@@ -630,8 +627,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     if (transientServiceBanner)
                     {
                         transientServiceBanner = false;
-                        if (DashboardNoticeBanner.IsOpen)
-                            DashboardNoticeBanner.Hide();
+                        DashboardNoticeBanner.Clear(NoticePriority.Warning);
                     }
                     ShowIdentity(sample, live: true, queryElapsed: queryElapsed);
                     if (stateVerified && state == VmState.Running)
@@ -1312,21 +1308,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     }
 
     bool IDashboardFeedbackHost.HasSettingsError =>
-        DashboardNoticeBanner.IsOpen
-        && DashboardNoticeBanner.Severity == InfoBarSeverity.Error
-        && activeNoticeOrigin == NoticeOrigin.Settings;
+        SettingsNoticeSource.IsOpen && SettingsNoticeSource.Severity == InfoBarSeverity.Error;
 
     void IDashboardFeedbackHost.ShowSuccessToast(string? text) => ShowSuccessToast(text);
     void IDashboardFeedbackHost.HideSuccessToast() => HideSuccessToast();
-    void IDashboardFeedbackHost.ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton) =>
-        ((IDashboardFeedbackHost)this).ShowSettingsNotice(text, severity, actionButton, null);
-
-    void IDashboardFeedbackHost.ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail)
+    void IDashboardFeedbackHost.ShowSettingsNotice(string? text, InfoBarSeverity severity, string? detail)
     {
         HideSuccessToast();
-        transientServiceBanner = false;
-        activeNoticeOrigin = NoticeOrigin.Settings;
-        DashboardNoticeBanner.Show(text, severity, actionButton, detail);
+        SettingsNoticeSource.Show(text, severity, detail);
     }
 
     void IDashboardFeedbackHost.ClearSettingsNotice() => ClearSettingsNotice();
@@ -1338,61 +1327,27 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         PageTabsTrailingHost.Visibility = content != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ClearSettingsNotice()
-    {
-        if (activeNoticeOrigin == NoticeOrigin.Settings && DashboardNoticeBanner.IsOpen)
-            DashboardNoticeBanner.Hide();
-    }
+    private void ClearSettingsNotice() => SettingsNoticeSource.Hide();
 
-    private void ShowSuccessToast(string? text)
-    {
-        if (DashboardNoticeBanner.IsOpen)
-        {
-            if (DashboardNoticeBanner.Severity == InfoBarSeverity.Error) return;
-            transientServiceBanner = false;
-            DashboardNoticeBanner.Hide();
-        }
-        DashboardNoticeBanner.ShowSuccess(text);
-    }
-
-    private void HideSuccessToast() => DashboardNoticeBanner.HideSuccess();
+    private void ShowSuccessToast(string? text) => SettingsNoticeSource.ShowSuccess(text);
+    private void HideSuccessToast() => SettingsNoticeSource.HideSuccess();
 
     private void ShowError(string? message, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null)
     {
         HideSuccessToast();
-        activeNoticeOrigin = NoticeOrigin.Dashboard;
         if (severity != InfoBarSeverity.Warning) transientServiceBanner = false;
         DashboardNoticeBanner.Show(message, severity, detail: detail);
     }
 
-    private void ShowError(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
-        ShowError(presented.Summary, severity, presented.Detail);
+    private void ShowError(AppPresentedError presented, InfoBarSeverity? severity = null) =>
+        ShowError(presented.Summary, severity ?? NoticePolicy.Failure(presented), presented.Detail);
 
-    private void ClearDashboardErrorBanner()
-    {
-        if (activeNoticeOrigin == NoticeOrigin.Dashboard
-            && DashboardNoticeBanner.IsOpen
-            && DashboardNoticeBanner.Severity == InfoBarSeverity.Error)
-        {
-            DashboardNoticeBanner.Hide();
-        }
-    }
+    private void ClearDashboardErrorBanner() => DashboardNoticeBanner.Clear(NoticePriority.Error);
 
-    private void SyncNoticeBannerClearance()
-    {
-        bool edgeToEdgeCanvas = SettingsHost.Content is Settings.VmCheckpointSettingsView;
-        double bottom = !edgeToEdgeCanvas && DashboardNoticeBanner.Visibility == Visibility.Visible && DashboardNoticeBanner.ActualHeight > 0
-            ? Math.Ceiling(DashboardNoticeBanner.ActualHeight) + 12
-            : 0;
-        var settingsMargin = new Thickness(0, 0, 0, bottom);
-        if (SettingsHost.Margin != settingsMargin) SettingsHost.Margin = settingsMargin;
-        if (OverviewPane.Margin != default) OverviewPane.Margin = default;
-    }
+    private void OnErrorClosed(object? sender, EventArgs args) => transientServiceBanner = false;
 
-    private void OnErrorClosed(object? sender, EventArgs args)
+    private void OnSettingsNoticeClosed(object? sender, EventArgs args)
     {
-        transientServiceBanner = false;
-        if (activeNoticeOrigin == NoticeOrigin.Settings)
-            activeSubView?.Feedback.ClearSettingsNotice();
+        if (!SettingsNoticeSource.IsOpen) activeSubView?.Feedback.ClearSettingsNotice();
     }
 }

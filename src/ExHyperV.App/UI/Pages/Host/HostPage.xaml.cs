@@ -48,7 +48,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private bool stopping;
     private int forceNextVmRefresh;
     private readonly HashSet<Task> pendingOperations = [];
-    private (string? Text, InfoBarSeverity Severity)? deferredNotice;
+    private (string? Text, InfoBarSeverity Severity, string? Detail)? deferredNotice;
     private int activeTabIndex;
     private bool appearanceHooked;
     private bool isImmersive;
@@ -124,8 +124,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
         sliceSyncTimer.Tick += (_, _) => OnSliceSyncTick();
         telemetryGraceTimer.Tick += (_, _) => EnsureTelemetryState();
-        HostNoticeBanner.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncNoticeBannerClearance());
-        HostNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -210,7 +208,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (deferredNotice is { } notice)
         {
             deferredNotice = null;
-            ShowSettingsNotice(notice.Text, notice.Severity);
+            ShowSettingsNotice(notice.Text, notice.Severity, notice.Detail);
         }
         await EnsureActiveViewWithRevalidationAsync();
     }, message => ShowSettingsNotice(message));
@@ -842,38 +840,28 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     }
 
     // IDashboardFeedbackHost implementation
-    public bool HasSettingsError => HostNoticeBanner.IsOpen && HostNoticeBanner.Severity == InfoBarSeverity.Error;
+    public bool HasSettingsError => deferredNotice?.Severity == InfoBarSeverity.Error ||
+        (HostNoticeBanner.IsOpen && HostNoticeBanner.Severity == InfoBarSeverity.Error);
 
     public void ShowSuccessToast(string? text = null)
     {
         if (!pageActive || stopping || HasSettingsError) return;
-        ClearSettingsNotice();
         HostNoticeBanner.ShowSuccess(text);
     }
 
     public void HideSuccessToast() => HostNoticeBanner.HideSuccess();
 
-    public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null) =>
-        ShowSettingsNotice(text, severity, actionButton, detail: null);
-
-    public void ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail)
+    public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null)
     {
-        if (!pageActive || stopping) { deferredNotice = (detail ?? text, severity); return; }
+        if (!pageActive || stopping) { deferredNotice = (text, severity, detail); return; }
         HideSuccessToast();
-        HostNoticeBanner.Show(text, severity, actionButton, detail);
+        HostNoticeBanner.Show(text, severity, detail);
     }
 
     public void ClearSettingsNotice()
     {
-        if (HostNoticeBanner.IsOpen) HostNoticeBanner.Hide();
+        deferredNotice = null;
+        HostNoticeBanner.Hide();
     }
 
-    private void SyncNoticeBannerClearance()
-    {
-        double bottom = HostNoticeBanner.Visibility == Visibility.Visible && HostNoticeBanner.ActualHeight > 0
-            ? Math.Ceiling(HostNoticeBanner.ActualHeight) + 12
-            : 0;
-        var margin = new Thickness(0, 0, 0, bottom);
-        if (TabBodyHost.Margin != margin) TabBodyHost.Margin = margin;
-    }
 }

@@ -328,6 +328,7 @@
    </Grid>
 
    <feedback:FloatingNoticeBanner x:Name="DashboardNoticeBanner" Grid.Row="2" Closed="OnErrorClosed"/>
+   <feedback:FloatingNoticeBanner x:Name="SettingsNoticeSource" Grid.Row="2" Closed="OnSettingsNoticeClosed"/>
 
    <!-- 悬停高清大图浮层：纯图无文字，跟随 MonitorPreview 右侧对齐 -->
    <Border x:Name="PreviewHoverCard" Grid.Row="0" Grid.RowSpan="3"

@@ -878,7 +878,7 @@ internal sealed partial class HostSettingsView : UserControl
         if (!res.Success)
         {
             var presented = CoreMessageResolver.PresentError(res);
-            feedbackHost?.ShowSettingsNotice(presented.Summary, InfoBarSeverity.Error, null, presented.Detail);
+            feedbackHost?.ShowSettingsNotice(presented.Summary, InfoBarSeverity.Error, presented.Detail);
         }
         else if (!string.IsNullOrWhiteSpace(restartNoticeKey))
         {

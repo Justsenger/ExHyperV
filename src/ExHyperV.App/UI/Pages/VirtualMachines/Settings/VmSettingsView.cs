@@ -27,6 +27,7 @@ public abstract partial class VmSettingsView : UserControl
     private IDashboardFeedbackHost? feedbackHost;
     private UIElement? headerTrailingAction;
     private FloatingNoticeBanner? standaloneNotice;
+    private readonly ContentControl recoveryHost = new() { HorizontalAlignment = HorizontalAlignment.Right, IsTabStop = false };
     private Task running = Task.CompletedTask;
     private readonly List<Task> backgroundReads = [];
     private int operationVersion;
@@ -77,6 +78,10 @@ public abstract partial class VmSettingsView : UserControl
     protected VmSettingsView(Guid vmId)
     {
         VmId = vmId;
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        layout.Children.Add(recoveryHost);
+        Grid.SetRow(body, 1);
         layout.Children.Add(body);
 
         Content = layout;
@@ -455,6 +460,7 @@ public abstract partial class VmSettingsView : UserControl
         body.IsEnabled = false;
         BusyChanged?.Invoke(true);
         HideAppliedToast();
+        recoveryHost.Content = null;
         standaloneNotice?.Hide();
         feedbackHost?.HideSuccessToast();
         feedbackHost?.ClearSettingsNotice();
@@ -490,12 +496,12 @@ public abstract partial class VmSettingsView : UserControl
     protected void ShowError(string? text) => ShowError(text, null, null, null);
 
     internal void ShowError(AppPresentedError presented, string? actionLabel = null, Func<Task>? onAction = null) =>
-        ShowError(presented.Summary, actionLabel, onAction, presented.Detail);
+        ShowError(presented.Summary, actionLabel, onAction, presented.Detail, NoticePolicy.Failure(presented));
 
     protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction) =>
         ShowError(text, actionLabel, onAction, null);
 
-    protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction, string? detail)
+    protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction, string? detail, InfoBarSeverity severity = InfoBarSeverity.Error)
     {
         string summary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text;
         string fullDetail = string.IsNullOrWhiteSpace(detail) ? summary : detail;
@@ -506,14 +512,14 @@ public abstract partial class VmSettingsView : UserControl
         }
         AppDiagnostics.Write("UI", "SettingsErrorShown", $"view={GetType().Name} hasAction={onAction != null}", TraceEventType.Warning);
         HideAppliedToast();
-        var button = CreateInfoBarActionButton(actionLabel, onAction);
+        recoveryHost.Content = CreateRecoveryButton(actionLabel, onAction);
         if (feedbackHost != null)
-            feedbackHost.ShowSettingsNotice(summary, InfoBarSeverity.Error, button, fullDetail);
+            feedbackHost.ShowSettingsNotice(summary, severity, fullDetail);
         else
-            EnsureStandaloneNotice().Show(summary, InfoBarSeverity.Error, button, fullDetail);
+            EnsureStandaloneNotice().Show(summary, severity, fullDetail);
     }
 
-    private Button? CreateInfoBarActionButton(string? label, Func<Task>? onAction)
+    private Button? CreateRecoveryButton(string? label, Func<Task>? onAction)
     {
         if (string.IsNullOrWhiteSpace(label) || onAction == null) return null;
         var button = new Button { Content = label, Padding = new Thickness(10, 4, 10, 4), FontSize = 12.5 };
@@ -532,6 +538,7 @@ public abstract partial class VmSettingsView : UserControl
     protected void ClearOperationFeedback()
     {
         HideAppliedToast();
+        recoveryHost.Content = null;
         standaloneNotice?.Hide();
         feedbackHost?.ClearSettingsNotice();
     }
@@ -561,6 +568,7 @@ public abstract partial class VmSettingsView : UserControl
         if (standaloneNotice == null)
         {
             standaloneNotice = new FloatingNoticeBanner();
+            Grid.SetRow(standaloneNotice, 1);
             layout.Children.Add(standaloneNotice);
         }
         return standaloneNotice;

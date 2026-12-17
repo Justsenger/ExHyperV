@@ -10,263 +10,133 @@ using Windows.UI;
 
 namespace ExHyperV.App.UI.Shared.Feedback;
 
+internal static class NoticePolicy
+{
+    // Match WoW notice-modal.js. Do not infer outcomes from translated text.
+    internal static InfoBarSeverity Failure(AppPresentedError error) => error.ErrorKind switch
+    {
+        "InvalidArgument" or "InvalidState" or "Conflict" or "AmbiguousTarget"
+            or "CleanupRequired" or "OutcomeUnknown" => InfoBarSeverity.Warning,
+        _ => InfoBarSeverity.Error
+    };
+}
+
 internal interface IDashboardFeedbackHost
 {
     bool HasSettingsError { get; }
     void ShowSuccessToast(string? text = null);
     void HideSuccessToast();
-    void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null);
-    void ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail) =>
-        ShowSettingsNotice(text, severity, actionButton);
+    void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null);
     void ClearSettingsNotice();
     void SetPageTabsTrailingAction(UIElement? content) { }
 }
 
-/// <summary>桌面端底部通知。长文本和需要用户处理的消息保留到手动关闭。</summary>
+/// <summary>Page-local source. Only the window presenter draws a banner.</summary>
 internal sealed partial class FloatingNoticeBanner : UserControl
 {
-    private readonly Border outerBorder = new()
-    {
-        CornerRadius = new CornerRadius(15),
-        Shadow = new ThemeShadow(),
-        Translation = new Vector3(0, 0, 24)
-    };
-    private readonly Border innerBorder = new()
-    {
-        CornerRadius = new CornerRadius(15),
-        BorderThickness = new Thickness(1),
-        Height = 30,
-        Padding = new Thickness(10, 0, 6, 0)
-    };
-    private readonly Border badge = new()
-    {
-        Width = 16,
-        Height = 16,
-        CornerRadius = new CornerRadius(8),
-        VerticalAlignment = VerticalAlignment.Center
-    };
-    private readonly FontIcon badgeIcon = new() { FontSize = 10 };
-    private readonly TextBlock messageBlock = new()
-    {
-        FontSize = 12.5,
-        FontWeight = FontWeights.SemiBold,
-        TextWrapping = TextWrapping.NoWrap,
-        MaxLines = 1,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-    private readonly ContentControl actionHost = new() { Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button detailsButton = new()
-    {
-        Content = L10n.Get("Action_ViewDetails"),
-        Height = 22,
-        MinHeight = 22,
-        Padding = new Thickness(8, 0, 8, 0),
-        FontSize = 11.5,
-        CornerRadius = new CornerRadius(11),
-        Visibility = Visibility.Collapsed,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-    private readonly Button closeButton = new()
-    {
-        Width = 22,
-        Height = 22,
-        MinWidth = 22,
-        MinHeight = 22,
-        Padding = new Thickness(0),
-        BorderThickness = new Thickness(0),
-        CornerRadius = new CornerRadius(11),
-        VerticalAlignment = VerticalAlignment.Center,
-        Content = new FontIcon { Glyph = "\uE711", FontSize = 10 }
-    };
-
-    private readonly DispatcherTimer dismissTimer = new() { Interval = TimeSpan.FromSeconds(3) };
-    private string fullText = string.Empty;
-    private bool explicitOverflow;
-    private bool dialogOpen;
-    private ContentDialog? detailsDialog;
+    private WindowNoticePresenter? host;
+    private readonly NoticeQueue<FloatingNoticeBanner> pending = new();
+    private readonly List<(UIElement Element, long Token)> ancestors = [];
+    private bool detached;
+    private NoticeQueue<FloatingNoticeBanner> Queue => host?.Queue ?? pending;
+    public bool IsOpen => Queue.FirstFor(this) != null;
+    public InfoBarSeverity Severity => ToSeverity(Queue.FirstFor(this)?.Priority ?? NoticePriority.Error);
+    public event EventHandler? Closed;
 
     public FloatingNoticeBanner()
     {
-        Visibility = Visibility.Collapsed;
-        HorizontalAlignment = HorizontalAlignment.Center;
-        VerticalAlignment = VerticalAlignment.Bottom;
-        Margin = new Thickness(20, 0, 20, 18);
-        MaxWidth = 780;
-
-        dismissTimer.Tick += (_, _) => Dismiss();
-        Loaded += (_, _) => UpdateDismissTimer();
-        Unloaded += (_, _) => dismissTimer.Stop();
-
-        badge.Child = badgeIcon;
-        messageBlock.IsTextTrimmedChanged += (_, _) => UpdateDetailsButtonVisibility();
-
-        detailsButton.Click += async (_, _) => await UiEvent.RunAsync(() => OpenDetailsDialogAsync());
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(closeButton, L10n.Get("Common_Close"));
-        closeButton.Click += (_, _) => Dismiss();
-
-        var actions = new StackPanel
+        Width = Height = 0;
+        IsHitTestVisible = false;
+        IsTabStop = false;
+        Loaded += Connect;
+        Unloaded += (_, _) =>
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 4,
-            VerticalAlignment = VerticalAlignment.Center
+            detached = true;
+            foreach (var (element, token) in ancestors)
+                element.UnregisterPropertyChangedCallback(VisibilityProperty, token);
+            ancestors.Clear();
+            Hide();
+            host = null;
         };
-        actions.Children.Add(actionHost);
-        actions.Children.Add(detailsButton);
-        actions.Children.Add(closeButton);
-
-        var row = new Grid { ColumnSpacing = 7 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        Grid.SetColumn(badge, 0);
-        Grid.SetColumn(messageBlock, 1);
-        Grid.SetColumn(actions, 2);
-        row.Children.Add(badge);
-        row.Children.Add(messageBlock);
-        row.Children.Add(actions);
-
-        innerBorder.Child = row;
-        outerBorder.Child = innerBorder;
-        Content = outerBorder;
-
-        ApplyThemeBrushes();
-        ActualThemeChanged += (_, _) => ApplyThemeBrushes();
     }
 
-    public bool IsOpen { get; private set; }
-    public InfoBarSeverity Severity { get; private set; } = InfoBarSeverity.Error;
-    public event EventHandler? Closed;
-
-    public void Show(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null, string? detail = null)
+    private void Connect(object sender, RoutedEventArgs args)
     {
-        dismissTimer.Stop();
-        Severity = severity;
-        string rawSummary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text.Trim();
-        string cleanedSummary;
-        string cleanedDetail;
-
-        if (!string.IsNullOrWhiteSpace(detail))
+        detached = false;
+        for (DependencyObject? node = VisualTreeHelper.GetParent(this); node != null; node = VisualTreeHelper.GetParent(node))
         {
-            cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
-            string formattedDetail = CoreMessageResolver.FormatWmiText(detail);
-            cleanedDetail = string.IsNullOrWhiteSpace(formattedDetail)
-                ? CoreMessageResolver.CleanDisplayText(detail)
-                : formattedDetail;
+            if (WindowNoticePresenter.Find(node) is { } presenter)
+            {
+                host = presenter;
+                break;
+            }
+            if (node is UIElement element)
+                ancestors.Add((element, element.RegisterPropertyChangedCallback(VisibilityProperty, (target, _) =>
+                {
+                    if (((UIElement)target).Visibility == Visibility.Collapsed) Hide();
+                })));
         }
-        else if (severity == InfoBarSeverity.Error && (rawSummary.Contains("%%", StringComparison.Ordinal) || rawSummary.Contains('\n')))
+        if (host == null) return;
+        while (pending.Current is { } item)
         {
-            var presented = CoreMessageResolver.PresentRaw(rawSummary);
-            cleanedSummary = presented.Summary;
-            cleanedDetail = presented.Detail;
+            pending.Remove(item);
+            if (InScope) host.Queue.Enqueue(this, item.Priority, item.Text, item.Detail);
         }
-        else
-        {
-            cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
-            cleanedDetail = cleanedSummary;
-        }
-
-        if (string.IsNullOrWhiteSpace(cleanedSummary))
-            cleanedSummary = CoreMessageResolver.CleanDisplayText(L10n.Get("Err_NoValidData"));
-        if (string.IsNullOrWhiteSpace(cleanedDetail))
-            cleanedDetail = cleanedSummary;
-
-        fullText = cleanedDetail;
-
-        string[] summaryLines = cleanedSummary.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        string[] detailLines = cleanedDetail.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        string singleLineSummary = summaryLines.Length > 0 ? string.Join(" ", summaryLines) : cleanedSummary;
-        explicitOverflow = !string.Equals(singleLineSummary, cleanedDetail, StringComparison.Ordinal)
-            || detailLines.Length > 1
-            || singleLineSummary.Length > 60;
-        messageBlock.Text = singleLineSummary;
-
-        actionHost.Content = actionButton;
-        actionHost.Visibility = actionButton != null ? Visibility.Visible : Visibility.Collapsed;
-        detailsButton.Content = L10n.Get("Action_ViewDetails");
-
-        ApplyThemeBrushes();
-        IsOpen = true;
-        UpdateDetailsButtonVisibility();
-        Visibility = Visibility.Visible;
+        host.Refresh();
     }
 
-    internal void Show(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
-        => Show(presented.Summary, severity, actionButton, presented.Detail);
+    private bool InScope => !detached && !ancestors.Exists(a => a.Element.Visibility == Visibility.Collapsed);
+    internal void NotifyClosed() => Closed?.Invoke(this, EventArgs.Empty);
 
-    public void ShowSuccess(string? text = null)
+    internal static InfoBarSeverity ToSeverity(NoticePriority priority) => priority switch
     {
-        if (IsOpen && Severity == InfoBarSeverity.Error) return;
+        NoticePriority.Success => InfoBarSeverity.Success,
+        NoticePriority.Information => InfoBarSeverity.Informational,
+        NoticePriority.Warning => InfoBarSeverity.Warning,
+        _ => InfoBarSeverity.Error
+    };
+
+    public void Show(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null)
+    {
+        if (!InScope) return;
+        var priority = severity switch
+        {
+            InfoBarSeverity.Success => NoticePriority.Success,
+            InfoBarSeverity.Informational => NoticePriority.Information,
+            InfoBarSeverity.Warning => NoticePriority.Warning,
+            _ => NoticePriority.Error
+        };
+        Queue.Enqueue(this, priority, text ?? "", detail ?? "");
+        host?.Refresh();
+    }
+
+    internal void Show(AppPresentedError presented, InfoBarSeverity? severity = null) =>
+        Show(presented.Summary, severity ?? NoticePolicy.Failure(presented), presented.Detail);
+
+    public void ShowSuccess(string? text = null) =>
         Show(string.IsNullOrWhiteSpace(text) ? L10n.Get("Common_Applied") : text, InfoBarSeverity.Success);
+
+    internal void Clear(NoticePriority priority)
+    {
+        Queue.Clear(this, priority);
+        host?.Refresh();
     }
 
-    public void HideSuccess()
-    {
-        if (IsOpen && Severity == InfoBarSeverity.Success) Hide();
-    }
-
-    private void Dismiss()
-    {
-        Hide();
-        Closed?.Invoke(this, EventArgs.Empty);
-    }
+    public void HideSuccess() => Clear(NoticePriority.Success);
 
     public void Hide()
     {
-        dismissTimer.Stop();
-        IsOpen = false;
-        Visibility = Visibility.Collapsed;
-        actionHost.Content = null;
-        actionHost.Visibility = Visibility.Collapsed;
-        var openDialog = detailsDialog;
-        detailsDialog = null;
-        if (openDialog != null)
-        {
-            try { openDialog.Hide(); }
-            catch (System.Runtime.InteropServices.COMException) { }
-        }
+        Queue.Clear(this);
+        host?.Refresh();
     }
 
-    private void UpdateDetailsButtonVisibility()
+#if DEBUG
+    internal void ShowDebugDetailsDialog(string detailText, InfoBarSeverity severity = InfoBarSeverity.Error)
     {
-        detailsButton.Visibility = explicitOverflow || messageBlock.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
-        UpdateDismissTimer();
+        Show(detailText, severity);
+        host?.OpenDebugDetails(this);
     }
-
-    private void UpdateDismissTimer()
-    {
-        if (IsLoaded && IsOpen && Severity is (InfoBarSeverity.Success or InfoBarSeverity.Informational)
-            && actionHost.Content == null && detailsButton.Visibility == Visibility.Collapsed)
-            dismissTimer.Start();
-        else
-            dismissTimer.Stop();
-    }
-
-    private void ApplyThemeBrushes()
-    {
-        bool light = ActualTheme == ElementTheme.Light;
-        outerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C));
-        innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, "ControlStrokeColorDefaultBrush");
-        innerBorder.Background = new SolidColorBrush(ResolveSeverityBackgroundColor(Severity, light));
-        ApplyNoticeBadgeStyle(badge, badgeIcon, ActualTheme, Severity, size: 16);
-        messageBlock.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
-        if (closeButton.Content is FontIcon closeIcon)
-        {
-            closeIcon.Foreground = messageBlock.Foreground;
-            closeIcon.Opacity = 0.75;
-        }
-        closeButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-    }
-
-    private static Color ResolveSeverityBackgroundColor(InfoBarSeverity severity, bool light) => severity switch
-    {
-        InfoBarSeverity.Warning => light ? Color.FromArgb(0xFF, 0xFF, 0xF4, 0xCE) : Color.FromArgb(0xFF, 0x43, 0x35, 0x19),
-        InfoBarSeverity.Informational => light ? Color.FromArgb(0xFF, 0xF4, 0xF4, 0xF4) : Color.FromArgb(0xFF, 0x27, 0x27, 0x27),
-        InfoBarSeverity.Success => light ? Color.FromArgb(0xFF, 0xDF, 0xF6, 0xDD) : Color.FromArgb(0xFF, 0x39, 0x3D, 0x1B),
-        _ => light ? Color.FromArgb(0xFF, 0xFD, 0xE7, 0xE9) : Color.FromArgb(0xFF, 0x44, 0x27, 0x26)
-    };
-
+#endif
     internal static (string BackgroundKey, string AccentKey, string Glyph, double GlyphFontSize) ResolveBannerAppearance(InfoBarSeverity severity) => severity switch
     {
         InfoBarSeverity.Warning => ("InfoBarWarningSeverityBackgroundBrush", "SystemFillColorCautionBrush", "\uF13C", 18),
@@ -341,11 +211,294 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         };
     }
 
-#if DEBUG
-    internal void ShowDebugDetailsDialog(string detailText, InfoBarSeverity severity = InfoBarSeverity.Error)
+}
+
+internal sealed partial class WindowNoticePresenter : UserControl
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DependencyObject, WindowNoticePresenter> Hosts = new();
+    internal static WindowNoticePresenter? Find(DependencyObject root) => Hosts.TryGetValue(root, out var host) ? host : null;
+    internal NoticeQueue<FloatingNoticeBanner> Queue { get; } = new();
+    private NoticeQueue<FloatingNoticeBanner>.Item? shown;
+    private readonly Window window;
+    private bool closed;
+    private InfoBarSeverity Severity { get; set; } = InfoBarSeverity.Error;
+
+    internal static void Install(Window window, Grid root)
     {
-        Show(detailText, severity);
-        _ = OpenDetailsDialogAsync();
+        var presenter = new WindowNoticePresenter(window);
+        Hosts.Add(root, presenter);
+        Grid.SetRowSpan(presenter, Math.Max(1, root.RowDefinitions.Count));
+        root.Children.Add(presenter);
+    }
+
+    private void WindowChanged(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+    {
+        if (args.DidVisibilityChange || args.DidPresenterChange || args.DidSizeChange) Refresh();
+    }
+
+    // A pointer can stay still while a banner appears or changes width. Enter/exit
+    // events alone are insufficient, notably on remote and virtual desktops.
+    private bool PointerOverBanner()
+    {
+        if (shown == null || ActualWidth <= 0 || XamlRoot == null || !GetCursorPos(out var point)) return false;
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        if (GetAncestor(WindowFromPoint(point), 2) != hwnd || !ScreenToClient(hwnd, ref point)) return false;
+        var origin = TransformToVisual(window.Content).TransformPoint(default);
+        double scale = XamlRoot.RasterizationScale;
+        double x = point.X / scale - origin.X, y = point.Y / scale - origin.Y;
+        return x >= 0 && x < ActualWidth && y >= 0 && y < ActualHeight;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct CursorPoint { public int X, Y; }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out CursorPoint point);
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool ScreenToClient(nint window, ref CursorPoint point);
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(CursorPoint point);
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial nint GetAncestor(nint window, uint flags);
+
+    internal void Refresh()
+    {
+        if (closed) return;
+        bool visible = IsLoaded && window.AppWindow.IsVisible &&
+            window.AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter
+                { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized };
+        var previous = shown;
+        Queue.Schedule(Environment.TickCount64, visible && !dialogOpen && !PointerOverBanner());
+        shown = Queue.Current;
+        if (shown != previous)
+        {
+            if (previous != null && detailsDialog != null)
+            {
+                try { detailsDialog.Hide(); }
+                catch (System.Runtime.InteropServices.COMException) { }
+            }
+            if (shown == null)
+            {
+                Visibility = Visibility.Collapsed;
+            }
+            else Render(shown.Text, FloatingNoticeBanner.ToSeverity(shown.Priority), shown.Detail);
+            if (previous?.Remaining == 0) previous.Source.NotifyClosed();
+        }
+        bool ticking = visible && !dialogOpen && shown?.Remaining != null;
+        if (ticking && !dismissTimer.IsEnabled) dismissTimer.Start();
+        else if (!ticking && dismissTimer.IsEnabled) dismissTimer.Stop();
+    }
+
+    private void Dismiss()
+    {
+        if (shown == null) return;
+        var item = shown;
+        Queue.Remove(item);
+        Refresh();
+        item.Source.NotifyClosed();
+    }
+    private readonly Border outerBorder = new()
+    {
+        CornerRadius = new CornerRadius(15),
+        Shadow = new ThemeShadow(),
+        Translation = new Vector3(0, 0, 24)
+    };
+    private readonly Border innerBorder = new()
+    {
+        CornerRadius = new CornerRadius(15),
+        BorderThickness = new Thickness(1),
+        Height = 30,
+        Padding = new Thickness(10, 0, 6, 0)
+    };
+    private readonly Border badge = new()
+    {
+        Width = 16,
+        Height = 16,
+        CornerRadius = new CornerRadius(8),
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly FontIcon badgeIcon = new() { FontSize = 10 };
+    private readonly TextBlock messageBlock = new()
+    {
+        FontSize = 12.5,
+        FontWeight = FontWeights.SemiBold,
+        TextWrapping = TextWrapping.NoWrap,
+        MaxLines = 1,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly Button detailsButton = new()
+    {
+        Content = L10n.Get("Action_ViewDetails"),
+        Height = 22,
+        MinHeight = 22,
+        Padding = new Thickness(8, 0, 8, 0),
+        FontSize = 11.5,
+        CornerRadius = new CornerRadius(11),
+        Visibility = Visibility.Collapsed,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly Button closeButton = new()
+    {
+        Width = 22,
+        Height = 22,
+        MinWidth = 22,
+        MinHeight = 22,
+        Padding = new Thickness(0),
+        BorderThickness = new Thickness(0),
+        CornerRadius = new CornerRadius(11),
+        VerticalAlignment = VerticalAlignment.Center,
+        Content = new FontIcon { Glyph = "\uE711", FontSize = 10 }
+    };
+
+    private readonly DispatcherTimer dismissTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+    private string fullText = string.Empty;
+    private bool explicitOverflow;
+    private bool dialogOpen;
+    private ContentDialog? detailsDialog;
+
+    private WindowNoticePresenter(Window owner)
+    {
+        Visibility = Visibility.Collapsed;
+        HorizontalAlignment = HorizontalAlignment.Center;
+        VerticalAlignment = VerticalAlignment.Bottom;
+        Margin = new Thickness(20, 0, 20, 18);
+        MaxWidth = 780;
+
+        window = owner;
+        window.AppWindow.Changed += WindowChanged;
+        window.Activated += (_, _) => Refresh();
+        window.Closed += (_, _) =>
+        {
+            closed = true;
+            dismissTimer.Stop();
+            window.AppWindow.Changed -= WindowChanged;
+        };
+        dismissTimer.Tick += (_, _) => Refresh();
+        Loaded += (_, _) => Refresh();
+        Unloaded += (_, _) => Refresh();
+
+        badge.Child = badgeIcon;
+        messageBlock.IsTextTrimmedChanged += (_, _) => UpdateDetailsButtonVisibility();
+
+        detailsButton.Click += async (_, _) => await UiEvent.RunAsync(() => OpenDetailsDialogAsync());
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(closeButton, L10n.Get("Common_Close"));
+        closeButton.Click += (_, _) => Dismiss();
+
+        actions.Children.Add(detailsButton);
+        actions.Children.Add(closeButton);
+
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        Grid.SetColumn(badge, 0);
+        Grid.SetColumn(messageBlock, 1);
+        Grid.SetColumn(actions, 2);
+        row.Children.Add(badge);
+        row.Children.Add(messageBlock);
+        row.Children.Add(actions);
+
+        innerBorder.Child = row;
+        outerBorder.Child = innerBorder;
+        Content = outerBorder;
+
+        ApplyThemeBrushes();
+        ActualThemeChanged += (_, _) => ApplyThemeBrushes();
+    }
+
+    private void Render(string text, InfoBarSeverity severity, string detail)
+    {
+        Severity = severity;
+        string rawSummary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text.Trim();
+        string cleanedSummary;
+        string cleanedDetail;
+
+        if (!string.IsNullOrWhiteSpace(detail))
+        {
+            cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
+            string formattedDetail = CoreMessageResolver.FormatWmiText(detail);
+            cleanedDetail = string.IsNullOrWhiteSpace(formattedDetail)
+                ? CoreMessageResolver.CleanDisplayText(detail)
+                : formattedDetail;
+        }
+        else if (severity == InfoBarSeverity.Error && (rawSummary.Contains("%%", StringComparison.Ordinal) || rawSummary.Contains('\n')))
+        {
+            var presented = CoreMessageResolver.PresentRaw(rawSummary);
+            cleanedSummary = presented.Summary;
+            cleanedDetail = presented.Detail;
+        }
+        else
+        {
+            cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
+            cleanedDetail = cleanedSummary;
+        }
+
+        if (string.IsNullOrWhiteSpace(cleanedSummary))
+            cleanedSummary = CoreMessageResolver.CleanDisplayText(L10n.Get("Err_NoValidData"));
+        if (string.IsNullOrWhiteSpace(cleanedDetail))
+            cleanedDetail = cleanedSummary;
+
+        fullText = cleanedDetail;
+
+        string[] summaryLines = cleanedSummary.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] detailLines = cleanedDetail.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string singleLineSummary = summaryLines.Length > 0 ? string.Join(" ", summaryLines) : cleanedSummary;
+        explicitOverflow = !string.Equals(singleLineSummary, cleanedDetail, StringComparison.Ordinal)
+            || detailLines.Length > 1
+            || singleLineSummary.Length > 60;
+        messageBlock.Text = singleLineSummary;
+
+        bool passive = Severity is InfoBarSeverity.Success or InfoBarSeverity.Informational;
+        badge.Visibility = Severity == InfoBarSeverity.Informational ? Visibility.Collapsed : Visibility.Visible;
+        badge.Margin = new Thickness(0, 0, 7, 0);
+        closeButton.Visibility = passive ? Visibility.Collapsed : Visibility.Visible;
+        innerBorder.Padding = new Thickness(10, 0, passive ? 10 : 6, 0);
+        detailsButton.Content = L10n.Get("Action_ViewDetails");
+
+        ApplyThemeBrushes();
+        UpdateDetailsButtonVisibility();
+        Visibility = Visibility.Visible;
+    }
+
+    private void UpdateDetailsButtonVisibility()
+    {
+        detailsButton.Visibility = explicitOverflow || messageBlock.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
+        actions.Margin = new Thickness(detailsButton.Visibility == Visibility.Visible || closeButton.Visibility == Visibility.Visible ? 7 : 0, 0, 0, 0);
+    }
+
+    private void ApplyThemeBrushes()
+    {
+        bool light = ActualTheme == ElementTheme.Light;
+        outerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C));
+        innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, "ControlStrokeColorDefaultBrush");
+        innerBorder.Background = new SolidColorBrush(ResolveSeverityBackgroundColor(Severity, light));
+        FloatingNoticeBanner.ApplyNoticeBadgeStyle(badge, badgeIcon, ActualTheme, Severity, size: 16);
+        messageBlock.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
+        if (closeButton.Content is FontIcon closeIcon)
+        {
+            closeIcon.Foreground = messageBlock.Foreground;
+            closeIcon.Opacity = 0.75;
+        }
+        closeButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+    }
+
+    private static Color ResolveSeverityBackgroundColor(InfoBarSeverity severity, bool light) => severity switch
+    {
+        InfoBarSeverity.Warning => light ? Color.FromArgb(0xFF, 0xFF, 0xF4, 0xCE) : Color.FromArgb(0xFF, 0x43, 0x35, 0x19),
+        InfoBarSeverity.Informational => light ? Color.FromArgb(0xFF, 0xF4, 0xF4, 0xF4) : Color.FromArgb(0xFF, 0x27, 0x27, 0x27),
+        InfoBarSeverity.Success => light ? Color.FromArgb(0xFF, 0xDF, 0xF6, 0xDD) : Color.FromArgb(0xFF, 0x39, 0x3D, 0x1B),
+        _ => light ? Color.FromArgb(0xFF, 0xFD, 0xE7, 0xE9) : Color.FromArgb(0xFF, 0x44, 0x27, 0x26)
+    };
+
+#if DEBUG
+    internal void OpenDebugDetails(FloatingNoticeBanner source)
+    {
+        if (shown?.Source == source) _ = OpenDetailsDialogAsync();
     }
 #endif
 
@@ -353,6 +506,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     {
         if (dialogOpen || XamlRoot == null || string.IsNullOrWhiteSpace(fullText)) return;
         dialogOpen = true;
+        Refresh();
         try
         {
             var body = new TextBlock
@@ -393,7 +547,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
             {
                 args.Cancel = true;
                 var package = new DataPackage();
-                package.SetText(fullText);
+                package.SetText(body.Text);
                 try
                 {
                     Clipboard.SetContent(package);
@@ -410,6 +564,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         {
             detailsDialog = null;
             dialogOpen = false;
+            Refresh();
         }
     }
 }

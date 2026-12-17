@@ -92,6 +92,7 @@ public sealed partial class SettingsPage : Page
 
     private void OnCategoryChanged(object sender, SelectionChangedEventArgs e)
     {
+        Notice.Hide();
         for (int i = 0; i < sections.Count; i++)
             sections[i].Visibility = i == Categories.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         if (ExtensionsSection.Visibility == Visibility.Visible && IsLoaded) StartExtensions();
@@ -209,7 +210,6 @@ public sealed partial class SettingsPage : Page
 
     private void ShowSuccess(string text)
     {
-        Notice.Hide();
         Notice.ShowSuccess(text);
     }
 
