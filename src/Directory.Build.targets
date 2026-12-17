@@ -1,0 +1,21 @@
+<Project>
+  <!-- Redirect default Microsoft.Testing.Platform TestResults out of repo root and bin folders into .cache.
+       An explicit results-directory CLI flag (such as in CI scripts) still overrides platformOptions.resultDirectory. -->
+  <Target Name="_ExHyperVWriteDefaultTestConfig"
+          AfterTargets="GenerateTestingPlatformConfigurationFile;CopyFilesToOutputDirectory"
+          Condition="'$(IsTestingPlatformApplication)' == 'true' And !Exists('$(MSBuildProjectDirectory)\testconfig.json')">
+    <PropertyGroup>
+      <_ExHyperVTestConfigPath>$(TargetDir)$(AssemblyName).testconfig.json</_ExHyperVTestConfigPath>
+      <_ExHyperVDefaultTestResultsDir>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\.cache\test-results\$(MSBuildProjectName)').Replace('\', '\\'))</_ExHyperVDefaultTestResultsDir>
+      <_ExHyperVTestConfigContent>{"platformOptions":{"resultDirectory":"$(_ExHyperVDefaultTestResultsDir)"}}</_ExHyperVTestConfigContent>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_ExHyperVTestConfigPath)"
+                      Lines="$(_ExHyperVTestConfigContent)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Encoding="UTF-8" />
+    <ItemGroup>
+      <FileWrites Include="$(_ExHyperVTestConfigPath)" />
+    </ItemGroup>
+  </Target>
+</Project>

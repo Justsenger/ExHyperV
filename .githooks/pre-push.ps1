@@ -165,14 +165,14 @@ try {
         }
 
         Invoke-Step -Title "Core fast architecture, planning & contract gate tests" -Action {
-            & dotnet test src/ExHyperV.Core.Tests/ExHyperV.Core.Tests.csproj --filter "FullyQualifiedName~ArchitectureTests|FullyQualifiedName~ArchitectureContractGateTests|FullyQualifiedName~TestPlanningTests" -c Release -p:RestoreLockedMode=true -v minimal
+            & dotnet test src/ExHyperV.Core.Tests/ExHyperV.Core.Tests.csproj --results-directory .cache/test-results/ExHyperV.Core.Tests --filter "FullyQualifiedName~ArchitectureTests|FullyQualifiedName~ArchitectureContractGateTests|FullyQualifiedName~TestPlanningTests" -c Release -p:RestoreLockedMode=true -v minimal
         } -FixHint "Fix line-count budgets, [TestCategory] attributes, TestCatalog executors, or contract mismatches."
 
         Invoke-Step -Title "Core full CI suite (Regression + WindowsIntegration, Release)" -Action {
             $prevWin = $env:EXHYPERV_TEST_WINDOWS
             $env:EXHYPERV_TEST_WINDOWS = "1"
             try {
-                & dotnet test src/ExHyperV.Core.Tests/ExHyperV.Core.Tests.csproj --no-build --filter "(TestCategory=Regression|TestCategory=WindowsIntegration)" -c Release -v minimal
+                & dotnet test src/ExHyperV.Core.Tests/ExHyperV.Core.Tests.csproj --no-build --results-directory .cache/test-results/ExHyperV.Core.Tests --filter "(TestCategory=Regression|TestCategory=WindowsIntegration)" -c Release -v minimal
             } finally {
                 if ($null -eq $prevWin) { Remove-Item Env:EXHYPERV_TEST_WINDOWS -ErrorAction SilentlyContinue } else { $env:EXHYPERV_TEST_WINDOWS = $prevWin }
             }
@@ -222,13 +222,13 @@ try {
 
     if ($checkServer) {
         Invoke-Step -Title "Server build & full test suite" -Action {
-            & dotnet test src/ExHyperV.Server.Tests/ExHyperV.Server.Tests.csproj -v minimal
+            & dotnet test src/ExHyperV.Server.Tests/ExHyperV.Server.Tests.csproj --results-directory .cache/test-results/ExHyperV.Server.Tests -v minimal
         } -FixHint "If Core public contract intentionally changed, review and update src/ExHyperV.Server/Api/Contracts.sha256."
     }
 
     if ($checkMcp) {
         Invoke-Step -Title "MCP build & full test suite" -Action {
-            & dotnet test src/ExHyperV.Mcp.Tests/ExHyperV.Mcp.Tests.csproj -v minimal
+            & dotnet test src/ExHyperV.Mcp.Tests/ExHyperV.Mcp.Tests.csproj --results-directory .cache/test-results/ExHyperV.Mcp.Tests -v minimal
         } -FixHint "If Core public contract intentionally changed, review and update src/ExHyperV.Mcp/Api/Contracts.sha256."
     }
 
