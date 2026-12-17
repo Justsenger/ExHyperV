@@ -427,24 +427,6 @@ public sealed class D2CoreLifecycleRegressionTests
     }
 
     [TestMethod]
-    public async Task LinuxIsoMountTimeoutKeepsNewGpuAdapterForReconciliation()
-    {
-        var backend = new LinuxIsoBackend();
-        var session = new GpuDeploymentSession(backend);
-        var pending = await session.StartAsync();
-        Assert.AreEqual(GpuDecisionKind.SelectLinuxBundle, pending.PendingDecision!.Kind);
-        var result = await session.SubmitDecisionAsync(
-            new GpuLinuxBundleSelection(pending.PendingDecision.Id, GpuLinuxBundleSource.Online));
-
-        Assert.AreEqual(1, backend.MountWrites);
-        Assert.IsTrue(result.OutcomeUnknown);
-        Assert.AreEqual(GpuDeploymentState.CleanupRequired, result.State);
-        Assert.AreEqual("test-adapter", result.PendingCleanupAdapterId);
-        Assert.IsFalse(result.AllowedActions.Contains(GpuDeploymentAction.RetryCleanup));
-        Assert.AreEqual(0, backend.Removals);
-    }
-
-    [TestMethod]
     public async Task UnknownInstallBootOrderWritePersistsAndBlocksMediaCleanup()
     {
         var journal = NewInstallJournal();
@@ -521,54 +503,4 @@ public sealed class D2CoreLifecycleRegressionTests
         System = new("setup.iso", "file", "device", "media", "empty"),
         RunToken = Guid.NewGuid()
     };
-
-    private sealed class LinuxIsoBackend : IGpuDeploymentBackend
-    {
-        private readonly GpuRecoveryJournal recovery = new();
-        private bool assigned;
-
-        internal int MountWrites { get; private set; }
-        internal int Removals { get; private set; }
-        public bool HasRecovery => recovery.HasRecords;
-        public Task VerifyTargetAsync() => Task.CompletedTask;
-        public Task PrepareHostAsync() => Task.CompletedTask;
-        public Task<bool> CheckConfigurationAsync() => Task.FromResult(true);
-        public Task<(bool IsOff, string State)> IsPoweredOffAsync() => Task.FromResult((true, "Off"));
-        public Task PowerAsync(string action) => throw new AssertFailedException("Unexpected power change.");
-        public Task<bool> OptimizeAsync() => Task.FromResult(true);
-        public Task<(bool Success, List<(string Id, string InstancePath)> Adapters)> GetAdaptersAsync() =>
-            Task.FromResult<(bool, List<(string, string)>)>((true, assigned ? [("test-adapter", "gpu")] : []));
-        public Task<GpuAssignmentAttempt> AssignAsync()
-        {
-            assigned = true;
-            return Task.FromResult(new GpuAssignmentAttempt(ApiResponse.Ok(), "test-adapter"));
-        }
-        public Task<bool> RemoveAsync(string adapterId)
-        {
-            Removals++;
-            assigned = false;
-            return Task.FromResult(true);
-        }
-        public Task<List<DiskPartitionInfo>> GetPartitionsAsync() => Task.FromResult<List<DiskPartitionInfo>>(
-            [new(1, 1024, OperatingSystemType.Linux, "OS") { DiskPath = "linux.vhdx" }]);
-        public Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log) =>
-            throw new AssertFailedException("Unexpected Windows deployment.");
-        public Task<string> DownloadLinuxBundleAsync(Action<int, string> progress, CancellationToken cancellationToken) =>
-            Task.FromResult("controlled.zip");
-        public Task<string> SynthesizeLinuxIsoAsync(string? bundlePath, Action<int, string> progress, CancellationToken cancellationToken) =>
-            Task.FromResult(@"C:\vm\exhyperv-gpupv.iso");
-        public Task MountLinuxIsoAsync(string isoPath, CancellationToken cancellationToken) =>
-            recovery.RunAsync("LinuxMountIso", async () =>
-            {
-                await LinuxGpuPvRuntimeService.MountIsoCoreAsync(Guid.NewGuid(), isoPath,
-                    _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok(
-                        [new() { DriveType = "DvdDrive", DiskType = "Virtual", PathOrDiskNumber = @"C:\old\exhyperv-gpupv.iso" }])),
-                    (_, _, _) =>
-                    {
-                        MountWrites++;
-                        return Task.FromResult(WmiJobWaiter.Unknown("Synthetic ISO attachment timeout"));
-                    });
-                return true;
-            });
-    }
 }

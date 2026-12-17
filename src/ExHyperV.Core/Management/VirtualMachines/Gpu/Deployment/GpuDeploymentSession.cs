@@ -35,8 +35,6 @@ public sealed partial class GpuDeploymentSession
     private bool pendingFullRepositoryFallback;
     private bool outcomeUnknown;
     private bool assignmentNeedsReconciliation;
-    private int? stepProgressPercent;
-    private string? guestSetupCommand, linuxIsoPath, linuxDriverVersion, bundleError;
 
     /// <summary>创建尚未开始执行的单张 GPU 部署会话。</summary>
     /// <param name="vmId">目标虚拟机 GUID；后续会按身份核对目标。</param>
@@ -157,10 +155,10 @@ public sealed partial class GpuDeploymentSession
     /// <summary>校验当前请求 ID 及输入类型，然后推进部署。</summary>
     /// <param name="decision">与 PendingDecision 对应的确认、分区、回退动作或返回决定；不能为空。</param>
     /// <returns>执行至下一次等待或结束后的状态。</returns>
-    /// <remarks>选择非加密 Windows 分区后会直接执行离线驱动写入，选择 Linux 分区后会进入运行库包选择并合成挂载 UDF ISO，确认 PowerOff 会直接 TurnOff，提交 SkipDriver 会跳过驱动安装。</remarks>
+    /// <remarks>选择非加密 Windows 分区后会直接执行离线驱动写入，确认 PowerOff 会直接 TurnOff，提交 SkipDriver 会跳过驱动安装。</remarks>
     /// <exception cref="ArgumentNullException">decision 为 null。</exception>
     /// <exception cref="InvalidOperationException">没有待确认事项，或请求 ID、输入种类与当前事项不匹配。</exception>
-    /// <exception cref="ArgumentException">分区不在当前列表、分区不受支持（非 Windows/Linux 系统分区）或已开启 BitLocker，或 Linux 本地包路径无效。</exception>
+    /// <exception cref="ArgumentException">分区不在当前列表、分区不受支持（非 Windows 系统分区）或已开启 BitLocker。</exception>
     public async Task<GpuDeploymentSnapshot> SubmitDecisionAsync(GpuDeploymentDecision decision)
     {
         ArgumentNullException.ThrowIfNull(decision);
@@ -191,13 +189,7 @@ public sealed partial class GpuDeploymentSession
                     case GpuPartitionSelection choice:
                         pendingFullRepositoryFallback = false;
                         selected = ClonePartition(partitions[choice.PartitionId]);
-                        if (selected.OsType == OperatingSystemType.Linux)
-                            EnterLinuxBundleSelection();
-                        else
-                            await PrepareSelectedPartitionAsync();
-                        break;
-                    case GpuLinuxBundleSelection bundleChoice:
-                        await ExecuteLinuxBundleAsync(bundleChoice);
+                        await PrepareSelectedPartitionAsync();
                         break;
                     case GpuDriverFallbackSelection fallback:
                         await VerifyTargetAsync();
@@ -485,12 +477,19 @@ public sealed partial class GpuDeploymentSession
         if (usable.Count == 1 && !hasBitLocker)
         {
             selected = ClonePartition(usable[0]);
-            if (selected.OsType == OperatingSystemType.Linux)
-                EnterLinuxBundleSelection();
-            else
-                await PrepareSelectedPartitionAsync();
+            await PrepareSelectedPartitionAsync();
         }
         else Ask(GpuDecisionKind.SelectPartition, R.Label_SelectPart, BuildPartitionSelectMessage(usable.Count, hasLinux, hasBitLocker));
+    }
+
+    private void HandleBackToPartitions()
+    {
+        selected = null;
+        var all = partitions.Values.ToList();
+        int usableCount = all.Count(IsSupported);
+        bool hasBitLocker = all.Any(p => p.IsBitLocker);
+        bool hasLinux = all.Any(p => p.OsType == OperatingSystemType.Linux);
+        Ask(GpuDecisionKind.SelectPartition, R.Label_SelectPart, BuildPartitionSelectMessage(usableCount, hasLinux, hasBitLocker));
     }
 
     private static string BuildPartitionSelectMessage(int usableCount, bool hasLinux, bool hasBitLocker) => (usableCount, hasLinux, hasBitLocker) switch
@@ -500,6 +499,7 @@ public sealed partial class GpuDeploymentSession
         (> 0, true, true) => R.Msg_Gpu_SelectPartWithLinuxAndBitLocker,
         (> 0, true, false) => R.Msg_Gpu_SelectPartWithLinux,
         (> 0, false, true) => R.Msg_Gpu_SelectPartWithBitLocker,
+        (0, true, false) => R.Msg_Gpu_NoUsableWindowsPart,
         (0, false, false) => R.Msg_Gpu_NoUsableWindowsPart,
         _ => R.Msg_Gpu_ManualSelect
     };
@@ -669,7 +669,6 @@ public sealed partial class GpuDeploymentSession
             GpuConfirmation => pending.Input == GpuDecisionInput.Confirmation,
             GpuPartitionSelection => pending.Input == GpuDecisionInput.Partition,
             GpuDriverFallbackSelection => pending.Input is GpuDecisionInput.Partition or GpuDecisionInput.DriverFallback,
-            GpuLinuxBundleSelection => pending.Input == GpuDecisionInput.LinuxBundle,
             GpuBackToPartitions => pending.CanGoBack,
             _ => false
         };
@@ -679,18 +678,6 @@ public sealed partial class GpuDeploymentSession
             if (!partitions.TryGetValue(choice.PartitionId, out var partition)) throw new ArgumentException(R.Gpu_InvalidPartition);
             if (partition.IsBitLocker) throw new ArgumentException(R.Error_Gpu_BitLocker);
             if (!IsSupported(partition)) throw new ArgumentException(R.Gpu_InvalidPartition);
-        }
-        if (decision is GpuLinuxBundleSelection bundleChoice)
-        {
-            if (!Enum.IsDefined(bundleChoice.Source))
-                throw new ArgumentException(R.Error_Gpu_LinuxInvalidBundleDecision);
-            if (bundleChoice.Source == GpuLinuxBundleSource.LocalFile)
-            {
-                string? localPath = bundleChoice.LocalBundlePath?.Trim();
-                if (string.IsNullOrWhiteSpace(localPath)
-                    || !localPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException(R.Error_Gpu_LinuxInvalidBundleDecision);
-            }
         }
         if (decision is GpuDriverFallbackSelection fallback)
         {
@@ -706,7 +693,7 @@ public sealed partial class GpuDeploymentSession
     }
 
     private static bool IsSupported(DiskPartitionInfo p) =>
-        !p.IsBitLocker && p.OsType is OperatingSystemType.Windows or OperatingSystemType.Linux;
+        !p.IsBitLocker && p.OsType == OperatingSystemType.Windows;
 
     private static bool IsPartitionFallbackReason(string? message)
     {
@@ -755,7 +742,6 @@ public sealed partial class GpuDeploymentSession
 
     private void SetStep(GpuDeploymentStepStatus status, string? description, string? log = null)
     {
-        stepProgressPercent = null;
         if (index < steps.Count)
             steps[index] = steps[index] with { Status = status, Description = description ?? steps[index].Description };
         Publish(log);
@@ -824,11 +810,6 @@ public sealed partial class GpuDeploymentSession
             PendingCleanupAdapterId = cleanupAdapterIds.FirstOrDefault(),
             PendingCleanupAdapterIds = Array.AsReadOnly(cleanupAdapterIds.ToArray()),
             IsDriverSkipped = isDriverSkipped,
-            StepProgressPercent = stepProgressPercent,
-            GuestSetupCommand = guestSetupCommand,
-            LinuxIsoPath = linuxIsoPath,
-            LinuxDriverVersion = linuxDriverVersion,
-            BundleError = bundleError,
             Recovery = backend.GetRecovery()
         };
         Volatile.Write(ref snapshot, next);
@@ -900,12 +881,6 @@ internal interface IGpuDeploymentBackend
     }
     Task RecordGuestDriverVersionsAsync() => Task.CompletedTask;
     string? GetPrimaryDriverVersion() => null;
-    Task<string> DownloadLinuxBundleAsync(Action<int, string> progress, CancellationToken cancellationToken)
-        => throw new NotSupportedException();
-    Task<string> SynthesizeLinuxIsoAsync(string? bundlePath, Action<int, string> progress, CancellationToken cancellationToken)
-        => throw new NotSupportedException();
-    Task MountLinuxIsoAsync(string isoPath, CancellationToken cancellationToken)
-        => throw new NotSupportedException();
 }
 
 internal readonly record struct GpuWindowsSyncOutcome(
@@ -1088,19 +1063,4 @@ internal sealed class NativeGpuDeploymentBackend(
         .Select(g => g.DriverVersion)
         .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
         ?.Trim();
-
-    public Task<string> DownloadLinuxBundleAsync(Action<int, string> progress, CancellationToken cancellationToken) =>
-        recovery.RunAsync("LinuxBundleDownload",
-            () => LinuxGpuPvBundleService.DownloadLatestAsync(progress, cancellationToken));
-
-    public Task<string> SynthesizeLinuxIsoAsync(string? bundlePath, Action<int, string> progress, CancellationToken cancellationToken) =>
-        recovery.RunAsync("LinuxIsoSynthesize",
-            () => LinuxGpuPvRuntimeService.SynthesizeIsoAsync(vmId, selectedGpus, bundlePath ?? string.Empty, progress, cancellationToken));
-
-    public Task MountLinuxIsoAsync(string isoPath, CancellationToken cancellationToken) =>
-        recovery.RunAsync("LinuxMountIso", async () =>
-        {
-            await LinuxGpuPvRuntimeService.MountIsoToVmAsync(vmId, isoPath, cancellationToken).ConfigureAwait(false);
-            return true;
-        });
 }

@@ -139,8 +139,7 @@ const gpuState = dto('GpuDeploymentSnapshot', {
   PendingDecision: dto('GpuDecisionRequest', {
     Id: requestId, Kind: 'Confirmation', Title: 'GPU', Message: 'Confirm deployment', Partitions: [], CanGoBack: false
   }),
-  AllowedActions: ['BackToPartitions'], HasAddedAdapter: false, HasPendingCleanup: false, StepProgressPercent: 50,
-  GuestSetupCommand: 'setup', LinuxIsoPath: null, BundleError: null, OutcomeUnknown: true
+  AllowedActions: ['BackToPartitions'], HasAddedAdapter: false, HasPendingCleanup: false, OutcomeUnknown: true
 });
 
 function camelCase(value) {
@@ -247,7 +246,6 @@ for (const convert of [value => value, camelCase]) {
     const deployment = await gpuSession.getStatus();
     assert.equal(deployment.pendingDecision.id, requestId);
     assert.equal(deployment.canGoBack, true);
-    assert.equal(deployment.stepProgressPercent, 50);
     assert.equal(deployment.outcomeUnknown, true);
     await gpuSession.release();
   });

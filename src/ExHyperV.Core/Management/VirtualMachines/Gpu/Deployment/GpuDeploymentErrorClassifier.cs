@@ -15,10 +15,6 @@ internal enum GpuDeploymentFailureCategory
     VmDiskFull,
     NoSystemPartition,
     PartitionInvalid,
-    LinuxDownloadFailed,
-    LinuxVerifyFailed,
-    LinuxSynthFailed,
-    LinuxMountFailed,
     DriverWriteFailed,
     DriverInstallFailed
 }
@@ -47,14 +43,6 @@ internal static class GpuDeploymentErrorClassifier
             return GpuDeploymentFailureCategory.NoSystemPartition;
         if (ContainsAny(text, "[GPU Partition]", R.Gpu_InvalidPartition, "所选分区不可用", "not a supported Windows system partition", "磁盘身份", "映像文件身份", "分区身份"))
             return GpuDeploymentFailureCategory.PartitionInvalid;
-        if (ContainsAny(text, "下载部署包失败", "获取在线部署包失败", "在线发布", "download bundle", "online release"))
-            return GpuDeploymentFailureCategory.LinuxDownloadFailed;
-        if (ContainsAny(text, "SHA-256", "ELF64", "manifest.json", "校验失败", "部署包缺少", "部署包包含", "部署包架构", "部署包清单", "预编译内核"))
-            return GpuDeploymentFailureCategory.LinuxVerifyFailed;
-        if (ContainsAny(text, "Linux 用户态运行库", "伴随驱动包", "同名内容冲突", "缺少映射文件", "Linux 映射项", "Linux user-mode runtime"))
-            return GpuDeploymentFailureCategory.LinuxSynthFailed;
-        if (ContainsAny(text, "挂载驱动光盘", "挂载光盘", "MountLinuxIso", "MountIso"))
-            return GpuDeploymentFailureCategory.LinuxMountFailed;
         if (ContainsAny(text, "注入失败", "Injection failed", "DriverStore", "拒绝访问", "Access is denied", "写入"))
             return GpuDeploymentFailureCategory.DriverWriteFailed;
 

@@ -7,7 +7,7 @@ export const WOW_CORE_METADATA = Object.freeze({
   "tokenGlyphCount": 37,
   "resxEntryCount": 4695,
   "overrideEntryCount": 55,
-  "coreDictCount": 1373
+  "coreDictCount": 1371
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -149,7 +149,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u4EC5\u652F\u6301 Windows": "Windows only",
   "\u4EC5\u652F\u6301 Windows Build 26100 \u53CA\u4EE5\u4E0A\u7CFB\u7EDF": "Requires Windows Build 26100 or later",
   "\u4EC5\u652F\u6301\u672A\u52A0\u5BC6\u7684 Windows \u5206\u533A": "Only unencrypted Windows partitions are supported",
-  "\u4EC5\u652F\u6301\u672A\u52A0\u5BC6\u7684 Windows \u6216 Linux \u5206\u533A": "Only unencrypted Windows or Linux partitions are supported",
   "\u4EC5\u652F\u6301\u7B2C 2 \u4EE3\u865A\u62DF\u673A": "Requires a Generation 2 virtual machine",
   "\u4EC5\u6839\u8C03\u5EA6\u5668\u652F\u6301\u67E5\u770B\u6BCF\u53F0\u865A\u62DF\u673A\u5360\u7528\u7EBF\u7A0B\u7684\u60C5\u51B5": "Only the Root scheduler supports viewing physical thread usage per VM",
   "\u4EC5\u6DFB\u52A0 GPU": "Add GPU only",
@@ -1275,7 +1274,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u90E8\u5206\u6587\u4EF6\u672A\u6E05\u7406\u5B8C\u6BD5": "Some temporary files were not cleaned up",
   "\u90E8\u7F72\u5305\u6587\u4EF6\u9700\u4E3A .zip \u538B\u7F29\u5305": "Deployment bundle must be a .zip archive",
   "\u90E8\u7F72\u5305\u6821\u9A8C\u901A\u8FC7\uFF08{0}\uFF0C{1}\uFF0C\u542B {2} \u4E2A\u5185\u6838\u6A21\u5757\uFF09": "Deployment bundle verified ({0}, {1}, {2} kernel module(s))",
-  "\u90E8\u7F72\u5931\u8D25": "Deployment failed",
   "\u90E8\u7F72\u5DF2\u53D6\u6D88": "Deployment canceled",
   "\u914D\u7F6E vTPM \u5BC6\u94A5\u4E0E\u9AD8\u7EA7\u5B89\u5168\u8BBE\u7F6E": "Configure vTPM keys and advanced security settings",
   "\u914D\u7F6E\u4E0E\u6570\u636E\u76EE\u5F55": "Configuration and data folder",

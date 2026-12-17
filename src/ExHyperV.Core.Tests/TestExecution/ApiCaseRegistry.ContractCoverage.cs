@@ -16,9 +16,6 @@ internal static partial class ApiCaseRegistry
             }
         }
 
-        Register(PowerAndDisplayChecks.RunAsync, exclusive: false, hostResources: false,
-            "VmGpuService.InspectLinuxGpuPvBundleAsync()");
-
         Register(HostTelemetryContractCases.RunAsync, exclusive: false, hostResources: true,
             "HostDeviceTelemetryService.Read()",
             "HostDeviceTelemetryService.ReadAdapterAddresses()",

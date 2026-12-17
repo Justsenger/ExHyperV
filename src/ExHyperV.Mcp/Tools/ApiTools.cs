@@ -46,8 +46,7 @@ public sealed class ApiTools
         (method.DeclaringType == typeof(ConsoleService) && method.Name == nameof(ConsoleService.GetBackends))
         || (method.DeclaringType == typeof(HostSystemInfoService) && method.Name == nameof(HostSystemInfoService.GetSystemInfoAsync))
         || (method.DeclaringType == typeof(VmMemoryService) && method.Name == nameof(VmMemoryService.GetModificationCondition))
-        || (method.DeclaringType == typeof(VmStorageService) && method.Name == nameof(VmStorageService.GetBestSlot))
-        || (method.DeclaringType == typeof(VmGpuService) && method.Name == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync)));
+        || (method.DeclaringType == typeof(VmStorageService) && method.Name == nameof(VmStorageService.GetBestSlot)));
 
     private bool RequiresAdministratorForGet(MemberInfo member)
     {

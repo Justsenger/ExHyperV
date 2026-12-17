@@ -1,5 +1,4 @@
 import { renderGpuDeployment } from './gpu-deployment.js';
-import { getVmExpectedLinuxArch, inspectLocalBundlePathOnly, inspectLocalLinuxPvBundle } from './gpu-linux-bundle.js';
 import {
   createDefaultGpuQuota,
   formatGpuQuotaListSummary,
@@ -200,7 +199,7 @@ function hasGpuAllowedAction(snap, name, numVal) {
 }
 
 function isEligibleGpuPartition(p) {
-  return Boolean(p && !p.locked && (p.osType === 'Windows' || p.osType === 'Linux'));
+  return Boolean(p && !p.locked && p.osType === 'Windows');
 }
 
 function resolveDeviceMemoryDisplay(g) {
@@ -404,10 +403,10 @@ export function renderGpuWorkbench(host, ctx) {
     }
     if (INITIAL_GPU_PARTITIONS.length === 1) {
       const only = INITIAL_GPU_PARTITIONS[0];
-      if (!only.locked && (only.osType === 'Windows' || only.osType === 'Linux')) {
+      if (!only.locked && only.osType === 'Windows') {
         state.gpuSelectedPartitionId = only.id;
-        state.gpuDeployTargetOs = only.osType === 'Linux' ? 'linux' : 'windows';
-        return only.osType === 'Linux' ? 'SelectBundle' : 'AutoWindows';
+        state.gpuDeployTargetOs = 'windows';
+        return 'AutoWindows';
       }
     }
     return 'SelectPartition';
@@ -916,63 +915,6 @@ export function renderGpuWorkbench(host, ctx) {
       rerender();
       advanceDeploySimulation();
       return;
-    }
-
-    if (curLabel === '下载驱动') {
-      const curPct = Number.isFinite(state.gpuDeployProgressPct) ? state.gpuDeployProgressPct : 0;
-      if (curPct < 100) {
-        state.gpuDeployProgressPhase = 'download';
-        state.gpuDeployTimer = setTimeout(() => {
-          if (state.gpuMode !== 'deploy') return;
-          state.gpuDeployProgressPct = Math.min(100, curPct + 25);
-          rerender();
-          advanceDeploySimulation();
-        }, 160);
-        return;
-      }
-    }
-
-    if (curLabel === '合成驱动') {
-      const curPct = Number.isFinite(state.gpuDeployProgressPct) ? state.gpuDeployProgressPct : 0;
-      const isOnline = bundleSource === 'online';
-      if (curPct < 100) {
-        if (!state.gpuDeployProgressPhase) {
-          state.gpuDeployProgressPhase = 'verify';
-        }
-        state.gpuDeployTimer = setTimeout(async () => {
-          if (state.gpuMode !== 'deploy') return;
-          if (!isOnline && state.gpuDeployProgressPhase === 'verify' && curPct >= 20) {
-            const expectedArch = getVmExpectedLinuxArch(vm);
-            const verifyRes = state.gpuLinuxLocalFile
-              ? await inspectLocalLinuxPvBundle(state.gpuLinuxLocalFile, expectedArch)
-              : inspectLocalBundlePathOnly(state.gpuLinuxLocalBundlePath, expectedArch);
-            if (state.gpuMode !== 'deploy') return;
-            if (!verifyRes.ok) {
-              clearDeployTimer();
-              state.gpuDeployProgressPct = null;
-              state.gpuDeployProgressPhase = null;
-              state.gpuDeployBundleError = verifyRes.error || t('部署包校验失败');
-              state.gpuDeployFailedStepIdx = curIdx;
-              state.gpuDeployDecision = 'Failed';
-              rerender();
-              showNotice?.(tf('{0}：{1}', t('部署失败'), state.gpuDeployBundleError), 'error');
-              return;
-            }
-          }
-          let nextPct = curPct;
-          if (curPct < 36) {
-            state.gpuDeployProgressPhase = 'verify';
-            nextPct = Math.min(36, curPct + 18);
-          } else {
-            state.gpuDeployProgressPhase = 'merge';
-            nextPct = Math.min(100, (curPct < 40 ? 40 : curPct) + 20);
-          }
-          state.gpuDeployProgressPct = nextPct;
-          rerender();
-          advanceDeploySimulation();
-        }, 160);
-        return;
-      }
     }
 
     state.gpuDeployTimer = setTimeout(() => {

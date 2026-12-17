@@ -3906,19 +3906,19 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>BitLocker protection detected on the target partition. Unlock or disable BitLocker first, or skip drivers.</value>
   </data>
   <data name="Msg_Gpu_LinuxAndBitLockerUnsupported" xml:space="preserve">
-    <value>Detected BitLocker partition (unlock or disable BitLocker first) and Linux partition.</value>
+    <value>Detected Linux and BitLocker partitions. Linux driver injection is not supported, and BitLocker partitions must be unlocked first.</value>
   </data>
   <data name="Msg_Gpu_SelectPartWithLinuxAndBitLocker" xml:space="preserve">
-    <value>Select an unencrypted Windows or Linux system partition. BitLocker partitions require disabling BitLocker first.</value>
+    <value>Select an unencrypted Windows system partition. Linux driver injection is not supported, and BitLocker partitions require disabling BitLocker first.</value>
   </data>
   <data name="Msg_Gpu_SelectPartWithLinux" xml:space="preserve">
-    <value>Select the target Windows or Linux system partition.</value>
+    <value>Select the target Windows system partition. Automatic driver injection is not supported for Linux partitions.</value>
   </data>
   <data name="Msg_Gpu_SelectPartWithBitLocker" xml:space="preserve">
     <value>Select an unencrypted Windows system partition. BitLocker-protected partitions require disabling BitLocker first.</value>
   </data>
   <data name="Msg_Gpu_NoUsableWindowsPart" xml:space="preserve">
-    <value>No usable system partition was detected. Check the disk or skip drivers.</value>
+    <value>No usable Windows system partition was detected. Check the disk or skip drivers.</value>
   </data>
   <data name="ConsoleWindow_FrameStatistics" xml:space="preserve">
     <value>Frame statistics</value>

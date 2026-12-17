@@ -2827,7 +2827,7 @@ Page kept open so you can return after reviewing</value>
     <value>{0}, Partition {1}</value>
   </data>
   <data name="Gpu_SelectUnsupportedNotice" xml:space="preserve">
-    <value>Only unencrypted Windows or Linux partitions are supported</value>
+    <value>Only unencrypted Windows partitions are supported</value>
   </data>
   <data name="Gpu_BundleOnline" xml:space="preserve">
     <value>Download online</value>

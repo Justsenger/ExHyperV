@@ -1,4 +1,3 @@
-import { getVmExpectedLinuxArch, inspectLocalLinuxPvBundle } from './gpu-linux-bundle.js';
 import { escapeDeviceHtml, formatStorageFileName, renderDeviceStepIconHtml, renderStorageInlineBannerHtml } from './shared.js';
 import { t, tf } from '../i18n.js';
 
@@ -118,10 +117,10 @@ export function renderGpuDeployment({
     }
     const partRows =
       activePartitions.length === 0
-        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);line-height:1.45;">${isQuotaOnlyMode ? t('仅支持未加密的 Windows 分区') : t('仅支持未加密的 Windows 或 Linux 分区')}</div>`
+        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);line-height:1.45;">${t('仅支持未加密的 Windows 分区')}</div>`
         : activePartitions.map((p, partIdx) => {
             const sel = (selectedPart?.id || '') === p.id;
-            const isUnsupportedRow = !p.locked && (isQuotaOnlyMode ? p.osType !== 'Windows' : p.osType !== 'Windows' && p.osType !== 'Linux');
+            const isUnsupportedRow = !p.locked && p.osType !== 'Windows';
             const badgeText = p.locked
               ? t('需先解除 BitLocker')
               : isUnsupportedRow
@@ -130,7 +129,7 @@ export function renderGpuDeployment({
             const helpText = p.locked
               ? t('分区已加密，请开机关闭 BitLocker 后重试')
               : isUnsupportedRow
-                ? (isQuotaOnlyMode ? t('GPU 配额仅支持未加密的 Windows 系统分区') : t('仅支持未加密的 Windows 或 Linux 分区'))
+                ? (isQuotaOnlyMode ? t('GPU 配额仅支持未加密的 Windows 系统分区') : t('仅支持未加密的 Windows 分区'))
                 : '';
             const statusTag = badgeText
               ? `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${escapeDeviceHtml(badgeText)}</span><button class="setting-info-btn" style="width:22px;height:22px;min-width:22px;min-height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(helpText)}" title="${escapeDeviceHtml(helpText)}" type="button"><span class="fi" style="font-size:13.5px;">&#xE946;</span></button></span>`
@@ -565,15 +564,6 @@ export function renderGpuDeployment({
       return;
     }
     state.gpuDeployPartitionResolved = true;
-    if (selectedPart?.osType === 'Linux') {
-      state.gpuDeployTargetOs = 'linux';
-      state.gpuDeployBundleError = '';
-      const linuxSteps = getDeployStepsForMode(deployMode, 'linux', state.gpuLinuxBundleSource || 'online', isNpuTab);
-      state.gpuDeploySimIdx = linuxSteps.indexOf('选择部署包');
-      state.gpuDeployDecision = 'SelectBundle';
-      rerender();
-      return;
-    }
     state.gpuDeployTargetOs = 'windows';
     const winSteps = getDeployStepsForMode(deployMode, 'windows', 'online', isNpuTab, hasQuotaStep);
     state.gpuDeployDecision = 'Running';
@@ -582,181 +572,6 @@ export function renderGpuDeployment({
       : winSteps.indexOf(driverStepLabel);
     rerender();
     advanceDeploySimulation();
-  });
-  host.querySelectorAll('[data-gpu-bundle-src]').forEach((row) => {
-    row.addEventListener('click', () => {
-      state.gpuLinuxBundleSource = row.getAttribute('data-gpu-bundle-src') || 'online';
-      state.gpuDeployBundleError = '';
-      rerender();
-    });
-  });
-  const runLiveBundleInspect = async (rawPath, { updateDomOnly = false } = {}) => {
-    const trimmed = String(rawPath || '').trim();
-    const seq = (state.gpuBundleInspectSeq || 0) + 1;
-    state.gpuBundleInspectSeq = seq;
-    const syncUi = (st) => {
-      if (updateDomOnly) {
-        const nextBtn = document.getElementById('gpuBundleNextBtn') || host.querySelector('#gpuBundleNextBtn');
-        const inspectHost = host.querySelector('#gpuBundleInspectHost');
-        const isZip = trimmed.length > 0 && /\.zip$/i.test(trimmed);
-        if (nextBtn) nextBtn.disabled = !(isZip && st?.status === 'valid');
-        if (inspectHost) {
-          if (!trimmed || !isZip || st?.status === 'error') {
-            inspectHost.innerHTML = '';
-          } else if (st?.status === 'checking') {
-            inspectHost.innerHTML = renderStorageInlineBannerHtml({ severity: 'info', text: t('正在校验部署包…') });
-          } else if (st?.status === 'valid') {
-            const archText = st.arch || 'x86_64';
-            const verText = st.version || '';
-            const kCount = Number.isFinite(Number(st.kernelCount)) ? Number(st.kernelCount) : null;
-            const txt = verText && kCount !== null
-              ? tf('部署包校验通过（{0}，{1}，含 {2} 个内核模块）', archText, verText, kCount)
-              : tf(
-                  '部署包校验通过（{0}{1}{2}）',
-                  archText,
-                  verText ? `，${verText}` : '',
-                  kCount !== null ? tf('，含 {0} 个内核模块', kCount) : ''
-                );
-            inspectHost.innerHTML = renderStorageInlineBannerHtml({ severity: 'success', text: txt });
-          } else {
-            inspectHost.innerHTML = '';
-          }
-        }
-      } else {
-        rerender();
-      }
-    };
-    if (!trimmed) {
-      state.gpuLinuxBundleInspect = null;
-      syncUi(null);
-      return;
-    }
-    if (!/\.zip$/i.test(trimmed)) {
-      state.gpuLinuxBundleInspect = { status: 'error', path: trimmed, token: trimmed, error: t('部署包文件需为 .zip 压缩包') };
-      syncUi(state.gpuLinuxBundleInspect);
-      showNotice?.(t('部署包文件需为 .zip 压缩包'), 'error');
-      return;
-    }
-    if (typeof ctx.serverAdapter?.inspectLinuxGpuPvBundle !== 'function') {
-      state.gpuLinuxBundleInspect = { status: 'error', path: trimmed, token: trimmed, error: t('当前服务端未提供部署包校验接口') };
-      syncUi(state.gpuLinuxBundleInspect);
-      showNotice?.(state.gpuLinuxBundleInspect.error, 'error');
-      return;
-    }
-    state.gpuLinuxBundleInspect = { status: 'checking', path: trimmed, token: trimmed };
-    syncUi(state.gpuLinuxBundleInspect);
-    try {
-      const insp = await ctx.serverAdapter.inspectLinuxGpuPvBundle(trimmed);
-      if (state.gpuBundleInspectSeq !== seq) return;
-      if (String(state.gpuLinuxLocalBundlePath || '').trim().toLowerCase() !== trimmed.toLowerCase()) return;
-      const arch = insp?.architecture ?? insp?.Architecture ?? '';
-      const version = insp?.version ?? insp?.Version ?? '';
-      const rawKernelCount = insp?.kernelCount ?? insp?.KernelCount;
-      const kernelCount = Number.isFinite(Number(rawKernelCount)) ? Number(rawKernelCount) : undefined;
-      const explicitInvalid = insp?.isValid === false || insp?.IsValid === false;
-      const ok = Boolean(insp && !explicitInvalid && (insp.isValid === true || insp.IsValid === true || arch || version || kernelCount !== undefined));
-      if (ok) {
-        state.gpuLinuxBundleInspect = {
-          status: 'valid',
-          path: trimmed,
-          token: trimmed,
-          arch: arch || 'x86_64',
-          version: version || '',
-          kernelCount
-        };
-        syncUi(state.gpuLinuxBundleInspect);
-      } else {
-        const errMsg = insp?.error || insp?.Error || t('宿主机部署包校验失败');
-        state.gpuLinuxBundleInspect = { status: 'error', path: trimmed, token: trimmed, error: errMsg };
-        syncUi(state.gpuLinuxBundleInspect);
-        showNotice?.(errMsg, 'error');
-      }
-    } catch (err) {
-      if (state.gpuBundleInspectSeq !== seq) return;
-      const errMsg = err?.message || t('宿主机部署包校验失败');
-      state.gpuLinuxBundleInspect = { status: 'error', path: trimmed, token: trimmed, error: errMsg };
-      syncUi(state.gpuLinuxBundleInspect);
-      showNotice?.(errMsg, 'error');
-    }
-  };
-  const localInput = host.querySelector('#gpuBundleLocalPathInput');
-  localInput?.addEventListener('input', (e) => {
-    const val = e.target.value;
-    state.gpuLinuxLocalBundlePath = val;
-    state.gpuLinuxLocalFile = null;
-    state.gpuLinuxBundleInspect = null;
-    state.gpuDeployBundleError = '';
-    if (state.gpuBundleInspectTimer) {
-      clearTimeout(state.gpuBundleInspectTimer);
-      state.gpuBundleInspectTimer = null;
-    }
-    const trimmed = val.trim();
-    const valid = trimmed.length > 0 && /\.zip$/i.test(trimmed);
-    const nextBtn = document.getElementById('gpuBundleNextBtn') || host.querySelector('#gpuBundleNextBtn');
-    const inspectHost = host.querySelector('#gpuBundleInspectHost');
-    if (isLiveMode) {
-      if (nextBtn) nextBtn.disabled = true;
-      if (inspectHost) inspectHost.innerHTML = '';
-      if (!trimmed) return;
-      state.gpuBundleInspectTimer = setTimeout(() => {
-        state.gpuBundleInspectTimer = null;
-        if (state.gpuMode !== 'deploy' || state.gpuDeployDecision !== 'SelectBundle') return;
-        void runLiveBundleInspect(trimmed, { updateDomOnly: true });
-      }, 350);
-      return;
-    }
-    if (nextBtn) nextBtn.disabled = !valid;
-    if (inspectHost) {
-      inspectHost.innerHTML =
-        trimmed && !valid
-          ? renderStorageInlineBannerHtml({ severity: 'error', text: t('部署包文件需为 .zip 压缩包') })
-          : '';
-    }
-  });
-  host.querySelector('#gpuBundleBrowseBtn')?.addEventListener('click', () => {
-    if (isLiveMode && typeof ctx.openHostFsPicker === 'function') {
-      void ctx.openHostFsPicker({
-        title: t('选择宿主机上的 Linux GPUPV 部署包 (.zip)'),
-        mode: 'file',
-        ext: '.zip',
-        initialPath: state.gpuLinuxLocalBundlePath || ''
-      }).then(async (picked) => {
-        if (!picked) return;
-        state.gpuLinuxLocalFile = null;
-        state.gpuLinuxLocalBundlePath = picked;
-        state.gpuDeployBundleError = '';
-        if (state.gpuBundleInspectTimer) {
-          clearTimeout(state.gpuBundleInspectTimer);
-          state.gpuBundleInspectTimer = null;
-        }
-        await runLiveBundleInspect(picked, { updateDomOnly: false });
-      });
-      return;
-    }
-    host.querySelector('#gpuBundleFileInput')?.click();
-  });
-  host.querySelector('#gpuBundleFileInput')?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const inspectToken = `${file.name}:${file.size}:${file.lastModified}`;
-    state.gpuLinuxLocalFile = file;
-    state.gpuLinuxLocalBundlePath = file.name;
-    state.gpuDeployBundleError = '';
-    state.gpuLinuxBundleInspect = { status: 'checking', token: inspectToken };
-    rerender();
-    inspectLocalLinuxPvBundle(file, getVmExpectedLinuxArch(vm)).then((res) => {
-      if (state.gpuLinuxBundleInspect?.token !== inspectToken) return;
-      state.gpuLinuxBundleInspect = res.ok
-        ? {
-            status: 'valid',
-            token: inspectToken,
-            arch: res.arch,
-            version: res.version,
-            kernelCount: res.kernelCount
-          }
-        : { status: 'error', token: inspectToken, error: res.error };
-      rerender();
-    });
   });
   (document.getElementById('gpuBackPartitionFromBundleBtn') || host.querySelector('#gpuBackPartitionFromBundleBtn'))?.addEventListener('click', () => {
     clearDeployTimer();
