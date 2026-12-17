@@ -97,27 +97,14 @@ internal static class GpuWorkflowChecks
                 "Unsupported non-OS partition cannot be reported as successful: " + os);
             await unsupported.CancelAsync();
         }
-        var singleLinuxAuto = new GpuDeploymentSession(new Backend { Os = OperatingSystemType.Linux });
-        var singleLinuxDecision = await singleLinuxAuto.StartAsync();
+        var singleLinuxUnsupported = new GpuDeploymentSession(new Backend { Os = OperatingSystemType.Linux });
+        var singleLinuxDecision = await singleLinuxUnsupported.StartAsync();
         check(singleLinuxDecision.State == GpuDeploymentState.WaitingForDecision
-            && singleLinuxDecision.PendingDecision?.Kind == GpuDecisionKind.SelectLinuxBundle
-            && singleLinuxDecision.PendingDecision.CanGoBack,
-            "Single Linux partition automatically advances to Linux bundle source selection");
-        var linuxOnline = await singleLinuxAuto.SubmitDecisionAsync(
-            new GpuLinuxBundleSelection(singleLinuxDecision.PendingDecision!.Id, GpuLinuxBundleSource.Online));
-        check(linuxOnline.State == GpuDeploymentState.Completed
-            && linuxOnline.GuestSetupCommand == LinuxGpuPvBundleService.GuestSetupCommand
-            && linuxOnline.LinuxDriverVersion == "32.0.15.6636"
-            && linuxOnline.Steps.Select(s => s.Type).SequenceEqual([
-                GpuDeploymentStepKind.PowerCheck,
-                GpuDeploymentStepKind.Optimization,
-                GpuDeploymentStepKind.Assign,
-                GpuDeploymentStepKind.Driver,
-                GpuDeploymentStepKind.SelectBundle,
-                GpuDeploymentStepKind.DownloadBundle,
-                GpuDeploymentStepKind.SynthesizeBundle,
-                GpuDeploymentStepKind.MountIso]),
-            "Online Linux deployment downloads, synthesizes, mounts ISO and records guest driver version");
+            && singleLinuxDecision.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
+            && singleLinuxDecision.PendingDecision?.Message == R.Msg_Gpu_NoUsableWindowsPart
+            && await Rejected(() => singleLinuxUnsupported.SubmitDecisionAsync(new GpuPartitionSelection(singleLinuxDecision.PendingDecision!.Id, singleLinuxDecision.PendingDecision.Partitions[0].Id))),
+            "Single Linux partition is rejected for automatic driver injection and offers skip fallback");
+        await singleLinuxUnsupported.CancelAsync();
 
         var encryptedSession = new GpuDeploymentSession(new Backend { BitLocker = true });
         var encrypted = await encryptedSession.StartAsync();
@@ -135,18 +122,8 @@ internal static class GpuWorkflowChecks
         var mixedLinux = new Backend { Os = OperatingSystemType.Linux, MultiplePartitions = true };
         var mixedLinuxSession = new GpuDeploymentSession(mixedLinux);
         var mixedLinuxWaiting = await mixedLinuxSession.StartAsync();
-        check(mixedLinuxWaiting.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
-            && mixedLinuxWaiting.PendingDecision.Message == R.Msg_Gpu_SelectPartWithLinux,
-            "Mixed Windows and Linux partitions prompt clearly to choose target partition");
-        var mixedLinuxPick = await mixedLinuxSession.SubmitDecisionAsync(
-            new GpuPartitionSelection(mixedLinuxWaiting.PendingDecision!.Id, mixedLinuxWaiting.PendingDecision.Partitions[0].Id));
-        check(mixedLinuxPick.PendingDecision?.Kind == GpuDecisionKind.SelectLinuxBundle
-            && mixedLinuxPick.PendingDecision.CanGoBack,
-            "Choosing Linux partition enters Linux bundle selection with go-back support");
-        var mixedBackToPart = await mixedLinuxSession.SubmitDecisionAsync(new GpuBackToPartitions(mixedLinuxPick.PendingDecision!.Id));
-        check(mixedBackToPart.PendingDecision?.Kind == GpuDecisionKind.SelectPartition,
-            "Linux bundle selection can return cleanly to partition selection");
-        await mixedLinuxSession.CancelAsync();
+        check(mixedLinuxWaiting.State == GpuDeploymentState.Completed && !mixedLinuxWaiting.IsDriverSkipped,
+            "Single usable Windows partition alongside unsupported Linux partition proceeds directly to Windows driver sync");
 
         var mixedLinuxAndBitlocker = new Backend { Os = OperatingSystemType.Linux, BitLocker = true, ExtraWindowsPartition = false };
         var mixedAllSession = new GpuDeploymentSession(mixedLinuxAndBitlocker);
@@ -303,36 +280,6 @@ internal static class GpuWorkflowChecks
         await updateSession.SubmitDecisionAsync(new GpuPartitionSelection(updating.PendingDecision!.Id, updating.PendingDecision.Partitions[0].Id));
         check(updating.Steps.Select(s => s.Type).SequenceEqual([GpuDeploymentStepKind.PowerCheck, GpuDeploymentStepKind.Driver])
             && !update.Calls.Contains("Assign") && update.Removed.Count == 0, "Driver-only update neither adds nor rolls back an existing GPU");
-
-        var linux = new Backend { Os = OperatingSystemType.Linux, GpuCount = 2, FailNextBundleOnce = true };
-        var linuxSession = new GpuDeploymentSession(linux);
-        var linuxPending = await linuxSession.StartAsync();
-        check(linuxPending.PendingDecision?.Kind == GpuDecisionKind.SelectLinuxBundle
-            && linuxPending.PendingDecision.CanGoBack,
-            "Linux VM proceeds cleanly to Linux bundle source selection with multi-GPU support");
-        check(await Rejected(() => linuxSession.SubmitDecisionAsync(new GpuLinuxBundleSelection(linuxPending.PendingDecision!.Id, GpuLinuxBundleSource.LocalFile, @"C:\not-a-zip.txt"))),
-            "Non-.zip local bundle path is rejected cleanly");
-        var recoveredPause = await linuxSession.SubmitDecisionAsync(
-            new GpuLinuxBundleSelection(linuxPending.PendingDecision!.Id, GpuLinuxBundleSource.LocalFile, @"C:\dummy\bad-once.zip"));
-        check(recoveredPause.State == GpuDeploymentState.WaitingForDecision
-            && recoveredPause.PendingDecision?.Kind == GpuDecisionKind.SelectLinuxBundle
-            && !string.IsNullOrWhiteSpace(recoveredPause.BundleError)
-            && linux.Removed.Count == 0,
-            "Recoverable Linux bundle error returns to bundle selection without removing GPU adapters");
-        var linuxLocalDone = await linuxSession.SubmitDecisionAsync(
-            new GpuLinuxBundleSelection(recoveredPause.PendingDecision!.Id, GpuLinuxBundleSource.LocalFile, @"C:\dummy\linuxpv-bundle.zip"));
-        check(linuxLocalDone.State == GpuDeploymentState.Completed
-            && linux.MetadataRecordedCount == 1
-            && linuxLocalDone.GuestSetupCommand == LinuxGpuPvBundleService.GuestSetupCommand
-            && linuxLocalDone.Steps.Select(s => s.Type).SequenceEqual([
-                GpuDeploymentStepKind.PowerCheck,
-                GpuDeploymentStepKind.Optimization,
-                GpuDeploymentStepKind.Assign,
-                GpuDeploymentStepKind.Driver,
-                GpuDeploymentStepKind.SelectBundle,
-                GpuDeploymentStepKind.SynthesizeBundle,
-                GpuDeploymentStepKind.MountIso]),
-            "Retry with valid local bundle skips download step, synthesizes ISO, mounts disc and records metadata");
 
         var assigned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -491,16 +438,6 @@ internal static class GpuWorkflowChecks
         check(countAfterDispose > 0 && observed.Last().State == GpuDeploymentState.Completed
             && observed.Count == countAfterDispose,
             "AttachTransientObserver streams snapshots during SubmitDecisionAsync and detaches on Dispose");
-
-        // Linux RecordGuestDriverVersionsAsync failure fails MountIso step instead of reporting Success
-        var linuxMetaFail = new Backend { Os = OperatingSystemType.Linux, FailRecordMetadata = true };
-        var linuxMetaSession = new GpuDeploymentSession(linuxMetaFail);
-        var linuxMetaPending = await linuxMetaSession.StartAsync();
-        var linuxMetaResult = await linuxMetaSession.SubmitDecisionAsync(
-            new GpuLinuxBundleSelection(linuxMetaPending.PendingDecision!.Id, GpuLinuxBundleSource.Online));
-        var mountStep = linuxMetaResult.Steps.Single(s => s.Type == GpuDeploymentStepKind.MountIso);
-        check(linuxMetaResult.State == GpuDeploymentState.Failed && mountStep.Status == GpuDeploymentStepStatus.Failed,
-            "Linux metadata write failure marks MountIso step Failed rather than Success");
 
         // Plan B: Tier-2 closure blocker pauses for explicit confirmation and retries with full fallback on acceptance.
         var fullFallbackBackend = new Backend { RequireFullFallback = true };
@@ -666,28 +603,5 @@ internal static class GpuWorkflowChecks
             return Task.CompletedTask;
         }
         public string? GetPrimaryDriverVersion() => "32.0.15.6636";
-        public Task<string> DownloadLinuxBundleAsync(Action<int, string> progress, CancellationToken cancellationToken)
-        {
-            Calls.Add("LinuxDownload");
-            progress(50, "Downloading 50%");
-            progress(100, "Downloading 100%");
-            return Task.FromResult(@"C:\cache\linuxpv-bundle-v0.1.1.zip");
-        }
-        public Task<string> SynthesizeLinuxIsoAsync(string? bundlePath, Action<int, string> progress, CancellationToken cancellationToken)
-        {
-            Calls.Add("LinuxSynthesize");
-            if (FailNextBundleOnce)
-            {
-                FailNextBundleOnce = false;
-                throw new LinuxBundleException("Controlled invalid bundle error");
-            }
-            progress(100, "Synthesizing 100%");
-            return Task.FromResult(@"C:\vms\exhyperv-gpupv.iso");
-        }
-        public Task MountLinuxIsoAsync(string isoPath, CancellationToken cancellationToken)
-        {
-            Calls.Add("LinuxMountIso");
-            return Task.CompletedTask;
-        }
     }
 }

@@ -102,17 +102,12 @@ export function createGpuPcieOps(context) {
             FallbackReasonCode: fallbackReasonCode
           }
         : null;
-      const stepPct = toNullableNumber(pickField(snap, 'StepProgressPercent', 'stepProgressPercent'));
       return {
         ...snap,
         canGoBack,
         pendingDecision: normalizedPending,
         PendingDecision: normalizedPending,
         allowedActions,
-        guestSetupCommand: pickField(snap, 'GuestSetupCommand', 'guestSetupCommand') ?? null,
-        linuxIsoPath: pickField(snap, 'LinuxIsoPath', 'linuxIsoPath') ?? null,
-        bundleError: pickField(snap, 'BundleError', 'bundleError') ?? null,
-        stepProgressPercent: stepPct,
         outcomeUnknown: Boolean(pickField(snap, 'OutcomeUnknown', 'outcomeUnknown'))
       };
     };
@@ -133,14 +128,6 @@ export function createGpuPcieOps(context) {
       if (kind === 'confirmation') return { $type: 'ExHyperV.Models.GpuConfirmation', requestId: effectiveReqId, accepted: Boolean(payload.accepted) };
       if (kind === 'partition') return { $type: 'ExHyperV.Models.GpuPartitionSelection', requestId: effectiveReqId, partitionId: String(payload.partitionId || '') };
       if (kind === 'fallback') return { $type: 'ExHyperV.Models.GpuDriverFallbackSelection', requestId: effectiveReqId, action: normalizeFallbackAction(payload.action) };
-      if (kind === 'linuxBundle') {
-        return {
-          $type: 'ExHyperV.Models.GpuLinuxBundleSelection',
-          requestId: effectiveReqId,
-          source: payload.source || 'LocalFile',
-          localBundlePath: payload.localBundlePath || null
-        };
-      }
       if (kind === 'backToPartitions') return { $type: 'ExHyperV.Models.GpuBackToPartitions', requestId: effectiveReqId };
       throw new Error(t('未知的 GPU 部署决策类型'));
     };
@@ -218,26 +205,6 @@ export function createGpuPcieOps(context) {
         await client.call('M:ExHyperV.Services.GpuDeploymentSession.GetStatus', {}, { targetObjectId: sessionHandle })
       ),
       release: async (opts) => client.releaseObject(sessionHandle, opts)
-    };
-  }
-
-  async function inspectLinuxGpuPvBundle(bundlePath) {
-    const raw = await client.call(
-      'M:ExHyperV.Services.VmGpuService.InspectLinuxGpuPvBundleAsync(System.String,System.Threading.CancellationToken)',
-      { bundlePath }
-    );
-    if (!raw || typeof raw !== 'object') return raw;
-    const kernelCountRaw = toNullableNumber(pickField(raw, 'KernelCount', 'kernelCount'));
-    const fileSizeRaw = toNullableNumber(pickField(raw, 'FileSizeBytes', 'fileSizeBytes'));
-    return {
-      ...raw,
-      filePath: String(pickField(raw, 'FilePath', 'filePath') || bundlePath || ''),
-      fileName: String(pickField(raw, 'FileName', 'fileName') || ''),
-      fileSizeBytes: fileSizeRaw,
-      version: String(pickField(raw, 'Version', 'version') || ''),
-      architecture: String(pickField(raw, 'Architecture', 'architecture') || ''),
-      kernelCount: kernelCountRaw != null ? Math.max(0, Math.trunc(kernelCountRaw)) : 0,
-      KernelCount: kernelCountRaw != null ? Math.max(0, Math.trunc(kernelCountRaw)) : 0
     };
   }
 
@@ -776,7 +743,7 @@ export function createGpuPcieOps(context) {
 
   return {
     removeVmGpu, startGpuDeploymentSession, startGpuQuotaSession, applyVmGpuQuota,
-    removeVmGpuQuota, scanVmGpuPartitions, inspectLinuxGpuPvBundle, findStaleGpuPartitions,
+    removeVmGpuQuota, scanVmGpuPartitions, findStaleGpuPartitions,
     repairStaleGpuPartitions, createPcieAssignmentSession, setVmPcieDeviceMode,
     setVmPcieSystemSettings, getHostPcieControllerDisks
   };

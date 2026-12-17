@@ -811,28 +811,6 @@
       ],
       "group": "devices"
     },
-    "ExHyperV.Models.GpuLinuxBundleSelection": {
-      "title": "选择 Linux 部署包",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "GPU"
-      ],
-      "group": "devices"
-    },
-    "ExHyperV.Models.GpuLinuxBundleSource": {
-      "title": "Linux 部署包来源",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "GPU"
-      ],
-      "group": "devices"
-    },
     "ExHyperV.Models.GpuPartitionSelection": {
       "title": "部署分区选择",
       "role": "contract",
@@ -975,17 +953,6 @@
         "处理器"
       ],
       "group": "vm"
-    },
-    "ExHyperV.Models.LinuxGpuPvBundleInfo": {
-      "title": "Linux 部署包摘要",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "GPU"
-      ],
-      "group": "devices"
     },
     "ExHyperV.Models.LpiMode": {
       "title": "本地外设中断模式",
@@ -5279,19 +5246,6 @@
       "group": "devices",
       "readOnly": false
     },
-    "C:ExHyperV.Models.GpuLinuxBundleSelection": {
-      "title": "创建 Linux 部署包选择",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "C:ExHyperV.Models.GpuPartitionSelection": {
       "title": "创建部署分区选择对象",
       "paths": [
@@ -5330,19 +5284,6 @@
       ],
       "group": "devices",
       "readOnly": false
-    },
-    "C:ExHyperV.Models.LinuxGpuPvBundleInfo": {
-      "title": "创建 Linux 部署包摘要",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
     },
     "C:ExHyperV.Models.PerformanceSampleInfo": {
       "title": "创建采样信息对象",
@@ -6901,19 +6842,6 @@
       "group": "devices",
       "readOnly": false
     },
-    "F:ExHyperV.Models.GpuDecisionInput.LinuxBundle": {
-      "title": "LinuxBundle",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "F:ExHyperV.Models.GpuDecisionInput.Partition": {
       "title": "Partition",
       "paths": [
@@ -6942,19 +6870,6 @@
     },
     "F:ExHyperV.Models.GpuDecisionKind.PowerOff": {
       "title": "PowerOff",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.GpuDecisionKind.SelectLinuxBundle": {
-      "title": "SelectLinuxBundle",
       "paths": [
         [
           "管理层面",
@@ -7226,34 +7141,8 @@
       "group": "devices",
       "readOnly": false
     },
-    "F:ExHyperV.Models.GpuDeploymentStepKind.DownloadBundle": {
-      "title": "DownloadBundle",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "F:ExHyperV.Models.GpuDeploymentStepKind.Driver": {
       "title": "Driver",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.GpuDeploymentStepKind.MountIso": {
-      "title": "MountIso",
       "paths": [
         [
           "管理层面",
@@ -7280,32 +7169,6 @@
     },
     "F:ExHyperV.Models.GpuDeploymentStepKind.PowerCheck": {
       "title": "PowerCheck",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.GpuDeploymentStepKind.SelectBundle": {
-      "title": "SelectBundle",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.GpuDeploymentStepKind.SynthesizeBundle": {
-      "title": "SynthesizeBundle",
       "paths": [
         [
           "管理层面",
@@ -7384,32 +7247,6 @@
     },
     "F:ExHyperV.Models.GpuDriverFallbackAction.SkipDriver": {
       "title": "SkipDriver",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.GpuLinuxBundleSource.LocalFile": {
-      "title": "LocalFile",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.GpuLinuxBundleSource.Online": {
-      "title": "Online",
       "paths": [
         [
           "管理层面",
@@ -19350,19 +19187,6 @@
       "group": "devices",
       "readOnly": true
     },
-    "M:ExHyperV.Services.VmGpuService.InspectLinuxGpuPvBundleAsync(System.String,System.Threading.CancellationToken)": {
-      "title": "校验 Linux 部署包",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
     "M:ExHyperV.Services.VmGpuService.OptimizeVmForGpuAsync(System.Guid)": {
       "title": "配置 GPU 所需环境",
       "paths": [
@@ -22651,19 +22475,6 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Models.GpuDeploymentSnapshot.BundleError": {
-      "title": "部署包错误",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "P:ExHyperV.Models.GpuDeploymentSnapshot.CleanupError": {
       "title": "清理错误",
       "paths": [
@@ -22679,19 +22490,6 @@
     },
     "P:ExHyperV.Models.GpuDeploymentSnapshot.Error": {
       "title": "错误",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.GpuDeploymentSnapshot.GuestSetupCommand": {
-      "title": "来宾安装命令",
       "paths": [
         [
           "管理层面",
@@ -22744,32 +22542,6 @@
     },
     "P:ExHyperV.Models.GpuDeploymentSnapshot.LastLog": {
       "title": "最近日志",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.GpuDeploymentSnapshot.LinuxDriverVersion": {
-      "title": "Linux 驱动版本",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.GpuDeploymentSnapshot.LinuxIsoPath": {
-      "title": "Linux 光盘路径",
       "paths": [
         [
           "管理层面",
@@ -22885,19 +22657,6 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Models.GpuDeploymentSnapshot.StepProgressPercent": {
-      "title": "步骤进度百分比",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "P:ExHyperV.Models.GpuDeploymentSnapshot.Steps": {
       "title": "步骤列表",
       "paths": [
@@ -22965,32 +22724,6 @@
     },
     "P:ExHyperV.Models.GpuDriverFallbackSelection.Action": {
       "title": "回退动作",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.GpuLinuxBundleSelection.LocalBundlePath": {
-      "title": "本地部署包路径",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.GpuLinuxBundleSelection.Source": {
-      "title": "部署包来源",
       "paths": [
         [
           "管理层面",
@@ -23793,84 +23526,6 @@
         ]
       ],
       "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.LinuxGpuPvBundleInfo.Architecture": {
-      "title": "目标架构",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.LinuxGpuPvBundleInfo.FileName": {
-      "title": "文件名",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.LinuxGpuPvBundleInfo.FilePath": {
-      "title": "文件路径",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.LinuxGpuPvBundleInfo.FileSizeBytes": {
-      "title": "文件大小",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.LinuxGpuPvBundleInfo.KernelCount": {
-      "title": "预编译内核数量",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.LinuxGpuPvBundleInfo.Version": {
-      "title": "发行版本",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "GPU"
-        ]
-      ],
-      "group": "devices",
       "readOnly": true
     },
     "P:ExHyperV.Models.PcieDeviceInfo.Assignment": {

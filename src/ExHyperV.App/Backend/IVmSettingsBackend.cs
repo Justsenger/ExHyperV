@@ -45,9 +45,6 @@ internal interface IVmSettingsBackend
     Task<BackendResult> SetConsoleSupportAsync(Guid vmId, bool enable);
     Task<BackendResult> SetEnhancedFeaturesAsync(Guid vmId, bool clipboard, bool audioOutput, bool audioInput);
     Task<BackendResult> SetLockOnDisconnectAsync(Guid vmId, bool enabled);
-    Task<BackendResult<LinuxGpuPvBundleInfo>> InspectLinuxGpuPvBundleAsync(
-        string bundlePath,
-        CancellationToken cancellationToken = default);
     VmModificationCondition GetMemoryModificationCondition(
         VmMemorySettings settings,
         string propertyName,

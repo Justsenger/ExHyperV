@@ -27,8 +27,6 @@ public sealed partial class VmGpuSettingsView
     private bool cancellationRequested;
     private bool returnToListOnCleanCancel;
 
-    private ProgressBar? activeStepProgressBar;
-    private TextBlock? activeStepProgressText;
     private string? renderedStructureSignature;
 
     private UIElement BuildDeploymentPanel()
@@ -86,16 +84,6 @@ public sealed partial class VmGpuSettingsView
         snapshot = null;
         cancellationRequested = false;
         renderedStructureSignature = null;
-        activeStepProgressBar = null;
-        activeStepProgressText = null;
-        selectedBundleSource = GpuLinuxBundleSource.Online;
-        selectedLocalBundlePath = string.Empty;
-        inspectedBundleInfo = null;
-        inspectedBundleError = null;
-        inspectingBundle = false;
-        bundleInspectVersion++;
-        bundleInspectCts?.Cancel();
-        bundleInspectCts = null;
         fallbackDecisionPanel.Children.Clear();
         fallbackDecisionHost.Visibility = Visibility.Collapsed;
 
@@ -118,7 +106,6 @@ public sealed partial class VmGpuSettingsView
         if (result.HasAddedAdapter || result.OutcomeUnknown || result.State is GpuDeploymentState.Completed
             or GpuDeploymentState.Cancelled or GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired)
             InvalidateAssignments();
-        if (!string.IsNullOrEmpty(result.LinuxIsoPath)) SettingsCache.Invalidate(VmId, VmSettingsCache.StorageItems);
         ApplySnapshot(session, result);
         if (result.State == GpuDeploymentState.Completed)
         {
@@ -135,12 +122,10 @@ public sealed partial class VmGpuSettingsView
             }
             NotifyChanged();
             bool hasErrors = !string.IsNullOrWhiteSpace(result.Error) || !string.IsNullOrWhiteSpace(result.CleanupError);
-            bool hasLinuxCommand = !string.IsNullOrWhiteSpace(result.GuestSetupCommand);
             if (refreshOk
                 && !result.HasPendingCleanup
                 && !result.OutcomeUnknown
                 && !result.IsDriverSkipped
-                && !hasLinuxCommand
                 && !hasErrors
                 && !closing && !IsStopped && ReferenceEquals(workflow, session))
             {
@@ -201,29 +186,16 @@ public sealed partial class VmGpuSettingsView
 
     private void RenderTaskSteps(GpuDeploymentSnapshot value)
     {
-        bool showActiveProgress = value.State == GpuDeploymentState.Running
-            && value.StepProgressPercent.HasValue
-            && value.Steps.Any(s => s.Status == GpuDeploymentStepStatus.Running
-                && s.Type is GpuDeploymentStepKind.DownloadBundle or GpuDeploymentStepKind.SynthesizeBundle);
-
         string structureSignature = string.Join("|", value.Steps.Select(s =>
             $"{s.Type}:{s.Name}:{s.Status}:{value.IsDriverSkipped}"))
-            + $"#state={value.State}#prog={showActiveProgress}#dec={value.PendingDecision?.Id}:{value.PendingDecision?.Kind}:{value.PendingDecision?.AllowFullRepositoryFallback}:{value.PendingDecision?.AllowSkipDriver}:{value.PendingDecision?.Message}#cmd={!string.IsNullOrWhiteSpace(value.GuestSetupCommand)}#berr={value.BundleError}";
+            + $"#state={value.State}#dec={value.PendingDecision?.Id}:{value.PendingDecision?.Kind}:{value.PendingDecision?.AllowFullRepositoryFallback}:{value.PendingDecision?.AllowSkipDriver}:{value.PendingDecision?.Message}";
 
         if (string.Equals(structureSignature, renderedStructureSignature, StringComparison.Ordinal))
         {
-            if (showActiveProgress && activeStepProgressBar != null && activeStepProgressText != null && value.StepProgressPercent is int livePct)
-            {
-                var runningStep = value.Steps.FirstOrDefault(s => s.Status == GpuDeploymentStepStatus.Running);
-                activeStepProgressBar.Value = livePct;
-                activeStepProgressText.Text = runningStep?.Description ?? $"{livePct}%";
-            }
             return;
         }
 
         renderedStructureSignature = structureSignature;
-        activeStepProgressBar = null;
-        activeStepProgressText = null;
 
         stepsPanel.Children.Clear();
         FrameworkElement? headerDecisionActions = null;
@@ -244,9 +216,6 @@ public sealed partial class VmGpuSettingsView
             bool isDone = !isSkipped && step.Status == GpuDeploymentStepStatus.Success;
             bool isFailed = step.Status == GpuDeploymentStepStatus.Failed;
             bool isPending = !isActive && !isDone && !isSkipped && !isFailed;
-            bool hasStepProgress = isActive
-                && step.Type is GpuDeploymentStepKind.DownloadBundle or GpuDeploymentStepKind.SynthesizeBundle
-                && value.StepProgressPercent.HasValue;
 
             var cardGrid = new Grid();
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -289,18 +258,6 @@ public sealed partial class VmGpuSettingsView
                     VerticalAlignment = VerticalAlignment.Center
                 };
             }
-            else if (hasStepProgress && value.StepProgressPercent is int pctVal)
-            {
-                var pctLabel = new TextBlock
-                {
-                    Text = string.IsNullOrWhiteSpace(step.Description) ? $"{pctVal}%" : step.Description,
-                    FontSize = 12.5,
-                    Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                activeStepProgressText = pctLabel;
-                rightContent = pctLabel;
-            }
             else if (isActive && value.State == GpuDeploymentState.WaitingForDecision && value.PendingDecision != null)
             {
                 headerDecisionActions = BuildInlineStepActions(step, value.PendingDecision);
@@ -315,24 +272,6 @@ public sealed partial class VmGpuSettingsView
             Grid.SetRow(mainRow, 0);
             cardGrid.Children.Add(mainRow);
 
-            if (hasStepProgress && value.StepProgressPercent is int barPct)
-            {
-                cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var bar = new ProgressBar
-                {
-                    Minimum = 0,
-                    Maximum = 100,
-                    Value = barPct,
-                    IsIndeterminate = false,
-                    Height = 2.5,
-                    Margin = new Thickness(0),
-                    CornerRadius = new CornerRadius(0)
-                };
-                activeStepProgressBar = bar;
-                Grid.SetRow(bar, 1);
-                cardGrid.Children.Add(bar);
-            }
-
             var taskCard = new Border
             {
                 Background = isActive ? activeBg : defaultBg,
@@ -345,10 +284,9 @@ public sealed partial class VmGpuSettingsView
             stepsPanel.Children.Add(taskCard);
 
             bool attachInlineDecision = isActive && value.State == GpuDeploymentState.WaitingForDecision && value.PendingDecision != null
-                && ((step.Type == GpuDeploymentStepKind.Driver
-                        && (value.PendingDecision.Kind == GpuDecisionKind.SelectPartition
-                            || (value.PendingDecision.Kind == GpuDecisionKind.DriverFallback && value.PendingDecision.AllowFullRepositoryFallback)))
-                    || (step.Type == GpuDeploymentStepKind.SelectBundle && value.PendingDecision.Kind == GpuDecisionKind.SelectLinuxBundle));
+                && step.Type == GpuDeploymentStepKind.Driver
+                && (value.PendingDecision.Kind == GpuDecisionKind.SelectPartition
+                    || (value.PendingDecision.Kind == GpuDecisionKind.DriverFallback && value.PendingDecision.AllowFullRepositoryFallback));
             if (attachInlineDecision)
             {
                 var (decisionCard, decisionActions) = BuildDecisionPanel(value.PendingDecision!, value);
@@ -359,7 +297,7 @@ public sealed partial class VmGpuSettingsView
         }
 
         if (value.State == GpuDeploymentState.WaitingForDecision && value.PendingDecision != null && !placedDecisionCard
-            && (value.PendingDecision.Kind is GpuDecisionKind.SelectPartition or GpuDecisionKind.SelectLinuxBundle
+            && (value.PendingDecision.Kind == GpuDecisionKind.SelectPartition
                 || (value.PendingDecision.Kind == GpuDecisionKind.DriverFallback && value.PendingDecision.AllowFullRepositoryFallback)))
         {
             var (decisionCard, decisionActions) = BuildDecisionPanel(value.PendingDecision, value);
@@ -368,115 +306,7 @@ public sealed partial class VmGpuSettingsView
             fallbackDecisionHost.Visibility = Visibility.Visible;
         }
 
-        if (value.State == GpuDeploymentState.Completed && !string.IsNullOrWhiteSpace(value.GuestSetupCommand))
-        {
-            var (completionCard, completionAction) = BuildLinuxCompletionPanel(value.GuestSetupCommand);
-            stepsPanel.Children.Insert(0, completionCard);
-            headerDecisionActions = completionAction;
-        }
-
         decisionHeaderActions = headerDecisionActions;
-    }
-
-    private (UIElement Body, FrameworkElement HeaderAction) BuildLinuxCompletionPanel(string command)
-    {
-        var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock
-        {
-            Text = L10n.Get("Gpu_LinuxGuestRunHint"),
-            FontSize = 12.5,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-            TextWrapping = TextWrapping.Wrap
-        });
-
-        var cmdInnerGrid = new Grid { ColumnSpacing = 6 };
-        cmdInnerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        cmdInnerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var cmdScroller = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalAlignment = VerticalAlignment.Center,
-            Content = new TextBlock
-            {
-                Text = command,
-                FontFamily = new FontFamily("Cascadia Mono, Consolas, Courier New"),
-                FontSize = 12.5,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
-                IsTextSelectionEnabled = true,
-                TextWrapping = TextWrapping.NoWrap,
-                VerticalAlignment = VerticalAlignment.Center
-            }
-        };
-        cmdInnerGrid.Children.Add(cmdScroller);
-
-        var copyIcon = new FontIcon
-        {
-            Glyph = "\uE8C8",
-            FontFamily = AppFonts.SegoeFluent,
-            FontSize = 13,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
-        };
-        var copyBtn = new Button
-        {
-            Content = copyIcon,
-            Width = 26,
-            Height = 26,
-            MinWidth = 26,
-            MinHeight = 26,
-            Padding = new Thickness(0),
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["VmSelectorButtonStyle"],
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        string copyTip = L10n.Get("Gpu_CopyCommand");
-        ToolTipService.SetToolTip(copyBtn, copyTip);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyBtn, copyTip);
-        copyBtn.Click += async (_, _) => await UiEvent.RunAsync(async () =>
-        {
-            if (!CopyTextToClipboard(command, L10n.Get("Gpu_CommandLabel"))) return;
-            copyIcon.Glyph = "\uE73E";
-            ToolTipService.SetToolTip(copyBtn, L10n.Get("Dev_Copied"));
-            await Task.Delay(1600);
-            if (closing || IsStopped) return;
-            copyIcon.Glyph = "\uE8C8";
-            ToolTipService.SetToolTip(copyBtn, copyTip);
-        });
-        Grid.SetColumn(copyBtn, 1);
-        cmdInnerGrid.Children.Add(copyBtn);
-
-        var cmdBox = new Border
-        {
-            Background = ThemeHelper.ThemeBrush(this, "VmKvWellBrush"),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "VmKvWellBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(12, 6, 6, 6),
-            MinHeight = 36,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Child = cmdInnerGrid
-        };
-
-        var finishBtn = new Button
-        {
-            Content = L10n.Get("Pcie_Back"),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        finishBtn.Click += async (_, _) => await ReturnFromDeploymentAsync();
-
-        stack.Children.Add(cmdBox);
-
-        var body = new Border
-        {
-            Background = ThemeHelper.SubtleHighlightBrush(ActualTheme, 10, 8),
-            BorderBrush = AccentBorderBrush(0.35),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(14, 12, 14, 12),
-            Margin = new Thickness(0, 0, 0, 2),
-            Child = stack
-        };
-        return (body, finishBtn);
     }
 
     private void RefreshActions()
@@ -487,16 +317,12 @@ public sealed partial class VmGpuSettingsView
         bool hasInlineBack = snapshot?.State == GpuDeploymentState.WaitingForDecision
             && snapshot.PendingDecision?.Kind is GpuDecisionKind.PowerOff
                 or GpuDecisionKind.SelectPartition
-                or GpuDecisionKind.SelectLinuxBundle
                 or GpuDecisionKind.DriverFallback;
         bool showCancel = !hasInlineBack && actions.Contains(GpuDeploymentAction.Cancel);
         cancel.IsEnabled = showCancel && !closing && !cancellationRequested;
 
-        bool hasLinuxCompletion = snapshot?.State == GpuDeploymentState.Completed
-            && !string.IsNullOrWhiteSpace(snapshot.GuestSetupCommand);
-        bool canReturnToList = !hasLinuxCompletion
-            && ((terminal && snapshot?.State is GpuDeploymentState.Completed or GpuDeploymentState.Cancelled or GpuDeploymentState.Failed)
-                || snapshot?.State == GpuDeploymentState.CleanupRequired);
+        bool canReturnToList = (terminal && snapshot?.State is GpuDeploymentState.Completed or GpuDeploymentState.Cancelled or GpuDeploymentState.Failed)
+            || snapshot?.State == GpuDeploymentState.CleanupRequired;
         done.IsEnabled = !busy && canReturnToList;
 
         if (deployment.Visibility == Visibility.Visible && !standaloneQuotaViewActive)
@@ -578,9 +404,6 @@ public sealed partial class VmGpuSettingsView
         standaloneQuotaWaitingForDecision = false;
         standaloneQuotaCts?.Cancel();
         gpuReads.Cancel();
-        bundleInspectVersion++;
-        bundleInspectCts?.Cancel();
-        bundleInspectCts = null;
         if (workflow != null && !CanReleaseWorkflow())
         {
             cancellationRequested = true;
@@ -594,8 +417,6 @@ public sealed partial class VmGpuSettingsView
             {
                 // In-flight step observed cancellation; inspect final workflow state below.
             }
-            try { await bundleInspectTask; }
-            catch { }
 
             if (workflow is { } session && !CanReleaseWorkflow())
             {
@@ -652,15 +473,6 @@ public sealed partial class VmGpuSettingsView
 
         workflow = null;
         renderedStructureSignature = null;
-        activeStepProgressBar = null;
-        activeStepProgressText = null;
-        selectedBundleSource = string.Equals(stage, "vm-gpu-bundle-local", StringComparison.OrdinalIgnoreCase)
-            ? GpuLinuxBundleSource.LocalFile
-            : GpuLinuxBundleSource.Online;
-        selectedLocalBundlePath = string.Empty;
-        inspectedBundleInfo = null;
-        inspectedBundleError = null;
-        inspectingBundle = false;
         ClearOperationFeedback();
 
         SetHeaderTrailingAction(null);
@@ -676,10 +488,6 @@ public sealed partial class VmGpuSettingsView
         string stepOptimize = L10n.Sample("参数调整", "Adjust parameters");
         string stepAssign = L10n.Get("Gpu_Add");
         string stepPartition = L10n.Sample("选择分区", "Select partition");
-        string stepBundle = L10n.Sample("选择部署包", "Select bundle");
-        string stepDownload = L10n.Sample("下载驱动", "Download drivers");
-        string stepSynthesize = L10n.Sample("合成驱动", "Build drivers");
-        string stepMountIso = L10n.Sample("挂载光盘", "Mount ISO");
         string stepInstallDrivers = L10n.Sample("安装驱动", "Install drivers");
 
         var samplePartitions = Array.AsReadOnly(new[]
@@ -720,43 +528,6 @@ public sealed partial class VmGpuSettingsView
                 new GpuDecisionRequest(reqId, GpuDecisionKind.SelectPartition, stepPartition, L10n.Sample("检测到目标分区已开启 BitLocker 保护，请先解除 BitLocker 后再继续，或选择跳过驱动。", "BitLocker is enabled on the target partition. Disable BitLocker before continuing, or skip driver installation."), bitLockerOnly),
                 Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.Cancel }),
                 true, true),
-
-            "vm-gpu-bundle-online" or "vm-gpu-bundle-local" => new GpuDeploymentSnapshot(
-                sessionId, 1, GpuDeploymentState.WaitingForDecision,
-                Array.AsReadOnly(new[]
-                {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SelectBundle, stepBundle, "", GpuDeploymentStepStatus.Running),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.DownloadBundle, stepDownload, "", GpuDeploymentStepStatus.Pending),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SynthesizeBundle, stepSynthesize, "", GpuDeploymentStepStatus.Pending),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.MountIso, stepMountIso, "", GpuDeploymentStepStatus.Pending)
-                }),
-                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectLinuxBundle, stepBundle, L10n.Sample("请选择 Linux 部署包来源。", "Choose a Linux deployment bundle source."), samplePartitions, CanGoBack: true),
-                Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.BackToPartitions, GpuDeploymentAction.Cancel }),
-                true, true),
-
-            "vm-gpu-linux-done" => new GpuDeploymentSnapshot(
-                sessionId, 1, GpuDeploymentState.Completed,
-                Array.AsReadOnly(new[]
-                {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SelectBundle, stepBundle, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.DownloadBundle, stepDownload, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SynthesizeBundle, stepSynthesize, "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.MountIso, stepMountIso, "", GpuDeploymentStepStatus.Success)
-                }),
-                null,
-                Array.Empty<GpuDeploymentAction>(),
-                true, false)
-            {
-                GuestSetupCommand = "sudo mount -L GPUPV /mnt && sudo sh /mnt/setup"
-            },
 
             "vm-gpu-full-fallback" => new GpuDeploymentSnapshot(
                 sessionId, 1, GpuDeploymentState.WaitingForDecision,

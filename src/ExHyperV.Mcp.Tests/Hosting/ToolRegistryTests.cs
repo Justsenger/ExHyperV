@@ -90,7 +90,7 @@ public sealed class ToolRegistryTests
                 count++;
             }
         }
-        Assert.IsGreaterThanOrEqualTo(26, count);
+        Assert.IsGreaterThanOrEqualTo(25, count);
         foreach (string name in new[] { "GetVmProcessorAsync", "ExecuteControlActionAsync" })
         {
             var overloads = catalog.Members.Values.OfType<MethodInfo>().Where(m => m.Name == name).ToArray();
@@ -202,7 +202,7 @@ public sealed class ToolRegistryTests
     {
         var defaults = McpLaunchOptions.Parse([]);
         Assert.AreEqual(("full", "read", "auto"), (defaults.Profile, defaults.Access, defaults.Loading));
-        foreach (var (profile, count) in new[] { ("full",105), ("vm-manage",80), ("computer-use",41) })
+        foreach (var (profile, count) in new[] { ("full", 103), ("vm-manage", 78), ("computer-use", 41) })
         {
             var scope = McpLaunchOptions.Parse(["--profile", profile, "--access", "manage", "--loading", "all"]).Definitions;
             Assert.AreEqual(count, scope.Count);
@@ -535,7 +535,6 @@ public sealed class ToolRegistryTests
         var byName = allTools.ToDictionary(t => t.ProtocolTool.Name, StringComparer.Ordinal);
 
         Assert.AreEqual(true, byName["vm_kvp_remove"].ProtocolTool.Annotations?.DestructiveHint);
-        Assert.AreEqual(true, byName["gpu_deployment_linux_bundle"].ProtocolTool.Annotations?.OpenWorldHint);
         Assert.AreEqual(false, byName["console_connect"].ProtocolTool.Annotations?.DestructiveHint);
 
         foreach (var tool in allTools)

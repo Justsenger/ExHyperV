@@ -4204,17 +4204,6 @@
     "order": 0
   },
   {
-    "id": "T-78952db85ff0aab9-1",
-    "api": "VmGpuService.InspectLinuxGpuPvBundleAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / GPU",
-    "name": "检查有效与校验失败的离线 GPU-PV 包",
-    "expected": "返回有效包的架构、版本和内核数，拒绝校验和损坏的包",
-    "requirements": [],
-    "recovery": [],
-    "order": 0,
-    "operation": "检查有效与校验失败的离线 GPU-PV 包"
-  },
-  {
     "id": "T-0f3fa40d86861ea2-1",
     "api": "GpuDeploymentSession.RequestCancellation()",
     "group": "管理层面 / 虚拟机 / 修改 / GPU",

@@ -112,11 +112,6 @@ internal sealed class LocalVmSettingsBackend : IVmSettingsBackend
     public Task<BackendResult> SetLockOnDisconnectAsync(Guid vmId, bool enabled) =>
         BackendMapping.MapAsync(() => VmConsoleSupportService.SetLockOnDisconnectAsync(vmId, enabled));
 
-    public Task<BackendResult<LinuxGpuPvBundleInfo>> InspectLinuxGpuPvBundleAsync(
-        string bundlePath,
-        CancellationToken cancellationToken = default) =>
-        BackendMapping.MapAsync(() => VmGpuService.InspectLinuxGpuPvBundleAsync(bundlePath, cancellationToken));
-
     public VmModificationCondition GetMemoryModificationCondition(
         VmMemorySettings settings,
         string propertyName,

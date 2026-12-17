@@ -33,9 +33,6 @@ namespace ExHyperV;
 [JsonSerializable(typeof(float[]))]
 [JsonSerializable(typeof(double[]))]
 [JsonSerializable(typeof(string[]))]
-[JsonSerializable(typeof(LinuxBundleManifest))]
-[JsonSerializable(typeof(List<LinuxBundleKernelEntry>))]
-[JsonSerializable(typeof(LinuxIsoDeviceManifest))]
 [JsonSerializable(typeof(GpuDriverStoreUpdate.Package[]))]
 internal sealed partial class CoreJson : JsonSerializerContext;
 

@@ -3906,19 +3906,19 @@
     <value>检测到目标分区已开启 BitLocker 保护，请先解除 BitLocker 后再继续，或选择跳过驱动</value>
   </data>
   <data name="Msg_Gpu_LinuxAndBitLockerUnsupported" xml:space="preserve">
-    <value>检测到 Linux 分区与 BitLocker 分区（BitLocker 分区需先解除保护）</value>
+    <value>检测到 Linux 分区与 BitLocker 分区，暂不支持向 Linux 分区注入驱动，BitLocker 分区需先解除保护。</value>
   </data>
   <data name="Msg_Gpu_SelectPartWithLinuxAndBitLocker" xml:space="preserve">
-    <value>请选择未加密的 Windows 或 Linux 系统分区。BitLocker 分区需先解除保护。</value>
+    <value>请选择未加密的 Windows 系统分区。暂不支持向 Linux 分区注入驱动，BitLocker 分区需先解除保护。</value>
   </data>
   <data name="Msg_Gpu_SelectPartWithLinux" xml:space="preserve">
-    <value>请选择目标 Windows 或 Linux 系统分区</value>
+    <value>请选择目标 Windows 系统分区。暂不支持向 Linux 分区自动注入驱动。</value>
   </data>
   <data name="Msg_Gpu_SelectPartWithBitLocker" xml:space="preserve">
     <value>请选择未加密的 Windows 系统分区。已开启 BitLocker 的分区需先解除 BitLocker。</value>
   </data>
   <data name="Msg_Gpu_NoUsableWindowsPart" xml:space="preserve">
-    <value>未检测到可用的系统分区。请检查分区或选择跳过驱动。</value>
+    <value>未检测到可用的 Windows 系统分区。请检查分区或选择跳过驱动。</value>
   </data>
   <data name="ConsoleWindow_FrameStatistics" xml:space="preserve">
     <value>帧率统计</value>

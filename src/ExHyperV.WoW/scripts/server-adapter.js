@@ -178,7 +178,6 @@ export function createServerAdapter(hooks = {}) {
     applyVmGpuQuota: context.gpuPcieOps.applyVmGpuQuota,
     removeVmGpuQuota: context.gpuPcieOps.removeVmGpuQuota,
     scanVmGpuPartitions: context.gpuPcieOps.scanVmGpuPartitions,
-    inspectLinuxGpuPvBundle: context.gpuPcieOps.inspectLinuxGpuPvBundle,
     findStaleGpuPartitions: context.gpuPcieOps.findStaleGpuPartitions,
     repairStaleGpuPartitions: context.gpuPcieOps.repairStaleGpuPartitions,
     createPcieAssignmentSession: context.gpuPcieOps.createPcieAssignmentSession,

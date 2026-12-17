@@ -1993,27 +1993,6 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_gpu_deployment_back_Desc" xml:space="preserve">
     <value>Return to partition selection when PendingDecision.CanGoBack is true.</value>
   </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Title" xml:space="preserve">
-    <value>Select Linux GPU-PV Bundle</value>
-  </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Desc" xml:space="preserve">
-    <value>Select online download or a local .zip bundle when waiting on SelectLinuxBundle.</value>
-  </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Param_source" xml:space="preserve">
-    <value>Online or LocalFile.</value>
-  </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Param_localBundlePath" xml:space="preserve">
-    <value>Local .zip bundle path when source is LocalFile, or null when Online.</value>
-  </data>
-  <data name="Tool_gpu_linux_bundle_inspect_Title" xml:space="preserve">
-    <value>Inspect Local Linux GPU-PV Bundle</value>
-  </data>
-  <data name="Tool_gpu_linux_bundle_inspect_Desc" xml:space="preserve">
-    <value>Validate manifest, ELF64, and SHA-256 of local Linux GPU-PV .zip.</value>
-  </data>
-  <data name="Tool_gpu_linux_bundle_inspect_Param_bundlePath" xml:space="preserve">
-    <value>Path to the local Linux GPU-PV .zip bundle.</value>
-  </data>
   <data name="Tool_gpu_deployment_cancel_Title" xml:space="preserve">
     <value>Cancel GPU Deployment</value>
   </data>

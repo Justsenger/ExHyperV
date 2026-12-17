@@ -343,14 +343,6 @@ internal static class LocalFilePaths
                         SwitchMappings = importOpts.SwitchMappings
                     };
 
-            case GpuLinuxBundleSelection linuxBundle
-                when linuxBundle.Source == GpuLinuxBundleSource.LocalFile || !string.IsNullOrWhiteSpace(linuxBundle.LocalBundlePath):
-                string bundlePath = linuxBundle.LocalBundlePath ?? string.Empty;
-                return linuxBundle with
-                {
-                    LocalBundlePath = hasSandbox ? ValidateIsoSource(bundlePath, allowedIsoRoots) : Normalize(bundlePath)
-                };
-
             default:
                 return decoded;
         }
@@ -415,7 +407,6 @@ internal static class LocalFilePaths
     private static bool IsRequiredLocalPath(Type? owner, string method, string? paramName) =>
         (owner == typeof(WindowsInstallationMedia) && method == nameof(WindowsInstallationMedia.ProbeAsync) && paramName == "isoPath")
         || (owner == typeof(WindowsUnattendedInstallService) && paramName == "isoPath")
-        || (owner == typeof(VmGpuService) && method == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync) && paramName == "bundlePath")
         || (owner == typeof(ExHyperV.Vmcx.VmcxDocument) && method == nameof(ExHyperV.Vmcx.VmcxDocument.Read))
         || (owner == typeof(HostDiskService) && method is nameof(HostDiskService.MountDiskImageAsync)
             or nameof(HostDiskService.MountVhdxAsync)

@@ -9,18 +9,6 @@ namespace ExHyperV.Core.Tests;
 
 public sealed class PowerAndDisplayChecks
 {
-    internal static async Task RunAsync(string api, ApiCaseContext c)
-    {
-        switch (api)
-        {
-            case "VmGpuService.InspectLinuxGpuPvBundleAsync()":
-                await CheckBundleAsync(c);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(api), api, null);
-        }
-    }
-
     internal static async Task CheckModesAsync(ApiCaseContext c, bool switchMode)
     {
         using var peer = new ConsoleIpcTestPeer(false);
@@ -45,22 +33,5 @@ public sealed class PowerAndDisplayChecks
         var result = c.Call(() => display.SetMode("desktop-1"));
         c.Require(result.Accepted, "后端接受切换");
         c.Equal("desktop-1", result.ActiveMode?.Id, "后端确认的模式");
-    }
-
-    private static async Task CheckBundleAsync(ApiCaseContext c)
-    {
-        var directory = Directory.CreateTempSubdirectory("ExHyperV-gpu-bundle-");
-        try
-        {
-            string arch = LinuxGpuPvBundleService.GetTargetArchitecture();
-            var valid = LinuxGpuPvTests.BuildBundleZip(Path.Combine(directory.FullName, "valid.zip"), arch, version: "v0.3.0");
-            var result = await c.CallAsync(() => VmGpuService.InspectLinuxGpuPvBundleAsync(valid, c.Token));
-            c.Require(result.HasData, "有效包：" + result.Error);
-            c.Equal((arch, "v0.3.0", 1), (result.Data!.Architecture, result.Data.Version, result.Data.KernelCount), "清单元数据");
-            var corrupt = LinuxGpuPvTests.BuildBundleZip(Path.Combine(directory.FullName, "corrupt.zip"), arch, corruptProbeChecksum: true);
-            var rejected = await c.CallAsync(() => VmGpuService.InspectLinuxGpuPvBundleAsync(corrupt, c.Token));
-            c.Require(!rejected.HasData && rejected.ErrorKind == ApiErrorKind.InvalidArgument, "拒绝校验和错误的包");
-        }
-        finally { directory.Delete(true); }
     }
 }

@@ -1993,27 +1993,6 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_gpu_deployment_back_Desc" xml:space="preserve">
     <value>当前决定的 CanGoBack 为 true 时，请求 Core 返回分区选择。</value>
   </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Title" xml:space="preserve">
-    <value>选择 Linux GPU-PV 部署包</value>
-  </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Desc" xml:space="preserve">
-    <value>在等待 SelectLinuxBundle 时提交在线获取或本地 .zip 部署包路径，由 Core 完成校验、驱动提取、光盘合成与挂载。</value>
-  </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Param_source" xml:space="preserve">
-    <value>部署包来源：Online 或 LocalFile。</value>
-  </data>
-  <data name="Tool_gpu_deployment_linux_bundle_Param_localBundlePath" xml:space="preserve">
-    <value>当 source 为 LocalFile 时必须提供的本地 .zip 部署包路径，Online 时传 null。</value>
-  </data>
-  <data name="Tool_gpu_linux_bundle_inspect_Title" xml:space="preserve">
-    <value>校验本地 Linux GPU-PV 部署包</value>
-  </data>
-  <data name="Tool_gpu_linux_bundle_inspect_Desc" xml:space="preserve">
-    <value>校验本地 Linux GPU-PV .zip 压缩包的清单、ELF64 与 SHA-256。</value>
-  </data>
-  <data name="Tool_gpu_linux_bundle_inspect_Param_bundlePath" xml:space="preserve">
-    <value>本地 Linux GPU-PV .zip 部署包路径。</value>
-  </data>
   <data name="Tool_gpu_deployment_cancel_Title" xml:space="preserve">
     <value>取消 GPU 部署</value>
   </data>

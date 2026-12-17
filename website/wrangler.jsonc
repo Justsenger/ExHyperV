@@ -26,7 +26,6 @@
       "/check.ps1",
       "/packages/survivalcraft-api.wow",
       "/packages/survivalcraft-api.sha256",
-      "/packages/linux-gpupv/*",
       "/api",
       "/api/*"
     ]

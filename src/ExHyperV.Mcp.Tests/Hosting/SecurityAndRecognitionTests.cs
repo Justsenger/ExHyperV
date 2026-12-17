@@ -406,15 +406,6 @@ public sealed class SecurityAndRecognitionTests
     }
 
     [TestMethod]
-    public async Task GpuBundleInspectionRejectsAlternateDataStream()
-    {
-        var query = new VmQueryService();
-        var tools = new GpuTools(new GpuSessions(new ApiObjects()), new VmGpuService(query), query);
-        var reply = ToolReply.Normalize(await tools.InspectLinuxBundle(@"C:\bundle.zip:payload"));
-        Assert.AreEqual("AccessDenied", reply.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
-    }
-
-    [TestMethod]
     public async Task FileInspectionValidatesEveryDecodedPathBeforeCallingCore()
     {
         var catalog = new ApiCatalog();
@@ -1020,13 +1011,6 @@ public sealed class SecurityAndRecognitionTests
             {
                 if (Directory.Exists(nestedJunction)) Directory.Delete(nestedJunction, recursive: false);
             }
-
-            // GpuTools.InspectLinuxBundle rejects paths outside --allowed-iso-paths with AccessDenied.
-            using var query = new VmQueryService();
-            var gpuTools = new GpuTools(new GpuSessions(new ApiObjects()), new VmGpuService(query), query, launch: McpLaunchOptions.Parse(["--allowed-iso-paths", shareDir]));
-            var deniedBundle = ToolReply.Normalize(await gpuTools.InspectLinuxBundle(Path.Combine(secretDir, "bundle.zip")));
-            Assert.IsTrue(deniedBundle.IsError == true);
-            Assert.AreEqual("AccessDenied", deniedBundle.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
         }
         finally
         {

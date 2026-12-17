@@ -81,10 +81,6 @@ internal static class CoreMessageResolver
             GpuDeploymentFailureCategory.VmDiskFull => L10n.Get("Gpu_Err_VmDiskFull"),
             GpuDeploymentFailureCategory.NoSystemPartition => L10n.Get("Gpu_Err_NoSystemPartition"),
             GpuDeploymentFailureCategory.PartitionInvalid => L10n.Get("Gpu_Err_PartitionInvalid"),
-            GpuDeploymentFailureCategory.LinuxDownloadFailed => L10n.Get("Gpu_Err_LinuxDownloadFailed"),
-            GpuDeploymentFailureCategory.LinuxVerifyFailed => L10n.Get("Gpu_Err_LinuxVerifyFailed"),
-            GpuDeploymentFailureCategory.LinuxSynthFailed => L10n.Get("Gpu_Err_LinuxSynthFailed"),
-            GpuDeploymentFailureCategory.LinuxMountFailed => L10n.Get("Gpu_Err_LinuxMountFailed"),
             GpuDeploymentFailureCategory.DriverWriteFailed => L10n.Get("Gpu_Err_DriverWriteFailed"),
             GpuDeploymentFailureCategory.DriverInstallFailed => L10n.Get("Gpu_Err_DriverInstallFailed"),
             _ => L10n.Get("Gpu_StatusNotice")
