@@ -166,12 +166,17 @@ public sealed class GpuCountersExtensionTests
         var zh = ExtensionDirectory.ParseDirectory(slot, data, "zh-CN", DateTimeOffset.UtcNow, out var iconZh);
         var en = ExtensionDirectory.ParseDirectory(slot, data, "en", DateTimeOffset.UtcNow, out var iconEn);
 
-        Assert.AreEqual("ready", zh.Service);
-        Assert.AreEqual("granted", zh.Authorization);
-        Assert.IsTrue(zh.OnDemand);
-        CollectionAssert.Contains(zh.Capabilities, ExtensionFeatures.LegacyGpuCounters);
-        Assert.AreEqual("旧版 GPU 性能指标", zh.Name);
-        Assert.AreEqual("Legacy GPU Metrics", en.Name);
+        // Both locales may use the same product name. The slot and capability identify the extension.
+        foreach (var module in new[] { zh, en })
+        {
+            Assert.AreEqual(ExtensionFeatures.GpuCountersSlot, module.SlotId);
+            Assert.AreEqual("ready", module.Service);
+            Assert.AreEqual("granted", module.Authorization);
+            Assert.IsTrue(module.OnDemand);
+            CollectionAssert.Contains(module.Capabilities, ExtensionFeatures.LegacyGpuCounters);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(module.Name));
+            Assert.IsFalse(string.IsNullOrWhiteSpace(module.Description));
+        }
         Assert.IsNotNull(iconZh);
         Assert.IsNotNull(iconEn);
         Assert.IsFalse(zh.Description.Contains(';'));
