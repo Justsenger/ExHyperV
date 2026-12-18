@@ -39,7 +39,6 @@ public sealed partial class ConsoleWindow
     private void Localize()
     {
         Root.Language = L10n.UiCulture.Name;
-        LocalizeLauncher();
         Tip(PowerDrop, L10n.Get("Dash_MorePowerActions"));
         Tip(Resolution, L10n.Get("Console_Resolution"));
         Tip(CapsuleResolution, L10n.Get("Console_Resolution"));
@@ -115,44 +114,31 @@ public sealed partial class ConsoleWindow
         string zoomTip = L10n.Get(usesGuestScale ? "Console_EnhancedScale" : "Console_Zoom");
         Tip(Zoom, zoomTip);
         Tip(CapsuleZoom, zoomTip);
-        string modeText = IsAppSession
-            ? L10n.Get("Settings_AppSession")
-            : L10n.Get(displayedBackend switch
-            {
-                ConsoleBackendIds.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
-            });
+        string modeText = L10n.Get(displayedBackend switch
+        {
+            ConsoleBackendIds.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
+        });
         SessionMode.IsEnabled = CapsuleMode.IsEnabled = running && !disabled;
         SessionModeLabel.Text = CapsuleModeLabel.Text = modeText;
         Tip(SessionMode, L10n.Get("Console_SessionMode"));
         Tip(CapsuleMode, L10n.Get("Console_SessionMode"));
-        CapsuleMode.Background = IsAppSession || displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
+        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
         bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool basic = sessionState.ActiveBackend == ConsoleBackendIds.RdpBasic;
-        bool appAudioReady = IsAppSession && hostedAppSession is { IsLive: true, HasAudioPlayback: true };
-        bool shownAudioMuted = appAudioReady ? hostedAppSession!.IsAudioMuted : PlaybackMuted;
-        Audio.IsEnabled = CapsuleAudio.IsEnabled = (connected && playback != null) || appAudioReady;
-        AudioIcon.Glyph = CapsuleAudioIcon.Glyph = shownAudioMuted ? "\uEB4B" : "\uEB43";
+        Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
+        AudioIcon.Glyph = CapsuleAudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
         Audio.Background = CapsuleAudio.Background = null;
-        string audioTip = L10n.Get(appAudioReady
-            ? (shownAudioMuted ? "Console_Unmute" : "Console_Mute")
-            : IsAppSession && hostedAppSession is { IsLive: true }
-                ? "Console_AudioDisabledInSettings"
-                : !connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
-                : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute");
+        string audioTip = L10n.Get(!connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
+            : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute");
         Tip(Audio, audioTip);
         Tip(CapsuleAudio, audioTip);
-        bool appMicReady = IsAppSession && hostedAppSession is { IsLive: true, HasMicrophone: true };
-        bool micReady = (connected && CanSendMicrophone && capture != null) || appMicReady;
-        bool micLive = appMicReady ? hostedAppSession!.IsMicrophoneEnabled : (micReady && capture!.IsEnabled);
+        bool micReady = connected && CanSendMicrophone && capture != null;
+        bool micLive = micReady && capture!.IsEnabled;
         Mic.IsEnabled = CapsuleMic.IsEnabled = micReady;
         MicIcon.Glyph = CapsuleMicIcon.Glyph = micLive ? "\uE720" : "\uF781";
         Mic.Background = CapsuleMic.Background = micLive ? SelectedFill : null;
-        string micTip = L10n.Get(appMicReady
-            ? (micLive ? "Console_MicMute" : "Console_MicUnmute")
-            : IsAppSession && hostedAppSession is { IsLive: true }
-                ? "Console_MicDisabledInSettings"
-                : !connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
-                : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
+        string micTip = L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
+            : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
         Tip(Mic, micTip);
         Tip(CapsuleMic, micTip);
         Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;
@@ -169,20 +155,17 @@ public sealed partial class ConsoleWindow
         Pin.Background = pinned ? SelectedFill : null;
         Scroll.Visibility = ShowWhen(connected || view == View.WaitingForFrame);
         bool freezeCoversConnecting = switchFreezeActive && connecting;
-        bool appFailedState = IsAppSession && appCatalogFailed && !appCatalogBusy;
-        // Only loading the catalog uses the switch animation. Launching a tile never hides the grid.
-        PageContent.Visibility = ShowWhen(IsAppSession && !appCatalogBusy && !appCatalogFailed);
-        Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting && (!IsAppSession || appFailedState));
+        Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting);
         Connecting.Visibility = ShowWhen(connecting && !freezeCoversConnecting);
         Spinner.IsActive = connecting && !freezeCoversConnecting;
         bool showingState = !connecting && !connected;
         Viewport.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         Overlay.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         TitleStrip.Background = showingState && Root.ActualTheme == ElementTheme.Dark ? TransparentBackdrop : TitleChromeBackdrop;
-        StateCard.Visibility = ShowWhen(showingState && (!IsAppSession || appFailedState));
+        StateCard.Visibility = ShowWhen(showingState);
         bool isResumeState = view == View.Stopped && powerState is VmState.Saved or VmState.Suspended;
         StateIcon.Opacity = view == View.Disabled ? 0.45 : 1.0;
-        StateTitle.Text = L10n.Get(appFailedState ? "Console_Disconnected" : view switch
+        StateTitle.Text = L10n.Get(view switch
         {
             View.Disconnected => "Console_Disconnected",
             View.Disabled => "Console_Disabled",
@@ -194,7 +177,7 @@ public sealed partial class ConsoleWindow
                 _ => "Console_Stopped"
             }
         });
-        StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled || appFailedState);
+        StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled);
         if (view == View.Disabled)
         {
             var enableCondition = firstGenKnown != null && powerState is { } ps && shieldedKnown is { } sh
@@ -743,17 +726,15 @@ public sealed partial class ConsoleWindow
             true => L10n.Get("Console_EnhancedGuestUnavailable"),
             null => L10n.Get("Console_EnhancedUnavailable")
         };
-        var options = new List<CompactMenuOption>(4)
+        var options = new List<CompactMenuOption>(3)
         {
-            new(L10n.Get("Settings_Basic"), !IsAppSession && sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
-            new(L10n.Get("Settings_Enhanced"), !IsAppSession && IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
+            new(L10n.Get("Settings_Basic"), sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
+            new(L10n.Get("Settings_Enhanced"), IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
                 canEnhanced ? null : enhancedUnavailableReason),
-            new(L10n.Get("Settings_AppSession"), IsAppSession, canEnhanced, () => EnterAppSession(forcePrompt: false),
-                canEnhanced ? null : enhancedUnavailableReason)
         };
         if (AppBackend.Current.Extensions.Current?.Console == null || Appearance.Settings.ShowsConsole || sessionState.ActiveBackend == ConsoleBackendIds.External || sessionState.Target == ConsoleSessionMode.External)
         {
-            bool activeExternal = !IsAppSession && sessionState.ActiveBackend == ConsoleBackendIds.External;
+            bool activeExternal = sessionState.ActiveBackend == ConsoleBackendIds.External;
             string? externalReason = null;
             bool canExternal = activeExternal || CanSelectExternalSession(out externalReason);
             options.Add(new(L10n.Get("Settings_SuperSession"), activeExternal, canExternal,
@@ -867,7 +848,6 @@ public sealed partial class ConsoleWindow
     {
         if (view == View.Stopped) RunPower(VmPowerAction.Start);
         else if (view == View.Disabled) RunEnableConsole();
-        else if (view == View.AppSession) EnterAppSession(forcePrompt: appSignInRejected, refresh: true);
         else
         {
             BeginManualSwitch(sessionState.Preference);
@@ -979,7 +959,6 @@ public sealed partial class ConsoleWindow
             }
             if (action is VmPowerAction.Start or VmPowerAction.Restart)
             {
-                CancelAppSessionWatchImmediate();
                 await DropConnectionAsync();
                 if (!CurrentOperation()) return;
                 reconnect = true;
@@ -1006,18 +985,7 @@ public sealed partial class ConsoleWindow
 
     private void OnMute(object sender, RoutedEventArgs args)
     {
-        if (!Audio.IsEnabled) return;
-        if (IsAppSession && hostedAppSession is { IsLive: true, HasAudioPlayback: true } hosted)
-        {
-            bool nextAppMuted = !hosted.IsAudioMuted;
-            muted = nextAppMuted;
-            RememberDisplay();
-            _ = Appearance.Set(Appearance.Settings.WithVmConsoleAudioMuted(vm.Id, nextAppMuted));
-            hosted.SetAudioMuted(nextAppMuted);
-            Render();
-            return;
-        }
-        if (playback == null) return;
+        if (!Audio.IsEnabled || playback == null) return;
         bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool nextMuted = !PlaybackMuted;
         if (external)
@@ -1062,14 +1030,6 @@ public sealed partial class ConsoleWindow
 
     private void OnMicToggle(object sender, RoutedEventArgs args)
     {
-        if (IsAppSession && hostedAppSession is { IsLive: true, HasMicrophone: true } hosted)
-        {
-            microphoneEnabled = hosted.ToggleMicrophone();
-            RememberDisplay();
-            _ = Appearance.Set(Appearance.Settings.WithVmConsoleMicrophoneEnabled(vm.Id, microphoneEnabled));
-            Render();
-            return;
-        }
         if (!CanSendMicrophone || capture == null) return;
         capture.SetEnabled(!capture.IsEnabled);
         microphoneEnabled = capture.IsEnabled;

@@ -16,12 +16,6 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
         remove => ConsoleExtensionCatalog.Local.Changed -= value;
     }
 
-    public event Action<Guid>? AppCatalogUpdated
-    {
-        add => LocalConsoleAppCatalog.CatalogUpdated += value;
-        remove => LocalConsoleAppCatalog.CatalogUpdated -= value;
-    }
-
     public ConsoleExtensionSnapshot InspectExtension(Guid vmId) => ConsoleExtensionCatalog.Local.Inspect(vmId);
 
     public Task<ConsoleExtensionSnapshot> InspectExtensionForConnectionAsync(Guid vmId, CancellationToken token) =>
@@ -34,32 +28,6 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
 
     public Task<IConsoleConnection> ConnectAsync(string backend, ConsoleConnectionOptions options, CancellationToken token) =>
         BackendMapping.RunAsync(() => ConsoleExtensionCatalog.Local.ConnectAsync(backend, options, token));
-
-    public IConsoleAppSession CreateAppSession(ConsoleConnectionOptions options, string? domain, string user,
-        string password, string? program, string? arguments) =>
-        new FreeRdpRailSession(options, domain, user, password, program, arguments);
-
-    public Task<IReadOnlyList<ConsoleGuestApp>> ListAppsAsync(Guid vmId, string account, string password,
-        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>>? names = null) =>
-        LocalConsoleAppCatalog.ReadAsync(vmId, account, password, token, names);
-
-    public bool TryGetCachedApps(Guid vmId, string account, string password, out IReadOnlyList<ConsoleGuestApp> apps) =>
-        LocalConsoleAppCatalog.TryGetCached(vmId, account, password, out apps);
-
-    public bool TryGetAnyCachedAppsForVm(Guid vmId, out IReadOnlyList<ConsoleGuestApp> apps) =>
-        LocalConsoleAppCatalog.TryGetAnyCachedForVm(vmId, out apps);
-
-    public bool IsAppGuestConfigured(Guid vmId) =>
-        LocalConsoleAppCatalog.IsGuestConfigured(vmId);
-
-    public void PrewarmApps(Guid vmId, string account, string password) =>
-        LocalConsoleAppCatalog.Prewarm(vmId, account, password);
-
-    public Task<int> ClearConflictingDesktopSessionsAsync(Guid vmId, string account, string password, CancellationToken token) =>
-        LocalConsoleAppCatalog.ClearConflictingDesktopSessionsAsync(vmId, account, password, token);
-
-    public void ReleaseAppCatalogSession(Guid vmId) =>
-        LocalConsoleAppCatalog.ReleaseSession(vmId);
 
     public IConsoleDesktopControls? GetDesktopControls(IConsoleConnection? connection) =>
         connection is ConsoleIpcSession session

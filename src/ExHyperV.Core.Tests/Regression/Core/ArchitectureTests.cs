@@ -545,28 +545,6 @@ public sealed class ArchitectureTests
     }
 
     [TestMethod]
-    public void AppSessionStartup_SerializesHvSocketHandshakeAndNeverAbortsRailOnClearTimeout()
-    {
-        string root = FindRepositoryRoot();
-        string hvDirect = File.ReadAllText(Path.Combine(root, "src", "ExHyperV.App", "Backend", "Local", "HvDirectSession.cs"));
-        Assert.IsTrue(hvDirect.Contains("HandshakeLocks", StringComparison.Ordinal),
-            "HvDirectSession.Connect must serialize per-VM Broker->DataSocket->TokenExchange handshakes.");
-        int tokenFn = hvDirect.IndexOf("private static void PerformTokenExchange(", StringComparison.Ordinal);
-        Assert.IsTrue(tokenFn >= 0);
-        string tokenBody = hvDirect[tokenFn..];
-        Assert.IsFalse(tokenBody.Contains("UnauthorizedAccessException", StringComparison.Ordinal),
-            "Data-channel token mismatch must throw a transient IOException, never UnauthorizedAccessException.");
-
-        string appSessionService = File.ReadAllText(Path.Combine(root, "src", "ExHyperV.App", "UI", "Pages", "VirtualMachines", "Console", "ConsoleAppSessionService.cs"));
-        Assert.IsTrue(appSessionService.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", StringComparison.Ordinal),
-            "StartAfterClearingConflictingSessionsAsync must only abort Session.Start on caller cancellation, not internal clear timeout.");
-
-        string catalog = File.ReadAllText(Path.Combine(root, "src", "ExHyperV.App", "Backend", "Local", "LocalConsoleAppCatalog.cs"));
-        Assert.IsTrue(catalog.Contains("throw new TimeoutException(\"Clearing conflicting guest desktop sessions timed out.\")", StringComparison.Ordinal),
-            "ClearConflictingDesktopSessionsCore must convert its internal timeout to TimeoutException.");
-    }
-
-    [TestMethod]
     public void ReleaseWorkflowAndSimplySignScript_EnforcePinnedWinOnWebAndMandatorySha256()
     {
         string root = FindRepositoryRoot();

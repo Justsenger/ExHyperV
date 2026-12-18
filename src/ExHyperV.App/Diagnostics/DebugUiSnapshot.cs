@@ -294,12 +294,6 @@ internal static partial class DebugUiSnapshot
         "settings-about",
 
         // 13. Standalone Console Window
-        "console-apps",
-        "console-apps-opening",
-        "console-apps-shortcut-menu",
-        "console-apps-switching",
-        "console-apps-filtered",
-        "console-apps-empty",
         "console-connected",
         "console-connecting",
         "console-stopped",

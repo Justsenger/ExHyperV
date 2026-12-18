@@ -25,34 +25,6 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
     public IConsoleNativeConnection Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback)
         => new Connection(GetApi(), options, enhanced, callback, frameCallback);
 
-    // HiDef RemoteApp (RAIL) creates per-window RDPGFX surfaces (including tiny or odd-sized tool
-    // windows). Negotiating HEVC420 / ThinClient (quality mode 0) triggers MF_E_UNSUPPORTED_D3D_TYPE
-    // (0xC00D6D76) inside guest RdpCoreTS, disconnecting with 0x0001112F / 0x0002000D.
-    // Clamp FrameRate to Balanced for RAIL to keep AVC444/AVCMM + ClearCodec without HEVC420.
-    internal static ConsoleEnhancedQuality ResolveRailEnhancedQuality(ConsoleEnhancedQuality requested) =>
-        requested == ConsoleEnhancedQuality.FrameRate ? ConsoleEnhancedQuality.Balanced : requested;
-
-    internal static uint BuildRailModeFlags(ConsoleConnectionOptions options)
-    {
-        uint modeFlags = 1u;
-        if (!options.RedirectClipboard) modeFlags |= 2u;
-        if (!options.RedirectAudioOutput) modeFlags |= 4u;
-        if (!options.RedirectAudioInput) modeFlags |= 8u;
-        modeFlags |= ((uint)ResolveRailEnhancedQuality(options.EnhancedQuality) & 3u) << 4;
-        return modeFlags;
-    }
-
-    internal static IConsoleNativeConnection CreateRail(
-        ConsoleConnectionOptions options,
-        string? domain,
-        string? username,
-        string? password,
-        string? program,
-        string? arguments,
-        Action<uint, byte[], uint, uint> callback,
-        Action<ConsoleFrame> frameCallback)
-        => new Connection(GetApi(), options, domain, username, password, program, arguments, callback, frameCallback);
-
     internal static uint RunSelfTest() => GetApi(IsProcessElevated() ? null : AppContext.BaseDirectory).SelfTest();
     internal static uint RunGfxSelfTest() => GetApi(IsProcessElevated() ? null : AppContext.BaseDirectory).SelfTestGfxD3D11?.Invoke()
         ?? throw new MissingMethodException("exhv_selftest_gfx_d3d11");
@@ -79,8 +51,6 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
                     }
                     uint limit = kind == 9 ? (uint)ConsolePayload.MaxAudioPacketBytes
                         : kind == 11 ? 1024u * 1024u
-                        : kind == 22 ? (uint)ConsolePayload.MaxFrameBytes
-                        : kind == 23 ? 256u * 256u * 4u
                         : ConsolePayload.MaxClipboardBytes;
                     if (kind == 3 || length > limit || (length != 0 && data == 0)) return;
                     byte[] copy = length == 0 ? [] : new byte[checked((int)length)];
@@ -103,53 +73,28 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
                 (uint)Math.Ceiling(options.ConnectTimeout.TotalMilliseconds), callback, 0);
             if (handle == 0) throw new InvalidOperationException("FreeRDP could not initialize the console connection.");
         }
-        internal Connection(
-            NativeApi api,
-            ConsoleConnectionOptions options,
-            string? domain,
-            string? username,
-            string? password,
-            string? program,
-            string? arguments,
-            Action<uint, byte[], uint, uint> receiver,
-            Action<ConsoleFrame> frameReceiver)
+        public uint Run()
         {
-            this.api = api;
-            if (api.CreateRail is null)
-                throw new MissingMethodException("exhv_create_rail");
-            callback = (kind, data, length, a, b, _) =>
-            {
-                try
-                {
-                    if (kind == 7)
-                    {
-                        DeliverFrame(api, data, length, a, b, frameReceiver);
-                        return;
-                    }
-                    uint limit = kind == 9 ? (uint)ConsolePayload.MaxAudioPacketBytes
-                        : kind == 11 ? 1024u * 1024u
-                        : kind == 22 ? (uint)ConsolePayload.MaxFrameBytes
-                        : kind == 23 ? 256u * 256u * 4u
-                        : ConsolePayload.MaxClipboardBytes;
-                    if (kind == 3 || length > limit || (length != 0 && data == 0)) return;
-                    byte[] copy = length == 0 ? [] : new byte[checked((int)length)];
-                    if (length != 0) Marshal.Copy(data, copy, 0, copy.Length);
-                    receiver(kind, copy, a, b);
-                }
-                catch (Exception diagnosticError) { CoreDiagnostics.Report("NativeCallbackFailed", error: diagnosticError); }
-            };
-            uint modeFlags = BuildRailModeFlags(options);
-            handle = api.CreateRail(options.VmId.ToString("D"), modeFlags,
-                (uint)options.Width, (uint)options.Height, options.DesktopScale,
-                (uint)Math.Ceiling(options.ConnectTimeout.TotalMilliseconds),
-                domain, username, password, program, arguments, callback, 0);
-            if (handle == 0) throw new InvalidOperationException("FreeRDP could not initialize the RAIL app session.");
+            nint h = Volatile.Read(ref handle);
+            return h != 0 ? api.Run(h) : 0u;
         }
-        public uint Run() => api.Run(handle);
-        public void Stop() => api.Stop(handle);
+        public void Stop()
+        {
+            lock (gpuGate)
+            {
+                nint h = Volatile.Read(ref handle);
+                if (h != 0) api.Stop(h);
+            }
+        }
         public ConsoleFrame? CaptureFrame()
         {
-            nint descriptor = api.CaptureFrame(handle);
+            nint descriptor;
+            lock (gpuGate)
+            {
+                nint h = Volatile.Read(ref handle);
+                if (h == 0) return null;
+                descriptor = api.CaptureFrame(h);
+            }
             if (descriptor == 0) return null;
             try
             {
@@ -161,21 +106,34 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
             finally { api.FrameRelease(descriptor); }
         }
         public unsafe bool Send(uint kind, ReadOnlySpan<byte> payload)
-        { fixed (byte* data = payload) return api.Send(handle, kind, (nint)data, (uint)payload.Length) != 0; }
+        {
+            lock (gpuGate)
+            {
+                nint h = Volatile.Read(ref handle);
+                if (h == 0) return false;
+                fixed (byte* data = payload) return api.Send(h, kind, (nint)data, (uint)payload.Length) != 0;
+            }
+        }
         public uint GfxCodecMask
         {
             get
             {
-                nint h = Volatile.Read(ref handle);
-                return h != 0 && api.GfxCodecMask is { } probe ? probe(h) : 0u;
+                lock (gpuGate)
+                {
+                    nint h = Volatile.Read(ref handle);
+                    return h != 0 && api.GfxCodecMask is { } probe ? probe(h) : 0u;
+                }
             }
         }
         public bool SupportsGpu
         {
             get
             {
-                nint h = Volatile.Read(ref handle);
-                return h != 0 && api.IsGfxD3D11 is { } probe && probe(h) != 0;
+                lock (gpuGate)
+                {
+                    nint h = Volatile.Read(ref handle);
+                    return h != 0 && api.IsGfxD3D11 is { } probe && probe(h) != 0;
+                }
             }
         }
         public bool OpenGpu(Action available)
@@ -225,40 +183,18 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
                 return (h != 0 && api.GpuRequestCpu is not null) ? api.GpuRequestCpu(h) : 0;
             }
         }
-        public bool EnableRailGpu(bool enable)
-        {
-            lock (gpuGate)
-            {
-                nint h = Volatile.Read(ref handle);
-                return h != 0 && api.RailEnableGpu is not null && api.RailEnableGpu(h, enable ? 1u : 0u) != 0;
-            }
-        }
-        public bool AttachRailWindowHwnd(uint windowId, nint hwnd)
-        {
-            lock (gpuGate)
-            {
-                nint h = Volatile.Read(ref handle);
-                return h != 0 && api.RailAttachHwnd is not null && api.RailAttachHwnd(h, windowId, hwnd) != 0;
-            }
-        }
-        public int FlushRailWindow(uint windowId, bool forceOpen)
-        {
-            lock (gpuGate)
-            {
-                nint h = Volatile.Read(ref handle);
-                return h != 0 && api.RailFlushWindow is not null ? api.RailFlushWindow(h, windowId, forceOpen ? 1u : 0u) : 0;
-            }
-        }
         public void Dispose()
         {
-            nint owned;
             lock (gpuGate)
             {
                 Volatile.Write(ref gpuAvailable, null);
-                owned = Interlocked.Exchange(ref handle, 0);
-                if (owned != 0) api.GpuClose?.Invoke(owned);
+                nint owned = Interlocked.Exchange(ref handle, 0);
+                if (owned != 0)
+                {
+                    api.GpuClose?.Invoke(owned);
+                    api.Destroy(owned);
+                }
             }
-            if (owned != 0) api.Destroy(owned);
             GC.KeepAlive(callback);
             GC.KeepAlive(gpuCallback);
         }
@@ -409,20 +345,6 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Callback(uint kind, nint data, uint length, uint a, uint b, nint user);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate nint CreateDelegate([MarshalAs(UnmanagedType.LPUTF8Str)] string vmId, uint enhanced, uint width, uint height, uint scale, uint timeout, Callback callback, nint user);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate nint CreateRailDelegate(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string vmId,
-        uint enhanced,
-        uint width,
-        uint height,
-        uint scale,
-        uint timeout,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string? domain,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string? username,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string? password,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string? program,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string? arguments,
-        Callback callback,
-        nint user);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint RunDelegate(nint handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void StopDelegate(nint handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SendDelegate(nint handle, uint kind, nint data, uint length);
@@ -441,16 +363,12 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong GpuRequestCpuDelegate(nint connection);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int IsGfxD3D11Delegate(nint connection);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint GfxCodecMaskDelegate(nint connection);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RailEnableGpuDelegate(nint connection, uint enable);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RailAttachHwndDelegate(nint connection, uint windowId, nint hwnd);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RailFlushWindowDelegate(nint connection, uint windowId, uint forceOpen);
 
     private sealed class NativeApi(nint module, List<FileStream> locks)
     {
         // Keep the verified files open for the same lifetime as the loaded module, including its dependencies.
         private readonly List<FileStream> artifactLocks = locks;
         internal readonly CreateDelegate Create = Export<CreateDelegate>(module, "exhv_create");
-        internal readonly CreateRailDelegate? CreateRail = Optional<CreateRailDelegate>(module, "exhv_create_rail");
         internal readonly RunDelegate Run = Export<RunDelegate>(module, "exhv_run");
         internal readonly StopDelegate Stop = Export<StopDelegate>(module, "exhv_stop");
         internal readonly StopDelegate Destroy = Export<StopDelegate>(module, "exhv_destroy");
@@ -468,9 +386,6 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
         internal readonly IsGfxD3D11Delegate? IsGfxD3D11 = Optional<IsGfxD3D11Delegate>(module, "exhv_is_gfx_d3d11");
         internal readonly GfxCodecMaskDelegate? GfxCodecMask = Optional<GfxCodecMaskDelegate>(module, "exhv_gfx_codec_mask");
         internal readonly SelfTestDelegate? SelfTestGfxD3D11 = Optional<SelfTestDelegate>(module, "exhv_selftest_gfx_d3d11");
-        internal readonly RailEnableGpuDelegate? RailEnableGpu = Optional<RailEnableGpuDelegate>(module, "exhv_rail_enable_gpu");
-        internal readonly RailAttachHwndDelegate? RailAttachHwnd = Optional<RailAttachHwndDelegate>(module, "exhv_rail_attach_hwnd");
-        internal readonly RailFlushWindowDelegate? RailFlushWindow = Optional<RailFlushWindowDelegate>(module, "exhv_rail_flush_window");
         private static T? Optional<T>(nint module, string name) where T : Delegate
             => NativeLibrary.TryGetExport(module, name, out var address) ? Marshal.GetDelegateForFunctionPointer<T>(address) : null;
         private static T Export<T>(nint module, string name) where T : Delegate

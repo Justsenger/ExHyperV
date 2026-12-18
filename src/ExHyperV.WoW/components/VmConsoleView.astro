@@ -1,8 +1,6 @@
 ---
 import NoticeDetails from './NoticeDetails.astro';
-import ConsoleAppLauncher from './ConsoleAppLauncher.astro';
 ---
-<ConsoleAppLauncher />
 <!-- VM Console Window View (40px single-row: Brand + VM Switcher + Drag Spacer + Stable Action Icons) -->
 <div class="vm-console-window" id="vmConsoleWindow" data-theme="dark" hidden>
   {!Astro.props.embedded && <NoticeDetails />}

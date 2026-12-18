@@ -4372,48 +4372,6 @@
   <data name="Storage_DiskChainConflict" xml:space="preserve"><value>父盘和差异磁盘不能同时挂载到这台虚拟机。</value></data>
   <data name="Storage_ParentConflict" xml:space="preserve"><value>父盘已挂载到当前虚拟机，无法添加差异磁盘。</value></data>
   <data name="Storage_DiskAlreadyAttached" xml:space="preserve"><value>这块硬盘已挂载到当前虚拟机。</value></data>
-  <data name="Settings_AppSession" xml:space="preserve"><value>应用会话</value></data>
-  <data name="Console_AppSessionRunning" xml:space="preserve"><value>应用会话已就绪</value></data>
-  <data name="Console_AppSessionWaiting" xml:space="preserve"><value>正在等待应用会话…</value></data>
-  <data name="Console_AppSessionWaitingHint" xml:space="preserve"><value>已连接到虚拟机。会话就绪后将打开所选应用。</value></data>
-  <data name="Console_AppsAll" xml:space="preserve"><value>全部应用</value></data>
-  <data name="Console_AppsInstalled" xml:space="preserve"><value>已安装</value></data>
-  <data name="Console_AppsBuiltIn" xml:space="preserve"><value>内置应用</value></data>
-  <data name="Console_AppsSystemTools" xml:space="preserve"><value>系统工具</value></data>
-  <data name="Console_AppsScopeTip" xml:space="preserve"><value>筛选应用分类</value></data>
-  <data name="Console_AppsCategoryEmpty" xml:space="preserve"><value>当前分类下没有应用</value></data>
-  <data name="Console_AppsSearch" xml:space="preserve"><value>搜索应用</value></data>
-  <data name="Console_AppsRefresh" xml:space="preserve"><value>刷新应用</value></data>
-  <data name="Console_AppsReading" xml:space="preserve"><value>正在连接…</value></data>
-  <data name="Console_AppsMissing" xml:space="preserve"><value>未找到匹配的应用</value></data>
-  <data name="Console_AppsNone" xml:space="preserve"><value>此账号下没有可用的应用</value></data>
-  <data name="Console_AppsFailed" xml:space="preserve"><value>无法读取应用</value></data>
-  <data name="Console_AppsOpening" xml:space="preserve"><value>正在打开“{0}”…</value></data>
-  <data name="Console_AppsQueued" xml:space="preserve"><value>应用会话就绪后将打开“{0}”</value></data>
-  <data name="Console_AppSessionSignIn" xml:space="preserve"><value>无法登录虚拟机</value></data>
-  <data name="Console_AppSessionSignInHint" xml:space="preserve"><value>请检查虚拟机的用户名和密码后重试</value></data>
-  <data name="Console_AppSessionRetrySignIn" xml:space="preserve"><value>重新登录</value></data>
-  <data name="Console_AppSessionPendingSignIn" xml:space="preserve"><value>正在等待虚拟机确认登录</value></data>
-  <data name="Console_AppSessionPendingHint" xml:space="preserve"><value>可以继续等待或重新输入凭据。如果需要更改密码或完成其他登录步骤，请切换到增强会话。</value></data>
-  <data name="Console_AppSessionInteractiveRequired" xml:space="preserve"><value>虚拟机未允许直接登录，应用未启动</value></data>
-  <data name="Console_AppSessionSignInTimeout" xml:space="preserve"><value>虚拟机未确认登录，已取消本次启动</value></data>
-  <data name="Console_AppSessionDelayed" xml:space="preserve"><value>仍在等待应用会话</value></data>
-  <data name="Console_AppSessionDelayedHint" xml:space="preserve"><value>已连接到虚拟机。可以继续等待，切换到增强会话检查登录状态，或重新尝试。</value></data>
-  <data name="Console_AppSessionEnded" xml:space="preserve"><value>应用会话已结束</value></data>
-  <data name="Console_AppSessionHint" xml:space="preserve"><value>应用窗口将直接显示在宿主机桌面上，也可从上方切回完整桌面</value></data>
-  <data name="Console_AppSessionOpenApps" xml:space="preserve"><value>全部应用</value></data>
-  <data name="Console_AppSessionRestart" xml:space="preserve"><value>重新启动应用会话</value></data>
-  <data name="Console_AppSessionChangeCreds" xml:space="preserve"><value>更改登录凭据</value></data>
-  <data name="Console_AppSessionForgetCreds" xml:space="preserve"><value>忘记此虚拟机的凭据</value></data>
-  <data name="Console_AppSessionCredsForgotten" xml:space="preserve"><value>已删除此虚拟机保存的凭据</value></data>
-  <data name="Console_AppSessionCredsForgetFailed" xml:space="preserve"><value>无法删除凭据，请在 Windows 凭据管理器中检查</value></data>
-  <data name="Console_AppSessionCredTitle" xml:space="preserve"><value>输入你的凭据</value></data>
-  <data name="Console_AppSessionCredPrompt" xml:space="preserve"><value>请输入虚拟机“{0}”的用户名和密码</value></data>
-  <data name="Console_AppSessionPasswordRequired" xml:space="preserve"><value>请输入虚拟机账号的用户名和密码</value></data>
-  <data name="Console_AppSessionLaunchFailed" xml:space="preserve"><value>无法启动应用会话：{0}</value></data>
-  <data name="Console_AppSessionLaunchFailedGeneric" xml:space="preserve"><value>无法启动应用。请重试。</value></data>
-  <data name="Console_AppSessionExecDenied" xml:space="preserve"><value>虚拟机拒绝启动 RemoteApp（错误码 {0}），请确认已在虚拟机内开启放行策略</value></data>
-  <data name="Console_AppSessionCredsSaveFailed" xml:space="preserve"><value>无法保存登录凭据，本次仍将继续启动</value></data>
   <data name="Console_AppShortcutTip" xml:space="preserve"><value>创建快捷方式</value></data>
   <data name="Console_AppShortcutDesktop" xml:space="preserve"><value>添加到桌面</value></data>
   <data name="Console_AppShortcutSaveAs" xml:space="preserve"><value>添加到…</value></data>
@@ -4421,7 +4379,6 @@
   <data name="Console_AppShortcutCreated" xml:space="preserve"><value>已为“{0}”创建快捷方式</value></data>
   <data name="Console_AppShortcutFailed" xml:space="preserve"><value>无法创建快捷方式</value></data>
   <data name="Console_AppShortcutVmNotFound" xml:space="preserve"><value>未找到目标虚拟机</value></data>
-  <data name="Console_AppShortcutNotReady" xml:space="preserve"><value>虚拟机尚未准备好启动应用会话，请确认已开启增强会话模式</value></data>
   <data name="Console_OpenMainWindow" xml:space="preserve"><value>打开 ExHyperV</value></data>
   <data name="GpuQuota_Title" xml:space="preserve"><value>GPU 配额</value></data>
   <data name="GpuQuota_NeedInstall" xml:space="preserve"><value>需要安装扩展</value></data>

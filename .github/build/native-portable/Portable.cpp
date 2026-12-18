@@ -695,7 +695,7 @@ static bool tryForwardToRunningInstance(const wchar_t* arguments)
         CloseHandle(wake);
         return signaled != FALSE;
     }
-    if (containsSwitchTokenW(trimmed, L"--launch-app") || containsSwitchTokenW(trimmed, L"--launch-console"))
+    if (containsSwitchTokenW(trimmed, L"--launch-console"))
     {
         if (!isPrimaryAppInstanceActive()) return false;
         return tryForwardCommandOverPipe(trimmed);

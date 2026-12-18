@@ -4371,48 +4371,6 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Storage_DiskChainConflict" xml:space="preserve"><value>A parent disk and its differencing disk cannot be attached to the same VM.</value></data>
   <data name="Storage_ParentConflict" xml:space="preserve"><value>Cannot add the differencing disk because its parent is already attached to this VM.</value></data>
   <data name="Storage_DiskAlreadyAttached" xml:space="preserve"><value>This disk is already attached to this virtual machine.</value></data>
-  <data name="Settings_AppSession" xml:space="preserve"><value>App session</value></data>
-  <data name="Console_AppSessionRunning" xml:space="preserve"><value>App session ready</value></data>
-  <data name="Console_AppSessionWaiting" xml:space="preserve"><value>Waiting for the app session…</value></data>
-  <data name="Console_AppSessionWaitingHint" xml:space="preserve"><value>Connected to the virtual machine. The selected app will open when the session is ready.</value></data>
-  <data name="Console_AppsAll" xml:space="preserve"><value>All apps</value></data>
-  <data name="Console_AppsInstalled" xml:space="preserve"><value>Installed</value></data>
-  <data name="Console_AppsBuiltIn" xml:space="preserve"><value>Built-in</value></data>
-  <data name="Console_AppsSystemTools" xml:space="preserve"><value>System tools</value></data>
-  <data name="Console_AppsScopeTip" xml:space="preserve"><value>Filter app category</value></data>
-  <data name="Console_AppsCategoryEmpty" xml:space="preserve"><value>No apps in this category</value></data>
-  <data name="Console_AppsSearch" xml:space="preserve"><value>Search apps</value></data>
-  <data name="Console_AppsRefresh" xml:space="preserve"><value>Refresh apps</value></data>
-  <data name="Console_AppsReading" xml:space="preserve"><value>Connecting…</value></data>
-  <data name="Console_AppsMissing" xml:space="preserve"><value>No matching apps</value></data>
-  <data name="Console_AppsNone" xml:space="preserve"><value>No apps found for this account</value></data>
-  <data name="Console_AppsFailed" xml:space="preserve"><value>Couldn’t load apps</value></data>
-  <data name="Console_AppsOpening" xml:space="preserve"><value>Opening {0}…</value></data>
-  <data name="Console_AppsQueued" xml:space="preserve"><value>{0} will open when the app session is ready</value></data>
-  <data name="Console_AppSessionSignIn" xml:space="preserve"><value>Couldn’t sign in to the virtual machine</value></data>
-  <data name="Console_AppSessionSignInHint" xml:space="preserve"><value>Check the username and password for the virtual machine and try again</value></data>
-  <data name="Console_AppSessionRetrySignIn" xml:space="preserve"><value>Sign in again</value></data>
-  <data name="Console_AppSessionPendingSignIn" xml:space="preserve"><value>Waiting for sign-in confirmation</value></data>
-  <data name="Console_AppSessionPendingHint" xml:space="preserve"><value>You can keep waiting or enter your credentials again. Switch to an enhanced session if you need to change your password or complete another sign-in step.</value></data>
-  <data name="Console_AppSessionInteractiveRequired" xml:space="preserve"><value>The virtual machine didn’t allow direct sign-in. The app didn’t open.</value></data>
-  <data name="Console_AppSessionSignInTimeout" xml:space="preserve"><value>The virtual machine didn’t confirm sign-in. App launch canceled.</value></data>
-  <data name="Console_AppSessionDelayed" xml:space="preserve"><value>Still waiting for the app session</value></data>
-  <data name="Console_AppSessionDelayedHint" xml:space="preserve"><value>The virtual machine is connected. You can keep waiting, switch to an enhanced session to check your sign-in status, or retry.</value></data>
-  <data name="Console_AppSessionEnded" xml:space="preserve"><value>App session ended</value></data>
-  <data name="Console_AppSessionHint" xml:space="preserve"><value>App windows appear directly on the host desktop. You can switch back to the full desktop above.</value></data>
-  <data name="Console_AppSessionOpenApps" xml:space="preserve"><value>All apps</value></data>
-  <data name="Console_AppSessionRestart" xml:space="preserve"><value>Restart app session</value></data>
-  <data name="Console_AppSessionChangeCreds" xml:space="preserve"><value>Change credentials</value></data>
-  <data name="Console_AppSessionForgetCreds" xml:space="preserve"><value>Forget credentials for this VM</value></data>
-  <data name="Console_AppSessionCredsForgotten" xml:space="preserve"><value>Saved credentials removed for this VM</value></data>
-  <data name="Console_AppSessionCredsForgetFailed" xml:space="preserve"><value>Couldn’t remove the saved credentials. Check Windows Credential Manager.</value></data>
-  <data name="Console_AppSessionCredTitle" xml:space="preserve"><value>Enter your credentials</value></data>
-  <data name="Console_AppSessionCredPrompt" xml:space="preserve"><value>Enter the username and password for the virtual machine “{0}”.</value></data>
-  <data name="Console_AppSessionPasswordRequired" xml:space="preserve"><value>Enter your virtual machine username and password.</value></data>
-  <data name="Console_AppSessionLaunchFailed" xml:space="preserve"><value>Could not start app session: {0}</value></data>
-  <data name="Console_AppSessionLaunchFailedGeneric" xml:space="preserve"><value>Couldn’t open the app. Please try again.</value></data>
-  <data name="Console_AppSessionExecDenied" xml:space="preserve"><value>The guest rejected launching RemoteApp (error {0}). Make sure unlisted RemoteApp programs are allowed in the guest.</value></data>
-  <data name="Console_AppSessionCredsSaveFailed" xml:space="preserve"><value>Could not save credentials. Launching for this session only.</value></data>
   <data name="Console_AppShortcutTip" xml:space="preserve"><value>Create shortcut</value></data>
   <data name="Console_AppShortcutDesktop" xml:space="preserve"><value>Add to desktop</value></data>
   <data name="Console_AppShortcutSaveAs" xml:space="preserve"><value>Add to…</value></data>
@@ -4420,7 +4378,6 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_AppShortcutCreated" xml:space="preserve"><value>Shortcut created for “{0}”</value></data>
   <data name="Console_AppShortcutFailed" xml:space="preserve"><value>Couldn’t create the shortcut</value></data>
   <data name="Console_AppShortcutVmNotFound" xml:space="preserve"><value>The virtual machine could not be found.</value></data>
-  <data name="Console_AppShortcutNotReady" xml:space="preserve"><value>The virtual machine is not ready for app sessions. Make sure Enhanced Session Mode is available.</value></data>
   <data name="Console_OpenMainWindow" xml:space="preserve"><value>Open ExHyperV</value></data>
   <data name="GpuQuota_Title" xml:space="preserve"><value>GPU quota</value></data>
   <data name="GpuQuota_NeedInstall" xml:space="preserve"><value>Extension required</value></data>

@@ -229,7 +229,7 @@ public sealed class SingleInstanceCoordinatorTests
             received.Set();
         }, pipeName: pipeName);
 
-        string sent = "--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"Microsoft.Paint_8wekyb3d8bbwe!App\" --name \"画图\"";
+        string sent = "--launch-console --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --name \"测试虚拟机\"";
         bool ok = SingleInstanceCoordinator.TrySendCommand(sent, TimeSpan.FromSeconds(2), pipeName);
         Assert.IsTrue(ok, "TrySendCommand should connect to primary pipe listener.");
         Assert.IsTrue(received.Wait(TimeSpan.FromSeconds(2)), "Primary must receive the forwarded launch command.");
@@ -299,7 +299,7 @@ public sealed class SingleInstanceCoordinatorTests
                 Marshal.FreeHGlobal(tokenBuf);
             }
 
-            string sent = "--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"MSEdge\" --name \"Microsoft Edge\"";
+            string sent = "--launch-console --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --name \"Windows 11\"";
             byte[] payload = Encoding.UTF8.GetBytes(sent + "\n");
             Assert.IsTrue(WriteFile(pipe, payload, (uint)payload.Length, out uint written, 0) && written == payload.Length,
                 "WriteFile over single-instance pipe failed.");
@@ -311,7 +311,7 @@ public sealed class SingleInstanceCoordinatorTests
         }
 
         Assert.IsTrue(received.Wait(TimeSpan.FromSeconds(2)), "Primary listener did not receive command from native Win32 client.");
-        Assert.AreEqual("--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"MSEdge\" --name \"Microsoft Edge\"", receivedCommand);
+        Assert.AreEqual("--launch-console --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --name \"Windows 11\"", receivedCommand);
     }
 
     [TestMethod]

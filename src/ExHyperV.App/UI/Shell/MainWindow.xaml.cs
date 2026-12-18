@@ -490,7 +490,6 @@ public sealed partial class MainWindow : Window
             if (!closeAfterCleanup)
             {
                 await ConsoleWindow.CloseAllAsync();
-                await ((App)Application.Current).AppSessions.StopAllAsync();
                 foreach (var page in pages.Values.OfType<VirtualMachinesPage>().ToArray())
                 {
                     try { await page.StopAsync(); }
@@ -563,7 +562,6 @@ public sealed partial class MainWindow : Window
             await Task.WhenAll(active.Select(page => page.StopAsync()));
             await Task.WhenAll(hostPages.Select(page => page.StopAsync()));
             await ConsoleWindow.CloseAllAsync();
-            await ((App)Application.Current).AppSessions.StopAllAsync();
             closeAfterCleanup = true;
             AppWindow.Closing -= OnClosing;
             ConsoleAppShortcutService.ClearWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));

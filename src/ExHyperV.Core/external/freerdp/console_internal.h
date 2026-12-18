@@ -6,8 +6,6 @@
 #include <freerdp/client/disp.h>
 #include <freerdp/client/cliprdr.h>
 #include <freerdp/client/rdpgfx.h>
-#include <freerdp/client/rail.h>
-#include <freerdp/window.h>
 #define CONSOLE_LIMIT (64u * 1024u * 1024u)
 #define CLIP_LIMIT (32u * 1024u * 1024u)
 #define CLIP_ITEM_LIMIT (16u * 1024u * 1024u)
@@ -40,7 +38,7 @@ typedef struct {
     BOOL commandFailurePending; UINT32 failedCommand, commandError;
     ConsoleInput input[INPUT_COUNT]; unsigned head, count; UINT32 inputBytes;
     volatile LONG runStarted, runFinished, connected, connectedNotified, loginComplete, loginNotified, displayReady, resizeReady;
-    volatile LONG callerStop, internalError, nativeCursor;
+    volatile LONG callerStop, stopFlag, internalError, nativeCursor;
     BOOL enhanced; exhv_callback callback; void* user;
     UINT32 frameWidth, frameHeight, cursorX, cursorY;
     UINT64 cursorRevision;
@@ -68,11 +66,6 @@ typedef struct {
     void* audioInHead; void* audioInTail; UINT32 audioInCount, audioInBytes;
     ConsoleGfx* gfx;
     volatile LONG gfxD3D11, gfxForceDisable;
-    BOOL railMode;
-    BOOL railHiDef;
-    volatile LONG railReady;
-    CRITICAL_SECTION railGate;
-    RailClientContext* rail;
 } ConsoleContext;
 static inline UINT16 get16(const BYTE* p) { return (UINT16)(p[0] | (p[1] << 8)); }
 static inline UINT32 get32(const BYTE* p) { return (UINT32)p[0] | ((UINT32)p[1]<<8) | ((UINT32)p[2]<<16) | ((UINT32)p[3]<<24); }
@@ -102,7 +95,6 @@ UINT console_confirm_gfx_caps(ConsoleContext*,RdpgfxClientContext*,const RDPGFX_
 void console_gfx_disconnect(ConsoleContext*,RdpgfxClientContext*);
 void console_gfx_free(ConsoleContext*);
 BOOL console_gfx_sync_cpu_if_needed(ConsoleContext*);
-void console_gfx_rail_window_show(ConsoleContext*, UINT32 windowId, UINT32 showState);
 int console_gfx_selftest(void);
 BOOL console_cursor_set(ConsoleContext*,const BYTE*,UINT32,UINT32,UINT32,UINT32);
 BOOL console_cursor_position(ConsoleContext*,UINT32,UINT32);
@@ -138,10 +130,3 @@ void console_audio_deliver(ConsoleContext*);
 void console_audio_disconnect(ConsoleContext*);
 void console_audio_free(ConsoleContext*);
 int console_audio_selftest(void);
-void console_rail_register_window_orders(ConsoleContext*, rdpContext*);
-void console_rail_connect(ConsoleContext*, RailClientContext*);
-void console_rail_disconnect(ConsoleContext*, RailClientContext*);
-BOOL console_rail_input_valid(UINT32, const BYTE*, UINT32);
-BOOL console_rail_process_input(ConsoleContext*, UINT32, const BYTE*, UINT32);
-void console_rail_emit_window_surface(ConsoleContext*, UINT32 windowId, UINT32 width, UINT32 height, const BYTE* bgra, UINT32 byteLength);
-void console_rail_emit_window_gpu_ready(ConsoleContext*, UINT32 windowId, UINT32 width, UINT32 height);

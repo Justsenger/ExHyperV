@@ -990,7 +990,7 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private void ShowSwitchFreeze(WriteableBitmap? bitmapImage)
+    private void ShowSwitchFreeze(WriteableBitmap bitmapImage)
     {
         if (closing || SwitchFreezeHost == null || SwitchFreeze == null) return;
         if (switchFadeStoryboard != null)
@@ -1020,8 +1020,7 @@ public sealed partial class ConsoleWindow
     private void OnSwitchSpinnerTick()
     {
         switchSpinnerTimer.Stop();
-        bool loadingApps = IsAppSession && appCatalogBusy;
-        if (closing || !switchFreezeActive || (!loadingApps && view is not (View.Connecting or View.WaitingForFrame)) ||
+        if (closing || !switchFreezeActive || view is not (View.Connecting or View.WaitingForFrame) ||
             SwitchOverlay == null || SwitchSpinner == null) return;
         SwitchConnectingText.Text = L10n.Get("Console_Connecting");
         if (switchOverlayFadeStoryboard != null)
@@ -1058,7 +1057,7 @@ public sealed partial class ConsoleWindow
             ClearSwitchFreeze();
             return;
         }
-        // Commit the first desktop frame or launcher layout underneath the frozen picture.
+        // Commit the first desktop frame underneath the frozen picture.
         long fadeToken = switchFreezeToken;
         if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {

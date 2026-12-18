@@ -14,8 +14,5 @@ internal interface IConsoleNativeConnection : IDisposable
     void CloseGpu() { }
     (long AdapterLuid, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Texture, ulong ReadKey, ulong ReturnKey)? TakeGpuLatest() => null;
     ulong RequestGpuCpu() => 0;
-    bool EnableRailGpu(bool enable) => false;
-    bool AttachRailWindowHwnd(uint windowId, nint hwnd) => false;
-    int FlushRailWindow(uint windowId, bool forceOpen) => 0;
     uint GfxCodecMask => 0;
 }

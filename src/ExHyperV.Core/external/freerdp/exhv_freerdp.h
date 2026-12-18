@@ -81,15 +81,6 @@ EXHV_API void EXHV_CALL exhv_frame_release(void* frame);
 EXHV_API void* EXHV_CALL exhv_create(const char* vmGuid, uint32_t enhanced,
     uint32_t width, uint32_t height, uint32_t desktopScale, uint32_t timeoutMs,
     exhv_callback callback, void* user);
-/* Enhanced RAIL (RemoteApp) session over local Hyper-V VMBus. Outer VMMS NLA uses the host
- * process SSPI token while optional domain/username/password are sent in the inner Client Info
- * PDU (INFO_AUTOLOGON) to sign into the guest. Callback kinds 20..26 report RAIL state/surfaces;
- * input kinds 20..23 send RAIL execute/activate/move/syscommand orders. */
-EXHV_API void* EXHV_CALL exhv_create_rail(const char* vmGuid, uint32_t enhancedFlags,
-    uint32_t width, uint32_t height, uint32_t desktopScale, uint32_t timeoutMs,
-    const char* domain, const char* username, const char* password,
-    const char* program, const char* arguments,
-    exhv_callback callback, void* user);
 /* Run once on a background thread. Returns native error, zero on local stop. */
 EXHV_API uint32_t EXHV_CALL exhv_run(void* connection);
 EXHV_API void EXHV_CALL exhv_stop(void* connection);
@@ -152,9 +143,6 @@ EXHV_API int EXHV_CALL exhv_gpu_take_latest(void* connection, uint32_t version, 
 EXHV_API uint64_t EXHV_CALL exhv_gpu_request_cpu(void* connection);
 EXHV_API int EXHV_CALL exhv_is_gfx_d3d11(void* connection);
 EXHV_API uint32_t EXHV_CALL exhv_gfx_codec_mask(void* connection);
-EXHV_API int EXHV_CALL exhv_rail_enable_gpu(void* connection, uint32_t enable);
-EXHV_API int EXHV_CALL exhv_rail_attach_hwnd(void* connection, uint32_t windowId, void* hwnd);
-EXHV_API int EXHV_CALL exhv_rail_flush_window(void* connection, uint32_t windowId, uint32_t forceOpen);
 EXHV_API uint32_t EXHV_CALL exhv_selftest_gfx_d3d11(void);
 #ifdef __cplusplus
 }
