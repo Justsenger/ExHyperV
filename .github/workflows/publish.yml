@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_type:
-        description: '发布类型（beta=按北京时间自动生成 BetaMMdd 并替换唯一预发布版 / release=正式发布）'
+        description: '发布类型'
         required: true
         type: choice
         options:
