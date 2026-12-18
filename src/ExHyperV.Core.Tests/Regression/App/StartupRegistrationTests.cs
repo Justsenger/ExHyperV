@@ -134,6 +134,71 @@ public sealed class StartupRegistrationTests
     }
 
     [TestMethod]
+    public void StartupState_RequiresEnabledTaskAndMatchingLogonTrigger()
+    {
+        const string sid = "S-1-5-21-100-200-300-1001";
+        string exe = CreateTempExe(out string dir);
+        try
+        {
+            string xml = StartupRegistration.BuildTaskXml(exe, sid);
+            Assert.IsTrue(StartupRegistration.IsEnabled(xml, exe, sid));
+            Assert.IsFalse(StartupRegistration.IsEnabled(null, exe, sid));
+            Assert.IsFalse(StartupRegistration.IsEnabled(xml, exe, sid + "2"));
+            Assert.IsFalse(StartupRegistration.IsEnabled(xml, exe + ".other", sid));
+            Assert.ThrowsExactly<System.Xml.XmlException>(() => StartupRegistration.IsEnabled("<", exe, sid));
+            var root = XElement.Parse(xml);
+            var ns = root.Name.Namespace;
+            var enabled = root.Element(ns + "Settings")!.Element(ns + "Enabled")!;
+            enabled.SetValue(false);
+            Assert.IsFalse(StartupRegistration.IsEnabled(root.ToString(), exe, sid));
+            enabled.SetValue(true);
+            var trigger = root.Descendants(ns + "LogonTrigger").Single();
+            trigger.Element(ns + "Enabled")!.SetValue(false);
+            Assert.IsFalse(StartupRegistration.IsEnabled(root.ToString(), exe, sid));
+            trigger.Element(ns + "Enabled")!.SetValue(true);
+            trigger.Element(ns + "UserId")!.SetValue(sid + "2");
+            Assert.IsFalse(StartupRegistration.IsEnabled(root.ToString(), exe, sid));
+            trigger.Remove();
+            Assert.IsFalse(StartupRegistration.IsEnabled(root.ToString(), exe, sid));
+            File.Delete(exe);
+            Assert.IsFalse(StartupRegistration.IsEnabled(xml, exe, sid));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void StartupRepair_ProtectsExistingCopyAndRollsBackFailedSave(bool moveFolder)
+    {
+        const string sid = "S-1-5-21-100-200-300-1001";
+        string exe = CreateTempExe(out string dir);
+        using var userRoot = CreateIsolatedUserRoot(out string key);
+        try
+        {
+            string oldDir = Directory.CreateDirectory(Path.Combine(dir, "Original")).FullName;
+            string old = Path.Combine(oldDir, "ExHyperV.exe");
+            File.Copy(exe, old);
+            string xml = StartupRegistration.BuildTaskXml(old, sid);
+            var store = new MemoryTaskStore();
+            store.RegisterXml(StartupRegistration.TaskName, xml);
+            string? Repair(string? error) => StartupRegistration.Update(userRoot, store, exe, sid, true, () => error, k => k, old);
+            Assert.ThrowsExactly<IOException>(() => Repair(null));
+            File.Delete(old);
+            if (moveFolder) Directory.Delete(oldDir);
+            Assert.AreEqual("disk full", Repair("disk full"));
+            Assert.AreEqual(xml, store.ReadXml(StartupRegistration.TaskName));
+            Assert.IsNull(Repair(null));
+            Assert.IsTrue(StartupRegistration.IsEnabled(store.ReadXml(StartupRegistration.TaskName), exe, sid));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void WindowsTaskSchedulerStore_LiveComRoundTripWhenElevated()
     {
         if (!OperatingSystem.IsWindows()) return;

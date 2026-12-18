@@ -46,6 +46,7 @@ internal sealed partial record AppearanceSettings
     public string Language { get; init; } = "system";
     public bool AutoOpenConsole { get; init; } = false;
     public StartupMode AutoStart { get; init; }
+    public string? RegisteredStartupPath { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
     public ConsoleSessionMode DefaultConsoleSession { get; init; }
     public ConsoleEnhancedQuality EnhancedQuality { get; init; } = ConsoleEnhancedQuality.FrameRate;

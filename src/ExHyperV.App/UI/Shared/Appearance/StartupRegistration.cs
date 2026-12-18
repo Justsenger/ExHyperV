@@ -22,15 +22,32 @@ internal static unsafe class StartupRegistration
         void Delete(string taskName);
     }
 
-    private static string ApplicationPath =>
+    internal static string ApplicationPath =>
         Environment.GetEnvironmentVariable("EXHYPERV_PORTABLE_LAUNCHER") ?? Environment.ProcessPath ?? "";
 
     private static string CurrentUserSid =>
         WindowsIdentity.GetCurrent().User?.Value
         ?? throw new InvalidOperationException("Current user SID is unavailable.");
 
-    internal static string? Save(bool enabled, Func<string?> saveSettings) =>
-        Update(Registry.CurrentUser, WindowsTaskSchedulerStore.Instance, ApplicationPath, CurrentUserSid, enabled, saveSettings);
+    internal static bool IsEnabled() =>
+        IsEnabled(WindowsTaskSchedulerStore.Instance.ReadXml(TaskName), ApplicationPath, CurrentUserSid);
+
+    internal static bool IsEnabled(string? xml, string path, string userSid)
+    {
+        if (xml == null) return false;
+        var root = XElement.Parse(xml);
+        var ns = root.Name.Namespace;
+        if (!IsTaskOwnedBy(xml, path, userSid) || !File.Exists(path)) return false;
+        if ((bool?)root.Element(ns + "Settings")?.Element(ns + "Enabled") == false) return false;
+        return root.Element(ns + "Triggers")?.Elements(ns + "LogonTrigger").Any(trigger =>
+            (bool?)trigger.Element(ns + "Enabled") != false &&
+            (trigger.Element(ns + "UserId")?.Value.Trim() is not { Length: > 0 } id ||
+             string.Equals(id, userSid, StringComparison.OrdinalIgnoreCase))) == true;
+    }
+
+    internal static string? Save(bool enabled, Func<string?> saveSettings, string? registeredPath) =>
+        Update(Registry.CurrentUser, WindowsTaskSchedulerStore.Instance, ApplicationPath, CurrentUserSid,
+            enabled, saveSettings, registeredPath: registeredPath);
 
     internal static void MigrateLegacy(bool enabled, Action<Exception>? onError = null)
     {
@@ -52,7 +69,8 @@ internal static unsafe class StartupRegistration
         string userSid,
         bool enabled,
         Func<string?>? saveSettings,
-        Func<string, string>? localize = null)
+        Func<string, string>? localize = null,
+        string? registeredPath = null)
     {
         localize ??= L10n.Get;
         using var existingRunKey = user.OpenSubKey(RunKey);
@@ -68,7 +86,7 @@ internal static unsafe class StartupRegistration
             {
                 ValidateExecutablePath(path, localize);
                 string? existingTaskXml = store.ReadXml(TaskName);
-                if (existingTaskXml == null || IsTaskOwnedBy(existingTaskXml, path, userSid))
+                if (existingTaskXml == null)
                     store.RegisterXml(TaskName, BuildTaskXml(path, userSid));
             }
             CleanupLegacyRunEntry(user, ownsLegacyRun, ownsLegacyPath);
@@ -80,7 +98,10 @@ internal static unsafe class StartupRegistration
         if (taskBelongsToOther)
         {
             if (!enabled) return saveSettings();
-            throw new IOException(localize("Settings_StartupConflict"));
+            // Only repair a moved installation on an explicit enable, never on launch.
+            if (string.IsNullOrEmpty(registeredPath) || !IsTaskOwnedBy(previousTaskXml!, registeredPath, userSid)
+                || !IsMissingExecutable(registeredPath))
+                throw new IOException(localize("Settings_StartupConflict"));
         }
 
         if (enabled)
@@ -174,8 +195,11 @@ internal static unsafe class StartupRegistration
             var root = doc.Root;
             if (root == null) return false;
             var ns = root.Name.Namespace;
-            string? command = root.Element(ns + "Actions")?.Element(ns + "Exec")?.Element(ns + "Command")?.Value?.Trim();
-            string? args = root.Element(ns + "Actions")?.Element(ns + "Exec")?.Element(ns + "Arguments")?.Value?.Trim();
+            var actions = root.Element(ns + "Actions");
+            if (actions == null || actions.Elements().Count() != 1) return false;
+            var exec = actions.Element(ns + "Exec");
+            string? command = exec?.Element(ns + "Command")?.Value?.Trim();
+            string? args = exec?.Element(ns + "Arguments")?.Value?.Trim();
             string? principalSid = root.Element(ns + "Principals")?.Element(ns + "Principal")?.Element(ns + "UserId")?.Value?.Trim();
             if (string.IsNullOrWhiteSpace(command)) return false;
             string normalizedCommand = command.Trim('"');
@@ -187,6 +211,20 @@ internal static unsafe class StartupRegistration
         {
             return false;
         }
+    }
+
+    private static bool IsMissingExecutable(string path)
+    {
+        if (!Path.IsPathFullyQualified(path)) return false;
+        try { _ = File.GetAttributes(path); }
+        catch (FileNotFoundException) { return true; }
+        catch (DirectoryNotFoundException)
+        {
+            // A missing volume must not be mistaken for a moved folder.
+            string? root = Path.GetPathRoot(path);
+            return root != null && Directory.Exists(root) && new DriveInfo(root).DriveType == DriveType.Fixed;
+        }
+        return false;
     }
 
     private static void ValidateExecutablePath(string path, Func<string, string> localize)

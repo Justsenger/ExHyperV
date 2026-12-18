@@ -28,14 +28,16 @@ internal sealed class AppAppearance
         UpdatePalette(ElementTheme.Dark);
     }
 
-    public string? Set(AppearanceSettings settings)
+    public string? Set(AppearanceSettings settings, bool repairStartup = false)
     {
         var previous = Settings;
-        bool registrationChanged = (previous.AutoStart == StartupMode.Off) != (settings.AutoStart == StartupMode.Off);
+        bool registrationChanged = repairStartup || (previous.AutoStart == StartupMode.Off) != (settings.AutoStart == StartupMode.Off);
         try
         {
+            if (registrationChanged)
+                settings = settings with { RegisteredStartupPath = settings.AutoStart == StartupMode.Off ? null : StartupRegistration.ApplicationPath };
             string? error = registrationChanged
-                ? StartupRegistration.Save(settings.AutoStart != StartupMode.Off, settings.Save)
+                ? StartupRegistration.Save(settings.AutoStart != StartupMode.Off, settings.Save, previous.RegisteredStartupPath)
                 : settings.Save();
             if (error != null) return error;
         }
