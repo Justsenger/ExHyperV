@@ -843,6 +843,18 @@ button.vm-badge:hover {
   font-weight: 600;
   box-sizing: border-box;
 }
+/* The WinUI dashboard owns its bottom notice. Fall back to the full page when
+   the dashboard has no layout box (settings, wizard or empty list). */
+@supports (position-anchor: --vm-dashboard) {
+  #vmDashboardBorder { anchor-name: --vm-dashboard; }
+  #vmNoticeBanner {
+    position-anchor: --vm-dashboard;
+    left: anchor(center, 50%);
+    bottom: calc(anchor(bottom, 0px) + 19px);
+    width: max-content;
+    max-width: min(calc(anchor-size(width, 100%) - 48px), 780px);
+  }
+}
 .winui-floating-banner[hidden] {
   display: none !important;
 }
@@ -870,13 +882,21 @@ button.vm-badge:hover {
   gap: 4px;
   flex-shrink: 0;
 }
-.winui-floating-banner-action-host {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* Removing a cell must also remove its grid gap, including during overflow measurement. */
+.winui-floating-banner:not(.is-inline).is-info .winui-floating-banner-badge,
+.winui-floating-banner:not(.is-inline):is(.is-info, .is-success) .winui-floating-banner-close,
+.winui-floating-banner:not(.is-inline):is(.is-info, .is-success) .winui-floating-banner-actions:not(:has(.winui-floating-banner-details:not([hidden]))) {
+  display: none;
 }
-.winui-floating-banner-action-host[hidden] {
-  display: none !important;
+.winui-floating-banner:not(.is-inline).is-info {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.winui-floating-banner:not(.is-inline):is(.is-info, .is-success):not(:has(.winui-floating-banner-details:not([hidden]))) {
+  padding-right: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.winui-floating-banner:not(.is-inline).is-info:not(:has(.winui-floating-banner-details:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .winui-floating-banner .winui-floating-banner-details {
   height: 22px;

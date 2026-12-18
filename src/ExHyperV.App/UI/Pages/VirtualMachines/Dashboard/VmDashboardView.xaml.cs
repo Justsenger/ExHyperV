@@ -809,9 +809,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         stateVerified = false;
         PowerButton.Visibility = PowerMenu.Visibility = Visibility.Collapsed;
         LoadingBar.Visibility = Visibility.Collapsed;
+        string removedName = current.Name;
         VmRemoved?.Invoke(id);
         if (!stopped && current?.Id == id)
-            ShowError(L10n.Get("Dash_VmRemoved"));
+            ShowError(L10n.Format("Dash_VmRemoved", removedName), InfoBarSeverity.Warning);
     }
 
     internal void ClearRemovedVm(Guid vmId)
@@ -1157,7 +1158,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     if (escalated)
                     {
                         await RestoreAffinityAfterStartAsync(backend.Settings, vm.Id);
-                        if (CurrentVmOperation()) ShowSuccessToast(L10n.Get("Dash_Power_RestartEscalated"));
+                        if (CurrentVmOperation()) ShowError(L10n.Format("Dash_Power_RestartEscalated", vm.Name), InfoBarSeverity.Warning);
                     }
                     else if (CurrentVmOperation())
                     {
@@ -1274,13 +1275,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             var result = await Task.Run(() => settings.ApplySavedAffinityAfterStartAsync(vmId));
             if (current?.Id == vmId && result is CpuAffinityService.StartupApplyStatus.Exhausted
                 or CpuAffinityService.StartupApplyStatus.InvalidConfiguration or CpuAffinityService.StartupApplyStatus.ReselectionRequired)
-                ShowError(L10n.Format("Dash_AffinityRestoreFailed", result));
+                ShowError(L10n.Format("Dash_AffinityRestoreFailed", current.Name), InfoBarSeverity.Warning, result.ToString());
         }
         catch (BackendOperationException exception)
         {
             if (exception.Result.ErrorKind == BackendErrorKind.OutcomeUnknown)
                 VmCpuAffinitySettingsView.MarkUnknownOperation(vmId);
-            if (current?.Id == vmId) ShowError(L10n.Format("Dash_AffinityRestoreError", CoreMessageResolver.ResolveError(exception.Result)));
+            if (current?.Id == vmId) ShowError(L10n.Format("Dash_AffinityRestoreFailed", current.Name), InfoBarSeverity.Warning, CoreMessageResolver.ResolveError(exception.Result));
         }
         finally { cache?.Settings.Invalidate(vmId, VmSettingsCache.Affinity); }
     }

@@ -938,7 +938,7 @@ export function renderVtpmWorkbench(host, ctx) {
 
       if (isLiveVtpm) {
         if (!picked.hostPath && (isPfx || isStandaloneCert || picked.isBinary)) {
-          showNotice?.(t('二进制证书（.pfx / .cer / .crt）请通过宿主机文件浏览器选择宿主机路径后导入'), 'error');
+          showNotice?.(t('请在宿主机文件浏览器中选择 .pfx、.cer 或 .crt 证书'), 'info');
           return;
         }
         const buildPayload = (metadataPath = null) => {
@@ -969,7 +969,7 @@ export function renderVtpmWorkbench(host, ctx) {
               }
               if (!metaPath) {
                 if (typeof ctx.openHostFsPicker !== 'function') {
-                  showNotice?.(t('当前环境无法浏览宿主机 XML 元数据路径'), 'error');
+                  showNotice?.(t('当前环境无法浏览宿主机上的 XML 元数据路径'), 'info');
                 }
                 return;
               }
@@ -978,11 +978,11 @@ export function renderVtpmWorkbench(host, ctx) {
                 await ctx.refreshVm?.(vm.id);
                 showNotice?.(t('已应用'));
               } catch (retryErr) {
-                showNotice?.(retryErr?.message || t('授权宿主机证书失败'), 'error');
+                showNotice?.(retryErr?.message || t('无法为宿主机证书授权'), 'error');
               }
               return;
             }
-            showNotice?.(err?.message || t('授权宿主机证书失败'), 'error');
+            showNotice?.(err?.message || t('无法为宿主机证书授权'), 'error');
           }
         });
         return;

@@ -266,8 +266,8 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
             content.Visibility = Visibility.Visible;
         }
         finally { Updating = false; }
-        if (reselectionRequired) ShowInformation(L10n.Get("Affinity_ReselectRequired"));
-        if (HasUnknownOperation(VmId)) ShowError(L10n.Get("Err_UncertainLock"), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
+        if (reselectionRequired) ShowInformation(L10n.Get("Affinity_ReselectRequired"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
+        if (HasUnknownOperation(VmId)) ShowRecoveryWarning(L10n.Get("Err_UncertainLock"), UnlockAndReloadAsync);
     }
 
     private void ArrangeProcessors()

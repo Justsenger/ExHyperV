@@ -158,7 +158,7 @@ export function createFlyoutMenus(context) {
           const cached = sessions.get(target.id);
           onOpenNewWindow(cached ? context.sessionTabs.buildSessionPayload(cached) : { ...target, accentHex: getAccentHex?.() || '#4CC2FF' });
         } else {
-          context.viewRender.showToast(t('请在 WinOnWeb 桌面模式中打开独立窗口'));
+          context.viewRender.showToast(t('请在 WinOnWeb 桌面模式下打开独立窗口'));
         }
       });
     });

@@ -25,7 +25,7 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
     if (fieldObj.id === 'PerfCpuFreqCapMhz') {
       if (!freqVmOff) return { disabled: true, reason: t('需要先关闭虚拟机'), tone: 'action' };
     } else if (!freqVmOffOrRunning) {
-      return { disabled: true, reason: t('仅在虚拟机已关机或正在运行时可修改此项'), tone: 'action' };
+      return { disabled: true, reason: t('虚拟机处于关机或运行状态时才能修改此项'), tone: 'action' };
     }
     if (freqSaving) return { disabled: true, reason: '', tone: 'action' };
     return { disabled: false, reason: '', tone: 'action' };
@@ -484,15 +484,15 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
     const capMhz = parseInt(capF?.value || '0', 10) || 0;
     const desMhz = parseInt(desF?.value || '0', 10) || 0;
     if (minMhz > 0 && capMhz > 0 && minMhz > capMhz) {
-      appCtx.showNotice(tf('CPU 频率下限（{0} MHz）不能高于频率上限（{1} MHz）', minMhz, capMhz), 'error');
+      appCtx.showNotice(tf('CPU 频率下限（{0} MHz）不能超过上限（{1} MHz）', minMhz, capMhz), 'warning');
       return;
     }
     if (desMhz > 0 && capMhz > 0 && desMhz > capMhz) {
-      appCtx.showNotice(tf('期望频率（{0} MHz）不能高于频率上限（{1} MHz）', desMhz, capMhz), 'error');
+      appCtx.showNotice(tf('期望频率（{0} MHz）不能超过上限（{1} MHz）', desMhz, capMhz), 'warning');
       return;
     }
     if (desMhz > 0 && minMhz > 0 && desMhz < minMhz) {
-      appCtx.showNotice(tf('期望频率（{0} MHz）不能低于频率下限（{1} MHz）', desMhz, minMhz), 'error');
+      appCtx.showNotice(tf('期望频率（{0} MHz）不能低于下限（{1} MHz）', desMhz, minMhz), 'warning');
       return;
     }
     const curVm = appCtx.getVm();
@@ -535,7 +535,7 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
           }
           appCtx.showNotice(t('已应用'));
         })
-        .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存频率设置失败') }))
+        .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存 CPU 频率设置失败') }))
         .finally(() => {
           delete savingMap[targetVmId];
           endWrite?.();

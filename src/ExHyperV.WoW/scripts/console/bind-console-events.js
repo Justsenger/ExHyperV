@@ -80,14 +80,14 @@ export function bindConsoleEvents(context) {
           session.desktopScale = nextZoom === 'fit' ? 0 : (Number.parseInt(nextZoom, 10) || 100);
           if (session.liveStreamActive) {
             if (!context.displayScale.sendGuestResize(session)) {
-              context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
+              context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
             }
           }
           context.viewRender.render();
         };
         if (session.liveStreamActive && context.inputClipboard.canTakeControl(session)) {
           context.inputClipboard.requestImplicitTakeover(session, applyScale, {
-            onReject: () => context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning')
+            onReject: () => context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error')
           });
           return;
         }

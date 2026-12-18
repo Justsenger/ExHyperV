@@ -84,7 +84,7 @@ export function createVmSettingsConsole({ appCtx }) {
       reason: lockOnDisconnectUnavailable
         ? t('当前无法读取此设置')
         : vmNotOffOrRunning
-          ? t('仅在虚拟机已关机或正在运行时可修改此项')
+          ? t('虚拟机处于关机或运行状态时才能修改此项')
           : ''
     }));
     const lockOnDisconnectLocked = !lockOnDiscCond.canModify;
@@ -92,7 +92,7 @@ export function createVmSettingsConsole({ appCtx }) {
     const lockOnDisconnectReason = lockOnDisconnectUnavailable
       ? t('当前无法读取此设置')
       : vmNotOffOrRunning
-        ? t('仅在虚拟机已关机或正在运行时可修改此项')
+        ? t('虚拟机处于关机或运行状态时才能修改此项')
         : '';
     const resUnknown = adv.resolutionKnown === false || (isLive && !vmDetail?.displayResolution);
     const resSaving = Boolean(vm?.id && appCtx.state._resSavingByVm?.[vm.id]);
@@ -488,7 +488,7 @@ export function createVmSettingsConsole({ appCtx }) {
       if (targetVmId && savingMap[targetVmId]) return;
       const raw = resInput.value.trim();
       if (!raw) {
-        appCtx.showNotice(t('请输入有效分辨率，如 1280 x 720'), 'error');
+        appCtx.showNotice(t('请输入有效的分辨率，例如 1280 × 720'), 'warning');
         return;
       }
       let nextStored = '';
@@ -503,11 +503,11 @@ export function createVmSettingsConsole({ appCtx }) {
         const width = parts.length === 2 && /^\d+$/.test(parts[0]) ? Number(parts[0]) : NaN;
         const height = parts.length === 2 && /^\d+$/.test(parts[1]) ? Number(parts[1]) : NaN;
         if (!Number.isInteger(width) || !Number.isInteger(height)) {
-          appCtx.showNotice(t('请输入有效分辨率，如 1280 x 720'), 'error');
+          appCtx.showNotice(t('请输入有效的分辨率，例如 1280 × 720'), 'warning');
           return;
         }
         if (width < 200 || width > 7680 || height < 200 || height > 4320) {
-          appCtx.showNotice(t('分辨率超出有效范围（宽 200 至 7680，高 200 至 4320）'), 'error');
+          appCtx.showNotice(t('宽度须为 200 至 7680，高度须为 200 至 4320'), 'warning');
           return;
         }
         nextStored = `${width & ~1} x ${height & ~1}`;

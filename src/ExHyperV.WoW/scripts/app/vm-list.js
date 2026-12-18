@@ -71,6 +71,7 @@ export function createVmList(appCtx) {
 
   function moveVmToGroup(vmId, targetGroupId) {
     if (appCtx.serverAdapter.isLive) {
+      const vmName = appCtx.activeVms.find(item => item.id === vmId)?.name || vmId;
       const curGrp = findGroupForVm(vmId);
       const nextTarget = targetGroupId || null;
       if ((curGrp?.id || null) === nextTarget) return;
@@ -80,7 +81,7 @@ export function createVmList(appCtx) {
           nextTarget
         )
         .catch((err) => {
-          appCtx.showNotice(err?.message || t('移动虚拟机分组失败'), 'error');
+          appCtx.showNotice({ summary: tf('无法移动虚拟机“{0}”', vmName), detail: err?.message }, 'error');
         });
       return;
     }
@@ -154,7 +155,7 @@ export function createVmList(appCtx) {
           }
           renderVmList();
         } catch (err) {
-          appCtx.showNotice(err?.message || t('新建分组失败'), 'error');
+          appCtx.showNotice({ summary: tf('无法创建分组“{0}”', clean), detail: err?.message }, 'error');
         }
         return;
       }
@@ -327,7 +328,7 @@ export function createVmList(appCtx) {
               }
             })
             .catch((err) => {
-              appCtx.showNotice(err?.message || t('删除虚拟机失败'), 'error');
+              appCtx.showNotice({ summary: tf('无法删除虚拟机“{0}”', vm.name), detail: err?.message }, 'error');
             })
             .finally(() => {
               appCtx.state.deletingVmIds.delete(vm.id);
@@ -389,7 +390,7 @@ export function createVmList(appCtx) {
           if (appCtx.serverAdapter.isLive) {
             void appCtx.serverAdapter
               .deleteVmGroup(grp.id)
-              .catch((err) => appCtx.showNotice(err?.message || t('解散分组失败'), 'error'));
+              .catch((err) => appCtx.showNotice({ summary: tf('无法解散分组“{0}”', grp.name), detail: err?.message }, 'error'));
             return;
           }
           const idx = vmGroupsState.findIndex((g) => g.id === grp.id);
@@ -532,7 +533,7 @@ export function createVmList(appCtx) {
                 pathVal = detail?.configurationFilePath || vm.configPath || '';
               }
               if (!pathVal) {
-                appCtx.showNotice(t('未找到虚拟机配置文件路径'), 'warning');
+                appCtx.showNotice(tf('找不到“{0}”的配置文件路径', vm.name), 'error');
                 return;
               }
               navigator.clipboard?.writeText(pathVal).catch(() => {});
@@ -546,7 +547,7 @@ export function createVmList(appCtx) {
             })();
             return;
           }
-          appCtx.showNotice(tf('将打开 {0} 的配置所在目录', vm.name), 'info');
+          appCtx.showNotice(tf('将打开“{0}”的配置文件夹', vm.name), 'info');
         } else if (action === 'rename') {
           renamingVmId = vm.id;
           renderVmList();
@@ -565,7 +566,7 @@ export function createVmList(appCtx) {
   function selectVmById(vmId, reselect = false) {
     const { state } = appCtx;
     if (state.vmAddOpen && state.vmAddCreate?.status === 'creating') {
-      appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
+      appCtx.showNotice(t('虚拟机正在创建，请等创建完成后再离开'), 'warning');
       return false;
     }
     if (!reselect && state.selectedVmId === vmId) return true;
@@ -717,7 +718,7 @@ export function createVmList(appCtx) {
               .catch((err) => {
                 targetGrp.name = prevName;
                 renderVmList();
-                appCtx.showNotice(err?.message || t('重命名分组失败'), 'error');
+                appCtx.showNotice({ summary: tf('无法重命名分组“{0}”', prevName), detail: err?.message }, 'error');
               });
           }
         }
@@ -811,7 +812,7 @@ export function createVmList(appCtx) {
                 targetVm.name = prevName;
                 appCtx.renderDashboardSummary();
                 renderVmList();
-                appCtx.showNotice(err?.message || t('重命名虚拟机失败'), 'error');
+                appCtx.showNotice({ summary: tf('无法重命名虚拟机“{0}”', prevName), detail: err?.message }, 'error');
               });
           }
         }

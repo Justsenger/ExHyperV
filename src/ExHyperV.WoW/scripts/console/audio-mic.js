@@ -1,5 +1,5 @@
 import { encodeConsoleAudioInputPacket } from '../console-wire.js';
-import { t, tf } from '../i18n.js';
+import { t } from '../i18n.js';
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createAudioMic(context) {
@@ -163,7 +163,7 @@ export function createAudioMic(context) {
       !features.audioInput ||
       !canControlMicrophone(session)
     ) {
-      context.viewRender.showToast(t('当前会话尚未就绪或未在宿主启用麦克风输入'));
+      context.viewRender.showToast(t('会话尚未就绪，或宿主机未启用麦克风输入'), 'warning');
       return;
     }
     session.micEnabled = true;
@@ -179,7 +179,7 @@ export function createAudioMic(context) {
     if (!navigator.mediaDevices?.getUserMedia) {
       session.micEnabled = false;
       context.viewRender.render();
-      context.viewRender.showToast(t('当前浏览器环境不支持麦克风采集（需 localhost 或 HTTPS 上下文）'));
+      context.viewRender.showToast(t('请通过 HTTPS 或 localhost 访问此页面以使用麦克风'));
       return;
     }
     const ws = session.ws;
@@ -282,7 +282,7 @@ export function createAudioMic(context) {
         if (session._micStream === stream) {
           stopSessionMicrophone(session);
           context.viewRender.render();
-          context.viewRender.showToast(t('麦克风设备已断开'));
+          context.viewRender.showToast(t('麦克风已断开'), 'warning');
         }
       });
 
@@ -295,7 +295,7 @@ export function createAudioMic(context) {
     } catch (err) {
       stopSessionMicrophone(session);
       context.viewRender.render();
-      context.viewRender.showToast(err?.message ? tf('无法开启麦克风：{0}', err.message) : t('无法开启麦克风'), 'error');
+      context.viewRender.showToast({ summary: t('无法开启麦克风'), detail: err?.message }, 'error');
     }
   }
 

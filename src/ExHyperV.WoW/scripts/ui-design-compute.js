@@ -32,7 +32,7 @@ const FIELD_META = {
     max: 100,
     unit: '%',
     runtime: true,
-    descZh: tk('限制虚拟机最多能占用的宿主机 CPU 比例，避免把整台电脑拖卡'),
+    descZh: tk('限制这台虚拟机可使用的 CPU 资源比例'),
     descEn: 'Maximum processor capacity set for the VM.'
   },
   RelativeWeight: {
@@ -141,7 +141,7 @@ function resolveComputeFieldLock(key, vm, vmDetail = null) {
       return { canModify: true, reason: '' };
     }
     if (!isVmPoweredOffOrRunning(vm)) {
-      return { canModify: false, reason: t('仅在虚拟机已关机或正在运行时可修改此项') };
+      return { canModify: false, reason: t('虚拟机处于关机或运行状态时才能修改此项') };
     }
     return { canModify: true, reason: '' };
   });
@@ -674,18 +674,18 @@ export function renderComputeSection(host, opts) {
   applyBtnEl?.addEventListener('click', () => {
     if (applyBtnEl.disabled || (targetVmId && state?.computeSavingByVm?.[targetVmId])) return;
     if (store.draft.Count !== store.saved.Count && !isVmPoweredOff(vm)) {
-      showNotice?.(t('请先关闭虚拟机再应用核心数更改'), 'error');
+      showNotice?.(t('请先关闭虚拟机，再更改 CPU 核心数'), 'warning');
       return;
     }
     const changedKeys = KEYS.filter((k) => store.draft[k] !== store.saved[k]);
     if (changedKeys.length === 0) return;
     const hasRuntimeChange = changedKeys.some((k) => FIELD_META[k]?.runtime);
     if (hasRuntimeChange && !isVmPoweredOffOrRunning(vm)) {
-      showNotice?.(t('仅在虚拟机已关机或正在运行时可修改此项'), 'error');
+      showNotice?.(t('虚拟机处于关机或运行状态时才能修改此项'), 'warning');
       return;
     }
     if (store.draft.Reservation > store.draft.Limit) {
-      showNotice?.(tf('CPU 预留比例（{0}%）不能高于限制比例（{1}%）', store.draft.Reservation, store.draft.Limit), 'error');
+      showNotice?.(tf('CPU 预留比例（{0}%）不能超过上限（{1}%）', store.draft.Reservation, store.draft.Limit), 'warning');
       return;
     }
 
@@ -739,7 +739,7 @@ export function renderComputeSection(host, opts) {
       if (targetVmId) delete savingMap[targetVmId];
       rollback();
       if (!syncErr?._noticeShown) {
-        showNotice?.(syncErr || t('保存处理器配置失败'), 'error');
+        showNotice?.(syncErr || t('保存 CPU 设置失败'), 'error');
       }
       return;
     }
@@ -768,7 +768,7 @@ export function renderComputeSection(host, opts) {
           if (targetVmId) delete savingMap[targetVmId];
           rollback();
           if (!err?._noticeShown) {
-            showNotice?.(err || t('保存处理器配置失败'), 'error');
+            showNotice?.(err || t('保存 CPU 设置失败'), 'error');
           }
         }
       );

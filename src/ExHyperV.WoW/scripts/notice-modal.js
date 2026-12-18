@@ -1,16 +1,39 @@
 /* Shared error formatting and unified notice details modal controller for VM and Host views. */
 import { isEnglish, t } from './i18n.js';
 
-export const noticeDurationMs = 3000;
+// Match desktop NoticePolicy. Preserve the backend's kind before formatting its text.
+export function noticeSeverity(message, fallback) {
+  const kind = message?.errorKind ?? message?.ErrorKind ?? message?.payload?.errorKind ?? message?.payload?.ErrorKind;
+  if (!kind) return fallback;
+  switch (kind) {
+    case 'InvalidArgument':
+    case 'InvalidState':
+    case 'Conflict':
+    case 'AmbiguousTarget':
+    case 'CleanupRequired':
+    case 'OutcomeUnknown':
+      return 'warning';
+    case 'None':
+      return message?.requiresRestart || message?.RequiresRestart ? 'info' : fallback;
+    default:
+      return 'error';
+  }
+}
 
-export function scheduleNoticeDismiss(banner, severity, hasDetails, hasAction, dismiss, delay = noticeDurationMs) {
+// Only the outcome controls lifetime. Details remain available for the whole notice.
+export function noticeDurationMs(severity) {
+  return severity === 'success' ? 1500 : severity === 'info' ? 3000 : 0;
+}
+
+export function scheduleNoticeDismiss(banner, severity, hasDetails, dismiss, expiresAt = null) {
   const text = banner.querySelector('.winui-floating-banner-text');
-  const details = banner.querySelector('.winui-floating-banner-details:not(#vmNoticeActionBtn)');
+  const details = banner.querySelector('.winui-floating-banner-details');
   if (details) details.hidden = true;
   const overflow = hasDetails || text?.textContent?.length > 60 || text?.scrollWidth > text?.clientWidth + 1;
   if (details) details.hidden = !overflow;
-  if (overflow || hasAction || (severity !== 'success' && severity !== 'info')) return null;
-  const timer = setTimeout(dismiss, Math.max(0, delay));
+  const duration = noticeDurationMs(severity);
+  if (!duration) return null;
+  const timer = setTimeout(dismiss, expiresAt == null ? duration : Math.max(0, expiresAt - Date.now()));
   timer?.unref?.();
   return timer;
 }

@@ -708,7 +708,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             {
                 AppDiagnostics.Write("UI", "MemorySettingsUnavailable",
                     $"fields={string.Join(',', unavailableFields)}", TraceEventType.Warning);
-                ShowError(L10n.Get("Err_PartialReadUnavailable"), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
+                ShowRecoveryWarning(L10n.Get("Err_PartialReadUnavailable"), UnlockAndReloadAsync);
             }
         }
         finally
@@ -716,9 +716,9 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             Updating = false;
         }
         UpdateGroupActions();
-        if (uncertain) ShowError(L10n.Get("Err_UncertainLock"), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
+        if (uncertain) ShowRecoveryWarning(L10n.Get("Err_UncertainLock"), UnlockAndReloadAsync);
         else if (host is { IsIntel: false } && memory.SgxEnabled == true && unavailableFields == null)
-            ShowInformation(L10n.Get("Mem_Info_SgxUnsupportedEnabled"));
+            ShowInformation(L10n.Get("Mem_Info_SgxUnsupportedEnabled"), InfoBarSeverity.Warning);
     }
 
     private async Task<bool> ApplyMemoryAsync(SettingFieldEditor[] submitted)
@@ -773,7 +773,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         foreach (var field in submitted)
         {
             object? value = field.Read();
-            if (value == null) throw new InvalidOperationException(L10n.Get("Mem_Err_MmioEmpty"));
+            if (value == null) throw new ArgumentException(L10n.Get("Mem_Err_MmioEmpty"));
             if (Equals(field.Property.GetValue(mmioSnapshot), value)) continue;
             field.Property.SetValue(proposed, value);
             changed.Add(field);
@@ -850,25 +850,25 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     private static void ValidateMemoryConstraints(VmMemorySettings proposed, IReadOnlyCollection<string> changed)
     {
         if (changed.Contains(nameof(VmMemorySettings.Startup)) && proposed.Startup <= 0)
-            throw new InvalidOperationException(L10n.Get("Mem_Val_StartupPositive"));
+            throw new ArgumentException(L10n.Get("Mem_Val_StartupPositive"));
         if (changed.Contains(nameof(VmMemorySettings.Minimum)) && proposed.Minimum <= 0)
-            throw new InvalidOperationException(L10n.Get("Mem_Val_MinPositive"));
+            throw new ArgumentException(L10n.Get("Mem_Val_MinPositive"));
         if (changed.Contains(nameof(VmMemorySettings.Maximum)) && proposed.Maximum <= 0)
-            throw new InvalidOperationException(L10n.Get("Mem_Val_MaxPositive"));
+            throw new ArgumentException(L10n.Get("Mem_Val_MaxPositive"));
         if (changed.Contains(nameof(VmMemorySettings.Weight)) && proposed.Weight > 10000)
-            throw new InvalidOperationException(L10n.Get("Mem_Val_WeightRange"));
+            throw new ArgumentException(L10n.Get("Mem_Val_WeightRange"));
         if (changed.Contains(nameof(VmMemorySettings.Buffer)) && proposed.Buffer is < 5 or > 2000)
-            throw new InvalidOperationException(L10n.Get("Mem_Val_BufferRange"));
+            throw new ArgumentException(L10n.Get("Mem_Val_BufferRange"));
 
         if (proposed.DynamicMemoryEnabled && changed.Any(p => p is nameof(VmMemorySettings.Minimum)
             or nameof(VmMemorySettings.Maximum) or nameof(VmMemorySettings.Startup) or nameof(VmMemorySettings.DynamicMemoryEnabled) or nameof(VmMemorySettings.Buffer)))
         {
             if (proposed.Minimum > proposed.Maximum)
-                throw new InvalidOperationException(L10n.Format("Mem_Val_MinGtMax", proposed.Minimum, proposed.Maximum));
+                throw new ArgumentException(L10n.Format("Mem_Val_MinGtMax", proposed.Minimum, proposed.Maximum));
             if (proposed.Minimum > proposed.Startup)
-                throw new InvalidOperationException(L10n.Format("Mem_Val_MinGtStartup", proposed.Minimum, proposed.Startup));
+                throw new ArgumentException(L10n.Format("Mem_Val_MinGtStartup", proposed.Minimum, proposed.Startup));
             if (proposed.Startup > proposed.Maximum)
-                throw new InvalidOperationException(L10n.Format("Mem_Val_StartupGtMax", proposed.Startup, proposed.Maximum));
+                throw new ArgumentException(L10n.Format("Mem_Val_StartupGtMax", proposed.Startup, proposed.Maximum));
         }
     }
 

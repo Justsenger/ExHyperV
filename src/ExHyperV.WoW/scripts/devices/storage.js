@@ -1,4 +1,4 @@
-import { escapeDeviceHtml, renderDeviceStepIconHtml, renderStorageInlineBannerHtml, withFreshVmContext } from './shared.js';
+import { formatStorageFileName, escapeDeviceHtml, renderDeviceStepIconHtml, renderStorageInlineBannerHtml, withFreshVmContext } from './shared.js';
 import { renderStorageAddWorkbench } from './storage-add-workbench.js';
 import {
   cleanStorageMessage,
@@ -22,7 +22,7 @@ import {
   syncVmDisksFromStorageState
 } from './storage-helpers.js';
 import { bindStorageSettingsEvents, makeEditChainCacheKey, renderStorageSettingsSubpageHtml } from './storage-settings.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { isVmRunningState } from '../vm-state.js';
 
 export function renderStorageWorkbench(host, ctx) {
@@ -552,7 +552,7 @@ export function renderStorageWorkbench(host, ctx) {
       syncVmDisksFromStorageState(state, vm);
       renderDashboardSummary?.();
       rerender();
-      showNotice?.(t('已重新校验物理直通状态'));
+      showNotice?.(t('已重新检查物理设备直通状态'));
     });
   });
   host.querySelectorAll('[data-st-settings]').forEach((btn) => {
@@ -574,6 +574,7 @@ export function renderStorageWorkbench(host, ctx) {
       const idx = Number(btn.getAttribute('data-st-eject'));
       const target = items[idx];
       if (!target || !getStorageMediaModificationCondition(target, vm).canModify) return;
+      const mediaName = formatStorageFileName(target.path, target.displayName);
       if (ctx.isLive && ctx.serverAdapter) {
         try {
           btn.disabled = true;
@@ -581,15 +582,15 @@ export function renderStorageWorkbench(host, ctx) {
           await ctx.serverAdapter.modifyDvdMedia(vm.id, target, '');
           if (vm.storageItems === prevRef) await ctx.refreshVm?.(vm.id);
           rerender();
-          showNotice(t('已弹出介质，光驱保留'));
+          showNotice(tf('已弹出“{0}”，光驱已保留', mediaName));
         } catch (err) {
           const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
           if (unresolvedMsg) {
             rerender();
-            showNotice(unresolvedMsg, 'error');
+            showNotice(unresolvedMsg, 'warning');
           } else {
             btn.disabled = false;
-            showNotice(err?.message || t('弹出介质失败'), 'error');
+            showNotice({ summary: tf('无法弹出“{0}”', mediaName), detail: err?.message }, 'error');
           }
         }
         return;
@@ -603,7 +604,7 @@ export function renderStorageWorkbench(host, ctx) {
       target.fileSizeBytes = null;
       renderDashboardSummary?.();
       rerender();
-      showNotice(t('已弹出介质，光驱保留'));
+      showNotice(tf('已弹出“{0}”，光驱已保留', mediaName));
     });
   });
   host.querySelectorAll('[data-st-remove]').forEach((btn) => {
@@ -612,6 +613,10 @@ export function renderStorageWorkbench(host, ctx) {
       const idx = Number(btn.getAttribute('data-st-remove'));
       const target = items[idx];
       if (!target || !getStorageRemovalCondition(target, vm).canModify) return;
+      const deviceName = formatStorageFileName(target.path, target.displayName);
+      const removed = target.driveType !== 'DvdDrive' && target.path
+        ? tf('已从“{0}”移除“{1}”，磁盘文件已保留', vm.name, deviceName)
+        : tf('已从“{0}”移除“{1}”', vm.name, deviceName);
       if (ctx.isLive && ctx.serverAdapter) {
         try {
           btn.disabled = true;
@@ -619,15 +624,15 @@ export function renderStorageWorkbench(host, ctx) {
           await ctx.serverAdapter.removeStorageDrive(vm.id, target);
           if (vm.storageItems === prevRef) await ctx.refreshVm?.(vm.id);
           rerender();
-          showNotice(t('已移除磁盘（文件已保留）'));
+          showNotice(removed);
         } catch (err) {
           const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
           if (unresolvedMsg) {
             rerender();
-            showNotice(unresolvedMsg, 'error');
+            showNotice(unresolvedMsg, 'warning');
           } else {
             btn.disabled = false;
-            showNotice(err?.message || t('移除存储设备失败'), 'error');
+            showNotice({ summary: tf('无法移除存储设备“{0}”', deviceName), detail: err?.message }, 'error');
           }
         }
         return;
@@ -635,7 +640,7 @@ export function renderStorageWorkbench(host, ctx) {
       items.splice(idx, 1);
       renderDashboardSummary?.();
       rerender();
-      showNotice(t('已移除磁盘（文件已保留）'));
+      showNotice(removed);
     });
   });
   host.querySelector('#stOpenAddBtn')?.addEventListener('click', () => {

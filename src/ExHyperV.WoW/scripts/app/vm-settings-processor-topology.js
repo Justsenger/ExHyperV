@@ -106,7 +106,7 @@ export function renderProcessorTopology({ sec, appCtx, host, renderProcessorSect
   if (!topoSocketSteps.length) topoSocketSteps.push(1);
   const topoNumaSteps = validNumaSteps.filter((n) => n <= maxTopoNuma);
   if (!topoNumaSteps.length) topoNumaSteps.push(1);
-  const dynMemReason = t('开启动态内存时，虚拟 NUMA 与插槽拓扑会被 Hyper-V 自动折叠为单路单节点');
+  const dynMemReason = t('启用动态内存后，虚拟机中只会显示 1 个 CPU 插槽和 1 个 NUMA 节点');
   const singleVcpuReason = t('当前仅 1 个 vCPU，无需拆分');
   const curVmForTopo = appCtx.getVm();
   const topoRuntimeLocked = !appCtx.isVmPoweredOff(curVmForTopo);
@@ -171,7 +171,7 @@ export function renderProcessorTopology({ sec, appCtx, host, renderProcessorSect
         : cur.l3PerNode === 1
           ? t('每节点 L3 域仅为 1 组，无需配置')
           : '';
-    const socketLabel = appCtx.renderSettingLabelHtml(t('插槽'), t('设置虚拟机呈现给操作系统的虚拟 CPU 插槽数量，每个插槽可包含一个或多个 NUMA 节点。'), socketCondReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : ''), socketCondLocked && socketCond.isHardUnsupported ? 'hard' : 'action');
+    const socketLabel = appCtx.renderSettingLabelHtml(t('插槽'), t('设置虚拟机中显示的 CPU 插槽数。通常保留 1 个即可，部分软件会按插槽数计算授权。'), socketCondReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : ''), socketCondLocked && socketCond.isHardUnsupported ? 'hard' : 'action');
     const numaLabel = appCtx.renderSettingLabelHtml(t('NUMA 节点'), t('设置虚拟 NUMA 节点数量，合理匹配宿主机节点可降低跨节点内存访问延迟。'), numaCondReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : ''), numaCondLocked && numaCond.isHardUnsupported ? 'hard' : 'action');
     const l3CountLabel = appCtx.renderSettingLabelHtml(t('每节点 L3 域'), t('设置每个 NUMA 节点内拆分的虚拟 L3 缓存域数量（自动表示整节点共享 1 块 L3）。'), l3CondReason || (isSingleVcpu ? singleVcpuReason : vpPerNode <= 1 ? t('每个 NUMA 节点仅 1 个 vCPU，无需拆分') : ''), l3CondLocked && l3Cond.isHardUnsupported ? 'hard' : 'action');
     const clusterLabel = appCtx.renderSettingLabelHtml(t('每插槽簇数'), t('设置每个虚拟 CPU 插槽内划分的处理器簇数量（1～8，自动由 Hyper-V 默认处理）。'), clusterLockReason, clusterLockTone);
@@ -720,7 +720,7 @@ export function renderProcessorTopology({ sec, appCtx, host, renderProcessorSect
             }
             appCtx.showNotice(t('已应用'));
           })
-          .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存处理器配置失败') }))
+          .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存 CPU 设置失败') }))
           .finally(() => {
             delete savingMap[targetVmId];
             endWrite?.();

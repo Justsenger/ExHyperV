@@ -125,7 +125,7 @@ export function renderGpuSelection({
   );
 
   host.innerHTML = !sortedHostGpus.length
-    ? `<div class="dev-gpu-empty" role="status"><span>${isNpuTab ? t('未找到可用 NPU') : t('未找到可用 GPU')}</span></div>`
+    ? `<div class="dev-gpu-empty" role="status"><span>${isNpuTab ? t('未找到可分配的 NPU') : t('未找到可用 GPU')}</span></div>`
     : `
     <div class="dev-stack">
       <div class="dev-picker-list">${hostRowsHtml}</div>

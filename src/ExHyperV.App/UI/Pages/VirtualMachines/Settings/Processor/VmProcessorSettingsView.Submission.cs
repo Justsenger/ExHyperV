@@ -109,12 +109,12 @@ public sealed partial class VmProcessorSettingsView
         finally { Updating = false; }
         UpdateGroupActions();
         if (uncertain)
-            ShowError(L10n.Get("Err_UncertainLock"), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
+            ShowRecoveryWarning(L10n.Get("Err_UncertainLock"), UnlockAndReloadAsync);
         else if (unavailableFields is { Count: > 0 })
         {
             AppDiagnostics.Write("UI", "ProcessorSettingsUnavailable",
                 $"fields={string.Join(',', unavailableFields)}", TraceEventType.Warning);
-            ShowError(L10n.Get("Err_PartialReadUnavailable"), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
+            ShowRecoveryWarning(L10n.Get("Err_PartialReadUnavailable"), UnlockAndReloadAsync);
         }
     }
 
@@ -180,16 +180,16 @@ public sealed partial class VmProcessorSettingsView
     private static void ValidateProcessorSubmission(VmProcessorSettings proposed, IReadOnlyCollection<string> changed)
     {
         if (changed.Contains(nameof(VmProcessorSettings.Count)) && proposed.Count < 1)
-            throw new InvalidOperationException(L10n.Get("Cpu_Val_CountPositive"));
+            throw new ArgumentException(L10n.Get("Cpu_Val_CountPositive"));
         if (changed.Contains(nameof(VmProcessorSettings.Reservation)) && proposed.Reservation > 100000)
-            throw new InvalidOperationException(L10n.Get("Cpu_Val_ResRange"));
+            throw new ArgumentException(L10n.Get("Cpu_Val_ResRange"));
         if (changed.Contains(nameof(VmProcessorSettings.Limit)) && proposed.Limit > 100000)
-            throw new InvalidOperationException(L10n.Get("Cpu_Val_LimRange"));
+            throw new ArgumentException(L10n.Get("Cpu_Val_LimRange"));
         if (changed.Contains(nameof(VmProcessorSettings.RelativeWeight)) && (proposed.RelativeWeight < 1 || proposed.RelativeWeight > 10000))
-            throw new InvalidOperationException(L10n.Get("Cpu_Val_WeightRange"));
+            throw new ArgumentException(L10n.Get("Cpu_Val_WeightRange"));
         if ((changed.Contains(nameof(VmProcessorSettings.Reservation)) || changed.Contains(nameof(VmProcessorSettings.Limit)))
             && proposed.Reservation > proposed.Limit)
-            throw new InvalidOperationException(L10n.Format("Cpu_Val_ResGtLim", $"{proposed.Reservation / 1000m:0.##}", $"{proposed.Limit / 1000m:0.##}"));
+            throw new ArgumentException(L10n.Format("Cpu_Val_ResGtLim", $"{proposed.Reservation / 1000m:0.##}", $"{proposed.Limit / 1000m:0.##}"));
 
         if (changed.Any(name => name is nameof(VmProcessorSettings.PerfCpuFreqCapMhz)
             or nameof(VmProcessorSettings.PerfCpuFreqMinMhz)
@@ -199,11 +199,11 @@ public sealed partial class VmProcessorSettingsView
             uint minFreq = proposed.PerfCpuFreqMinMhz ?? 0;
             uint desired = proposed.PerfCpuFreqDesiredMhz ?? 0;
             if (minFreq > 0 && cap > 0 && minFreq > cap)
-                throw new InvalidOperationException(L10n.Format("Cpu_Val_FreqMinGtCap", minFreq, cap));
+                throw new ArgumentException(L10n.Format("Cpu_Val_FreqMinGtCap", minFreq, cap));
             if (desired > 0 && cap > 0 && desired > cap)
-                throw new InvalidOperationException(L10n.Format("Cpu_Val_FreqDesiredGtCap", desired, cap));
+                throw new ArgumentException(L10n.Format("Cpu_Val_FreqDesiredGtCap", desired, cap));
             if (desired > 0 && minFreq > 0 && desired < minFreq)
-                throw new InvalidOperationException(L10n.Format("Cpu_Val_FreqDesiredLtMin", desired, minFreq));
+                throw new ArgumentException(L10n.Format("Cpu_Val_FreqDesiredLtMin", desired, minFreq));
         }
     }
 }

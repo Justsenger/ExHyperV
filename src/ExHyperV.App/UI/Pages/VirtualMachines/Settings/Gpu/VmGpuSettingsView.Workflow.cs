@@ -118,7 +118,7 @@ public sealed partial class VmGpuSettingsView
             catch (Exception ex)
             {
                 refreshOk = false;
-                Notice(L10n.Format("Gpu_RefreshFailed", CoreMessageResolver.ResolveException(ex)), InfoBarSeverity.Warning);
+                Notice(L10n.Get("Gpu_RefreshFailed"), InfoBarSeverity.Error, CoreMessageResolver.ResolveException(ex));
             }
             NotifyChanged();
             bool hasErrors = !string.IsNullOrWhiteSpace(result.Error) || !string.IsNullOrWhiteSpace(result.CleanupError);
@@ -142,7 +142,7 @@ public sealed partial class VmGpuSettingsView
             catch (OperationCanceledException) when (closing || IsStopped) { return; }
             catch (Exception error)
             {
-                Notice(L10n.Format("Gpu_RefreshFailed", CoreMessageResolver.ResolveException(error)), InfoBarSeverity.Warning);
+                Notice(L10n.Get("Gpu_RefreshFailed"), InfoBarSeverity.Error, CoreMessageResolver.ResolveException(error));
             }
             NotifyChanged();
         }
@@ -165,7 +165,8 @@ public sealed partial class VmGpuSettingsView
         {
             var severity = value.State switch
             {
-                GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired => InfoBarSeverity.Error,
+                GpuDeploymentState.Failed => InfoBarSeverity.Error,
+                GpuDeploymentState.CleanupRequired => InfoBarSeverity.Warning,
                 GpuDeploymentState.Cancelled => InfoBarSeverity.Warning,
                 _ => InfoBarSeverity.Informational
             };
@@ -356,7 +357,7 @@ public sealed partial class VmGpuSettingsView
     {
         if (unconfirmedRemovals.TryGetValue(VmId, out var removal))
             throw new ActionableException(removal.Detail, L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
-        if (!CanReleaseWorkflow()) throw new InvalidOperationException(L10n.Get("Gpu_UnfinishedDeployment"));
+        if (!CanReleaseWorkflow()) throw new ArgumentException(L10n.Get("Gpu_UnfinishedDeployment"));
     }
 
     private async Task CancelDeploymentAndReturnAsync()

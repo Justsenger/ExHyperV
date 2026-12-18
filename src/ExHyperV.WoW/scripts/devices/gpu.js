@@ -139,7 +139,7 @@ function resolveGpuDeployFailureSummary(stateName, rawText, outcomeUnknown) {
     return t('宿主机驱动目录异常，已停止安装');
   }
   if (/PRIMARY_PACKAGE_INVALID/i.test(text)) {
-    return t('未找到该显卡的宿主机驱动，请先重装驱动');
+    return t('宿主机上找不到此 GPU 的驱动，请先重装驱动');
   }
   if (/磁盘空间不足|空间不足|0x80070070|0x80070027|not\s+enough\s+space|disk\s+is\s+full/i.test(text)) {
     return t('虚拟机磁盘空间不足，无法安装驱动');
@@ -148,7 +148,7 @@ function resolveGpuDeployFailureSummary(stateName, rawText, outcomeUnknown) {
     return t('未找到可用的系统分区');
   }
   if (/\[GPU Partition\]|所选分区不可用|不是支持的\s*Windows\s*系统分区|磁盘身份|映像文件身份|分区身份/i.test(text)) {
-    return t('所选分区已失效，请重新尝试');
+    return t('所选分区已失效，请重新选择');
   }
   if (/下载部署包失败|获取在线部署包失败|在线发布/i.test(text)) {
     return t('驱动包下载失败');
@@ -491,9 +491,9 @@ export function renderGpuWorkbench(host, ctx) {
       if (state._gpuLastNoticeSig !== noticeSig) {
         state._gpuLastNoticeSig = noticeSig;
         const severity =
-          stateName === 'Failed' || stateName === 'CleanupRequired'
+          stateName === 'Failed' && !outcomeUnknown
             ? 'error'
-            : stateName === 'Cancelled'
+            : outcomeUnknown || stateName === 'CleanupRequired' || stateName === 'Cancelled'
               ? 'warning'
               : 'info';
         const errors = [...new Set([errText, cleanupErr].filter(Boolean))];
@@ -699,7 +699,7 @@ export function renderGpuWorkbench(host, ctx) {
         try {
           await ctx.refreshVm?.(vm.id);
         } catch (err) {
-          showNotice?.(tf('刷新 GPU 列表失败：{0}', err?.message || ''), 'warning');
+          showNotice?.({ summary: t('刷新 GPU 列表失败'), detail: err?.message }, 'error');
         }
         if (appliedOk && state.gpuLiveSession === session) {
           await session.release().catch(() => {});
@@ -709,7 +709,7 @@ export function renderGpuWorkbench(host, ctx) {
           state.gpuMode = 'list';
           renderDashboardSummary?.();
           rerender();
-          showNotice?.(action === 'remove' ? t('已移除 GPU 配额') : t('已应用 GPU 配额'));
+          showNotice?.(action === 'remove' ? tf('已移除“{0}”的 GPU 配额', vm.name) : tf('已应用“{0}”的 GPU 配额', vm.name));
           return;
         }
         state.gpuDeployQuotaNotice = buildLiveQuotaNotice(mode, action, quotaResult, snap?.error || '');
@@ -804,7 +804,7 @@ export function renderGpuWorkbench(host, ctx) {
         await ctx.refreshVm?.(vm.id);
       } catch (err) {
         refreshOk = false;
-        showNotice?.(tf('刷新 GPU 列表失败：{0}', err?.message || ''), 'warning');
+        showNotice?.({ summary: t('刷新 GPU 列表失败'), detail: err?.message }, 'error');
       }
       if (shouldAutoReturnOnCompleted(snap, refreshOk) && state.gpuLiveSession === session) {
         await session.release().catch(() => {});
@@ -819,7 +819,7 @@ export function renderGpuWorkbench(host, ctx) {
       try {
         await ctx.refreshVm?.(vm.id);
       } catch (err) {
-        showNotice?.(tf('刷新 GPU 列表失败：{0}', err?.message || ''), 'warning');
+        showNotice?.({ summary: t('刷新 GPU 列表失败'), detail: err?.message }, 'error');
       }
     }
   };
@@ -950,7 +950,7 @@ export function renderGpuWorkbench(host, ctx) {
             state.gpuMode = 'list';
             renderDashboardSummary();
             rerender();
-            showNotice?.(t('已移除 GPU 配额'));
+            showNotice?.(tf('已移除“{0}”的 GPU 配额', vm.name));
             return;
           }
           if (slotInfo?.usable) {
@@ -971,7 +971,7 @@ export function renderGpuWorkbench(host, ctx) {
             state.gpuMode = 'list';
             renderDashboardSummary();
             rerender();
-            showNotice?.(mode === 'apply-quota' ? t('已应用 GPU 配额') : t('已应用'));
+            showNotice?.(mode === 'apply-quota' ? tf('已应用“{0}”的 GPU 配额', vm.name) : t('已应用'));
             return;
           }
           const isUnconfirmed = slotInfo?.authorization === 'unknown';
@@ -1082,7 +1082,7 @@ export function renderGpuWorkbench(host, ctx) {
         })();
         return;
       }
-      showNotice?.(t('当前服务端暂未提供独立 GPU 配额接口'), 'info');
+      showNotice?.(t('当前服务器不支持单独设置 GPU 配额'), 'info');
       return;
     }
     state.gpuDeployMode = mode;
@@ -1375,7 +1375,7 @@ export function renderGpuWorkbench(host, ctx) {
           showNotice(removedMsg);
         } catch (err) {
           btn.disabled = false;
-          showNotice(err?.message || tf('移除{0} 失败', isNpuTab ? ' NPU' : ' GPU'), 'error');
+          showNotice({ summary: tf('无法移除 {0}“{1}”', isNpuTab ? 'NPU' : 'GPU', removedName), detail: err?.message }, 'error');
         }
         return;
       }

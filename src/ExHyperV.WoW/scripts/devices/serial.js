@@ -273,7 +273,7 @@ export function renderSerialWorkbench(host, ctx) {
           showNotice?.(t('已应用'));
         } catch (err) {
           if (applyBtn) applyBtn.disabled = false;
-          showNotice?.(err?.message || tf('保存 {0} 串口设置失败', port.name), 'error');
+          showNotice?.(err?.message || tf('无法保存串口 {0} 的设置', port.name), 'error');
         }
         return;
       }
@@ -401,7 +401,7 @@ export function renderSerialWorkbench(host, ctx) {
           rerender();
           showNotice?.(t('已应用'));
         } catch (err) {
-          showNotice?.(err?.message || tf('修改 {0} 串口开关失败', port.name), 'error');
+          showNotice?.(err?.message || tf('无法更改串口 {0} 的开关状态', port.name), 'error');
         }
         return;
       }

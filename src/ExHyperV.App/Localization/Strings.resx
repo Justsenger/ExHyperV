@@ -405,8 +405,8 @@ Editing is paused, refresh status first.</value>
 View kept open so you can review before leaving.</value>
   </data>
   <data name="SettingsView_ReadbackSuffix" xml:space="preserve">
-    <value>{0}
-Reload failed: {1}</value>
+    <value>{0}. Could not read the settings back
+{1}</value>
   </data>
   <data name="SettingsView_InfoAriaSuffix" xml:space="preserve">
     <value>{0} info</value>
@@ -427,10 +427,10 @@ Reload failed: {1}</value>
     <value>Unknown state</value>
   </data>
   <data name="VmList_UptimeUnavailable" xml:space="preserve">
-    <value>Unknown uptime</value>
+    <value>Unable to retrieve uptime</value>
   </data>
   <data name="VmList_MissingFields" xml:space="preserve">
-    <value>{0} VM(s) have temporarily unavailable fields, previous values kept</value>
+    <value>Some information for {0} virtual machines could not be updated. The last known values are still shown.</value>
   </data>
   <data name="VmState_Running" xml:space="preserve">
     <value>Running</value>
@@ -505,7 +505,7 @@ Reload failed: {1}</value>
     <value>Click to change OS icon</value>
   </data>
   <data name="Dash_CopyGuidFailed" xml:space="preserve">
-    <value>Failed to copy GUID: {0}</value>
+    <value>Cannot copy the GUID for “{0}”</value>
   </data>
   <data name="Dash_GenFormat" xml:space="preserve">
     <value>Gen {0}</value>
@@ -520,7 +520,7 @@ Reload failed: {1}</value>
     <value>Connect</value>
   </data>
   <data name="Dash_ConnectFailed" xml:space="preserve">
-    <value>Failed to launch VM Connect: {0}</value>
+    <value>Cannot connect to virtual machine “{0}”</value>
   </data>
   <data name="Dash_Power_Start" xml:space="preserve">
     <value>Start</value>
@@ -628,7 +628,7 @@ Reload failed: {1}</value>
     <value>PCIe emulation</value>
   </data>
   <data name="Pcie_PermanentConfirmation" xml:space="preserve">
-    <value>This will permanently enable PCIe emulation for this virtual machine. Continue?</value>
+    <value>Once enabled, PCIe emulation cannot be disabled through the Hyper-V management interface. Continue?</value>
   </data>
   <data name="Pcie_Boot" xml:space="preserve">
     <value>Boot from PCIe devices</value>
@@ -888,13 +888,13 @@ Reload failed: {1}</value>
     <value>VM has been removed</value>
   </data>
   <data name="Dash_VmRemoved" xml:space="preserve">
-    <value>VM has been removed</value>
+    <value>Virtual machine “{0}” was removed</value>
   </data>
   <data name="Dash_RefreshConfigError" xml:space="preserve">
     <value>Unable to refresh VM configuration</value>
   </data>
   <data name="Dash_PreviewReadError" xml:space="preserve">
-    <value>Failed to load VM preview: {0}</value>
+    <value>Cannot load the preview for “{0}”</value>
   </data>
   <data name="Dash_SearchOsPlaceholder" xml:space="preserve">
     <value>Search OS…</value>
@@ -903,8 +903,7 @@ Reload failed: {1}</value>
     <value>No matching OS found</value>
   </data>
   <data name="Dash_AffinityRestoreFailed" xml:space="preserve">
-    <value>VM started, but saved CPU affinity could not be restored. Check Core Binding settings.
-{0}</value>
+    <value>“{0}” started, but its CPU affinity could not be restored</value>
   </data>
   <data name="Dash_AffinityRestoreError" xml:space="preserve">
     <value>VM started, but restoring saved CPU affinity failed: {0}</value>
@@ -955,13 +954,13 @@ Reload failed: {1}</value>
     <value>Dynamic memory</value>
   </data>
   <data name="Overview_DynamicMemoryTip" xml:space="preserve">
-    <value>Dynamic memory enabled (DynamicMemoryEnabled)</value>
+    <value>Whether the VM can adjust its memory allocation as needed</value>
   </data>
   <data name="Overview_MemoryRange" xml:space="preserve">
     <value>Memory range</value>
   </data>
   <data name="Overview_MemoryRangeTip" xml:space="preserve">
-    <value>Minimum to Maximum dynamic memory</value>
+    <value>The minimum and maximum amounts of memory available to the VM</value>
   </data>
   <data name="Overview_MemoryPressure" xml:space="preserve">
     <value>Memory pressure</value>
@@ -1208,13 +1207,13 @@ Reload failed: {1}</value>
     <value>Minimum memory</value>
   </data>
   <data name="Mem_Min_Desc" xml:space="preserve">
-    <value>Lowest memory limit when reclaiming RAM so the VM stays responsive</value>
+    <value>The least memory this VM retains while running with dynamic memory enabled</value>
   </data>
   <data name="Mem_Max_Title" xml:space="preserve">
     <value>Maximum memory</value>
   </data>
   <data name="Mem_Max_Desc" xml:space="preserve">
-    <value>Highest memory limit the VM can grow to, preventing one VM from draining host RAM</value>
+    <value>The most memory this VM can use with dynamic memory enabled</value>
   </data>
   <data name="Mem_Buffer_Title" xml:space="preserve">
     <value>Memory buffer</value>
@@ -1277,7 +1276,7 @@ Reload failed: {1}</value>
     <value>Max memory per NUMA node</value>
   </data>
   <data name="Mem_NumaBlocks_Desc" xml:space="preserve">
-    <value>Maximum memory block limit for a single virtual NUMA node. Only needed when tuning multi-node servers.</value>
+    <value>The maximum memory available to each virtual NUMA node. You can usually keep the default.</value>
   </data>
   <data name="Mem_BackingType_Title" xml:space="preserve">
     <value>Backing type</value>
@@ -1500,7 +1499,7 @@ Reload failed: {1}</value>
     <value>Limit (%)</value>
   </data>
   <data name="Cpu_Limit_Desc" xml:space="preserve">
-    <value>Maximum host CPU capacity this VM can consume to keep the host responsive</value>
+    <value>Limits the share of CPU resources this VM can use</value>
   </data>
   <data name="Cpu_Weight_Title" xml:space="preserve">
     <value>Weight</value>
@@ -1635,7 +1634,7 @@ On: groups every 2 vCPUs as threads of 1 dual-thread core.</value>
     <value>Sockets</value>
   </data>
   <data name="Cpu_Sockets_Desc" xml:space="preserve">
-    <value>Number of virtual CPU sockets presented to the VM (affects per-socket software licenses, keep 1 normally)</value>
+    <value>Set the number of CPU sockets visible to the VM. One is usually sufficient. Some software licenses are priced per socket.</value>
   </data>
   <data name="Cpu_Sockets_Value" xml:space="preserve">
     <value>{0} socket(s)</value>
@@ -1757,7 +1756,7 @@ Even: spread evenly across groups.</value>
     <value>Host resource protection</value>
   </data>
   <data name="Cpu_HostProtect_Desc" xml:space="preserve">
-    <value>Gently throttles a VM if it keeps hogging host CPU responsiveness so the whole host won't freeze</value>
+    <value>Limits CPU usage when this VM consistently consumes too many resources, reducing the impact on the host and other VMs</value>
   </data>
   <data name="Cpu_Acount_Title" xml:space="preserve">
     <value>Actual frequency counter</value>
@@ -1769,13 +1768,13 @@ Even: spread evenly across groups.</value>
     <value>Hardware performance counters (PMU)</value>
   </data>
   <data name="Cpu_Pmu_Desc" xml:space="preserve">
-    <value>Exposes Intel hardware performance counters for profilers like VTune</value>
+    <value>Allows profiling tools in the VM to read data such as instruction counts and cache usage</value>
   </data>
   <data name="Cpu_Lbr_Title" xml:space="preserve">
     <value>Last branch record (LBR)</value>
   </data>
   <data name="Cpu_Lbr_Desc" xml:space="preserve">
-    <value>Exposes recent branch history for low-overhead code profiling</value>
+    <value>Allows profiling tools in the VM to read recent branch records to identify time-consuming code</value>
   </data>
   <data name="Cpu_Pebs_Title" xml:space="preserve">
     <value>Precise event sampling (PEBS)</value>
@@ -2777,7 +2776,7 @@ Page kept open so you can return after reviewing</value>
     <value>No available GPUs found</value>
   </data>
   <data name="Npu_NoHostAdapters" xml:space="preserve">
-    <value>No available NPUs found</value>
+    <value>No NPUs available for assignment</value>
   </data>
   <data name="Gpu_NoPartitionSupport" xml:space="preserve">
     <value>Partitioning unsupported</value>
@@ -2870,7 +2869,7 @@ Page kept open so you can return after reviewing</value>
     <value>VM name is empty</value>
   </data>
   <data name="Gpu_RefreshFailed" xml:space="preserve">
-    <value>Failed to refresh GPU list: {0}</value>
+    <value>Could not refresh the GPU list</value>
   </data>
   <data name="Gpu_DeploymentFailed" xml:space="preserve">
     <value>Deployment failed</value>
@@ -2927,7 +2926,7 @@ Page kept open so you can return after reviewing</value>
     <value>Skipped</value>
   </data>
   <data name="Gpu_UnfinishedDeployment" xml:space="preserve">
-    <value>Some temporary files from the previous setup were not cleaned up. Retry cleanup first.</value>
+    <value>Some files from the previous setup could not be deleted. Try cleaning them up again.</value>
   </data>
   <data name="Gpu_CleanupPending" xml:space="preserve">
     <value>Some temporary files were not cleaned up</value>
@@ -2957,10 +2956,10 @@ Page kept open so you can return after reviewing</value>
     <value>Off by default. Use the standard high-speed network adapter for most OSes. Intended for older OSes like Windows XP or legacy BIOS PXE boot, without hardware acceleration.</value>
   </data>
   <data name="Net_AddedConnected" xml:space="preserve">
-    <value>Added network adapter and connected to {0}</value>
+    <value>Added a network adapter to “{0}” and connected it to “{1}”</value>
   </data>
   <data name="Net_AddedDisconnected" xml:space="preserve">
-    <value>Added disconnected network adapter</value>
+    <value>Added a disconnected network adapter to “{0}”</value>
   </data>
   <data name="Net_RetainedAdapter" xml:space="preserve">
     <value>Retained adapter(s): {0}</value>
@@ -3089,15 +3088,15 @@ Page kept open so you can return after reviewing</value>
     <value>Storm limit {0} packets/s</value>
   </data>
   <data name="Net_Removed" xml:space="preserve">
-    <value>Removed "{0}"</value>
+    <value>Removed network adapter “{0}”</value>
   </data>
   <data name="Net_PausedUnknown" xml:space="preserve">
-    <value>{0}
-The final outcome of the underlying task could not be confirmed. Network adapter changes for this VM are paused for this session.</value>
+    <value>Network adapter changes are paused until the last operation is confirmed
+{0}</value>
   </data>
   <data name="Net_RefreshFailure" xml:space="preserve">
-    <value>{0}
-Refresh failed: {1}</value>
+    <value>{0}. Could not refresh the adapter list
+{1}</value>
   </data>
   <data name="Net_SriovBandwidthCaution" xml:space="preserve">
     <value>SR-IOV passthrough is enabled, so the outbound bandwidth limit may be bypassed by the hardware path</value>
@@ -3136,7 +3135,7 @@ Refresh failed: {1}</value>
     <value>Enter VLAN IDs from 1 to 4094 or ascending ranges, such as 10, 20, 30-40</value>
   </data>
   <data name="Net_VlanDisconnected" xml:space="preserve">
-    <value>Not connected to a virtual switch, so this policy applies once connected</value>
+    <value>Not connected to a virtual switch. VLAN settings take effect after connecting.</value>
   </data>
   <data name="Net_NatVlanWarning" xml:space="preserve">
     <value>Enabling VLAN on a NAT switch blocks external network access</value>
@@ -3220,7 +3219,7 @@ Refresh failed: {1}</value>
     <value>Allow NIC teaming</value>
   </data>
   <data name="Net_TeamingHelp" xml:space="preserve">
-    <value>Grants teaming permission only, so bond this adapter with other adapters inside the VM (members cannot be selected here)</value>
+    <value>After enabling teaming, select the other adapters to team with this one inside the VM</value>
   </data>
   <data name="Net_DhcpGuardHelp" xml:space="preserve">
     <value>Drops unauthorized DHCP server responses from this VM to prevent LAN address spoofing</value>
@@ -3275,7 +3274,8 @@ Refresh failed: {1}</value>
 </value>
   </data>
   <data name="Net_StepIncomplete" xml:space="preserve">
-    <value>{0}{2}</value>
+    <value>{0}Could not apply {1}
+{2}</value>
   </data>
   <data name="Net_PortPolicyApplied" xml:space="preserve">
     <value>Saved adapter settings for "{0}"</value>
@@ -3628,7 +3628,7 @@ Differencing disk: Links to a read-only parent disk and stores only incremental 
     <value>Shut down the VM completely before editing</value>
   </data>
   <data name="Storage_RelocateMissingMedia" xml:space="preserve">
-    <value>Media file is missing, relocate it in the path tab first</value>
+    <value>File not found. Select it again on the Path tab.</value>
   </data>
   <data name="Storage_DismountFirst" xml:space="preserve">
     <value>Mounted on the host, dismount it before continuing</value>
@@ -3643,7 +3643,7 @@ Differencing disk: Links to a read-only parent disk and stores only incremental 
     <value>Fixed size disks cannot be compacted</value>
   </data>
   <data name="Storage_MountedCompactHelp" xml:space="preserve">
-    <value>Mounted on the host, compacting will run filesystem-aware reclamation directly</value>
+    <value>This disk is mounted on the host. Compaction uses file system records to reclaim unused space.</value>
   </data>
   <data name="Storage_CompactHelp" xml:space="preserve">
     <value>Reclaim unallocated free blocks to shrink the disk file on the host</value>
@@ -3857,10 +3857,10 @@ Differencing disk: Links to a read-only parent disk and stores only incremental 
   </data>
   <data name="Storage_UnconfirmedTask" xml:space="preserve">
     <value>{0}. {1}
-Check the underlying task and actual resources. Storage changes to this VM are paused for this app session.</value>
+Check whether the operation finished and verify the current state of the disks and devices. ExHyperV has paused storage changes for this VM for the rest of this session.</value>
   </data>
   <data name="Storage_ReadBackFailed" xml:space="preserve">
-    <value>Failed to read back storage state</value>
+    <value>Unable to read the storage status again</value>
   </data>
   <data name="Storage_BackToList" xml:space="preserve">
     <value>Back</value>
@@ -3980,7 +3980,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>Currently unavailable</value></data>
   <data name="Console_EnhancedHostDisabled" xml:space="preserve"><value>Enhanced session mode is off on the host</value></data>
   <data name="Console_EnhancedGuestUnavailable" xml:space="preserve"><value>Virtual machine is not ready or unsupported</value></data>
-  <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>VM did not respond to restart, performed force restart automatically</value></data>
+  <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>“{0}” did not restart normally and was force restarted</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>Could not shut down {0} cleanly</value></data>
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;Force turn off instead? This cuts power immediately and any unsaved data in the virtual machine will be lost.</value></data>
   <data name="Host_Tab_Overview" xml:space="preserve"><value>Overview</value></data>
@@ -4221,19 +4221,19 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="VmList_DissolveGroup" xml:space="preserve"><value>Dissolve group</value></data>
   <data name="VmList_GroupName" xml:space="preserve"><value>Enter group name</value></data>
   <data name="VmList_CreateGroup" xml:space="preserve"><value>New group</value></data>
-  <data name="VmList_NoConfigPath" xml:space="preserve"><value>VM configuration file path not found</value></data>
+  <data name="VmList_NoConfigPath" xml:space="preserve"><value>Cannot find the configuration path for “{0}”</value></data>
   <data name="VmList_DeleteFiles" xml:space="preserve"><value>Also delete associated virtual disks and config files (cannot be undone)</value></data>
   <data name="VmList_ConfirmDelete" xml:space="preserve"><value>Confirm delete</value></data>
   <data name="VmList_ConfirmPurge" xml:space="preserve"><value>Delete permanently</value></data>
   <data name="VmList_InspectingFiles" xml:space="preserve"><value>Inspecting associated disks and config files…</value></data>
   <data name="VmList_NoFiles" xml:space="preserve"><value>No dedicated disk or config files found to delete</value></data>
-  <data name="VmList_DeleteFailed" xml:space="preserve"><value>Failed to delete VM</value></data>
+  <data name="VmList_DeleteFailed" xml:space="preserve"><value>Cannot delete virtual machine “{0}”</value></data>
   <data name="VmList_EmptyHint" xml:space="preserve"><value>No VMs yet, click + in the top-left corner to add one!</value></data>
   <data name="VmList_DefaultGroup" xml:space="preserve"><value>New group {0}</value></data>
   <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>Delete VM "{0}"?</value></data>
   <data name="Wizard_AutoLogonShell" xml:space="preserve"><value>Auto sign-in on first boot</value></data>
   <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>Sign in to Server Core and open a command-line session automatically after initial setup</value></data>
-  <data name="Wizard_EmptySlotPending" xml:space="preserve"><value>Answer ISO ejected. You can remove the auxiliary optical drive slot after the VM shuts down.</value></data>
+  <data name="Wizard_EmptySlotPending" xml:space="preserve"><value>The answer disc has been ejected. After the VM shuts down, you can remove the temporary DVD drive added during installation.</value></data>
   <data name="Wizard_CoreUnit" xml:space="preserve"><value>cores</value></data>
   <data name="Wizard_GbUnit" xml:space="preserve"><value>GB</value></data>
   <data name="Wizard_Amount" xml:space="preserve"><value>{0} {1}</value></data>
@@ -4365,7 +4365,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
     <value>Applied {1} for “{0}”</value>
   </data>
   <data name="Wizard_CreateInProgressCloseBlocked" xml:space="preserve"><value>Virtual machine creation is in progress. Please wait for it to finish before closing or switching views.</value></data>
-  <data name="Cpu_Cond_DynMemFoldTopology" xml:space="preserve"><value>When dynamic memory is enabled, Hyper-V folds virtual NUMA and socket topology into a single socket and single node</value></data>
+  <data name="Cpu_Cond_DynMemFoldTopology" xml:space="preserve"><value>With dynamic memory enabled, the VM sees one CPU socket and one NUMA node</value></data>
   <data name="Gpu_StateRequired" xml:space="preserve"><value>Only available when the VM is powered off or running</value></data>
   <data name="Cp_StateRequired" xml:space="preserve"><value>Checkpoints cannot be modified while the VM is in its current state</value></data>
   <data name="Host_Set_PathPartialFailed" xml:space="preserve"><value>Default VM path updated, but updating the default virtual hard disk path failed: {0}</value></data>
@@ -4409,8 +4409,8 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="GpuQuota_RemoveButton" xml:space="preserve"><value>Remove quota</value></data>
   <data name="GpuQuota_ApplyStep" xml:space="preserve"><value>Apply GPU quota</value></data>
   <data name="GpuQuota_RemoveStep" xml:space="preserve"><value>Remove GPU quota</value></data>
-  <data name="GpuQuota_AppliedToast" xml:space="preserve"><value>Applied GPU quota</value></data>
-  <data name="GpuQuota_RemovedToast" xml:space="preserve"><value>Removed GPU quota</value></data>
+  <data name="GpuQuota_AppliedToast" xml:space="preserve"><value>Applied GPU quota for “{0}”</value></data>
+  <data name="GpuQuota_RemovedToast" xml:space="preserve"><value>Removed GPU quota for “{0}”</value></data>
   <data name="GpuQuota_MemoryTooltipDiscreteGb" xml:space="preserve"><value>{0} MiB (approx. {1}, {2}% of physical VRAM)</value></data>
   <data name="GpuQuota_MemoryTooltipDiscreteMb" xml:space="preserve"><value>{0} MiB ({1}% of physical VRAM)</value></data>
   <data name="GpuQuota_MemoryTooltipUmaGb" xml:space="preserve"><value>{0} MiB (approx. {1})</value></data>
@@ -4441,4 +4441,5 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="GpuQuota_WindowsOnlyHelp" xml:space="preserve"><value>GPU quota only supports unencrypted Windows system partitions</value></data>
   <data name="GpuQuota_WindowsOnlyEmpty" xml:space="preserve"><value>Only unencrypted Windows partitions are supported</value></data>
   <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>Needs verification</value></data>
+  <data name="VmList_RemovedCleanup" xml:space="preserve"><value>Virtual machine “{0}” was removed, but some files could not be cleaned up</value></data>
 </root>

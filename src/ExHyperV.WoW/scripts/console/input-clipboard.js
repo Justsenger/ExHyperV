@@ -129,16 +129,16 @@ export function createInputClipboard(context) {
     const session = context.sessionTabs.activeSession();
     if (!session || !session.liveStreamActive) return;
     if (!isSessionDisplayReady(session)) {
-      context.viewRender.showToast(t('尚未收到画面'));
+      context.viewRender.showToast(t('尚未收到虚拟机画面'));
       return;
     }
     if (canTakeControl(session)) {
       requestImplicitTakeover(session, () => {
         if (!context.socketStream.sendSocketJson(session, { type: 'keys', events: CTRL_ALT_DEL_SEQUENCE })) {
-          context.viewRender.showToast(t('虚拟机未接受输入'), 'warning');
+          context.viewRender.showToast(t('虚拟机未接受输入'), 'error');
         }
       }, {
-        onReject: () => context.viewRender.showToast(t('虚拟机未接受输入'), 'warning')
+        onReject: () => context.viewRender.showToast(t('虚拟机未接受输入'), 'error')
       });
       return;
     }

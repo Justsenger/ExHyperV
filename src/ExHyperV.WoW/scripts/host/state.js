@@ -1,5 +1,5 @@
 import { t, tf, tk } from '../i18n.js';
-import { formatNoticePayload } from '../notice-modal.js';
+import { formatNoticePayload, noticeSeverity } from '../notice-modal.js';
 import { VM_PATH_PRESETS as UNIFIED_VM_PATH_PRESETS } from '../vm-storage-defaults.js';
 
 export const hostRuntime = {
@@ -1183,7 +1183,7 @@ export function dispatchHostMutation(action, payload, applyDemoFallback, success
       .catch((err) => {
         const formatted = formatNoticePayload(err, t('宿主机操作失败'));
         hostState.notice = {
-          severity: 'error',
+          severity: noticeSeverity(err, 'error'),
           text: formatted.summary,
           detail: formatted.detail
         };

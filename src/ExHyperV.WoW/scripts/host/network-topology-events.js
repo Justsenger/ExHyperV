@@ -603,7 +603,7 @@ export function bindNetworkTopologyEvents({ page }) {
           if (hitIds.has(edge.id) && applyTopoEdgeCut(edge)) cutCount++;
         });
         if (cutCount > 0) {
-          hostState.notice = { severity: 'success', text: cutCount === 1 ? t('已剪断 1 条连线') : tf('已剪断 {0} 条连线', cutCount) };
+          hostState.notice = { severity: 'success', text: cutCount === 1 ? t('已断开 1 条连线') : tf('已断开 {0} 条连线', cutCount) };
           renderHostAndNetworkPages();
         }
       }
@@ -629,7 +629,7 @@ export function bindNetworkTopologyEvents({ page }) {
           if (res.ok) {
             hostState.notice = {
               severity: 'success',
-              text: tf('已将“{0}”接入宿主 OS', res.sw.name)
+              text: tf('宿主机已连接到虚拟交换机“{0}”', res.sw.name)
             };
             renderHostAndNetworkPages();
           } else if (res.reason) {

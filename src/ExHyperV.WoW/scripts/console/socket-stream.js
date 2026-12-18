@@ -283,7 +283,7 @@ export function createSocketStream(context) {
               context.viewRender.render();
             } else if (msg.type === 'displayMode') {
               if (msg.result?.accepted === false) {
-                context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
+                context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
               } else if (msg.result?.activeMode) {
                 if (msg.result.activeMode.id) session.activeDisplayModeId = String(msg.result.activeMode.id);
                 const mw = Number(msg.result.activeMode.width) || 0;
@@ -359,7 +359,7 @@ export function createSocketStream(context) {
                 context.viewRender.render();
               }
             } else if (msg.type === 'resizeRejected') {
-              context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
+              context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
             } else if (msg.type === 'error') {
               if (session._takeoverInFlight && !session.control?.hasControl) {
                 context.inputClipboard.clearTakeoverQueue(session, true);

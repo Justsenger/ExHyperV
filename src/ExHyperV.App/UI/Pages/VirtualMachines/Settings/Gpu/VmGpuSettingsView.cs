@@ -197,7 +197,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     protected override async Task LoadAsync()
     {
-        if (!CanReleaseWorkflow()) throw new InvalidOperationException(L10n.Get("Gpu_UnfinishedDeployment"));
+        if (!CanReleaseWorkflow()) throw new ArgumentException(L10n.Get("Gpu_UnfinishedDeployment"));
         await RefreshAssignmentsAsync();
     }
 

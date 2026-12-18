@@ -304,7 +304,7 @@ internal sealed partial class HostEnvironmentView : UserControl
             else if (result.RequiresRestart)
             {
                 pendingToggle = enable ? PendingToggleKind.Enable : PendingToggleKind.Disable;
-                feedbackHost?.ShowSettingsNotice(L10n.Get(enable ? "Host_Env_Notice_PendingEnable" : "Host_Env_Notice_PendingDisable"), InfoBarSeverity.Warning);
+                feedbackHost?.ShowSettingsNotice(L10n.Get(enable ? "Host_Env_Notice_PendingEnable" : "Host_Env_Notice_PendingDisable"), InfoBarSeverity.Informational);
             }
             else
             {

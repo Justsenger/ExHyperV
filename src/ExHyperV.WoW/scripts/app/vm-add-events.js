@@ -12,7 +12,7 @@ export function showMissingVmLocation(appCtx) {
     appCtx.renderVmAddView();
   }
   appCtx.showNotice(appCtx.state.vmAddDraft.manualPathEdited
-    ? t('请填写虚拟机存放位置。') : t('未找到 Hyper-V 宿主默认目录配置。'), 'warning');
+    ? t('请填写虚拟机存放位置') : t('找不到宿主机上的默认虚拟机目录'), 'warning');
   const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmAddPath'));
   input?.focus();
   input?.select();

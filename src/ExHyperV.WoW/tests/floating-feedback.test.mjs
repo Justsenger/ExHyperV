@@ -1,29 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scheduleNoticeDismiss } from '../scripts/notice-modal.js';
+import { noticeSeverity, scheduleNoticeDismiss } from '../scripts/notice-modal.js';
+import { hostState, saveScheduler } from '../scripts/host/state.js';
 import { renderGpuSelection } from '../scripts/devices/gpu-selection.js';
 
-test('only short, passive success and info notices expire after three seconds', (t) => {
+test('structured outcomes override presentation defaults without parsing localized text', () => {
+  for (const kind of ['Conflict', 'InvalidArgument', 'InvalidState', 'CleanupRequired', 'OutcomeUnknown', 'AmbiguousTarget']) {
+    assert.equal(noticeSeverity({ payload: { ErrorKind: kind } }, 'error'), 'warning');
+  }
+  assert.equal(noticeSeverity({ errorKind: 'AccessDenied', message: 'Saved' }, 'success'), 'error');
+  assert.equal(noticeSeverity({ ErrorKind: 'None', RequiresRestart: true }, 'success'), 'info');
+  assert.equal(noticeSeverity('Failed', 'info'), 'info');
+});
+
+test('notice lifetime depends on outcome, including overflow and host re-render', (t) => {
   const scheduled = [];
   t.mock.method(globalThis, 'setTimeout', (fn, ms) => { scheduled.push(ms); return 1; });
+  t.mock.method(Date, 'now', () => 1000);
   const label = { textContent: 'OK', clientWidth: 60, scrollWidth: 20 };
   const details = { hidden: false };
   const banner = { querySelector: sel => sel.endsWith('-text') ? label : details };
-  const show = (severity, detail = false, action = false) =>
-    scheduleNoticeDismiss(banner, severity, detail, action, () => {});
+  const show = (severity, detail = false, expiry) =>
+    scheduleNoticeDismiss(banner, severity, detail, () => {}, expiry);
   show('info');
   show('success');
   assert.equal(details.hidden, true);
-  assert.deepEqual(scheduled, [3000, 3000]);
-  show('warning');
-  show('error');
-  show('info', false, true);
+  assert.equal(show('warning'), null);
+  assert.equal(show('error', true), null);
   show('success', true);
   assert.equal(details.hidden, false);
   label.scrollWidth = 120;
   show('info');
   assert.equal(details.hidden, false);
-  assert.equal(scheduled.length, 2);
+  show('success', false, 1350);
+  assert.deepEqual(scheduled, [3000, 1500, 1500, 3000, 350]);
 });
 
 test('empty GPU and NPU pickers keep the reason in the page and allow returning', () => {
@@ -54,4 +64,24 @@ test('empty GPU and NPU pickers keep the reason in the page and allow returning'
   } finally {
     Object.assign(globalThis, previous);
   }
+});
+
+test('scheduler changes show green only for a new setting different from the running mode', () => {
+  hostState.runningScheduler = 'Root';
+  hostState.saved.scheduler = 'Root';
+  saveScheduler('Core');
+  assert.equal(hostState.notice.severity, 'success');
+  assert.match(hostState.notice.text, /重启/);
+  hostState.notice = null;
+  saveScheduler('Core');
+  assert.equal(hostState.notice, null);
+  saveScheduler('Classic');
+  assert.equal(hostState.notice.severity, 'success');
+  saveScheduler('Root');
+  assert.equal(hostState.saved.scheduler, 'Root');
+  assert.equal(hostState.notice, null);
+  hostState.runningScheduler = 'Unknown';
+  saveScheduler('Core');
+  assert.equal(hostState.notice.severity, 'success');
+  assert.doesNotMatch(hostState.notice.text, /重启/);
 });

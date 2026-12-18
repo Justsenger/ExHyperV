@@ -175,15 +175,15 @@ export function bindStorageSettingsEvents({
         }
         state.storageSettingsDraft = null;
         rerender();
-        showNotice?.(tf('已应用“{0}”设置', currentItem.displayName));
+        showNotice?.(tf('已应用“{0}”的设置', currentItem.displayName));
       } catch (err) {
         const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
         if (unresolvedMsg) {
           rerender();
-          showNotice?.(unresolvedMsg, 'error');
+          showNotice?.(unresolvedMsg, 'warning');
         } else {
           if (btn) btn.disabled = false;
-          showNotice?.(err?.message || tf('应用“{0}”设置失败', item.displayName), 'error');
+          showNotice?.(err?.message || tf('应用“{0}”的设置失败', item.displayName), 'error');
         }
       }
       return;
@@ -268,7 +268,7 @@ export function bindStorageSettingsEvents({
           ensureStorageSettingsDraft(state, vm, item);
           syncVmDisksFromStorageState(state, vm);
           renderDashboardSummary?.();
-          showNotice?.(tf('已应用“{0}”设置', item.displayName));
+          showNotice?.(tf('已应用“{0}”的设置', item.displayName));
         }
       });
       return;
@@ -280,7 +280,7 @@ export function bindStorageSettingsEvents({
     syncVmDisksFromStorageState(state, vm);
     renderDashboardSummary?.();
     rerender();
-    showNotice?.(usedForceParent ? tf('已忽略父盘 ID 并连接到“{0}”', formatStorageFileName(nextParent)) : tf('已应用“{0}”设置', item.displayName));
+    showNotice?.(usedForceParent ? tf('已忽略父盘 ID，强制连接到“{0}”', formatStorageFileName(nextParent)) : tf('已应用“{0}”的设置', item.displayName), usedForceParent ? 'warning' : 'success');
   });
 
   host.querySelector('#stSetRecheckPhysBtn')?.addEventListener('click', async () => {
@@ -289,9 +289,9 @@ export function bindStorageSettingsEvents({
         await ctx.serverAdapter.findStalePassthroughDisks(vm.id);
         await ctx.refreshVm?.(vm.id);
         rerender();
-        showNotice?.(t('已重新校验物理直通状态'));
+        showNotice?.(t('已重新检查物理设备直通状态'));
       } catch (err) {
-        showNotice?.(err?.message || t('校验物理直通状态失败'), 'error');
+        showNotice?.(err?.message || t('检查物理设备直通状态失败'), 'error');
       }
       return;
     }
@@ -304,7 +304,7 @@ export function bindStorageSettingsEvents({
     syncVmDisksFromStorageState(state, vm);
     renderDashboardSummary?.();
     rerender();
-    showNotice?.(t('已重新校验物理直通状态'));
+    showNotice?.(t('已重新检查物理设备直通状态'));
   });
 
   host.querySelector('#stSetLocateMediaBtn')?.addEventListener('click', () => {
@@ -326,14 +326,14 @@ export function bindStorageSettingsEvents({
         const cacheKey = `${vm.id}::${getStorageItemStableKey(item)}`;
         if (state.storageLiveInspectByKey) delete state.storageLiveInspectByKey[cacheKey];
         rerender();
-        showNotice?.(t('已卸载宿主机挂载'));
+        showNotice?.(tf('已从宿主机卸载“{0}”', item.displayName));
       } catch (err) {
         const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
         if (unresolvedMsg) {
           rerender();
-          showNotice?.(unresolvedMsg, 'error');
+          showNotice?.(unresolvedMsg, 'warning');
         } else {
-          showNotice?.(err?.message || t('卸载宿主机挂载失败'), 'error');
+          showNotice?.({ summary: tf('无法从宿主机卸载“{0}”', item.displayName), detail: err?.message }, 'error');
         }
       }
       return;
@@ -544,7 +544,7 @@ export function bindStorageSettingsEvents({
         draft.exportOpen = false;
         state.storageMode = 'settings';
         rerender();
-        showNotice?.(tf('已导出虚拟磁盘：{0}', outPath));
+        showNotice?.(tf('已导出虚拟磁盘“{0}”', formatStorageFileName(outPath)));
       } catch (err) {
         const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
         const msg = unresolvedMsg || err?.message || t('导出差异磁盘失败');
@@ -569,7 +569,7 @@ export function bindStorageSettingsEvents({
       returnMode: 'settings',
       onComplete: () => {
         draft.exportOpen = false;
-        showNotice?.(tf('已导出虚拟磁盘：{0}', outPath));
+        showNotice?.(tf('已导出虚拟磁盘“{0}”', formatStorageFileName(outPath)));
       }
     });
   });
@@ -668,7 +668,7 @@ export function bindStorageSettingsEvents({
         ensureStorageSettingsDraft(state, vm, item);
         syncVmDisksFromStorageState(state, vm);
         renderDashboardSummary?.();
-        showNotice?.(tf('已合并至“{0}”，已清理原差异磁盘并切换挂载路径', targetName));
+        showNotice?.(tf('已切换到合并后的“{0}”，原差异盘已删除', targetName));
       }
     });
   });
@@ -733,7 +733,7 @@ export function bindStorageSettingsEvents({
         state.storageSettingsDraft = null;
         state.storageMode = 'settings';
         rerender();
-        showNotice?.(tf('“{0}”压缩完成', item.displayName));
+        showNotice?.(tf('已压缩“{0}”', item.displayName));
       } catch (err) {
         const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
         const msg = unresolvedMsg || err?.message || t('压缩虚拟磁盘失败');
@@ -762,7 +762,7 @@ export function bindStorageSettingsEvents({
         }
         syncVmDisksFromStorageState(state, vm);
         renderDashboardSummary?.();
-        showNotice?.(isAlreadyAttached ? tf('“{0}”原地压缩完成（已保留宿主机挂载）', item.displayName) : tf('“{0}”压缩完成', item.displayName));
+        showNotice?.(isAlreadyAttached ? tf('已原地压缩“{0}”，磁盘仍挂载在宿主机上', item.displayName) : tf('已压缩“{0}”', item.displayName));
       }
     });
   });
@@ -793,7 +793,7 @@ export function bindStorageSettingsEvents({
         state.storageSettingsDraft = null;
         state.storageMode = 'settings';
         rerender();
-        showNotice?.(t('已升级为 VHDX 格式'));
+        showNotice?.(tf('已将“{0}”转换为 VHDX', item.displayName));
       } catch (err) {
         const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
         const msg = unresolvedMsg || err?.message || t('升级 VHDX 失败');
@@ -817,7 +817,7 @@ export function bindStorageSettingsEvents({
         draft.mediaPath = item.path;
         syncVmDisksFromStorageState(state, vm);
         renderDashboardSummary?.();
-        showNotice?.(tf('已升级为 VHDX 格式：{0}', item.displayName));
+        showNotice?.(tf('已将“{0}”转换为 VHDX', item.displayName));
       }
     });
   });
@@ -912,14 +912,14 @@ export function bindStorageSettingsEvents({
           await ctx.serverAdapter.deleteAttachedMediaFile(vm.id, item);
           await ctx.refreshVm?.(vm.id);
           goBackToList();
-          showNotice?.(isDvdItem ? t('已彻底删除 ISO 文件') : t('已彻底删除磁盘文件'));
+          showNotice?.(isDvdItem ? tf('已永久删除 ISO 文件“{0}”', item.displayName) : tf('已永久删除磁盘文件“{0}”', item.displayName));
         } catch (err) {
           const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
           if (unresolvedMsg) {
             rerender();
-            showNotice?.(unresolvedMsg, 'error');
+            showNotice?.(unresolvedMsg, 'warning');
           } else {
-            showNotice?.(err?.message || t('删除磁盘文件失败'), 'error');
+            showNotice?.({ summary: tf('无法删除文件“{0}”', item.displayName), detail: err?.message }, 'error');
           }
         }
         return;
@@ -931,8 +931,8 @@ export function bindStorageSettingsEvents({
       const removedPath = removed?.path || removed?.displayName || '';
       showNotice?.(
         removed?.driveType === 'DvdDrive'
-          ? tf('已彻底删除 ISO 文件：{0}', removedPath)
-          : tf('已彻底删除磁盘文件：{0}', removedPath)
+          ? tf('已永久删除 ISO 文件“{0}”', formatStorageFileName(removedPath))
+          : tf('已永久删除磁盘文件“{0}”', formatStorageFileName(removedPath))
       );
     };
     if (!modal || !cancelBtn || !okBtn) {

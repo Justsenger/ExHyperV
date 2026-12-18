@@ -374,7 +374,7 @@ function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml, { policyLoc
     {
       key: 'teamingAllowed',
       title: t('允许网卡组队'),
-      desc: t('仅开启组队权限，需进入虚拟机系统内将此网卡与同一台虚拟机的其他网卡绑定聚合，不可在此选择成员'),
+      desc: t('开启后，还需在虚拟机内选择要与这张网卡组队的其他网卡'),
       disabled: isLegacy || (teamingCond ? !teamingCond.canModify : policyLocked),
       disabledReason: isLegacy ? t('旧版网卡不支持网卡组队') : (teamingCond && teamingCond.source === 'server' && teamingCond.reason ? teamingCond.reason : (teamingCond && !teamingCond.canModify && teamingCond.reason ? teamingCond.reason : policyLockReason)),
       reasonTone: isLegacy || teamingCond?.isHardUnsupported ? 'hard' : 'action'
@@ -429,7 +429,7 @@ function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml, { policyLoc
 }
 
 function validateTrunkVlanList(raw) {
-  const helpMsg = t('VLAN 列表须使用 1 至 4094 的编号或升序区间，例如 10, 20, 30-40');
+  const helpMsg = t('请输入 1 至 4094 的 VLAN 编号或升序区间，例如 10, 20, 30-40');
   const text = String(raw || '').trim();
   if (!text) return helpMsg;
   const parts = text.split(',').map((s) => s.trim()).filter(Boolean);
@@ -471,14 +471,14 @@ function buildNicInfobarHtml({ severity = 'info', title, desc = '' }) {
 export function secondaryListError(nic) {
   if (nic.vlanMode !== 'Private' || nic.pvlanMode !== 'Promiscuous') return null;
   const text = String(nic.pvlanSecondaryVlans || '').trim();
-  if (!text) return t('混杂模式必须指定辅助 VLAN 列表。');
+  if (!text) return t('混杂模式下请填写辅助 VLAN 列表');
   const parts = text.split(',');
   const syntax = validateTrunkVlanList(text);
-  if (syntax || parts.some(p => !p.trim())) return syntax || t('VLAN 列表须使用 1 至 4094 的编号或升序区间，例如 10, 20, 30-40');
+  if (syntax || parts.some(p => !p.trim())) return syntax || t('请输入 1 至 4094 的 VLAN 编号或升序区间，例如 10, 20, 30-40');
   const primary = Number(nic.pvlanPrimaryId);
   for (const part of parts) {
     const [first, last = first] = part.split('-').map(Number);
-    if (primary >= first && primary <= last) return t('混杂模式的辅助 VLAN 列表不能包含主 VLAN ID。');
+    if (primary >= first && primary <= last) return t('辅助 VLAN 列表不能包含主 VLAN ID');
   }
   return null;
 }
@@ -506,7 +506,7 @@ function vlanContext(nic) {
   if (!nic.isConnected) {
     return buildNicInfobarHtml({
       severity: 'info',
-      title: t('未连接虚拟交换机，策略将在接入后生效')
+      title: t('尚未连接虚拟交换机，连接后 VLAN 设置才会生效')
     });
   }
 

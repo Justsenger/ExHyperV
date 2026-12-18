@@ -193,7 +193,7 @@ export function recordVmUnresolvedStorageChangeIfNeeded(state, vmId, errOrRes) {
     ).trim()
   );
   const warning = tf(
-    '{0}。{1}\n请核对底层任务和实际资源。本次程序运行期间已停止对此虚拟机的存储修改。',
+    '{0}。{1}\n请检查操作是否完成，并核对磁盘和设备的当前状态。本次运行期间，ExHyperV 已暂停对这台虚拟机的存储设置更改。',
     reason,
     detail
   );

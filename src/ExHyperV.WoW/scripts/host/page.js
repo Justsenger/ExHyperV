@@ -544,12 +544,12 @@ export function renderHostPage({ enteringHost = false } = {}) {
   const notice = hostState.notice;
   const banner = document.getElementById('hostNoticeBanner');
   if (banner && notice) {
-    notice._expiresAt ??= Date.now() + noticeDurationMs;
-    hostNoticeTimer = scheduleNoticeDismiss(banner, notice.severity || 'info', formatNoticePayload(notice).hasDetails, false, () => {
+    notice._expiresAt ??= Date.now() + noticeDurationMs(notice.severity || 'info');
+    hostNoticeTimer = scheduleNoticeDismiss(banner, notice.severity || 'info', formatNoticePayload(notice).hasDetails, () => {
       if (hostState.notice !== notice) return;
       hostState.notice = null;
       banner.hidden = true;
-    }, notice._expiresAt - Date.now());
+    }, notice._expiresAt);
   }
 
   if (focusedNode) (/** @type {HTMLElement} */ (page.querySelector(`[data-topo-node="${CSS.escape(focusedNode)}"]`)))?.focus({ preventScroll: true });

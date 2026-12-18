@@ -626,14 +626,14 @@ export function createVmSummary(appCtx) {
           const val = btn.getAttribute('data-copy-guid') || '';
           if (val) {
             navigator.clipboard?.writeText(val).catch(() => {});
-            appCtx.showNotice(tf('已复制 GUID：{0}', val));
+            appCtx.showNotice(tf('已复制“{0}”的 GUID', vm.name));
           }
         });
       });
       badgeRow2.querySelectorAll('[data-toggle-fw]').forEach((btn) => {
         btn.addEventListener('click', () => {
           if (appCtx.serverAdapter.isLive) {
-            appCtx.showNotice(t('虚拟机创建后不支持直接切换 BIOS / UEFI 世代'), 'info');
+            appCtx.showNotice(t('虚拟机创建后不能更改代数'), 'info');
             return;
           }
           vm.firmware = (vm.firmware || 'UEFI') === 'UEFI' ? 'MBR' : 'UEFI';
@@ -645,7 +645,7 @@ export function createVmSummary(appCtx) {
           const val = btn.getAttribute('data-copy-ip') || '';
           if (val && val !== '--') {
             navigator.clipboard?.writeText(val).catch(() => {});
-            appCtx.showNotice(tf('已复制 IP 地址：{0}', val));
+            appCtx.showNotice(tf('已复制 IP 地址 {0}', val));
           }
         });
       });
@@ -665,7 +665,7 @@ export function createVmSummary(appCtx) {
             });
             return;
           }
-          appCtx.showNotice(tf('已在资源管理器定位：{0}', pathVal));
+          appCtx.showNotice(tf('已在文件资源管理器中定位“{0}”', pathVal));
         });
       });
     }
@@ -739,7 +739,7 @@ export function createVmSummary(appCtx) {
               curVm.osText = prevOsText;
               curVm.osImage = prevOsImage;
               renderDashboardSummary();
-              appCtx.showNotice(err?.message || t('修改系统图标失败'), 'error');
+              appCtx.showNotice({ summary: tf('无法更改“{0}”的系统图标', vm.name), detail: err?.message }, 'error');
             });
         }
       });

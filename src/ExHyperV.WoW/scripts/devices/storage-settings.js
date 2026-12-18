@@ -191,7 +191,7 @@ export function renderStorageSettingsSubpageHtml({
   const compactDescText = isFixed
     ? t('固定大小磁盘不支持压缩体积')
     : access.kind === 'host-mounted' && access.canCompact
-      ? t('已在宿主机挂载，压缩将直接执行文件系统感知回收')
+      ? t('此磁盘已挂载到宿主机。压缩时会根据文件系统记录，回收未使用的空间。')
       : t('回收未分配空闲块以缩小宿主机磁盘文件体积');
   const compactDisabledReason = compactDisabled ? (isFixed ? t('固定大小磁盘不支持压缩体积') : disabledReason) : '';
 

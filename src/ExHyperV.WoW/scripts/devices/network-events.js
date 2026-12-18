@@ -390,7 +390,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
       if (!target) return;
       const needsOff = getVmGeneration(state, vm) === 1 || Boolean(target.isLegacy);
       if (needsOff ? !isVmPoweredOff(vm) : !isVmPoweredOffOrRunning(vm)) {
-        showNotice?.(needsOff ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可移除网卡'), 'error');
+        showNotice?.(needsOff ? t('请先关闭虚拟机') : t('虚拟机处于关机或运行状态时才能移除网卡'), 'warning');
         return;
       }
       if (ctx.isLive && ctx.serverAdapter) {
@@ -400,10 +400,10 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
           await ctx.serverAdapter.removeNetworkAdapter(vm.id, target);
           if (vm.adapters === prevAdaptersRef) await ctx.refreshVm?.(vm.id);
           rerender();
-          showNotice(tf('已移除“{0}”', target.name || t('网络适配器')));
+          showNotice(tf('已移除网卡“{0}”', target.name || t('网络适配器')));
         } catch (err) {
           btn.disabled = false;
-          showNotice(err?.message || t('移除网络适配器失败'), 'error');
+          showNotice({ summary: tf('无法移除网卡“{0}”', target.name), detail: err?.message }, 'error');
         }
         return;
       }
@@ -412,7 +412,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
       else if (adapters.length === 1) state.nicScenario = 'single';
       renderDashboardSummary?.();
       rerender();
-      showNotice(tf('已移除“{0}”', removed?.name || t('网络适配器')));
+      showNotice(tf('已移除网卡“{0}”', removed?.name || t('网络适配器')));
     });
   });
 
@@ -474,7 +474,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     const curGen = getVmGeneration(state, vm);
     const canAddNow = curGen === 1 ? isVmPoweredOff(vm) : isVmPoweredOffOrRunning(vm);
     if (!canAddNow) {
-      showNotice?.(curGen === 1 ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可添加网卡'), 'error');
+      showNotice?.(curGen === 1 ? t('请先关闭虚拟机') : t('虚拟机处于关机或运行状态时才能添加网卡'), 'warning');
       return;
     }
     const form = state.nicAddForm || {};
@@ -493,7 +493,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
           example
             ? tf('静态 MAC 地址须为 12 位十六进制字符，例如 {0}', example)
             : t('静态 MAC 地址须为 12 位十六进制字符'),
-          'error'
+          'warning'
         );
         return;
       }
@@ -519,12 +519,12 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
         rerender();
         showNotice?.(
           connectedLive
-            ? tf('已添加网卡并连接到 {0}', targetSw.name || switchName)
-            : t('已添加未连接的网卡')
+            ? tf('已为“{0}”添加网卡并连接到“{1}”', vm.name, targetSw.name || switchName)
+            : tf('已为“{0}”添加网卡，尚未连接到虚拟交换机', vm.name)
         );
       } catch (err) {
         if (addBtn) addBtn.disabled = false;
-        showNotice?.(err?.message || t('添加网络适配器失败'), 'error');
+        showNotice?.({ summary: tf('无法为“{0}”添加网卡', vm.name), detail: err?.message }, 'error');
       }
       return;
     }
@@ -574,8 +574,8 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     rerender();
     showNotice?.(
       isConnected
-        ? tf('已添加网卡并连接到 {0}', created.switchName)
-        : t('已添加未连接的网卡')
+        ? tf('已为“{0}”添加网卡并连接到“{1}”', vm.name, created.switchName)
+        : tf('已为“{0}”添加网卡，尚未连接到虚拟交换机', vm.name)
     );
     });
   }

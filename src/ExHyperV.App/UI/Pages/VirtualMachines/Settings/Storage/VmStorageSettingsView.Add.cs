@@ -613,7 +613,7 @@ public sealed partial class VmStorageSettingsView
             IsoVolumeLabel = create && d.Dvd ? d.Label : null
         };
         await ReadSnapshotAsync();
-        if (!CanAddInPowerState) { Render(); throw new InvalidOperationException(L10n.Get("Storage_AddStateRequired")); }
+        if (!CanAddInPowerState) { Render(); throw new ArgumentException(L10n.Get("Storage_AddStateRequired")); }
         var prepared = await Task.Run(() => AppBackend.Current.Settings.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments));
         if (!prepared.Success) { Render(); throw new InvalidOperationException(CoreMessageResolver.PresentRaw(prepared.Error).Summary); }
         CancellationToken.ThrowIfCancellationRequested();
@@ -628,7 +628,7 @@ public sealed partial class VmStorageSettingsView
     private async Task SubmitPhysicalAsync(AddDraft d)
     {
         await ReadSnapshotAsync();
-        if (!CanAddInPowerState) { Render(); throw new InvalidOperationException(L10n.Get("Storage_AddStateRequired")); }
+        if (!CanAddInPowerState) { Render(); throw new ArgumentException(L10n.Get("Storage_AddStateRequired")); }
         var candidates = Data(await AppBackend.Current.Settings.GetPassthroughCandidatesAsync(VmId).WaitAsync(CancellationToken));
         if (d.Selected.Any(selected => !candidates.Any(current => current.Availability == VmPassthroughAvailability.Available &&
             (selected.Disk is { } disk ? current.Disk is { } fresh && disk.Number == fresh.Number &&
@@ -638,14 +638,14 @@ public sealed partial class VmStorageSettingsView
             d.Candidates = candidates;
             d.Selected.Clear();
             Render();
-            throw new InvalidOperationException(L10n.Get("Storage_PassthroughChanged"));
+            throw new ArgumentException(L10n.Get("Storage_PassthroughChanged"));
         }
         var slots = PhysicalSlots(d);
         if (slots.Count == 0 || slots.Count != d.Selected.Count ||
             slots[0] != new VmStorageSlot(d.Slot.Type, d.Slot.Number, d.Slot.Location))
         {
             Render();
-            throw new InvalidOperationException(L10n.Get("Storage_SlotChanged"));
+            throw new ArgumentException(L10n.Get("Storage_SlotChanged"));
         }
         var requests = new List<VmStorageAddRequest>();
         for (int i = 0; i < slots.Count; i++)

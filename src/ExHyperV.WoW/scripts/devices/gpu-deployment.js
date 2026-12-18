@@ -445,7 +445,7 @@ export function renderGpuDeployment({
           }
         }
       } catch (err) {
-        showNotice?.(err?.message || t('部分文件未清理完毕'), 'error');
+        showNotice?.(err?.message || t('仍有部分驱动文件未清理'), 'warning');
       }
       state.gpuLiveSession = null;
       await s.release().catch(() => {});

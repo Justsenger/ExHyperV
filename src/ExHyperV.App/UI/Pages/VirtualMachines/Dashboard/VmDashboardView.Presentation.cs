@@ -263,7 +263,7 @@ public sealed partial class VmDashboardView
         catch (Exception error)
         {
             Diagnostics.AppDiagnostics.Failure("Console", "OpenFailed", error);
-            ShowError(L10n.Format("Dash_ConnectFailed", CoreMessageResolver.ResolveException(error)));
+            ShowError(L10n.Format("Dash_ConnectFailed", current?.Name ?? string.Empty), detail: CoreMessageResolver.ResolveException(error));
         }
     }
 
@@ -417,7 +417,7 @@ public sealed partial class VmDashboardView
         }
         catch (Exception exception)
         {
-            ShowError(L10n.Format("Dash_CopyGuidFailed", CoreMessageResolver.ResolveException(exception)));
+            ShowError(L10n.Format("Dash_CopyGuidFailed", current?.Name ?? string.Empty), detail: CoreMessageResolver.ResolveException(exception));
         }
     }
 }

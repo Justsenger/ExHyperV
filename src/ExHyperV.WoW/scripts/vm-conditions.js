@@ -320,7 +320,7 @@ export function evaluateLocalFieldCondition(fieldKey, vm, ctxOrDetail = null) {
     makeLocalCondition({ available: true, canModify: false, reasonCode, reason, ...extra });
   const requireOff = (reason = t('需要先关闭虚拟机')) =>
     (poweredOff ? allow() : deny('PoweredOffRequired', reason, { requiredState: 'PoweredOff' }));
-  const requireOffOrRunning = (reason = t('仅在虚拟机已关机或正在运行时可修改此项')) =>
+  const requireOffOrRunning = (reason = t('虚拟机处于关机或运行状态时才能修改此项')) =>
     (offOrRunning ? allow() : deny('PoweredOffOrRunningRequired', reason, { requiredState: 'PoweredOff' }));
 
   const readNullableBool = (value) => (value === null || value === undefined ? null : Boolean(value));

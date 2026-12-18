@@ -127,7 +127,7 @@ export function createVmSettingsMemory({ appCtx }) {
         if (f.id === 'Weight') {
           if (!memVmOffOrRunning) {
             isRuntimeLocked = true;
-            runtimeReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+            runtimeReason = t('虚拟机处于关机或运行状态时才能修改此项');
           }
         } else if (f.id === 'Startup') {
           if (dynEnabled || memIsGen1) {
@@ -137,12 +137,12 @@ export function createVmSettingsMemory({ appCtx }) {
             }
           } else if (!memVmOffOrRunning) {
             isRuntimeLocked = true;
-            runtimeReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+            runtimeReason = t('虚拟机处于关机或运行状态时才能修改此项');
           }
         } else if (DYN_DEP_IDS.has(f.id)) {
           if (dynEnabled && !memVmOffOrRunning) {
             isRuntimeLocked = true;
-            runtimeReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+            runtimeReason = t('虚拟机处于关机或运行状态时才能修改此项');
           }
         } else if (memVmNotOff) {
           isRuntimeLocked = true;
@@ -397,7 +397,7 @@ export function createVmSettingsMemory({ appCtx }) {
             const pageField = appCtx.getMemoryField('BackingPageSize');
             if (pageField && pageField.value === '2') {
               pageField.value = '1';
-              appCtx.showNotice(t('虚拟后备不支持 1 GB 巨页，已同步切换为 2 MB 大页'), 'info');
+              appCtx.showNotice(t('虚拟后备不支持 1 GB 巨页，已切换为 2 MB 大页'), 'info');
             }
           }
           renderMemorySection(host, sec);
@@ -413,7 +413,7 @@ export function createVmSettingsMemory({ appCtx }) {
                 const dep = appCtx.getMemoryField(id);
                 if (dep) dep.value = false;
               });
-              appCtx.showNotice(t('1 GB 巨页需使用物理后备，已同步切换内存后备方式'), 'info');
+              appCtx.showNotice(t('已为 1 GB 巨页切换到物理后备'), 'info');
             }
           }
           renderMemorySection(host, sec);
@@ -614,36 +614,36 @@ export function createVmSettingsMemory({ appCtx }) {
         const bufVal = parseInt(bufF?.value || '0', 10) || 0;
         const dynOn = Boolean(appCtx.getMemoryField('DynamicMemoryEnabled')?.value);
         if (startupVal <= 0) {
-          appCtx.showNotice(t('启动内存必须大于 0 MiB'), 'error');
+          appCtx.showNotice(t('启动内存必须大于 0 MiB'), 'warning');
           return;
         }
         if ((dynOn || (minF && minF.value !== minF.savedValue)) && minVal <= 0) {
-          appCtx.showNotice(t('最小内存必须大于 0 MiB'), 'error');
+          appCtx.showNotice(t('最小内存必须大于 0 MiB'), 'warning');
           return;
         }
         if ((dynOn || (maxF && maxF.value !== maxF.savedValue)) && maxVal <= 0) {
-          appCtx.showNotice(t('最大内存必须大于 0 MiB'), 'error');
+          appCtx.showNotice(t('最大内存必须大于 0 MiB'), 'warning');
           return;
         }
         if (weightVal < 0 || weightVal > 10000) {
-          appCtx.showNotice(t('内存权重必须在 0 到 10000 之间'), 'error');
+          appCtx.showNotice(t('内存权重须为 0 至 10000'), 'warning');
           return;
         }
         if ((dynOn || (bufF && bufF.value !== bufF.savedValue)) && (bufVal < 5 || bufVal > 2000)) {
-          appCtx.showNotice(t('内存缓冲比例必须在 5% 到 2000% 之间'), 'error');
+          appCtx.showNotice(t('内存缓冲比例须为 5% 至 2000%'), 'warning');
           return;
         }
         if (dynOn) {
           if (minVal > maxVal) {
-            appCtx.showNotice(tf('最小内存（{0} MiB）不能大于最大内存（{1} MiB）', minVal, maxVal), 'error');
+            appCtx.showNotice(tf('最小内存（{0} MiB）不能超过最大内存（{1} MiB）', minVal, maxVal), 'warning');
             return;
           }
           if (minVal > startupVal) {
-            appCtx.showNotice(tf('最小内存（{0} MiB）不能大于启动内存（{1} MiB）', minVal, startupVal), 'error');
+            appCtx.showNotice(tf('最小内存（{0} MiB）不能超过启动内存（{1} MiB）', minVal, startupVal), 'warning');
             return;
           }
           if (startupVal > maxVal) {
-            appCtx.showNotice(tf('启动内存（{0} MiB）不能大于最大内存（{1} MiB）', startupVal, maxVal), 'error');
+            appCtx.showNotice(tf('启动内存（{0} MiB）不能超过最大内存（{1} MiB）', startupVal, maxVal), 'warning');
             return;
           }
         }

@@ -244,7 +244,7 @@ export function createVmSettingsCore(appCtx) {
         if (settingKey) {
           if (!(settingKey in (appCtx.state.advSettings || {}))) {
             syncSwitchVisualState(sw, prevOn);
-            appCtx.showNotice?.(tf('不支持的设置项：{0}', settingKey), 'error');
+            appCtx.showNotice?.(tf('当前不支持“{0}”', settingKey), 'info');
             return;
           }
           const curVm = appCtx.getVm();
@@ -281,7 +281,7 @@ export function createVmSettingsCore(appCtx) {
                     audioInput: syncedAdv.consoleAudioInput !== false
                   })
                 )
-                .then(() => appCtx.showNotice?.(t('已保存至宿主机，将在下次连接或重连增强会话时生效')))
+                .then(() => appCtx.showNotice?.(t('设置已保存到宿主机，重新连接增强会话后生效'), 'info'))
                 .catch((err) => {
                   rollbackAdvSetting(targetVmId, settingKey, prevVal, { syncConsole: true, sw });
                   appCtx.showNotice?.(err, 'error', { fallback: t('保存设置失败') });
@@ -291,7 +291,7 @@ export function createVmSettingsCore(appCtx) {
                   endWrite();
                 });
             } else {
-              appCtx.showNotice?.(t('已应用，将在下次连接或重连增强会话时生效'));
+              appCtx.showNotice?.(t('下次连接增强会话时，新设置将生效'), 'info');
             }
           } else if (appCtx.serverAdapter?.isLive && targetVmId) {
             let invokeSave = null;
@@ -318,7 +318,7 @@ export function createVmSettingsCore(appCtx) {
                 });
             } else {
               rollbackAdvSetting(targetVmId, settingKey, prevVal, { sw });
-              appCtx.showNotice?.(tf('不支持的设置项：{0}', settingKey), 'error');
+              appCtx.showNotice?.(tf('当前不支持“{0}”', settingKey), 'info');
             }
           } else {
             appCtx.showNotice?.(t('已应用'));
@@ -726,7 +726,7 @@ export function createVmSettingsCore(appCtx) {
                 return appCtx.state.checkpointNodes || [];
               }
             : null,
-          onCheckpointError: (msg, errOpts) => appCtx.showNotice(msg, 'error', errOpts)
+          onCheckpointError: (msg, errOpts) => appCtx.showNotice(msg, errOpts?.severity ?? 'error', errOpts)
         });
       },
       true

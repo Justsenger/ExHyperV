@@ -523,7 +523,7 @@ export function createVmOverview(appCtx) {
       {
         title: t('动态内存'),
         valueHtml: appCtx.escapeHtmlText(!meta.hasLiveDetail ? '--' : meta.dynamicEnabled ? t('开启') : t('关闭')),
-        tooltip: t('动态内存开关 (DynamicMemoryEnabled)'),
+        tooltip: t('是否允许虚拟机根据需要自动调整内存大小'),
         wide: !meta.dynamicEnabled
       }
     ];
@@ -531,7 +531,7 @@ export function createVmOverview(appCtx) {
       itemDefs.push({
         title: t('内存范围'),
         valueHtml: meta.rangeHtml,
-        tooltip: t('动态内存上下限 (Minimum ~ Maximum)')
+        tooltip: t('虚拟机可使用的最小和最大内存')
       });
     }
     itemDefs.push(
@@ -755,7 +755,7 @@ export function createVmOverview(appCtx) {
         idx: 0,
         title: 'CPU',
         sub: '',
-        stat: tf('{0} {1}核', telemetry.cpuPctText, vm.cores),
+        stat: tf('{0} {1} 核', telemetry.cpuPctText, vm.cores),
         pts: telemetry.cpuHist,
         color: '#3898EC',
         fill: 'rgba(56, 152, 236, 0.22)',
@@ -889,7 +889,7 @@ export function createVmOverview(appCtx) {
         const val = btn.getAttribute('data-copy') || '';
         if (!val) return;
         navigator.clipboard?.writeText(val).catch(() => {});
-        appCtx.showNotice(tf('已复制到剪贴板：{0}', val));
+        appCtx.showNotice(t('已复制到剪贴板'));
       });
     });
     scope.querySelectorAll('[data-reveal]').forEach((btn) => {
@@ -909,7 +909,7 @@ export function createVmOverview(appCtx) {
           });
           return;
         }
-        appCtx.showNotice(tf('已在资源管理器定位：{0}', val));
+        appCtx.showNotice(tf('已在文件资源管理器中定位“{0}”', val));
       });
     });
   }
@@ -1262,7 +1262,7 @@ export function createVmOverview(appCtx) {
         btn.addEventListener('click', () => {
           const val = btn.getAttribute('data-copy');
           navigator.clipboard?.writeText(val).catch(() => {});
-          appCtx.showNotice(tf('已复制到剪贴板：{0}', val));
+          appCtx.showNotice(t('已复制到剪贴板'));
         });
       });
     }

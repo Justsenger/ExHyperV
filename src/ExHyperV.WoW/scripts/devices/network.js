@@ -315,7 +315,7 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
       state.nicPolicyTab = 'vlan';
       rerender();
     }
-    showNotice(t('VLAN ID 必须是 1 至 4094 之间的整数'), 'error');
+    showNotice(t('VLAN ID 须为 1 至 4094 的整数'), 'warning');
     return false;
   }
   if (!target) return true;
@@ -326,7 +326,7 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
         state.nicPolicyTab = 'connection';
         rerender();
       }
-      showNotice(tf('请输入有效的静态 MAC 地址，例如 {0}', '00:15:5D:01:2A:0E'), 'error');
+      showNotice(tf('请输入有效的静态 MAC 地址，例如 {0}', '00:15:5D:01:2A:0E'), 'warning');
       return false;
     }
     target.macAddress = formatNicMac(cleanMac);
@@ -338,7 +338,7 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
         state.nicPolicyTab = 'vlan';
         rerender();
       }
-      showNotice(trunkErr, 'error');
+      showNotice(trunkErr, 'warning');
       return false;
     }
   }
@@ -351,12 +351,12 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
         state.nicPolicyTab = 'vlan';
         rerender();
       }
-      showNotice(t('主 VLAN ID 须为 1 至 4094 之间的整数'), 'error');
+      showNotice(t('主 VLAN ID 须为 1 至 4094 的整数'), 'warning');
       return false;
     }
     const listError = secondaryListError(target);
     if (listError) {
-      showNotice(listError, 'error');
+      showNotice(listError, 'warning');
       return false;
     }
     if (pvRole !== 'Promiscuous') {
@@ -365,7 +365,7 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
           state.nicPolicyTab = 'vlan';
           rerender();
         }
-        showNotice(t('辅助 VLAN ID 须为 1 至 4094 之间的整数'), 'error');
+        showNotice(t('辅助 VLAN ID 须为 1 至 4094 的整数'), 'warning');
         return false;
       }
       if (primaryId === secondaryId) {
@@ -373,7 +373,7 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
           state.nicPolicyTab = 'vlan';
           rerender();
         }
-        showNotice(t('主 VLAN ID 与辅助 VLAN ID 不能相同'), 'error');
+        showNotice(t('主 VLAN ID 与辅助 VLAN ID 不能相同'), 'warning');
         return false;
       }
     }
@@ -449,16 +449,16 @@ export function renderNetworkWorkbench(host, ctx) {
   }));
   const teamingCond = getVmFieldCondition(vm, vmDetail, 'Network.TeamingAllowed', () => ({
     canModify: offOrRunning,
-    reason: offOrRunning ? '' : t('仅在虚拟机已关机或正在运行时可修改此项')
+    reason: offOrRunning ? '' : t('虚拟机处于关机或运行状态时才能修改此项')
   }));
   const sriovCond = getVmFieldCondition(vm, vmDetail, 'Network.SriovEnabled', () => ({
     canModify: offOrRunning,
-    reason: offOrRunning ? '' : t('仅在虚拟机已关机或正在运行时可修改此项')
+    reason: offOrRunning ? '' : t('虚拟机处于关机或运行状态时才能修改此项')
   }));
   const canAddNic = addSyntheticCond.canModify;
   const addNicLockReason = !canAddNic ? ((addSyntheticCond.source === 'server' && addSyntheticCond.reason) ? addSyntheticCond.reason : (addSyntheticCond.reason || (vmGen === 1 ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可添加网卡')))) : '';
   const policyLocked = !offOrRunning;
-  const policyLockReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+  const policyLockReason = t('虚拟机处于关机或运行状态时才能修改此项');
 
   const parseTrunkVlanList = (raw) => {
     const ids = new Set();
@@ -672,7 +672,7 @@ export function renderNetworkWorkbench(host, ctx) {
 
     (document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn'))?.addEventListener('click', async () => {
       if (policyLocked) {
-        showNotice?.(policyLockReason, 'error');
+        showNotice?.(policyLockReason, 'warning');
         return;
       }
       if (!validateNicPolicyConfig(draftNic, state, vm, showNotice, rerender)) return;

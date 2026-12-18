@@ -485,7 +485,7 @@ public sealed partial class VmDashboardView
                     catch (Exception error)
                     {
                         Diagnostics.AppDiagnostics.Failure("VmPreview", "CaptureFailed", error);
-                        if (IsCurrentPreview(id, source, version)) ShowError(L10n.Format("Dash_PreviewReadError", CoreMessageResolver.ResolveException(error)));
+                        if (IsCurrentPreview(id, source, version)) ShowError(L10n.Format("Dash_PreviewReadError", current?.Name ?? string.Empty), detail: CoreMessageResolver.ResolveException(error));
                     }
                 }
                 nextPoll = await WaitForNextPollAsync(nextPoll, hasLiveSignal ? PreviewInterval : PreviewStandbyInterval, token);

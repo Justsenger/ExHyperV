@@ -394,6 +394,7 @@ public sealed partial class VmDashboardView
 
         var proxy = new SubViewFeedbackProxy(this);
         if (cache != null) view.SettingsCache = cache.Settings;
+        view.VmDisplayName = vm.Name;
         view.BindFeedbackHost(proxy);
 
         void Changed(object? sender, EventArgs args)
@@ -453,6 +454,7 @@ public sealed partial class VmDashboardView
         }
 
         var slot = GetOrCreateCachedSubView(vm, topKey, viewKey);
+        slot.View.VmDisplayName = vm.Name;
         activeSubView = slot;
         slot.Feedback.IsActive = true;
         sectionedSettings = null;
@@ -575,6 +577,7 @@ public sealed partial class VmDashboardView
         if (view is VmSettingsView settingsView)
         {
             if (cache != null) settingsView.SettingsCache = cache.Settings;
+            settingsView.VmDisplayName = vm.Name;
             settingsView.BindFeedbackHost(this);
         }
         sectionedSettings = view is VmSettingsView grouped && grouped.SectionTitles.Any() ? grouped : null;

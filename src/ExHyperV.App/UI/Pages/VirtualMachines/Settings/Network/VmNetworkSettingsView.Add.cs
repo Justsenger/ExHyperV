@@ -74,7 +74,7 @@ public sealed partial class VmNetworkSettingsView
             }
             string? mac = form.IsStaticMac ? RequireStaticMac(form.MacAddress) : null;
             Guid? targetSwitch = addSwitchId;
-            string success = targetSwitch is Guid id ? L10n.Format("Net_AddedConnected", switches[id]) : L10n.Get("Net_AddedDisconnected");
+            string success = targetSwitch is Guid id ? L10n.Format("Net_AddedConnected", NoticeVmName, switches[id]) : L10n.Format("Net_AddedDisconnected", NoticeVmName);
             NetworkAdapterCreationOutcome result;
             busy.Visibility = Visibility.Visible;
             busy.IsActive = true;

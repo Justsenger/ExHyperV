@@ -289,7 +289,7 @@ export function renderPcieWorkbench(host, ctx) {
         state.pcieSelectedHostIds = [];
         state.pcieMode = 'list';
         rerender();
-        showNotice?.(tf('已为 {0} 添加 {1} 个 PCIe 设备', vm.name, succeeded.length));
+        showNotice?.(tf('已为“{0}”添加 {1} 个 PCIe 设备', vm.name, succeeded.length));
         return;
       }
       rerender();
@@ -972,10 +972,10 @@ export function renderPcieWorkbench(host, ctx) {
             await ctx.refreshVm?.(vm.id);
             state.pcieSelectedHostIds = state.pcieSelectedHostIds.filter((x) => x !== id);
             rerender();
-            showNotice?.(tf('已将 {0} 归还给宿主机', hd.name));
+            showNotice?.(tf('已将“{0}”归还给宿主机', hd.name));
           } catch (err) {
             btn.disabled = false;
-            showNotice?.(err?.message || tf('归还 {0} 失败', hd.name), 'error');
+            showNotice?.(err?.message || tf('无法将“{0}”归还给宿主机', hd.name), 'error');
           } finally {
             if (s) await s.release().catch(() => {});
           }
@@ -1085,7 +1085,7 @@ export function renderPcieWorkbench(host, ctx) {
             (removed.path && hd.path && removed.path.toLowerCase() === hd.path.toLowerCase())
         );
         if (!matchedHost) {
-          showNotice?.(t('未找到宿主机侧 PCIe 设备信息'), 'error');
+          showNotice?.(t('在宿主机上找不到对应的 PCIe 设备'), 'error');
           return;
         }
         let s = null;
@@ -1102,14 +1102,14 @@ export function renderPcieWorkbench(host, ctx) {
           if (detachStep !== 'Completed') {
             btn.disabled = false;
             rerender();
-            showNotice?.(String(detachRes?.message ?? detachRes?.Message ?? tf('归还 {0} 失败', removed.name)), 'error');
+            showNotice?.(String(detachRes?.message ?? detachRes?.Message ?? tf('无法将“{0}”归还给宿主机', removed.name)), 'error');
             return;
           }
           rerender();
           showNotice?.(t('已应用'));
         } catch (err) {
           btn.disabled = false;
-          showNotice?.(err?.message || tf('归还 {0} 失败', removed.name), 'error');
+          showNotice?.(err?.message || tf('无法将“{0}”归还给宿主机', removed.name), 'error');
         } finally {
           if (s) await s.release().catch(() => {});
         }
@@ -1128,7 +1128,7 @@ export function renderPcieWorkbench(host, ctx) {
         matchedHost.ownerVmName = '';
       }
       rerender();
-      showNotice?.(tf('已断开 {0} 并归还给宿主机', removed.name));
+      showNotice?.(tf('已断开“{0}”并归还给宿主机', removed.name));
     });
   });
 

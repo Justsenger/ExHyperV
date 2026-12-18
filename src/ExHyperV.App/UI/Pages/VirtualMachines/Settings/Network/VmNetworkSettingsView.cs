@@ -239,7 +239,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         foreach (var (adapter, read) in connected)
             VmNetworkAddressRefresh.Publish(adapter, read, success: error == null);
         ipRead = IpReadState.Finished;
-        if (error != null) ShowInformation(L10n.Get("Net_IpQueryIncomplete") + "\n" + error);
+        if (error != null) ShowInformation(L10n.Get("Net_IpQueryIncomplete") + "\n" + error, InfoBarSeverity.Warning);
         if (policy == null && !adding)
         {
             foreach (var update in updateIpTiles) update();

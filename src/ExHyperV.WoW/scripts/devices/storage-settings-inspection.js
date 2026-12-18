@@ -26,7 +26,7 @@ function resolveStorageDisabledReason(access) {
     case 'vm-saved':
       return t('请彻底关闭虚拟机后再编辑');
     case 'missing':
-      return t('介质文件缺失，请先在路径页重新定位');
+      return t('找不到文件，请在“路径”页重新选择');
     case 'host-mounted':
       return t('已在宿主机挂载，请先卸载后再操作');
     case 'locked-vm':

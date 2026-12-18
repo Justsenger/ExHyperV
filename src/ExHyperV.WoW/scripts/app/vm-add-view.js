@@ -898,7 +898,7 @@ export function createVmAddView(appCtx) {
     document.getElementById('vmAddBtn')?.addEventListener('click', () => {
       if (appCtx.state.vmAddOpen) {
         if (appCtx.state.vmAddStep === 3 && appCtx.state.vmAddCreate?.status === 'creating') {
-          appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
+          appCtx.showNotice(t('虚拟机正在创建，请等创建完成后再离开'), 'warning');
         }
         return;
       }

@@ -19,6 +19,7 @@ import {
   bindNoticeDetailsModal,
   closeNoticeDetailsModal,
   formatNoticePayload,
+  noticeSeverity,
   scheduleNoticeDismiss,
   openNoticeDetailsModal,
   setLastNoticeFullText
@@ -558,7 +559,6 @@ export function initUiDesignWorkbench() {
     const banner = document.getElementById('vmNoticeBanner');
     const bannerTxt = document.getElementById('vmNoticeBannerText');
     const bannerIcon = document.getElementById('vmNoticeBannerIcon');
-    const detailsBtn = document.getElementById('vmNoticeDetailsBtn');
 
     if (noticeTimer) {
       clearTimeout(noticeTimer);
@@ -566,8 +566,8 @@ export function initUiDesignWorkbench() {
     }
 
     const fallbackText = options && typeof options === 'object' && options.fallback ? String(options.fallback) : t('操作失败');
+    severity = noticeSeverity(message, severity);
     const formatted = formatNoticePayload(message, fallbackText);
-    const hasAction = Boolean(options && typeof options === 'object' && options.actionLabel && typeof options.onAction === 'function');
     closeNoticeDetailsModal();
     if (!banner || !bannerTxt) return;
     banner.classList.remove('is-success', 'is-warning', 'is-info', 'is-error');
@@ -580,31 +580,8 @@ export function initUiDesignWorkbench() {
     const explicitOverflow = formatted.hasDetails;
     bannerTxt.textContent = formatted.summary;
 
-    const dedicatedHost = document.getElementById('vmNoticeActionHost');
-    const actionsHost = dedicatedHost || detailsBtn?.parentElement || banner.querySelector('.winui-floating-banner-actions');
-    document.getElementById('vmNoticeActionBtn')?.remove();
-    if (dedicatedHost) {
-      dedicatedHost.replaceChildren();
-      dedicatedHost.hidden = !hasAction;
-    }
-    if (hasAction && actionsHost) {
-      const actionBtn = document.createElement('button');
-      actionBtn.type = 'button';
-      actionBtn.id = 'vmNoticeActionBtn';
-      actionBtn.className = 'winui-btn winui-floating-banner-details';
-      actionBtn.textContent = String(options.actionLabel);
-      actionBtn.addEventListener('click', () => {
-        try { options.onAction(); } catch {}
-      });
-      if (!dedicatedHost && detailsBtn && detailsBtn.parentElement === actionsHost) {
-        actionsHost.insertBefore(actionBtn, detailsBtn);
-      } else {
-        actionsHost.appendChild(actionBtn);
-      }
-    }
-
     banner.hidden = false;
-    noticeTimer = scheduleNoticeDismiss(banner, severity, explicitOverflow, hasAction, () => {
+    noticeTimer = scheduleNoticeDismiss(banner, severity, explicitOverflow, () => {
       banner.hidden = true;
       noticeTimer = null;
     });

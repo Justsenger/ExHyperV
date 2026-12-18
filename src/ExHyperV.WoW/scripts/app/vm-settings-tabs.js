@@ -83,10 +83,10 @@ export function createVmSettingsTabs(appCtx) {
     const bootDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
     const bootCond = getVmFieldCondition(vm, bootDetail, 'Boot.BootOrder', () => ({
       canModify: isGen1Boot ? appCtx.isVmPoweredOff(vm) : appCtx.isVmPoweredOffOrRunning(vm),
-      reason: isGen1Boot ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可修改此项')
+      reason: isGen1Boot ? t('请先关闭虚拟机') : t('虚拟机处于关机或运行状态时才能修改此项')
     }));
     const bootLocked = !bootCond.canModify;
-    const bootLockTitle = (bootCond.source === 'server' && bootCond.reason) ? bootCond.reason : (bootCond.reason || (isGen1Boot ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可修改此项')));
+    const bootLockTitle = (bootCond.source === 'server' && bootCond.reason) ? bootCond.reason : (bootCond.reason || (isGen1Boot ? t('请先关闭虚拟机') : t('虚拟机处于关机或运行状态时才能修改此项')));
     const itemsHtml = appCtx.state.bootEntries
       .map((b, idx) => {
         const isFirst = idx === 0;
@@ -249,7 +249,7 @@ export function createVmSettingsTabs(appCtx) {
     const turnOffReason = turnOffUnavailable
       ? t('当前无法读取此设置')
       : isNotOffOrRunning
-        ? t('仅在虚拟机已关机或正在运行时可修改此项')
+        ? t('虚拟机处于关机或运行状态时才能修改此项')
         : '';
 
     const batteryAvailField = vmDetail?.battery ? (vmDetail.battery.Available ?? vmDetail.battery.available) : undefined;
@@ -595,7 +595,7 @@ export function createVmSettingsTabs(appCtx) {
               await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'shielding', next);
               appCtx.showNotice(t('已应用'));
             } catch (err) {
-              appCtx.showNotice(err, 'error', { fallback: t('保存受防护模式失败') });
+              appCtx.showNotice(err, 'error', { fallback: t('保存受防护模式设置失败') });
             } finally {
               delete savingMap[targetVmId];
               endWrite?.();

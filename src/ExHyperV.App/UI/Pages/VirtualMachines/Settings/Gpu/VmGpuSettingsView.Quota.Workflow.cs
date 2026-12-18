@@ -424,12 +424,12 @@ public sealed partial class VmGpuSettingsView
 
                 InvalidateAssignments();
                 try { await RefreshAssignmentsAsync(); }
-                catch (Exception ex) { Notice(L10n.Format("Gpu_RefreshFailed", CoreMessageResolver.ResolveException(ex)), InfoBarSeverity.Warning); }
+                catch (Exception ex) { Notice(L10n.Get("Gpu_RefreshFailed"), InfoBarSeverity.Error, CoreMessageResolver.ResolveException(ex)); }
                 NotifyChanged();
                 activeQuotaAssignment = null;
                 activeQuotaSubpageDraft = null;
                 ShowOverview(force: true);
-                Notice(L10n.Get(action == "remove" ? "GpuQuota_RemovedToast" : "GpuQuota_AppliedToast"), InfoBarSeverity.Success);
+                Notice(L10n.Format(action == "remove" ? "GpuQuota_RemovedToast" : "GpuQuota_AppliedToast", NoticeVmName), InfoBarSeverity.Success);
                 return;
             }
 

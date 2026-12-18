@@ -508,7 +508,7 @@ public sealed partial class VirtualMachinesPage : Page
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         var folderItem = new MenuFlyoutItem { Text = L10n.Get("VmList_OpenFolder"), Icon = new FontIcon { Glyph = "\uE838" } };
-        folderItem.Click += async (_, _) => await UiEvent.RunAsync(() => OpenVmFolderAsync(entry.Vm.Id), ShowNotice);
+        folderItem.Click += async (_, _) => await UiEvent.RunAsync(() => OpenVmFolderAsync(entry.Vm.Id, entry.Vm.Name), ShowNotice);
         flyout.Items.Add(folderItem);
 
         flyout.Items.Add(new MenuFlyoutSeparator());
@@ -778,13 +778,13 @@ public sealed partial class VirtualMachinesPage : Page
         }
     }
 
-    private static async Task OpenVmFolderAsync(Guid vmId)
+    private static async Task OpenVmFolderAsync(Guid vmId, string name)
     {
         await using var query = AppBackend.Current.Query.CreateScope();
         var res = await query.QueryAsync(new VmQueryRequest((VmQueryField[])[VmIdentityFields.ConfigurationFilePath], (Guid[])[vmId]));
         var cfgPath = res.HasData ? res.Data!.VirtualMachines.FirstOrDefault()?.Get(VmIdentityFields.ConfigurationFilePath).Value : null;
         if (string.IsNullOrWhiteSpace(cfgPath))
-            throw new InvalidOperationException(L10n.Get("VmList_NoConfigPath"));
+            throw new InvalidOperationException(L10n.Format("VmList_NoConfigPath", name));
         await FileShell.RevealInExplorerAsync(cfgPath, L10n.Format("Dev_OpenFolderFailed", cfgPath));
     }
 
@@ -792,11 +792,14 @@ public sealed partial class VirtualMachinesPage : Page
     {
         if (stopped) return;
         bool initiatedByUser = deletingVmIds.Contains(vmId);
+        // Capture the identity before the dashboard and list drop their references.
+        string? name = Dashboard.SelectedVm?.Id == vmId ? Dashboard.SelectedVm.Name
+            : ViewModel.Items.FirstOrDefault(item => item.Id == vmId)?.Name;
         bool removed = HandleVmUnregistered(vmId, initiatedByUser);
         if (!initiatedByUser)
         {
             if (removed)
-                ShowNotice(L10n.Get("Dash_VmRemoved"), InfoBarSeverity.Warning);
+                ShowNotice(L10n.Format("Dash_VmRemoved", string.IsNullOrWhiteSpace(name) ? vmId.ToString() : name), InfoBarSeverity.Warning);
             if (!ViewModel.RefreshCommand.IsRunning)
                 _ = UiEvent.RunAsync(async () =>
                 {
@@ -975,8 +978,9 @@ public sealed partial class VirtualMachinesPage : Page
             var cleanupPresented = string.IsNullOrWhiteSpace(result.CleanupError)
                 ? null
                 : CoreMessageResolver.PresentRaw(result.CleanupError);
-            string main = mainPresented?.Summary ?? L10n.Get("VmList_DeleteFailed");
-            string summary = cleanupPresented == null ? main : $"{main}\n{cleanupPresented.Summary}";
+            string main = L10n.Format("VmList_DeleteFailed", vm.Name);
+            string summary = result.RegistrationState == VmRegistrationState.Unregistered
+                ? L10n.Format("VmList_RemovedCleanup", vm.Name) : main;
             string detail = cleanupPresented == null
                 ? (mainPresented?.Detail ?? main)
                 : $"{mainPresented?.Detail ?? main}\n{cleanupPresented.Detail}";

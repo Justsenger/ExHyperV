@@ -61,7 +61,7 @@ public abstract partial class VmSettingsView : UserControl
     {
         if (unchanged) return;
         InvalidateCompute();
-        throw new InvalidOperationException(L10n.Get("Err_SettingsChangedDuringEdit"));
+        throw new ArgumentException(L10n.Get("Err_SettingsChangedDuringEdit"));
     }
 
     private bool changedDuringOperation;
@@ -349,6 +349,8 @@ public abstract partial class VmSettingsView : UserControl
     }
 
     public Guid VmId { get; }
+    internal string? VmDisplayName { get; set; }
+    protected string NoticeVmName => string.IsNullOrWhiteSpace(VmDisplayName) ? VmId.ToString() : VmDisplayName;
     internal bool HandlesScrolling { get; private set; }
     internal IEnumerable<string> SectionTitles => sections.Select(section => section.Title);
     internal event Action<bool>? BusyChanged;
@@ -492,6 +494,9 @@ public abstract partial class VmSettingsView : UserControl
             }
         }
     }
+
+    protected void ShowRecoveryWarning(string text, Func<Task> refresh) =>
+        ShowError(text, L10n.Get("Action_RefreshStatus"), refresh, null, InfoBarSeverity.Warning);
 
     protected void ShowError(string? text) => ShowError(text, null, null, null);
 

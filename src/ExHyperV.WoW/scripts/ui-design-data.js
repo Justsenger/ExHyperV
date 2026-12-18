@@ -616,7 +616,7 @@ export const PROCESSOR_SECTIONS = [
     fields: [
       { id: 'ApicMode', get title() { return t('中断控制器模式'); }, kind: 'choice', value: 'Default', options: [['Default', tk('默认')], ['Legacy', tk('传统')], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], get desc() { return t('切换虚拟机的 APIC 中断控制器模式'); } },
       { id: 'LpiMode', get title() { return t('局部外设中断'); }, kind: 'choice', value: 'Default', options: [['Default', tk('默认')], ['Disabled', tk('禁用')], ['Enabled', tk('启用')]], get desc() { return t('设置虚拟机接收局部外设中断的方式'); } },
-      { id: 'EnableHostResourceProtection', get title() { return t('主机资源保护'); }, kind: 'toggle', value: false, span2: true, get desc() { return t('当虚拟机持续占用过多宿主机时间时自动节流，保护宿主机与其他虚拟机。'); } }
+      { id: 'EnableHostResourceProtection', get title() { return t('主机资源保护'); }, kind: 'toggle', value: false, span2: true, get desc() { return t('当虚拟机持续占用过多资源时，限制它的 CPU 使用量，减少对宿主机和其他虚拟机的影响'); } }
     ]
   },
   {
@@ -626,8 +626,8 @@ export const PROCESSOR_SECTIONS = [
     kind: 'fields',
     fields: [
       { id: 'AllowAcountMcount', get title() { return t('真实频率计数器'); }, kind: 'toggle', value: true, get desc() { return t('允许虚拟机读取实际与基准频率比值以正确显示主频'); } },
-      { id: 'EnablePerfmonPmu', get title() { return t('硬件性能计数器（PMU）'); }, kind: 'toggle', value: false, get desc() { return t('允许虚拟机内的分析工具读取硬件指令数、缓存命中等指标'); } },
-      { id: 'EnablePerfmonLbr', get title() { return t('分支跳转记录（LBR）'); }, kind: 'toggle', value: false, get desc() { return t('透传最近分支跳转历史栈，用于低开销采样分析'); } },
+      { id: 'EnablePerfmonPmu', get title() { return t('硬件性能计数器（PMU）'); }, kind: 'toggle', value: false, get desc() { return t('允许虚拟机内的性能分析工具读取指令执行、缓存使用等数据'); } },
+      { id: 'EnablePerfmonLbr', get title() { return t('分支跳转记录（LBR）'); }, kind: 'toggle', value: false, get desc() { return t('允许虚拟机内的性能分析工具读取最近的分支跳转记录，帮助找出耗时较多的代码'); } },
       { id: 'EnablePerfmonPebs', get title() { return t('精确事件采样（PEBS）'); }, kind: 'toggle', value: false, get desc() { return t('计数器溢出时记录精确指令地址与寄存器现场'); } },
       { id: 'EnablePerfmonIpt', get title() { return t('指令流跟踪（IPT）'); }, kind: 'toggle', value: false, get desc() { return t('硬件级连续记录指令执行流，用于深度追踪与调试'); } }
     ]
@@ -679,8 +679,8 @@ export const MEMORY_SECTIONS = [
       { id: 'Startup', get title() { return t('启动内存'); }, kind: 'text', value: '2048', unit: 'MiB', get desc() { return t('为虚拟机分配的初始运行内存大小。'); } },
       { id: 'Weight', get title() { return t('内存权重'); }, kind: 'text', value: '5000', unit: '', get desc() { return t('多台虚拟机争抢内存时的分配优先级，数值越大优先级越高。'); } },
       { id: 'DynamicMemoryEnabled', get title() { return t('动态内存'); }, kind: 'toggle', value: false, get desc() { return t('允许 Hyper-V 在虚拟机运行时按实际负载动态增减内存。'); } },
-      { id: 'Minimum', get title() { return t('最小内存'); }, kind: 'text', value: '512', unit: 'MiB', get desc() { return t('动态内存缩减时允许保留的最低内存下限。'); } },
-      { id: 'Maximum', get title() { return t('最大内存'); }, kind: 'text', value: '16384', unit: 'MiB', get desc() { return t('动态内存扩展时允许分配的最高内存上限。'); } },
+      { id: 'Minimum', get title() { return t('最小内存'); }, kind: 'text', value: '512', unit: 'MiB', get desc() { return t('启用动态内存后，虚拟机运行时至少保留的内存量'); } },
+      { id: 'Maximum', get title() { return t('最大内存'); }, kind: 'text', value: '16384', unit: 'MiB', get desc() { return t('启用动态内存后，虚拟机最多可使用的内存量'); } },
       { id: 'Buffer', get title() { return t('内存缓冲'); }, kind: 'text', value: '20', unit: '%', span2: true, get desc() { return t('在当前内存需求之上额外预留的缓冲比例，用于应对突发负载。'); } }
     ]
   },
@@ -700,7 +700,7 @@ export const MEMORY_SECTIONS = [
     titleEnShort: 'Pages',
     fields: [
       { id: 'DynMemOperationAlignment', get title() { return t('动态内存操作对齐'); }, kind: 'choice', value: '1', trackWidth: 400, options: [['0', tk('禁用')], ['1', tk('标准')], ['2', tk('大')], ['3', tk('巨大')]], get desc() { return t('设置动态内存热增减时的边界对齐粒度，用于减少内存碎片，一般保持默认即可。'); } },
-      { id: 'MaxMemoryBlocksPerNumaNode', get title() { return t('每个 NUMA 节点的内存块上限'); }, kind: 'text', value: '131072', unit: 'MiB', span2: true, get desc() { return t('限制单个虚拟 NUMA 节点可分配的最大内存容量（MiB），用于配合虚拟 NUMA 拓扑减少跨节点访问。'); } }
+      { id: 'MaxMemoryBlocksPerNumaNode', get title() { return t('每个 NUMA 节点的内存块上限'); }, kind: 'text', value: '131072', unit: 'MiB', span2: true, get desc() { return t('设置每个虚拟 NUMA 节点最多可用的内存，通常无需调整'); } }
     ]
   },
   {

@@ -234,7 +234,7 @@ export function renderStorageAddWorkbench({
         if (saveInp) saveInp.value = f.newDiskPath;
         syncNewDiskInspectHosts();
         syncConfirmButtonState();
-        showNotice?.(t('已将保存路径改为 .vhdx'));
+        showNotice?.(t('已将文件扩展名改为 .vhdx'), 'info');
       });
     }
   };
@@ -336,7 +336,7 @@ export function renderStorageAddWorkbench({
       syncParentInspectHost();
       syncNewDiskInspectHosts();
       syncConfirmButtonState();
-      showNotice?.(tf('已将保存路径后缀对齐为 {0}', nextExt));
+      showNotice?.(tf('已将文件扩展名改为 {0}', nextExt), 'info');
     });
   };
 
@@ -646,7 +646,9 @@ export function renderStorageAddWorkbench({
           await ctx.refreshVm?.(vm.id);
           state.storageMode = 'list';
           rerender();
-          showNotice?.(isDisk ? t('已挂载虚拟硬盘') : chosenPath ? t('已挂载 ISO 光盘映像') : t('已添加空光驱'));
+          showNotice?.(isDisk ? tf('已挂载虚拟磁盘“{0}”', formatStorageFileName(chosenPath))
+            : chosenPath ? tf('已挂载 ISO 映像“{0}”', formatStorageFileName(chosenPath))
+              : tf('已为“{0}”添加空光驱', vm.name));
         } else if (intent === 'new-disk') {
           const savePath = getStorageAddNewDiskPath(f).trim();
           const vhdType = f.vhdType || 'Dynamic';
@@ -668,7 +670,7 @@ export function renderStorageAddWorkbench({
           await ctx.refreshVm?.(vm.id);
           state.storageMode = 'list';
           rerender();
-          showNotice?.(t('已创建并挂载虚拟硬盘'));
+          showNotice?.(tf('已创建并挂载虚拟磁盘“{0}”', formatStorageFileName(savePath)));
         } else if (intent === 'new-iso') {
           const outPath = String(f.isoOutputPath || '').trim();
           await ctx.serverAdapter.addStorageDrive(vm.id, {
@@ -685,7 +687,7 @@ export function renderStorageAddWorkbench({
           await ctx.refreshVm?.(vm.id);
           state.storageMode = 'list';
           rerender();
-          showNotice?.(t('ISO 打包完成并已挂载'));
+          showNotice?.(tf('已打包并挂载“{0}”', formatStorageFileName(outPath)));
         } else if (intent === 'physical') {
           const safeOpticals = Array.isArray(HOST_OPTICAL_DRIVES) ? HOST_OPTICAL_DRIVES : [];
           const safeDisks = Array.isArray(HOST_PHYSICAL_DISKS) ? HOST_PHYSICAL_DISKS : [];
@@ -702,7 +704,7 @@ export function renderStorageAddWorkbench({
             });
             if (slots.length < pickedOpticals.length) {
               if (addBtn) addBtn.disabled = false;
-              showNotice?.(t('可用插槽不足，请减少所选设备'), 'error');
+              showNotice?.(t('插槽不足，请减少所选设备'), 'warning');
               return;
             }
             for (let idx = 0; idx < pickedOpticals.length; idx++) {
@@ -733,7 +735,7 @@ export function renderStorageAddWorkbench({
             });
             if (slots.length < pickedDisks.length) {
               if (addBtn) addBtn.disabled = false;
-              showNotice?.(t('可用插槽不足，请减少所选设备'), 'error');
+              showNotice?.(t('插槽不足，请减少所选设备'), 'warning');
               return;
             }
             for (let idx = 0; idx < pickedDisks.length; idx++) {
@@ -762,10 +764,10 @@ export function renderStorageAddWorkbench({
         const unresolvedMsg = recordVmUnresolvedStorageChangeIfNeeded(state, vm.id, err);
         if (unresolvedMsg) {
           rerender();
-          showNotice?.(unresolvedMsg, 'error');
+          showNotice?.(unresolvedMsg, 'warning');
         } else {
           if (addBtn) addBtn.disabled = false;
-          showNotice?.(err?.message || t('添加存储设备失败'), 'error');
+          showNotice?.({ summary: tf('无法为“{0}”添加存储设备', vm.name), detail: err?.message }, 'error');
         }
       }
       return;
@@ -784,7 +786,7 @@ export function renderStorageAddWorkbench({
       const isDisk = effectiveDriveType === 'HardDisk';
       const chosenPath = String((isDisk ? getStorageAddExistingDiskPath(f) : f.isoPath) || '').trim();
       if (isDisk && !chosenPath) {
-        showNotice?.(t('请填写虚拟磁盘文件路径'));
+        showNotice?.(t('请输入虚拟磁盘文件路径'), 'warning');
         return;
       }
       appendAttachment({
@@ -803,7 +805,9 @@ export function renderStorageAddWorkbench({
       state.storageMode = 'list';
       renderDashboardSummary?.();
       rerender();
-      showNotice?.(isDisk ? t('已挂载虚拟硬盘') : chosenPath ? t('已挂载 ISO 光盘映像') : t('已添加空光驱'));
+      showNotice?.(isDisk ? tf('已挂载虚拟磁盘“{0}”', formatStorageFileName(chosenPath))
+            : chosenPath ? tf('已挂载 ISO 映像“{0}”', formatStorageFileName(chosenPath))
+              : tf('已为“{0}”添加空光驱', vm.name));
       return;
     }
 
@@ -830,7 +834,7 @@ export function renderStorageAddWorkbench({
       state.storageMode = 'list';
       renderDashboardSummary?.();
       rerender();
-      showNotice?.(tf('已创建并挂载 {0}', vhdTypeText));
+      showNotice?.(tf('已创建并挂载虚拟磁盘“{0}”', formatStorageFileName(savePath)));
       return;
     }
 
@@ -850,7 +854,7 @@ export function renderStorageAddWorkbench({
             hasIsoMedia: true,
             isPassthroughStale: false
           });
-          showNotice?.(t('ISO 打包完成并已挂载'));
+          showNotice?.(tf('已打包并挂载“{0}”', formatStorageFileName(outPath)));
         }
       });
       return;
@@ -886,7 +890,7 @@ export function renderStorageAddWorkbench({
           items
         });
         if (plannedSlots.length < pickedOpticals.length) {
-          showNotice?.(t('可用插槽不足，请减少所选设备'), 'error');
+          showNotice?.(t('插槽不足，请减少所选设备'), 'warning');
           return;
         }
         let addedCount = 0;
@@ -911,7 +915,7 @@ export function renderStorageAddWorkbench({
           addedCount += 1;
         });
         if (!addedCount) {
-          showNotice?.(t('当前没有足够的空闲光驱插槽'));
+          showNotice?.(t('空闲光驱插槽不足'), 'warning');
           return;
         }
         f.selectedPhysicalOpticalIds = undefined;
@@ -936,7 +940,7 @@ export function renderStorageAddWorkbench({
         items
       });
       if (plannedSlots.length < pickedDisks.length) {
-        showNotice?.(t('可用插槽不足，请减少所选设备'), 'error');
+        showNotice?.(t('插槽不足，请减少所选设备'), 'warning');
         return;
       }
       let addedCount = 0;
@@ -968,7 +972,7 @@ export function renderStorageAddWorkbench({
         addedCount += 1;
       });
       if (!addedCount) {
-        showNotice?.(t('当前没有足够的空闲磁盘插槽'));
+        showNotice?.(t('空闲磁盘插槽不足'), 'warning');
         return;
       }
       f.selectedPhysicalDiskNumbers = undefined;
@@ -978,7 +982,7 @@ export function renderStorageAddWorkbench({
       const noticeMsg =
         addedCount > 1
           ? offlinedNums.length > 0
-            ? tf('已添加 {0} 块物理硬盘（磁盘 {1} 已自动脱机）', addedCount, offlinedNums.join(t('、')))
+            ? tf('已直通 {0} 块物理硬盘，宿主机上的磁盘 {1} 已自动脱机', addedCount, offlinedNums.join(t('、')))
             : tf('已添加 {0} 块宿主物理硬盘直通', addedCount)
           : offlinedNums.length === 1
             ? tf('已将磁盘 {0} 自动脱机并添加直通', offlinedNums[0])

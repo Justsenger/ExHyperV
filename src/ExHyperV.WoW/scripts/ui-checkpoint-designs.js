@@ -375,7 +375,7 @@ export function renderCheckpointWorkbench(host, opts) {
         }
         state.checkpointBusy = false;
         if (!scopeValid) {
-          onCheckpointError?.(t('快照范围已变化，请核对最新范围后再次确认'));
+          onCheckpointError?.(t('涉及的快照已变化，请重新核对后再确认'), { severity: 'warning' });
           renderCheckpointWorkbench(host, opts);
           return;
         }

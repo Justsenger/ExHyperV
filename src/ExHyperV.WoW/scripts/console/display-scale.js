@@ -228,7 +228,7 @@ export function createDisplayScale(context) {
         session.activeDisplayModeId = modeId;
         session.resolution = nextRes;
         if (!context.socketStream.sendSocketJson(session, { type: 'setMode', id: modeId })) {
-          context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
+          context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
         }
         context.viewRender.render();
         return;
@@ -239,17 +239,17 @@ export function createDisplayScale(context) {
         if (modeId && session.mode === 'external' && session.capabilities?.supportsResize !== true) {
           session.activeDisplayModeId = modeId;
           if (!context.socketStream.sendSocketJson(session, { type: 'setMode', id: modeId })) {
-            context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
+            context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
           }
         } else if (!sendGuestResize(session)) {
-          context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
+          context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
         }
       }
       context.viewRender.render();
     };
     if (session.liveStreamActive && context.inputClipboard.canTakeControl(session)) {
       context.inputClipboard.requestImplicitTakeover(session, sendChange, {
-        onReject: () => context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning')
+        onReject: () => context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error')
       });
       return;
     }
