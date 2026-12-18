@@ -51,6 +51,15 @@
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+  <!-- Match packages.lock.json even when the build host selects a newer SDK patch. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
+      <ILCompilerPackVersion Condition="'%(TargetFramework)' == 'net11.0'">11.0.0</ILCompilerPackVersion>
+    </KnownILCompilerPack>
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks">
+      <ILLinkPackVersion Condition="'%(TargetFramework)' == 'net11.0'">11.0.0</ILLinkPackVersion>
+    </KnownILLinkPack>
+  </ItemGroup>
   <ItemGroup>
     <!-- Runtime supplies WindowsAppSDK-VersionInfo.cs to the unpackaged bootstrap initializer. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.6.5" />
