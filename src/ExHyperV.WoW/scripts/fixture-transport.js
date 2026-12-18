@@ -136,14 +136,6 @@ function basenameOfPath(filePath) {
   return parts.length > 0 ? parts[parts.length - 1] : s;
 }
 
-function resolveOsImage(osType, fallbackImage = '/ui-design/os/Windows.svg') {
-  const raw = String(osType || '').trim();
-  if (!raw) return fallbackImage;
-  const safe = raw.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!safe) return fallbackImage;
-  return `/ui-design/os/${safe}.svg`;
-}
-
 function normalizeStateLabel(canonicalState) {
   return hasOwn.call(STATE_LABEL_MAP, canonicalState)
     ? STATE_LABEL_MAP[canonicalState]
@@ -839,8 +831,8 @@ export function createFixtureTransport(presetNameOrSearch) {
         firstDiskName
       );
       const gpus = Array.isArray(base.gpus) ? base.gpus : [];
-      const osImage = base.osImage || resolveOsImage(osText);
-      const osIcon = `${osText.replace(/[^a-zA-Z0-9_-]/g, '') || 'Windows'}.svg`;
+      const osIcon = `${osText.replace(/[^a-zA-Z0-9 _-]/g, '').trim() || 'Windows'}.svg`;
+      const osImage = base.osImage || `/ui-design/os/${osIcon}`;
       const rawUptime = String(pickOwn(rawVm, 'uptime', 'Uptime') ?? '').trim();
       const liveUptime = (rawUptime && rawUptime !== '00:00:00') ? rawUptime : (base.liveUptime || '00:18:42');
 

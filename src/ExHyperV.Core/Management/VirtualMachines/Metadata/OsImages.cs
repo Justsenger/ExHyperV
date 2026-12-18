@@ -8,7 +8,8 @@ namespace ExHyperV.Tools
         {
             "Windows","Ubuntu","ArchLinux","Debian","CentOS","Kali","Linux","Android","ChromeOS","FydeOS",
             "MacOS","FreeBSD","OpenWrt","FnOS","iStoreOS","TrueNAS","Unraid","NixOS","Manjaro","LinuxMint","Fedora","Deepin",
-            "openEuler","Kylin","openSUSE","RockyLinux","AlmaLinux","RHEL","Alpine"
+            "openEuler","Kylin","openSUSE","RockyLinux","AlmaLinux","RHEL","Alpine",
+            "Evernight Vista"
         });
 
         /// <summary>按不区分大小写的方式匹配内置操作系统类型。</summary>

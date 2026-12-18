@@ -32,9 +32,11 @@ internal static class ModelIsolationChecks
         [
             "Windows", "Ubuntu", "ArchLinux", "Debian", "CentOS", "Kali", "Linux", "Android", "ChromeOS", "FydeOS",
             "MacOS", "FreeBSD", "OpenWrt", "FnOS", "iStoreOS", "TrueNAS", "Unraid", "NixOS", "Manjaro", "LinuxMint",
-            "Fedora", "Deepin", "openEuler", "Kylin", "openSUSE", "RockyLinux", "AlmaLinux", "RHEL", "Alpine"
+            "Fedora", "Deepin", "openEuler", "Kylin", "openSUSE", "RockyLinux", "AlmaLinux", "RHEL", "Alpine",
+            "Evernight Vista"
         ];
         check(OsImages.SupportedTypes.SequenceEqual(osTypes) &&
+            OsImages.Canonical("evernight vista") == "Evernight Vista" &&
             OsImages.Canonical("openeuler") == "openEuler" && OsImages.Canonical("Unlisted") == "Windows" &&
             OsImages.Canonical(null) == "Windows",
             "fixed OS catalog preserves order, canonical casing, and the Windows fallback");

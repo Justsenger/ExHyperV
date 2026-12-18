@@ -23,7 +23,7 @@ export function createVmSummary(appCtx) {
   function buildVmScreenSvg(vm, variant = 'hd') {
     const safeName = appCtx.escapeHtmlText(vm?.name || 'NewVM');
     const osText = `${vm?.osText || ''} ${vm?.name || ''}`;
-    const isLinux = /linux|ubuntu|debian|fedora|openwrt|arch|alpine/i.test(osText);
+    const isLinux = /linux|ubuntu|debian|fedora|evernight vista|openwrt|arch|alpine/i.test(osText);
     const seq = Math.max(1, Number(appCtx.state.vmScreenRefreshSeq) || 1);
     const minOff = (seq - 1) % 60;
     const hh = String(12 + Math.floor((seq - 1) / 60)).padStart(2, '0');

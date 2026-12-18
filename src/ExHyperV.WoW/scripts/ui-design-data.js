@@ -4,7 +4,8 @@ import { createFixtureTransport } from './fixture-transport.js';
 export const OS_TYPES = [
   'Windows', 'Ubuntu', 'ArchLinux', 'Debian', 'CentOS', 'Kali', 'Linux', 'Android', 'ChromeOS', 'FydeOS',
   'MacOS', 'FreeBSD', 'OpenWrt', 'FnOS', 'iStoreOS', 'TrueNAS', 'Unraid', 'NixOS', 'Manjaro', 'LinuxMint',
-  'Fedora', 'Deepin', 'openEuler', 'Kylin', 'openSUSE', 'RockyLinux', 'AlmaLinux', 'RHEL', 'Alpine'
+  'Fedora', 'Deepin', 'openEuler', 'Kylin', 'openSUSE', 'RockyLinux', 'AlmaLinux', 'RHEL', 'Alpine',
+  'Evernight Vista'
 ];
 
 export const PAGE_TABS = [
