@@ -122,9 +122,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
-        with:
-          dotnet-version: '11.0.100'
+      - uses: ./.github/actions/setup-publish-sdk
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
@@ -154,9 +152,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
-        with:
-          dotnet-version: '11.0.100'
+      - uses: ./.github/actions/setup-publish-sdk
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
@@ -177,6 +173,18 @@ jobs:
             $proc = Start-Process -FilePath $setup -ArgumentList 'modify', '--installPath', "`"$vsPath`"", '--add', 'Microsoft.VisualStudio.Component.VC.Tools.ARM64', '--quiet', '--norestart', '--nocache' -Wait -PassThru
             if ($proc.ExitCode -notin 0, 3010) { throw "Visual Studio ARM64 C++ installation failed: $($proc.ExitCode)" }
           }
+      - name: Verify Visual Studio MSBuild resolves the pinned SDK
+        shell: pwsh
+        run: |
+          $expected = (Get-Content -Raw global.json | ConvertFrom-Json).sdk.version
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\MSBuild.exe' | Select-Object -First 1
+          if (!$msbuild) { throw 'Visual Studio 2026 MSBuild.exe was not found' }
+          $actual = & $msbuild src/ExHyperV.App/ExHyperV.App.csproj /nologo /nr:false /p:Configuration=Release -getProperty:NETCoreSdkVersion
+          if ($LASTEXITCODE -ne 0 -or "$actual" -ne $expected) {
+            throw "Expected MSBuild to use .NET SDK $expected, got '$actual'."
+          }
+          Write-Host "MSBuild .NET SDK: $actual"
       - name: Build unsigned App, Server and MCP
         shell: pwsh
         run: |
@@ -205,9 +213,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
-        with:
-          dotnet-version: '11.0.100'
+      - uses: ./.github/actions/setup-publish-sdk
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: unsigned-x64

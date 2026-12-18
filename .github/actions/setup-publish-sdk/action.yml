@@ -1,0 +1,20 @@
+name: Set up release SDK
+description: Pin the SDK in the temporary release checkout without changing developer defaults.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      with:
+        global-json-file: global.json
+    - name: Require the exact SDK for this release
+      shell: pwsh
+      run: |
+        $config = Get-Content -Raw global.json | ConvertFrom-Json
+        $config.sdk.rollForward = 'disable'
+        $config | ConvertTo-Json -Depth 20 | Set-Content global.json -Encoding utf8NoBOM
+        $expected = $config.sdk.version
+        $actual = dotnet --version
+        if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+          throw "Expected .NET SDK $expected, got '$actual'."
+        }
+        Write-Host "Release .NET SDK: $actual"
