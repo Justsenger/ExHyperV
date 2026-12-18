@@ -456,13 +456,20 @@ public sealed class AppStructureTests
         string hostPage = File.ReadAllText(Path.Combine(root, "UI", "Pages", "Host", "HostPage.xaml.cs"));
         string hostSettings = File.ReadAllText(Path.Combine(root, "UI", "Pages", "Host", "HostSettingsView.cs"));
 
-        int closeMethodIdx = mainWindow.IndexOf("private async Task CloseAfterCleanupAsync()", StringComparison.Ordinal);
-        Assert.IsTrue(closeMethodIdx >= 0, "MainWindow must define CloseAfterCleanupAsync.");
-        string closeMethod = mainWindow[closeMethodIdx..];
-        int hostPrepareIdx = closeMethod.IndexOf("await host.PrepareCloseAsync(Root.XamlRoot);", StringComparison.Ordinal);
-        int hideIdx = closeMethod.IndexOf("AppWindow.Hide();", StringComparison.Ordinal);
-        Assert.IsTrue(hostPrepareIdx >= 0, "MainWindow.CloseAfterCleanupAsync must call HostPage.PrepareCloseAsync before closing.");
-        Assert.IsTrue(hideIdx > hostPrepareIdx, "MainWindow.CloseAfterCleanupAsync must invoke HostPage.PrepareCloseAsync before hiding the window.");
+        var closeMethod = CSharpSyntaxTree.ParseText(mainWindow).GetRoot()
+            .DescendantNodes().OfType<MethodDeclarationSyntax>()
+            .Single(method => method.Identifier.ValueText == "CloseAfterCleanupAsync");
+        var calls = closeMethod.DescendantNodes(node => node is not AnonymousFunctionExpressionSyntax and not LocalFunctionStatementSyntax)
+            .OfType<InvocationExpressionSyntax>().ToArray();
+        var prepare = calls.FirstOrDefault(call => call.Parent is AwaitExpressionSyntax
+            && call.Expression is MemberAccessExpressionSyntax
+                { Expression: IdentifierNameSyntax { Identifier.ValueText: "host" }, Name.Identifier.ValueText: "PrepareCloseAsync" }
+            && call.ArgumentList.Arguments.Any(arg => arg.Expression.ToString() == "Root.XamlRoot"));
+        var hide = calls.FirstOrDefault(call => call.Expression is MemberAccessExpressionSyntax
+            { Expression: IdentifierNameSyntax { Identifier.ValueText: "AppWindow" }, Name.Identifier.ValueText: "Hide" });
+        Assert.IsNotNull(prepare, "MainWindow must await HostPage.PrepareCloseAsync with the window's XamlRoot.");
+        Assert.IsNotNull(hide, "MainWindow must hide the window after preparing to close.");
+        Assert.IsTrue(prepare.Span.End <= hide.SpanStart, "MainWindow must prepare the host page before hiding the window.");
 
         Assert.IsTrue(hostSettings.Contains("internal bool IsBusy => busy;", StringComparison.Ordinal),
             "HostSettingsView must expose IsBusy so HostPage can detect in-flight host writes.");
