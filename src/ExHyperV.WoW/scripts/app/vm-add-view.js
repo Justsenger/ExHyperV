@@ -1,6 +1,6 @@
 import { bindVmAddEvents } from './vm-add-events.js';
 import { diskStops, diskRatio } from './vm-add-capacity.js';
-import { selectVmAddMedia } from './vm-add-media.js';
+import { isDemoWindowsIsoSupported, selectVmAddMedia } from './vm-add-media.js';
 import { t, tf } from '../i18n.js';
 
 export function createVmAddView(appCtx) {
@@ -117,12 +117,6 @@ export function createVmAddView(appCtx) {
     if (!isolationOptions.includes(d.isolation)) {
       d.isolation = 'Disabled';
     }
-
-    const isDemoWindowsIsoSupported = (fileName) => {
-      const lower = String(fileName || '').toLowerCase();
-      return /win(dows)?|ws20\d\d|\b(10586|14\d\d\d|16299|17134|17763|18362|18363|1904\d|21286|21390|22000|223\d\d|224\d\d|226\d\d|25\d\d\d|26\d\d\d|29\d\d\d)\b|24h2|25h2|26h1|26h2/i.test(lower)
-        && !/winpe|\bxp\b|2003|2000|\b98\b/i.test(lower);
-    };
 
     const parseSourceFile = async (fileOrName) => {
       const isFileObj = fileOrName && typeof fileOrName === 'object' && 'name' in fileOrName;
