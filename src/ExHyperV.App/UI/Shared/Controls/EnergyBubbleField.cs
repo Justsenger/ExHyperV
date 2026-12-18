@@ -21,7 +21,7 @@ internal sealed class EnergyBubbleField
 
     private readonly List<Particle> particles = [];
 
-    public void Attach(Canvas canvas)
+    public void Attach(Canvas canvas, int columns = 1)
     {
         particles.Clear();
         canvas.Children.Clear();
@@ -39,6 +39,13 @@ internal sealed class EnergyBubbleField
         var brush = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
         foreach (var (x, size, phase, speed) in specs)
         {
+            // Spread one set of particles across segmented bars, clear of centered labels.
+            double position = x;
+            if (columns > 1)
+            {
+                int index = particles.Count;
+                position = (index % columns + (index < columns ? 0.14 : 0.68)) / columns;
+            }
             var scale = new ScaleTransform { CenterX = size / 2, CenterY = size / 2 };
             var el = new Ellipse
             {
@@ -49,7 +56,7 @@ internal sealed class EnergyBubbleField
                 Visibility = Visibility.Collapsed
             };
             canvas.Children.Add(el);
-            particles.Add(new Particle { Shape = el, Scale = scale, XRatio = x, Phase = phase, Speed = speed, Size = size });
+            particles.Add(new Particle { Shape = el, Scale = scale, XRatio = position, Phase = phase, Speed = speed, Size = size });
         }
     }
 

@@ -872,6 +872,49 @@
   border-color: rgba(0, 0, 0, 0.1);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
 }
+/* Match the host product-type ContentDialog without changing other dialogs. */
+#hostConfirmDialogBackdrop {
+  background: rgba(0, 0, 0, 0.3);
+}
+#hostConfirmDialogBackdrop .cp-confirm-dialog {
+  width: min(540px, 100%);
+  min-width: 0;
+  max-width: 540px;
+  max-height: 100%;
+  padding: 0;
+  gap: 0;
+  background: var(--WindowMicaBg);
+  box-sizing: border-box;
+}
+#hostConfirmDialogBackdrop .host-confirm-content {
+  padding: 24px;
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.05);
+}
+#hostConfirmDialogBackdrop[data-theme="light"] .host-confirm-content {
+  background: #fff;
+}
+#hostConfirmDialogBackdrop .cp-confirm-title {
+  font-size: 20px;
+  line-height: 27px;
+}
+#hostConfirmDialogBackdrop .cp-confirm-body {
+  font-size: 14px;
+  line-height: 19px;
+  margin-top: 12px;
+}
+#hostConfirmDialogBackdrop .cp-confirm-actions {
+  margin: 0;
+  padding: 24px;
+  border-top: 1px solid var(--VmStrokeBrush);
+  background: var(--WindowMicaBg);
+}
+#hostConfirmDialogBackdrop .cp-confirm-btn {
+  font-weight: 400;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
 .host-fs-dialog {
   width: min(680px, 94vw);
   max-width: 680px;

@@ -267,27 +267,17 @@ internal sealed partial class HostSettingsView : UserControl
     {
         var panel = new SettingsFieldPanel { Spacing = 16 };
 
-        var pill = new SettingsSegmentedPill { Width = 310 };
-        pill.SetOptions((SettingOption[])[
-            new SettingOption(HyperVSchedulerType.Classic, L10n.Get("Host_Sched_Classic")),
-            new SettingOption(HyperVSchedulerType.Core, L10n.Get("Host_Sched_Core")),
-            new SettingOption(HyperVSchedulerType.Root, L10n.Get("Host_Sched_Root"))
-        ]);
-        pill.SelectedValue = inv.ConfiguredScheduler;
-        pill.SetControlEnabled(!busy);
+        string schedDesc = inv.ConfiguredScheduler != HyperVSchedulerType.Unknown
+            && inv.RunningScheduler != HyperVSchedulerType.Unknown
+            && inv.ConfiguredScheduler != inv.RunningScheduler
+            ? L10n.Format("Host_Set_Sched_PendingMismatch",
+                HostUiHelpers.FormatSchedulerLabel(inv.RunningScheduler, true),
+                HostUiHelpers.FormatSchedulerLabel(inv.ConfiguredScheduler, true))
+            : L10n.Get("Host_Set_Sched_Desc");
 
-        string schedSub = string.Empty;
-        if (inv.ConfiguredScheduler == HyperVSchedulerType.Unknown
-            || (inv.RunningScheduler != HyperVSchedulerType.Unknown && inv.RunningScheduler != inv.ConfiguredScheduler))
+        async Task SelectSchedulerAsync(HyperVSchedulerType next)
         {
-            schedSub = L10n.Format("Host_Set_Sched_PendingMismatch",
-                HostUiHelpers.FormatSchedulerLabel(inv.ConfiguredScheduler, true),
-                HostUiHelpers.FormatSchedulerLabel(inv.RunningScheduler, true));
-        }
-
-        pill.SelectionChanged += async val =>
-        {
-            if (updating || busy || val is not HyperVSchedulerType next) return;
+            if (updating || busy || next == inv.ConfiguredScheduler) return;
             await RunBusyAsync(async () =>
             {
                 var res = await AppBackend.Current.Host.SetSchedulerTypeAsync(next);
@@ -295,28 +285,26 @@ internal sealed partial class HostSettingsView : UserControl
                 {
                     feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(res), InfoBarSeverity.Error);
                 }
-                else
+                else if (next != inv.RunningScheduler)
                 {
-                    feedbackHost?.ShowSettingsNotice(
-                        L10n.Format("Host_Set_Sched_ChangedNotice", HostUiHelpers.FormatSchedulerLabel(next, true)),
-                        InfoBarSeverity.Warning);
+                    feedbackHost?.ShowSuccessToast(L10n.Get(inv.RunningScheduler == HyperVSchedulerType.Unknown
+                        ? "Host_Set_Sched_SavedNotice"
+                        : "Host_Set_Sched_ChangedNotice"));
                 }
                 await RefreshInventoryAsync();
             });
-        };
+        }
 
-        var schedCard = SettingCard(Row(
-            L10n.Get("Host_Set_Sched_Title"),
-            L10n.Get("Host_Set_Sched_Desc"),
-            pill,
-            schedSub));
+        string title = L10n.Get("Host_Set_Sched_Title");
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, MinHeight = 32 };
+        header.Children.Add(new TextBlock { Text = title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new SettingInfoButton(title, schedDesc));
+        var scheduler = new StackPanel { Padding = new Thickness(17, 16, 17, 16), Spacing = 12 };
+        scheduler.Children.Add(header);
+        scheduler.Children.Add(BuildSchedulerGuide(inv.ConfiguredScheduler, SelectSchedulerAsync));
+        var schedCard = SettingCard(scheduler);
         SettingsFieldPanel.SetSpan2(schedCard, true);
         panel.Children.Add(schedCard);
-
-        // 3-card Scheduler Guide (Classic / Core / Root with [0][1][2][3] & Auto overlay)
-        var guideCard = SettingCard(BuildSchedulerGuide(inv.ConfiguredScheduler));
-        SettingsFieldPanel.SetSpan2(guideCard, true);
-        panel.Children.Add(guideCard);
 
         // NUMA Spanning toggle
         var numaSwitch = CreateToggle(inv.NumaSpanningEnabled == true, inv.NumaSpanningEnabled.HasValue && !busy);
@@ -338,7 +326,111 @@ internal sealed partial class HostSettingsView : UserControl
         return panel;
     }
 
-    private UIElement BuildSchedulerGuide(HyperVSchedulerType active)
+    private static Color SecondCoreColor(Color header)
+    {
+        int hi = Math.Max(header.R, Math.Max(header.G, header.B));
+        int lo = Math.Min(header.R, Math.Min(header.G, header.B));
+        if (hi - lo < 32)
+        {
+            byte gray = (byte)(hi + lo < 255 ? 190 : 90);
+            return Color.FromArgb(255, gray, gray, gray);
+        }
+
+        // Match #4CC2FF to #5DD9A0 in OKLCH: rotate -74.34°, lift toward white and scale chroma.
+        static double Linear(byte v) => v <= 10 ? v / 3294.6 : Math.Pow((v / 255d + 0.055) / 1.055, 2.4);
+        static double Cube(double v) => v * v * v;
+        static byte Encode(double v) => (byte)Math.Round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.Pow(v, 1 / 2.4) - 0.055));
+        double red = Linear(header.R), green = Linear(header.G), blue = Linear(header.B);
+        double l = Math.Cbrt(0.41222147 * red + 0.53633254 * green + 0.05144599 * blue);
+        double m = Math.Cbrt(0.21190350 * red + 0.68069955 * green + 0.10739696 * blue);
+        double s = Math.Cbrt(0.08830246 * red + 0.28171884 * green + 0.62997870 * blue);
+        double lightness = 0.21045426 * l + 0.79361779 * m - 0.00407205 * s;
+        double light = lightness + (1 - lightness) * 0.11879613;
+        double a = 1.97799850 * l - 2.42859221 * m + 0.45059371 * s;
+        double bAxis = 0.02590404 * l + 0.78277177 * m - 0.80867577 * s;
+        double x = 0.26986496 * a + 0.96289818 * bAxis;
+        double y = 0.26986496 * bAxis - 0.96289818 * a;
+        // Reduce chroma if the rotated color is outside sRGB.
+        for (double scale = 1.02287986; scale > 0.001; scale *= 0.9)
+        {
+            double ll = Cube(light + scale * (0.39633778 * x + 0.21580376 * y));
+            double mm = Cube(light - scale * (0.10556135 * x + 0.06385417 * y));
+            double ss = Cube(light - scale * (0.08948418 * x + 1.29148555 * y));
+            double r = 4.07674166 * ll - 3.30771159 * mm + 0.23096993 * ss;
+            double g = -1.26843800 * ll + 2.60975740 * mm - 0.34131940 * ss;
+            double b = -0.00419609 * ll - 0.70341861 * mm + 1.70761470 * ss;
+            if (r is >= 0 and <= 1 && g is >= 0 and <= 1 && b is >= 0 and <= 1)
+                return Color.FromArgb(255, Encode(r), Encode(g), Encode(b));
+        }
+        return header;
+    }
+
+    private static void AddSchedulerFlow(Grid row, Color start, Color end, Color foreground)
+    {
+        if (ThemeHelper.Contrast(end, foreground) < 4.5)
+            end = ThemeHelper.Mix(start, foreground.R == 0 ? Colors.White : Colors.Black, 0.3);
+
+        var stops = new GradientStop[4, 3];
+        for (int i = 0; i < 4; i++)
+        {
+            var brush = new LinearGradientBrush { EndPoint = new Windows.Foundation.Point(1, 0) };
+            for (int j = 0; j < 3; j++)
+            {
+                stops[i, j] = new GradientStop { Offset = j / 2d };
+                brush.GradientStops.Add(stops[i, j]);
+            }
+            ((Border)row.Children[i]).Background = brush;
+        }
+
+        void Paint(double seconds)
+        {
+            for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 3; j++)
+            {
+                double phase = (i + j / 2d - seconds) / 6d;
+                double triangle = 1 - Math.Abs(2 * (phase - Math.Floor(phase)) - 1);
+                stops[i, j].Color = ThemeHelper.Mix(start, end, triangle);
+            }
+        }
+
+        Paint(0);
+        if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled ||
+            new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast) return;
+
+        var clip = new RectangleGeometry();
+        var canvas = new Canvas { IsHitTestVisible = false, Clip = clip };
+        Grid.SetColumnSpan(canvas, 4);
+        row.Children.Add(canvas);
+        var bubbles = new EnergyBubbleField();
+        bubbles.Attach(canvas, columns: 4);
+        bubbles.SetVisible(true);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+        var clock = new System.Diagnostics.Stopwatch();
+        double elapsed = 0;
+        timer.Tick += (_, _) =>
+        {
+            double dt = Math.Min(clock.Elapsed.TotalSeconds, 0.1);
+            clock.Restart();
+            elapsed = (elapsed + dt) % 6;
+            Paint(elapsed);
+            bubbles.Advance(dt, canvas.ActualWidth, canvas.ActualHeight);
+        };
+        canvas.SizeChanged += (_, e) =>
+            clip.Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height);
+        row.EffectiveViewportChanged += (_, e) =>
+        {
+            if (e.EffectiveViewport.Width > 0 && e.EffectiveViewport.Height > 0 && !timer.IsEnabled)
+            {
+                clock.Restart();
+                timer.Start();
+            }
+            else if (e.EffectiveViewport.Width <= 0 || e.EffectiveViewport.Height <= 0)
+                timer.Stop();
+        };
+        row.Unloaded += (_, _) => timer.Stop();
+    }
+
+    private UIElement BuildSchedulerGuide(HyperVSchedulerType active, Func<HyperVSchedulerType, Task> selectAsync)
     {
         bool light = ActualTheme == ElementTheme.Light;
         Color accent = ThemeHelper.ThemeColor(ActualTheme, "VmAccentBrush", Color.FromArgb(255, 0x4C, 0xC2, 0xFF));
@@ -353,16 +445,19 @@ internal sealed partial class HostSettingsView : UserControl
         Color headerBg = ThemeHelper.ThemeColor(ActualTheme, "VmHeaderCheckedBrush", accent);
         Color headerFg = ThemeHelper.ThemeColor(ActualTheme, "VmHeaderForegroundBrush", Colors.White);
 
-        var guides = new (HyperVSchedulerType Mode, string Title, int[] Selected, bool Auto, string Body)[]
+        Color secondBg = SecondCoreColor(headerBg);
+        Color secondFg = ThemeHelper.ContrastingForeground(secondBg);
+
+        var guides = new (HyperVSchedulerType Mode, string Title, bool Auto, string Body)[]
         {
-            (HyperVSchedulerType.Classic, L10n.Get("Host_Sched_ClassicFull"), [0, 1, 2, 3], false, L10n.Get("Host_Set_Sched_ClassicBody")),
-            (HyperVSchedulerType.Core, L10n.Get("Host_Sched_CoreFull"), [0, 2], false, L10n.Get("Host_Set_Sched_CoreBody")),
-            (HyperVSchedulerType.Root, L10n.Get("Host_Sched_RootFull"), [], true, L10n.Get("Host_Set_Sched_RootBody"))
+            (HyperVSchedulerType.Classic, L10n.Get("Host_Sched_ClassicFull"), false, L10n.Get("Host_Set_Sched_ClassicBody")),
+            (HyperVSchedulerType.Core, L10n.Get("Host_Sched_CoreFull"), false, L10n.Get("Host_Set_Sched_CoreBody")),
+            (HyperVSchedulerType.Root, L10n.Get("Host_Sched_RootFull"), true, L10n.Get("Host_Set_Sched_RootBody"))
         };
 
         bool stacked = sectionHost.ActualWidth > 0 && sectionHost.ActualWidth < 740;
         schedulerStacked = stacked;
-        var grid = new Grid { Padding = new Thickness(17, 16, 17, 16), ColumnSpacing = 12, RowSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
         if (stacked)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -385,54 +480,32 @@ internal sealed partial class HostSettingsView : UserControl
 
             for (int core = 0; core < 4; core++)
             {
-                bool on = g.Selected.Contains(core);
+                bool secondCore = g.Mode == HyperVSchedulerType.Core && core >= 2;
+                Color tileBg = secondCore ? secondBg : headerBg;
                 var tile = new Border
                 {
                     Height = 46,
                     CornerRadius = new CornerRadius(4),
-                    BorderThickness = new Thickness(1),
-                    Background = on
-                        ? new SolidColorBrush(headerBg)
-                        : new SolidColorBrush(light ? Color.FromArgb(0x0A, 0, 0, 0) : Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF)),
-                    BorderBrush = on ? new SolidColorBrush(headerBg) : new SolidColorBrush(borderDefault),
-                    Child = new TextBlock
-                    {
-                        Text = core.ToString(),
-                        FontSize = 14,
-                        FontWeight = FontWeights.SemiBold,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Foreground = new SolidColorBrush(on ? headerFg : primary)
-                    }
+                    Background = new SolidColorBrush(tileBg)
                 };
                 Grid.SetColumn(tile, core);
                 tileRow.Children.Add(tile);
             }
 
-            var demoWrap = new Grid();
-            if (g.Auto) tileRow.Opacity = 0.35;
-            demoWrap.Children.Add(tileRow);
-
-            if (g.Auto)
+            if (g.Auto) AddSchedulerFlow(tileRow, headerBg, secondBg, headerFg);
+            for (int core = 0; core < 4; core++)
             {
-                var autoBadge = new Border
+                var number = new TextBlock
                 {
+                    Text = core.ToString(),
+                    FontSize = 14,
+                    FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Padding = new Thickness(12, 4, 12, 4),
-                    CornerRadius = new CornerRadius(4),
-                    BorderThickness = new Thickness(1),
-                    Background = new SolidColorBrush(headerBg),
-                    BorderBrush = new SolidColorBrush(headerBg),
-                    Child = new TextBlock
-                    {
-                        Text = L10n.Get("Common_Auto"),
-                        FontSize = 13,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush(headerFg)
-                    }
+                    Foreground = new SolidColorBrush(g.Mode == HyperVSchedulerType.Core && core >= 2 ? secondFg : headerFg)
                 };
-                demoWrap.Children.Add(autoBadge);
+                Grid.SetColumn(number, core);
+                tileRow.Children.Add(number);
             }
 
             var itemStack = new StackPanel { Spacing = 8 };
@@ -443,7 +516,7 @@ internal sealed partial class HostSettingsView : UserControl
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(primary)
             });
-            itemStack.Children.Add(demoWrap);
+            itemStack.Children.Add(tileRow);
             itemStack.Children.Add(new TextBlock
             {
                 Text = g.Body,
@@ -453,15 +526,40 @@ internal sealed partial class HostSettingsView : UserControl
                 Foreground = new SolidColorBrush(secondary)
             });
 
-            var itemCard = new Border
+            var itemCard = new Button
             {
+                Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Top,
+                UseSystemFocusVisuals = true,
                 MinHeight = 186,
                 CornerRadius = new CornerRadius(6),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(14, 12, 14, 12),
                 Background = new SolidColorBrush(isActive ? Color.FromArgb(20, accent.R, accent.G, accent.B) : cardBg),
                 BorderBrush = new SolidColorBrush(isActive ? accent : borderDefault),
-                Child = itemStack
+                Content = itemStack
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(itemCard, g.Title);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(itemCard, g.Body);
+            if (isActive)
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(itemCard, L10n.Get("Settings_Selected"));
+            itemCard.Click += async (_, _) => await selectAsync(g.Mode);
+            itemCard.KeyDown += (_, e) =>
+            {
+                int step = e.Key switch
+                {
+                    Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Up => -1,
+                    Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Down => 1,
+                    _ => 0
+                };
+                if (step == 0) return;
+                int count = grid.Children.Count;
+                int target = (grid.Children.IndexOf(itemCard) + step + count) % count;
+                ((Button)grid.Children[target]).Focus(FocusState.Keyboard);
+                e.Handled = true;
             };
             Grid.SetRow(itemCard, stacked ? idx : 0);
             Grid.SetColumn(itemCard, stacked ? 0 : idx);
@@ -513,7 +611,7 @@ internal sealed partial class HostSettingsView : UserControl
                 }
             });
         };
-        var enhCard = SettingCard(Row(L10n.Get("Host_Set_EnhancedSession_Title"), L10n.Get("Host_Set_EnhancedSession_Desc"), enhSwitch));
+        var enhCard = SettingCard(Row(L10n.Get("Host_Set_EnhancedSession_Title"), string.Empty, enhSwitch));
         SettingsFieldPanel.SetSpan2(enhCard, true);
         panel.Children.Add(enhCard);
 
@@ -747,13 +845,13 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 XamlRoot = XamlRoot,
                 RequestedTheme = ActualTheme,
-                Title = L10n.Get("Host_Set_ServerSpoof_ConfirmTitle"),
+                Title = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerTitle" : "Host_Set_ServerSpoof_ConfirmTitle"),
                 Content = new TextBlock
                 {
                     Text = L10n.Get(toServer ? "Host_Set_ServerSpoof_ConfirmToServer" : "Host_Set_ServerSpoof_ConfirmToClient"),
                     TextWrapping = TextWrapping.Wrap
                 },
-                PrimaryButtonText = L10n.Get("Common_Confirm"),
+                PrimaryButtonText = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerBtn" : "Common_Confirm"),
                 PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
                 CloseButtonText = L10n.Get("Common_Cancel"),
                 DefaultButton = ContentDialogButton.None
@@ -785,7 +883,7 @@ internal sealed partial class HostSettingsView : UserControl
                 {
                     feedbackHost?.ShowSettingsNotice(
                         L10n.Get("Host_Set_ServerSpoof_Restart"),
-                        InfoBarSeverity.Warning);
+                        InfoBarSeverity.Informational);
                 }
                 await RefreshInventoryAsync();
             });
@@ -882,7 +980,7 @@ internal sealed partial class HostSettingsView : UserControl
         }
         else if (!string.IsNullOrWhiteSpace(restartNoticeKey))
         {
-            feedbackHost?.ShowSettingsNotice(L10n.Get(restartNoticeKey), InfoBarSeverity.Warning);
+            feedbackHost?.ShowSettingsNotice(L10n.Get(restartNoticeKey), InfoBarSeverity.Informational);
         }
         else if (res.RequiresRestart)
         {

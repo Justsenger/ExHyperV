@@ -130,7 +130,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         ActualThemeChanged += (_, _) => RefreshChildThemes();
     }
 
-    internal async Task PrepareCloseAsync(XamlRoot? hostXamlRoot = null)
+    internal async Task PrepareCloseAsync(XamlRoot? hostXamlRoot = null, Action? beforePrompt = null)
     {
         if (!HasPendingWriteOperations) return;
         var inFlight = pendingOperations.Where(task => !task.IsCompleted).ToArray();
@@ -138,6 +138,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             await Task.WhenAny(Task.WhenAll(inFlight), Task.Delay(150));
         if (!HasPendingWriteOperations) return;
 
+        beforePrompt?.Invoke();
         var dialogRoot = hostXamlRoot ?? XamlRoot;
         if (dialogRoot == null)
             throw new OperationCanceledException();

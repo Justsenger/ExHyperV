@@ -506,6 +506,54 @@ export function initUiDesignWorkbench() {
     return lum > 0.58 ? '#000000' : '#FFFFFF';
   }
 
+  function secondCoreRgb(r, g, b) {
+    const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    if (hi - lo < 32) return Array(3).fill(hi + lo < 255 ? 190 : 90);
+
+    // Match #4CC2FF to #5DD9A0 in OKLCH: rotate -74.34°, lift toward white and scale chroma.
+    const linear = v => v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+    const [red, green, blue] = [r, g, b].map(linear);
+    const l = Math.cbrt(0.41222147 * red + 0.53633254 * green + 0.05144599 * blue);
+    const m = Math.cbrt(0.21190350 * red + 0.68069955 * green + 0.10739696 * blue);
+    const s = Math.cbrt(0.08830246 * red + 0.28171884 * green + 0.62997870 * blue);
+    const lightness = 0.21045426 * l + 0.79361779 * m - 0.00407205 * s;
+    const light = lightness + (1 - lightness) * 0.11879613;
+    const a = 1.97799850 * l - 2.42859221 * m + 0.45059371 * s;
+    const bAxis = 0.02590404 * l + 0.78277177 * m - 0.80867577 * s;
+    const x = 0.26986496 * a + 0.96289818 * bAxis;
+    const y = 0.26986496 * bAxis - 0.96289818 * a;
+    // Reduce chroma if the rotated color is outside sRGB.
+    for (let scale = 1.02287986; scale > 0.001; scale *= 0.9) {
+      const ll = (light + scale * (0.39633778 * x + 0.21580376 * y)) ** 3;
+      const mm = (light - scale * (0.10556135 * x + 0.06385417 * y)) ** 3;
+      const ss = (light - scale * (0.08948418 * x + 1.29148555 * y)) ** 3;
+      const rgb = [
+        4.07674166 * ll - 3.30771159 * mm + 0.23096993 * ss,
+        -1.26843800 * ll + 2.60975740 * mm - 0.34131940 * ss,
+        -0.00419609 * ll - 0.70341861 * mm + 1.70761470 * ss
+      ];
+      if (rgb.every(v => v >= 0 && v <= 1)) {
+        return rgb.map(v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)));
+      }
+    }
+    return [r, g, b];
+  }
+
+  function applySchedulerColors(header) {
+    const n = parseInt(header.slice(1), 16);
+    const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const rgb = secondCoreRgb(r, g, b);
+    const [red, green, blue] = rgb.map(v => v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    winEl.style.setProperty('--scheduler-second-bg', 'rgb(' + rgb.join(', ') + ')');
+    const darkText = (luminance + 0.05) ** 2 >= 0.0525;
+    winEl.style.setProperty('--scheduler-second-fg', darkText ? '#000' : '#fff');
+    const headerDarkText = winEl.style.getPropertyValue('--VmHeaderForegroundBrush') === '#000000';
+    winEl.style.setProperty('--scheduler-flow-end', darkText === headerDarkText
+      ? 'var(--scheduler-second-bg)'
+      : 'color-mix(in srgb, var(--VmHeaderCheckedBrush) 70%, ' + (headerDarkText ? 'white' : 'black') + ')');
+  }
+
   function applyAccentVariables() {
     const isLight = winEl.getAttribute('data-theme') === 'light';
     const effectiveAccent = state.useThemeAccentForHeader ? state.accentHex : (isLight ? '#5A5A5A' : '#BEBEBE');
@@ -524,6 +572,7 @@ export function initUiDesignWorkbench() {
       winEl.style.setProperty('--VmHeaderCheckedBrush', isLight ? '#E9E9E9' : '#393939');
       winEl.style.setProperty('--VmHeaderForegroundBrush', isLight ? '#000000' : '#FFFFFF');
     }
+    applySchedulerColors(winEl.style.getPropertyValue('--VmHeaderCheckedBrush'));
     winEl.style.setProperty('--VmChartFillBrush', `rgba(${rgb}, 0.25)`);
     winEl.style.setProperty('--VmGpuChartFillBrush', `rgba(${rgb}, 0.40)`);
     const colorText = document.getElementById('settingsColorValueText');

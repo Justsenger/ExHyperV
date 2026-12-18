@@ -92,13 +92,13 @@ public sealed partial class HostPage
                 {
                     XamlRoot = XamlRoot,
                     RequestedTheme = ActualTheme,
-                    Title = L10n.Get("Host_Set_ServerSpoof_ConfirmTitle"),
+                    Title = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerTitle" : "Host_Set_ServerSpoof_ConfirmTitle"),
                     Content = new TextBlock
                     {
                         Text = L10n.Get(toServer ? "Host_Set_ServerSpoof_ConfirmToServer" : "Host_Set_ServerSpoof_ConfirmToClient"),
                         TextWrapping = TextWrapping.Wrap
                     },
-                    PrimaryButtonText = L10n.Get("Common_Confirm"),
+                    PrimaryButtonText = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerBtn" : "Common_Confirm"),
                     PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
                     CloseButtonText = L10n.Get("Common_Cancel"),
                     DefaultButton = ContentDialogButton.None
@@ -255,6 +255,10 @@ public sealed partial class HostPage
             MinimumMacAddress: "00-15-5D-01-00-00",
             MaximumMacAddress: "00-15-5D-01-FF-FF"),
         VolumeAutoMountEnabled = true,
+        GpuRestrictionsRelaxed = false,
+        NativeNvmeSupported = true,
+        NativeNvmeEnabled = false,
+        OpenHclFromFileEnabled = false,
         NumaSpanningEnabled = true,
         RunningScheduler = HyperVSchedulerType.Classic,
         ConfiguredScheduler = HyperVSchedulerType.Classic,

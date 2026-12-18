@@ -103,7 +103,7 @@
     <value>Host operation in progress</value>
   </data>
   <data name="Host_CloseBusyMessage" xml:space="preserve">
-    <value>A host configuration change is still running. Closing now may interrupt the operation before it completes. Do you want to close anyway?</value>
+    <value>Host settings are being updated. Closing the window now may interrupt the operation. Close anyway?</value>
   </data>
   <data name="Host_CloseBusyConfirm" xml:space="preserve">
     <value>Close anyway</value>
@@ -2063,7 +2063,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Hyper-V is configured to start. Restart the host to finish enabling it.</value>
   </data>
   <data name="Host_Env_HvInfo_PendingDisable" xml:space="preserve">
-    <value>The hypervisor is still running in this session. It will be disabled when the host restarts.</value>
+    <value>The hypervisor is still running. It will be disabled when the host restarts.</value>
   </data>
   <data name="Host_Env_HvInfo_Unknown" xml:space="preserve">
     <value>The current Hyper-V status could not be determined</value>
@@ -2090,10 +2090,10 @@ Fixed tries to hold the target MHz.</value>
     <value>The Hyper-V Management service is running, but the management interface is unavailable</value>
   </data>
   <data name="Host_Env_Notice_PendingEnable" xml:space="preserve">
-    <value>Hyper-V has been configured to start. Restart the host to apply this change.</value>
+    <value>Hyper-V will be enabled after the host restarts</value>
   </data>
   <data name="Host_Env_Notice_PendingDisable" xml:space="preserve">
-    <value>The hypervisor is configured to stay off at boot. Restart the host to apply this change.</value>
+    <value>Hyper-V will no longer start automatically after the host restarts</value>
   </data>
   <data name="Host_Env_Notice_VmmsStarted" xml:space="preserve">
     <value>Hyper-V Management service started and ready</value>
@@ -2123,16 +2123,19 @@ Fixed tries to hold the target MHz.</value>
     <value>CPU Scheduler</value>
   </data>
   <data name="Host_Set_Sched_Title" xml:space="preserve">
-    <value>Scheduler</value>
+    <value>Scheduler type</value>
   </data>
   <data name="Host_Set_Sched_Desc" xml:space="preserve">
     <value>Choose Classic, Core, or Root Hyper-V CPU scheduling mode. Changes take effect after a host restart.</value>
   </data>
   <data name="Host_Set_Sched_PendingMismatch" xml:space="preserve">
-    <value>Configured for next boot: {0} (currently active: {1})</value>
+    <value>Currently using the {0}. The {1} will take effect after the host restarts.</value>
   </data>
   <data name="Host_Set_Sched_ChangedNotice" xml:space="preserve">
-    <value>Scheduler switched to {0}. Restart the host for changes to take effect.</value>
+    <value>Scheduler type changed. Restart the host to apply the change</value>
+  </data>
+  <data name="Host_Set_Sched_SavedNotice" xml:space="preserve">
+    <value>Scheduler settings saved</value>
   </data>
   <data name="Host_Set_Sched_ClassicBody" xml:space="preserve">
     <value>Scheduled by the Hypervisor across all logical threads cleanly, so multiple VMs may share the same hardware thread. Best for general performance, and supports CPU groups, cap, weight, and reserve.</value>
@@ -2144,10 +2147,10 @@ Fixed tries to hold the target MHz.</value>
     <value>Scheduled by the Windows kernel scheduler with full hybrid P/E core awareness and dynamic power scaling. CPU groups, cap, weight, and reserve are unsupported, and affinity uses process pinning.</value>
   </data>
   <data name="Host_Set_Numa_Title" xml:space="preserve">
-    <value>NUMA Spanning</value>
+    <value>Allow NUMA spanning</value>
   </data>
   <data name="Host_Set_Numa_Desc" xml:space="preserve">
-    <value>Applies only to multi-NUMA CPUs. Allows VMs to allocate memory across NUMA nodes at the expense of higher memory latency.</value>
+    <value>Allows virtual machines to allocate memory across physical NUMA nodes</value>
   </data>
   <data name="Host_Set_Power_ExpandAll" xml:space="preserve">
     <value>Expand All</value>
@@ -2165,7 +2168,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Select</value>
   </data>
   <data name="Host_Set_AutoMount_Title" xml:space="preserve">
-    <value>Auto-Mount New Disk Volumes</value>
+    <value>Automatically assign drive letters to new volumes</value>
   </data>
   <data name="Host_Set_AutoMount_Desc" xml:space="preserve">
     <value>Controls whether Windows automatically assigns drive letters when new disks or partitions attach. Disable to keep new volumes offline until manually mounted.</value>
@@ -2174,16 +2177,16 @@ Fixed tries to hold the target MHz.</value>
     <value>Host Native NVMe</value>
   </data>
   <data name="Host_Set_NativeNvme_Desc" xml:space="preserve">
-    <value>Bypasses the legacy SCSI layer to access NVMe SSDs directly for higher random I/O throughput. Requires a host restart and some devices may be incompatible.</value>
+    <value>Uses the native NVMe storage driver to bypass SCSI translation. Takes effect after a host restart. Some devices may be incompatible.</value>
   </data>
   <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
-    <value>Host Native NVMe setting updated. Restart the host to apply changes.</value>
+    <value>NVMe driver settings changed. Restart the host to apply the changes</value>
   </data>
   <data name="Host_Set_NativeNvme_Unsupported" xml:space="preserve">
     <value>Requires Windows Build 26100 or later</value>
   </data>
   <data name="Host_Set_Mac_Title" xml:space="preserve">
-    <value>Dynamic MAC Address Pool</value>
+    <value>Dynamic MAC address range</value>
   </data>
   <data name="Host_Set_Mac_Desc" xml:space="preserve">
     <value>Allocation range for VMs using dynamic MAC addresses. Stagger ranges across multiple Hyper-V hosts on the same network.</value>
@@ -2198,28 +2201,34 @@ Fixed tries to hold the target MHz.</value>
     <value>Unlock Consumer Hardware Checks</value>
   </data>
   <data name="Host_Set_GpuUnlock_Desc" xml:space="preserve">
-    <value>Disables secure and supported device assignment checks so consumer or uncertified hardware can use GPU partitioning or device passthrough</value>
+    <value>Relaxes device assignment checks so you can try GPU partitioning or device passthrough on uncertified hardware</value>
   </data>
   <data name="Host_Set_OpenHcl_Title" xml:space="preserve">
     <value>Load OpenHCL Firmware from File</value>
   </data>
   <data name="Host_Set_OpenHcl_Desc" xml:space="preserve">
-    <value>Allows Hyper-V to load custom OpenHCL or IGVM firmware binaries from local files for customized VM boot environments</value>
+    <value>Allows Hyper-V to load OpenHCL firmware from a local file</value>
   </data>
   <data name="Host_Set_ServerSpoof_Title" xml:space="preserve">
     <value>Switch OS to Server edition</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_ToServerTitle" xml:space="preserve">
+    <value>Switch to Server Edition?</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_ToServerBtn" xml:space="preserve">
+    <value>Confirm</value>
   </data>
   <data name="Host_Set_ServerSpoof_ConfirmTitle" xml:space="preserve">
     <value>Confirm system product type switch</value>
   </data>
   <data name="Host_Set_ServerSpoof_ConfirmToServer" xml:space="preserve">
-    <value>This modifies the offline SYSTEM registry hive to switch ProductType to ServerNT after the next reboot. Incompatible drivers may fail during boot. Recovery backups are saved under LocalAppData. Continue?</value>
+    <value>After switching to Server edition, some drivers and applications may not work correctly, and in extreme cases the system may fail to start normally. By continuing, you accept the associated risks. Continue?</value>
   </data>
   <data name="Host_Set_ServerSpoof_ConfirmToClient" xml:space="preserve">
-    <value>This prepares switching ProductType back to WinNT on the next reboot. Recovery backups are saved under LocalAppData. Continue?</value>
+    <value>The system will revert to the workstation product type after the host restarts. The backup will be saved in the current user’s local application data folder. Continue?</value>
   </data>
   <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
-    <value>Submitted. Restart the host to apply changes.</value>
+    <value>The new system identity takes effect after the host restarts</value>
   </data>
   <data name="Host_Set_ServerSpoof_Desc" xml:space="preserve">
     <value>Switch the Windows product identity to Server edition to unlock PCIe passthrough and other Hyper-V capabilities. A host restart is required.</value>
@@ -2234,7 +2243,7 @@ Fixed tries to hold the target MHz.</value>
     <value>This Windows edition does not support switching to the Server product identity.</value>
   </data>
   <data name="Host_Set_ServerSpoof_PendingNote" xml:space="preserve">
-    <value>A product identity switch is pending. Restart the host to apply it.</value>
+    <value>The system product type will change when the host restarts. You cannot undo this change before restarting.</value>
   </data>
   <data name="Host_Set_ServerSpoof_ReadFailed" xml:space="preserve">
     <value>Unable to read system switch status: {0}</value>
@@ -2258,10 +2267,7 @@ Fixed tries to hold the target MHz.</value>
     <value>This will restore "{0}". Any unsaved changes in the current state will be overwritten and cannot be recovered.</value>
   </data>
   <data name="Host_Set_EnhancedSession_Title" xml:space="preserve">
-    <value>Enhanced Session Mode</value>
-  </data>
-  <data name="Host_Set_EnhancedSession_Desc" xml:space="preserve">
-    <value>Host-side policy allowing virtual machine consoles to connect using Enhanced Session mode</value>
+    <value>Allow enhanced session mode</value>
   </data>
   <data name="Host_Set_DefaultPower_Shutdown" xml:space="preserve">
     <value>Shut Down</value>

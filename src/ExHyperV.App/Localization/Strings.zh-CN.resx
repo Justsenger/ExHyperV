@@ -103,7 +103,7 @@
     <value>宿主机配置正在执行</value>
   </data>
   <data name="Host_CloseBusyMessage" xml:space="preserve">
-    <value>宿主机仍有配置更改正在执行，现在关闭可能在操作完成前中断。是否仍要关闭窗口？</value>
+    <value>正在更改宿主机设置。现在关闭窗口可能会中断操作，仍要关闭吗？</value>
   </data>
   <data name="Host_CloseBusyConfirm" xml:space="preserve">
     <value>仍然关闭</value>
@@ -2025,7 +2025,7 @@
     <value>禁用</value>
   </data>
   <data name="Host_Env_ToggleSuccess" xml:space="preserve">
-    <value>Hyper-V 配置已更新</value>
+    <value>已更新 Hyper-V 配置</value>
   </data>
   <data name="Host_Env_Group_GpuPv" xml:space="preserve">
     <value>GPU-PV 要求</value>
@@ -2064,7 +2064,7 @@
     <value>已配置启用 Hyper-V，重启宿主机后生效</value>
   </data>
   <data name="Host_Env_HvInfo_PendingDisable" xml:space="preserve">
-    <value>当前会话中的虚拟机监控程序仍在运行，重启宿主机后将停用</value>
+    <value>虚拟机监控程序仍在运行，重启宿主机后将停用</value>
   </data>
   <data name="Host_Env_HvInfo_Unknown" xml:space="preserve">
     <value>无法确认当前 Hyper-V 状态</value>
@@ -2091,13 +2091,13 @@
     <value>Hyper-V 管理服务已运行，但管理接口暂不可用</value>
   </data>
   <data name="Host_Env_Notice_PendingEnable" xml:space="preserve">
-    <value>已请求启用 Hyper-V，重启宿主机后生效</value>
+    <value>重启宿主机后将启用 Hyper-V</value>
   </data>
   <data name="Host_Env_Notice_PendingDisable" xml:space="preserve">
-    <value>已请求关闭虚拟机监控程序引导启动项，重启宿主机后生效</value>
+    <value>重启宿主机后，Hyper-V 将不再自动启动</value>
   </data>
   <data name="Host_Env_Notice_VmmsStarted" xml:space="preserve">
-    <value>已启动 Hyper-V 管理服务，现已就绪</value>
+    <value>已启动 Hyper-V 管理服务</value>
   </data>
   <data name="Host_Env_GpuPvInfo_Ready" xml:space="preserve">
     <value>GPU-PV 需要 Windows 10 1803 (Build 17134) 及以上版本</value>
@@ -2124,16 +2124,19 @@
     <value>CPU 调度</value>
   </data>
   <data name="Host_Set_Sched_Title" xml:space="preserve">
-    <value>调度器</value>
+    <value>调度器类型</value>
   </data>
   <data name="Host_Set_Sched_Desc" xml:space="preserve">
     <value>经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主机生效</value>
   </data>
   <data name="Host_Set_Sched_PendingMismatch" xml:space="preserve">
-    <value>下次启动配置：{0}（当前正在运行：{1}）</value>
+    <value>当前使用{0}，重启宿主机后将使用{1}</value>
   </data>
   <data name="Host_Set_Sched_ChangedNotice" xml:space="preserve">
-    <value>调度器已切换为“{0}”，需重启宿主机后生效</value>
+    <value>调度器类型已更改，请重启宿主机生效</value>
+  </data>
+  <data name="Host_Set_Sched_SavedNotice" xml:space="preserve">
+    <value>已保存调度器设置</value>
   </data>
   <data name="Host_Set_Sched_ClassicBody" xml:space="preserve">
     <value>由 Hypervisor 调度，可自由分配所有线程，多个虚拟机可能会共用同一个线程。适合个人高性能场景，支持 CPU 组、CPU 配额、权重和预留。</value>
@@ -2145,10 +2148,10 @@
     <value>由系统内核调度，能识别大小核并动态调节功耗与性能。不支持 CPU 组、CPU 配额、权重和预留，核心绑定通过宿主机进程亲和性实现。</value>
   </data>
   <data name="Host_Set_Numa_Title" xml:space="preserve">
-    <value>NUMA 跨越</value>
+    <value>允许 NUMA 跨越</value>
   </data>
   <data name="Host_Set_Numa_Desc" xml:space="preserve">
-    <value>仅对多 NUMA 节点 CPU 生效。开启后允许虚拟机跨节点分配内存，但会增加内存延迟。</value>
+    <value>开启后虚拟机可跨物理节点分配内存</value>
   </data>
   <data name="Host_Set_Power_ExpandAll" xml:space="preserve">
     <value>全部展开</value>
@@ -2166,7 +2169,7 @@
     <value>选择</value>
   </data>
   <data name="Host_Set_AutoMount_Title" xml:space="preserve">
-    <value>插入磁盘自动挂载盘符</value>
+    <value>自动为新卷分配盘符</value>
   </data>
   <data name="Host_Set_AutoMount_Desc" xml:space="preserve">
     <value>控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。</value>
@@ -2175,16 +2178,16 @@
     <value>主机原生 NVMe</value>
   </data>
   <data name="Host_Set_NativeNvme_Desc" xml:space="preserve">
-    <value>绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。需重启宿主机生效，部分设备可能不兼容。</value>
+    <value>绕过 SCSI 转换层，使用原生 NVMe 存储驱动。重启后生效，部分设备可能不兼容。</value>
   </data>
   <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
-    <value>宿主机原生 NVMe 已更新，需重启宿主机后生效</value>
+    <value>NVMe 驱动设置已更改，请重启宿主机生效</value>
   </data>
   <data name="Host_Set_NativeNvme_Unsupported" xml:space="preserve">
     <value>仅支持 Windows Build 26100 及以上系统</value>
   </data>
   <data name="Host_Set_Mac_Title" xml:space="preserve">
-    <value>全局动态 MAC 地址池</value>
+    <value>动态 MAC 地址范围</value>
   </data>
   <data name="Host_Set_Mac_Desc" xml:space="preserve">
     <value>设置虚拟机使用动态 MAC 地址时的分配范围。局域网内有多台 Hyper-V 宿主机时，建议错开号段避免地址冲突。</value>
@@ -2199,28 +2202,34 @@
     <value>解锁消费级硬件限制</value>
   </data>
   <data name="Host_Set_GpuUnlock_Desc" xml:space="preserve">
-    <value>关闭安全与受支持设备分配检查，使消费级或未认证硬件也能启用 GPU 分区或设备直通</value>
+    <value>放宽设备分配限制，允许尝试使用未经认证的硬件进行 GPU 分区或设备直通</value>
   </data>
   <data name="Host_Set_OpenHcl_Title" xml:space="preserve">
     <value>从文件加载 OpenHCL 固件</value>
   </data>
   <data name="Host_Set_OpenHcl_Desc" xml:space="preserve">
-    <value>允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境</value>
+    <value>允许 Hyper-V 从本地文件加载 OpenHCL 固件</value>
   </data>
   <data name="Host_Set_ServerSpoof_Title" xml:space="preserve">
     <value>切换系统为服务器版本</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_ToServerTitle" xml:space="preserve">
+    <value>切换系统为服务器版本？</value>
+  </data>
+  <data name="Host_Set_ServerSpoof_ToServerBtn" xml:space="preserve">
+    <value>确认</value>
   </data>
   <data name="Host_Set_ServerSpoof_ConfirmTitle" xml:space="preserve">
     <value>确认切换系统产品类型</value>
   </data>
   <data name="Host_Set_ServerSpoof_ConfirmToServer" xml:space="preserve">
-    <value>此操作将修改离线 SYSTEM 注册表配置单元，在重启后将系统标识切换为 ServerNT。部分未兼容服务器版本的驱动可能导致引导失败，恢复备份会保存在 LocalAppData 中。确定继续吗？</value>
+    <value>切换为服务器版本后，部分驱动、应用程序可能出现异常，极端情况下可能导致系统无法正常启动，继续即表示你自愿承担相关风险。确定继续吗？</value>
   </data>
   <data name="Host_Set_ServerSpoof_ConfirmToClient" xml:space="preserve">
-    <value>此操作将准备在下次重启后把系统产品标识恢复为 WinNT。恢复备份保存在 LocalAppData 中。确定继续吗？</value>
+    <value>重启宿主机后，系统将恢复为工作站标识。备份会保存在当前用户的本地应用数据文件夹中。确定继续吗？</value>
   </data>
   <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
-    <value>已提交，需重启宿主机后生效</value>
+    <value>重启宿主机后，新的系统标识将生效</value>
   </data>
   <data name="Host_Set_ServerSpoof_Desc" xml:space="preserve">
     <value>切换为服务器版系统标识，用于解锁 PCIe 直通等 Hyper-V 能力，切换后需重启宿主机生效。</value>
@@ -2235,7 +2244,7 @@
     <value>当前系统版本不支持切换为服务器版标识。</value>
   </data>
   <data name="Host_Set_ServerSpoof_PendingNote" xml:space="preserve">
-    <value>已提交系统标识切换，请重启宿主机使其生效。</value>
+    <value>重启宿主机后切换系统标识，重启前无法撤销</value>
   </data>
   <data name="Host_Set_ServerSpoof_ReadFailed" xml:space="preserve">
     <value>无法读取当前系统切换状态：{0}</value>
@@ -2259,10 +2268,7 @@
     <value>将恢复到“{0}”，当前未保存的状态将被覆盖且无法恢复。</value>
   </data>
   <data name="Host_Set_EnhancedSession_Title" xml:space="preserve">
-    <value>增强会话模式</value>
-  </data>
-  <data name="Host_Set_EnhancedSession_Desc" xml:space="preserve">
-    <value>主机侧许可：允许虚拟机控制台通过增强会话连接</value>
+    <value>允许增强会话模式</value>
   </data>
   <data name="Host_Set_DefaultPower_Shutdown" xml:space="preserve">
     <value>关机</value>
@@ -4341,11 +4347,11 @@
   <data name="Host_Net_UpstreamNic" xml:space="preserve"><value>上游物理网卡</value></data>
   <data name="Host_Net_NoAvailNic" xml:space="preserve"><value>暂无空闲可用网卡</value></data>
   <data name="Host_Net_DeleteWarn" xml:space="preserve"><value>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销</value></data>
-  <data name="Host_Net_CutLines" xml:space="preserve"><value>已剪断 {0} 条连线</value></data>
-  <data name="Host_Net_WireConnected" xml:space="preserve"><value>已将“{0} / {1}”接入“{2}”</value></data>
-  <data name="Host_Net_WireDisconnected" xml:space="preserve"><value>已断开“{0} / {1}”的连线</value></data>
+  <data name="Host_Net_CutLines" xml:space="preserve"><value>已断开 {0} 条连线</value></data>
+  <data name="Host_Net_WireConnected" xml:space="preserve"><value>已将“{0}”的“{1}”连接到“{2}”</value></data>
+  <data name="Host_Net_WireDisconnected" xml:space="preserve"><value>已断开“{0}”的“{1}”连接</value></data>
   <data name="Host_Net_SwitchBridged" xml:space="preserve"><value>已将“{0}”桥接到物理网卡“{1}”</value></data>
-  <data name="Host_Net_HostAttached" xml:space="preserve"><value>已将“{0}”接入宿主机 OS</value></data>
+  <data name="Host_Net_HostAttached" xml:space="preserve"><value>宿主机已连接到虚拟交换机“{0}”</value></data>
   <data name="Host_Net_DropAttachHost" xml:space="preserve"><value>松手接入宿主机 OS</value></data>
   <data name="Host_Net_SwitchCreated" xml:space="preserve"><value>已创建虚拟交换机“{0}”</value></data>
   <data name="Host_Net_SwitchSaved" xml:space="preserve"><value>已保存</value></data>

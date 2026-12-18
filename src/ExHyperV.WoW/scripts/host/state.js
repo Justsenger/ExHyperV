@@ -1108,17 +1108,19 @@ export function openHostProductSwitchConfirmDialog(toServer) {
       }
     }
 
-    const titleText = t('确认切换系统产品类型');
+    const titleText = toServer ? t('切换系统为服务器版本？') : t('确认切换系统产品类型');
     const bodyText = toServer
-      ? t('此操作将修改离线 SYSTEM 注册表配置单元，在重启后将系统标识切换为 ServerNT。部分未兼容服务器版本的驱动可能导致引导失败，恢复备份会保存在 LocalAppData 中。确定继续吗？')
-      : t('此操作将准备在下次重启后把系统产品标识恢复为 WinNT。恢复备份保存在 LocalAppData 中。确定继续吗？');
+      ? t('切换为服务器版本后，部分驱动、应用程序可能出现异常，极端情况下可能导致系统无法正常启动，继续即表示你自愿承担相关风险。确定继续吗？')
+      : t('重启宿主机后，系统将恢复为工作站标识。备份会保存在当前用户的本地应用数据文件夹中。确定继续吗？');
 
     backdrop.innerHTML = `
-      <div class="cp-confirm-dialog vm-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="hostConfirmDialogTitle" style="max-width:440px;padding:20px;">
-        <div class="cp-confirm-title" id="hostConfirmDialogTitle">${esc(titleText)}</div>
-        <div class="cp-confirm-body"><p>${esc(bodyText)}</p></div>
+      <div class="cp-confirm-dialog vm-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="hostConfirmDialogTitle">
+        <div class="host-confirm-content">
+          <div class="cp-confirm-title" id="hostConfirmDialogTitle">${esc(titleText)}</div>
+          <div class="cp-confirm-body"><p>${esc(bodyText)}</p></div>
+        </div>
         <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn is-danger" id="hostConfirmOkBtn">${esc(t('确定'))}</button>
+          <button type="button" class="cp-confirm-btn is-danger" id="hostConfirmOkBtn">${esc(toServer ? t('确认') : t('确定'))}</button>
           <button type="button" class="cp-confirm-btn" id="hostConfirmCancelBtn">${esc(t('取消'))}</button>
         </div>
       </div>
@@ -1162,6 +1164,21 @@ const HOST_POLICY_MUTATION_ACTIONS = new Set([
   'serverProductTypeSpoof'
 ]);
 
+export function saveScheduler(next) {
+  if (hostState.saved.scheduler?.toLowerCase() === next.toLowerCase()) return;
+  const running = SCHEDULER_OPTIONS.find(o => o.value.toLowerCase() === hostState.runningScheduler?.toLowerCase());
+  const notice = running?.value === next ? null : {
+    severity: 'success',
+    text: running ? t('调度器类型已更改，请重启宿主机生效') : t('已保存调度器设置')
+  };
+  const apply = () => {
+    hostState.draft.scheduler = next;
+    hostState.saved.scheduler = next;
+  };
+  hostState.notice = null;
+  dispatchHostMutation('scheduler', { type: next }, apply, notice, apply);
+}
+
 export function dispatchHostMutation(action, payload, applyDemoFallback, successNotice, onLiveSuccess = null) {
   const isPolicyAction = HOST_POLICY_MUTATION_ACTIONS.has(action);
   if (typeof hostRuntime.hostActionHandler === 'function') {
@@ -1173,7 +1190,7 @@ export function dispatchHostMutation(action, payload, applyDemoFallback, success
     Promise.resolve(hostRuntime.hostActionHandler(action, payload))
       .then((handled) => {
         if (handled === false) {
-          if (hostState.isLive) hostState.notice = { severity: 'info', text: t('此设置仅供查看') };
+          if (hostState.isLive) hostState.notice = { severity: 'info', text: t('此设置只能查看') };
           else applyDemoFallback?.();
         } else {
           onLiveSuccess?.();

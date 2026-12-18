@@ -95,7 +95,7 @@
     opacity: 0.55;
   }
   100% {
-    transform: translate3d(4px, -26px, 0) scale(1.15);
+    transform: translate3d(4px, var(--bubble-rise, -26px), 0) scale(1.15);
     opacity: 0;
   }
 }

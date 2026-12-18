@@ -401,7 +401,6 @@ public sealed partial class MainWindow : Window
             () => DispatcherQueue.TryEnqueue(async () => await UiEvent.RunAsync(async () =>
             {
                 if (closed || closeAfterCleanup || cleanupInProgress) return;
-                RestoreWindow();
                 await CloseAfterCleanupAsync();
             })),
             SyncNativeTheme);
@@ -556,7 +555,10 @@ public sealed partial class MainWindow : Window
             foreach (var page in active)
                 await page.PrepareCloseAsync();
             foreach (var host in hostPages)
-                await host.PrepareCloseAsync(Root.XamlRoot);
+                await host.PrepareCloseAsync(Root.XamlRoot, () =>
+                {
+                    if (!AppWindow.IsVisible) ShowMainWindowCore();
+                });
             ((App)Application.Current).ReleaseSingleInstance();
             AppWindow.Hide();
             await Task.WhenAll(active.Select(page => page.StopAsync()));
@@ -571,17 +573,19 @@ public sealed partial class MainWindow : Window
         {
             closeAfterCleanup = false;
             ((App)Application.Current).ResumeSingleInstanceAfterCancelledClose();
-            if (!AppWindow.IsVisible) AppWindow.Show();
             Root.IsHitTestVisible = true;
             cleanupInProgress = false;
+            if (!AppWindow.IsVisible) ShowMainWindowCore();
+            ShowPendingStartupUpdate();
         }
         catch (Exception exception)
         {
             closeAfterCleanup = false;
             ((App)Application.Current).ResumeSingleInstanceAfterCancelledClose();
-            if (!AppWindow.IsVisible) AppWindow.Show();
             Root.IsHitTestVisible = true;
             cleanupInProgress = false;
+            if (!AppWindow.IsVisible) ShowMainWindowCore();
+            ShowPendingStartupUpdate();
             var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, Title = L10n.Get("Main_CloseFailedTitle"), Content = CoreMessageResolver.ResolveException(exception), CloseButtonText = L10n.Get("Main_CloseFailedButton") };
             await dialog.ShowAsync();
         }
