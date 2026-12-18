@@ -894,13 +894,6 @@ export function renderGpuWorkbench(host, ctx) {
         return;
       }
       state.gpuDeployPartitionResolved = true;
-      if (nextDec === 'SelectBundle') {
-        const linuxSteps = getDeployStepsForMode(mode, 'linux', bundleSource, isNpuTab, false);
-        state.gpuDeploySimIdx = linuxSteps.indexOf('选择部署包');
-        state.gpuDeployDecision = 'SelectBundle';
-        rerender();
-        return;
-      }
       const winSteps = getDeployStepsForMode(mode, 'windows', 'online', isNpuTab, hasQuotaStep);
       state.gpuDeploySimIdx = isQuotaOnlyMode ? winSteps.length - 1 : winSteps.indexOf(driverStepLabel);
       state.gpuDeployDecision = 'Running';
