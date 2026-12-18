@@ -766,19 +766,14 @@
 .ext-get .fi { font-size: 12px; }
 .ext-back { align-self: flex-start; }
 .ext-module { container-type: inline-size; }
-.ext-head, .ext-title, .ext-actions, .ext-detail { display: flex; align-items: center; gap: 12px; }
+.ext-head, .ext-title, .ext-actions { display: flex; align-items: center; gap: 12px; }
 .ext-head .ext-icon { flex: none; width: 32px; height: 32px; text-align: center; font-size: 24px; line-height: 32px; }
 .ext-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ext-title { gap: 8px; flex-wrap: wrap; line-height: 20px; }
-.ext-title > :last-child, .ext-description, .ext-summary, .ext-detail > :last-child {
+.ext-title > :last-child, .ext-description, .ext-summary {
   color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: 18px;
 }
 .ext-description { margin-top: 2px; }
-.ext-expand { background: transparent; color: inherit; border: none; font-size: 12px; width: 32px; height: 32px; border-radius: 4px; }
-.ext-expand:hover { background: var(--SubtleFillColorSecondaryBrush); }
-.ext-details { display: grid; gap: 8px; border-top: 1px solid var(--CardStrokeColorDefaultBrush); padding-top: 12px; }
-.ext-detail { justify-content: space-between; min-height: 24px; font-size: 14px; }
-.ext-detail > :last-child { text-align: right; overflow-wrap: anywhere; user-select: text; }
 @container (max-width: 440px) {
   .ext-head { flex-wrap: wrap; }
   .ext-actions { width: 100%; justify-content: flex-end; }
@@ -1118,11 +1113,27 @@
   box-sizing: border-box;
 }
 
+.app-settings-body:has(.app-settings-heading) {
+  padding-bottom: 24px;
+}
+
 .app-settings-stack {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-height: 100%;
+}
+
+.app-settings-heading {
+  margin: 0 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.app-settings-heading:not(:first-child) {
+  margin-top: 6px;
 }
 
 .app-settings-about-showcase {

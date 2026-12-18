@@ -114,6 +114,7 @@
   <data name="Settings_Title" xml:space="preserve">
     <value>App Settings</value>
   </data>
+  <data name="Settings_General" xml:space="preserve"><value>General</value></data>
   <data name="Settings_Appearance" xml:space="preserve">
     <value>Appearance</value>
   </data>
@@ -3874,8 +3875,10 @@ Check the underlying task and actual resources. Storage changes to this VM are p
     <value>Slot</value>
   </data>
   <data name="Settings_Diagnostics" xml:space="preserve"><value>Logs</value></data>
-  <data name="Settings_EnableLogging" xml:space="preserve"><value>Runtime logging</value></data>
+  <data name="Settings_EnableLogging" xml:space="preserve"><value>Logging</value></data>
   <data name="Settings_VerboseDiagnostics" xml:space="preserve"><value>Verbose logging</value></data>
+  <data name="Settings_LogExport" xml:space="preserve"><value>Log export</value></data>
+  <data name="Settings_LogExportHelp" xml:space="preserve"><value>Export a redacted ZIP diagnostic bundle to share with the developer.</value></data>
   <data name="Settings_ExportLogs" xml:space="preserve"><value>Export</value></data>
   <data name="Settings_OpenLogs" xml:space="preserve"><value>Open folder</value></data>
   <data name="Settings_ClearLogs" xml:space="preserve"><value>Clear</value></data>
@@ -3897,6 +3900,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Settings_ToTray" xml:space="preserve"><value>Minimize to tray</value></data>
   <data name="Settings_ShowWindow" xml:space="preserve"><value>Show main window</value></data>
   <data name="Settings_TrayUnavailable" xml:space="preserve"><value>Windows could not add the notification icon. The main window is open.</value></data>
+  <data name="Settings_StartupReadFailed" xml:space="preserve"><value>Could not read the Windows startup entry. Showing the saved preference.</value></data>
   <data name="Settings_StartupFailed" xml:space="preserve"><value>Could not update the Windows startup entry. {0}</value></data>
   <data name="Settings_StartupConflict" xml:space="preserve"><value>Another application or copy of ExHyperV already uses this startup entry.</value></data>
   <data name="Settings_StartupPathUnavailable" xml:space="preserve"><value>The application executable could not be found</value></data>
@@ -3905,7 +3909,9 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Settings_ConsoleHelp" xml:space="preserve"><value>Choose the session used for manual and automatic console connections</value></data>
   <data name="Settings_Basic" xml:space="preserve"><value>Basic session</value></data>
   <data name="Settings_Enhanced" xml:space="preserve"><value>Enhanced session</value></data>
-  <data name="Settings_LoggingHelp" xml:space="preserve"><value>Keep a local record of operations and errors. Rolling log files use up to 12 MiB.</value></data>
+  <data name="Settings_LogBasic" xml:space="preserve"><value>Basic</value></data>
+  <data name="Settings_LogDetailed" xml:space="preserve"><value>Detailed</value></data>
+  <data name="Settings_LoggingHelp" xml:space="preserve"><value>Basic logs operations and errors. Detailed also records monitoring samples.</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>Include routine monitoring samples to help investigate performance and sampling problems</value></data>
   <data name="Settings_VerboseRequiresLogging" xml:space="preserve"><value>Enable Runtime logging first</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>Log management</value></data>

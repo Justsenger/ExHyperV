@@ -7,47 +7,58 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="152"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <ListView x:Name="Categories" SelectionMode="Single" Margin="0,6,0,24" SelectionChanged="OnCategoryChanged"/>
         <ScrollViewer x:Name="Body" Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Stretch">
-            <Grid Margin="0,0,4,32">
-                <StackPanel x:Name="AppearanceSection" Spacing="10">
-                    <Border Style="{StaticResource SectionBorderStyle}" Padding="17,16">
-                        <StackPanel x:Name="AccentRows" Spacing="12">
-                            <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,12,0,0">
-                                <Grid x:Name="Palette" ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <controls:WrapPanel x:Name="Swatches" Spacing="8" VerticalAlignment="Center">
-                                        <Button x:Name="CustomColor" Width="30" Height="30" MinWidth="0" MinHeight="0" Padding="0" CornerRadius="15" BorderThickness="1">
-                                            <FontIcon x:Name="CustomGlyph" FontSize="14" Glyph="&#xE790;"/>
-                                            <Button.Flyout>
-                                                <Flyout x:Name="ColorFlyout" Opening="OnChooseColor">
-                                                    <StackPanel Spacing="12">
-                                                        <ColorPicker x:Name="AccentPicker" IsAlphaEnabled="False" IsHexInputVisible="True"/>
-                                                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-                                                            <Button x:Name="ApplyColor" Style="{StaticResource AccentButtonStyle}" Click="OnApplyColor"/>
-                                                            <Button x:Name="CancelColor" Click="OnCancelColor"/>
-                                                        </StackPanel>
-                                                    </StackPanel>
-                                                </Flyout>
-                                            </Button.Flyout>
-                                        </Button>
-                                    </controls:WrapPanel>
-                                    <Border x:Name="CopyColor" Grid.Column="1" Height="30" Padding="10,0" CornerRadius="4" BorderThickness="1"
-                                            Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                                            VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <Ellipse x:Name="ColorDot" Width="10" Height="10"/>
-                                            <TextBlock x:Name="Hex" FontFamily="Consolas" FontSize="12" IsTextSelectionEnabled="True"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
-                                        </StackPanel>
+            <Grid Margin="0,0,4,24">
+                <StackPanel x:Name="GeneralSection" Spacing="16">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="AppearanceTitle" FontSize="15" FontWeight="SemiBold" LineHeight="22" Margin="2,0,0,0"/>
+                        <StackPanel x:Name="AppearanceSection" Spacing="10">
+                            <Border Style="{StaticResource SectionBorderStyle}" Padding="17,16">
+                                <StackPanel x:Name="AccentRows" Spacing="12">
+                                    <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,12,0,0">
+                                        <Grid x:Name="Palette" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <controls:WrapPanel x:Name="Swatches" Spacing="8" VerticalAlignment="Center">
+                                                <Button x:Name="CustomColor" Width="30" Height="30" MinWidth="0" MinHeight="0" Padding="0" CornerRadius="15" BorderThickness="1">
+                                                    <FontIcon x:Name="CustomGlyph" FontSize="14" Glyph="&#xE790;"/>
+                                                    <Button.Flyout>
+                                                        <Flyout x:Name="ColorFlyout" Opening="OnChooseColor">
+                                                            <StackPanel Spacing="12">
+                                                                <ColorPicker x:Name="AccentPicker" IsAlphaEnabled="False" IsHexInputVisible="True"/>
+                                                                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                                                    <Button x:Name="ApplyColor" Style="{StaticResource AccentButtonStyle}" Click="OnApplyColor"/>
+                                                                    <Button x:Name="CancelColor" Click="OnCancelColor"/>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </controls:WrapPanel>
+                                            <Border x:Name="CopyColor" Grid.Column="1" Height="30" Padding="10,0" CornerRadius="4" BorderThickness="1"
+                                                    Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                    VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Ellipse x:Name="ColorDot" Width="10" Height="10"/>
+                                                    <TextBlock x:Name="Hex" FontFamily="Consolas" FontSize="12" IsTextSelectionEnabled="True"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Border>
-                                </Grid>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
-                    </Border>
+                    </StackPanel>
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="SystemTitle" FontSize="15" FontWeight="SemiBold" LineHeight="22" Margin="2,0,0,0"/>
+                        <StackPanel x:Name="SystemSection" Spacing="10"/>
+                    </StackPanel>
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="LogsTitle" FontSize="15" FontWeight="SemiBold" LineHeight="22" Margin="2,0,0,0"/>
+                        <StackPanel x:Name="LogsSection" Spacing="10"/>
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel x:Name="SystemSection" Spacing="10" Visibility="Collapsed"/>
-                <StackPanel x:Name="ExtensionsSection" Spacing="10" Visibility="Collapsed"/>
-                <StackPanel x:Name="LogsSection" Spacing="10" Visibility="Collapsed"/>
-                <StackPanel x:Name="AboutSection" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24,0,24,20" Spacing="28">
+                <StackPanel x:Name="ExtensionsSection" Margin="0,0,0,8" Spacing="10" Visibility="Collapsed"/>
+                <StackPanel x:Name="AboutSection" Margin="0,0,0,8" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24,0,24,20" Spacing="28">
                     <StackPanel HorizontalAlignment="Center" Spacing="14">
                         <Grid Width="156" Height="132" HorizontalAlignment="Center">
                             <Ellipse x:Name="AboutLogoGlow" Width="156" Height="156" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>

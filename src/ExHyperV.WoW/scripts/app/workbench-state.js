@@ -267,7 +267,7 @@ export function createWorkbenchState({ initialSelectedVmId, fixtureTransport, re
     checkpointNodes: structuredClone(CHECKPOINT_NODES),
     checkpointEnabled: true,
     appSettingsLayout: 'subnav', // 'subnav' | 'centered-expander'
-    appSettingsSub: 'appearance',
+    appSettingsSub: 'general',
     useThemeAccentForHeader: true,
     accentHex: '#4CC2FF',
     themeMode: 'default',

@@ -41,39 +41,18 @@ function service(m) {
   }
 }
 
-function authorization(m) {
+function switchDisabledReason(m) {
+  if (m.service !== 'ready') return service(m);
   switch (m.authorization) {
-    case 'granted': return t('已授权');
+    case 'granted': case 'partial': case 'target': return '';
     case 'denied': return t('未授权');
     case 'expired': return t('授权已过期');
-    case 'target': return t('按虚拟机确认');
-    case 'partial': return t('部分可用');
     default: return t('未确认');
-  }
-}
-
-function summary(m) {
-  if (m.onDemand && m.service === 'ready') return authorization(m);
-  return m.service === 'ready' && m.authorization !== 'granted' && m.authorization !== 'target'
-    ? authorization(m) : service(m);
-}
-
-function capabilityName(id) {
-  switch (id) {
-    case 'console.session': return t('极致会话');
-    case 'device.usb': return 'USB';
-    case 'device.camera': return t('摄像头');
-    case 'gpu.compute-quota': return t('GPU 性能限制');
-    case 'gpu.memory-quota': return t('GPU 显存限制');
-    case 'gpu.legacy-counters': return t('旧版 GPU 性能指标');
-    case 'storage.audit': return t('存储分析');
-    default: return id;
   }
 }
 
 export function createExtensions(ctx) {
   const state = ctx.state;
-  const expanded = new Set();
   const icons = new Map();
   let catalog, catalogRequest, fixture;
   let scope = '', pending, timer, generation = 0;
@@ -156,7 +135,7 @@ export function createExtensions(ctx) {
   const preferences = () => ({ extensionEntries: state.extensionEntries, defaultConsoleMode: state.defaultConsoleMode, vmConsolePrefs: state.vmConsolePrefs });
   function persist(next = preferences()) {
     try { localStorage.setItem(storageKey(), JSON.stringify(next)); }
-    catch { ctx.showNotice(t('无法保存扩展设置'), 'error'); return false; }
+    catch { ctx.showNotice(t('保存扩展设置失败'), 'error'); return false; }
     Object.assign(state, next);
     return true;
   }
@@ -215,7 +194,6 @@ export function createExtensions(ctx) {
     pending = null;
     generation++;
     scope = getScope();
-    expanded.clear();
     for (const url of icons.values()) URL.revokeObjectURL(url);
     icons.clear();
     let prefs;
@@ -344,10 +322,9 @@ export function createExtensions(ctx) {
 
   function installedCards(toggle, modules) {
     const esc = ctx.escapeHtmlText;
-    const row = (key, val) => '<div class="ext-detail"><span>' + key + '</span><span>' + esc(val) + '</span></div>';
     return modules.map((m, index) => {
       if (!m.name?.trim() || ['invalid', 'conflict'].includes(m.service)) return '';
-      const slot = keyOf(m), open = expanded.has(slot), icon = icons.get(m.iconHash);
+      const slot = keyOf(m), icon = icons.get(m.iconHash);
       const name = esc((scope === 'demo'
         ? (slot === consoleSlot ? t('极致会话') : slot === gpuQuotaSlot ? t('GPU 配额') : t('存储分析'))
         : m.name) || t('扩展'));
@@ -357,9 +334,9 @@ export function createExtensions(ctx) {
           : slot === gpuQuotaSlot
             ? t('为虚拟机的 GPU 分区配置显存与性能限制')
             : t('查看虚拟磁盘的空间使用情况'))
-        : m.description) || m.diagnosticId || '');
-      const hidden = ['invalid','conflict','denied'].includes(m.service);
-      const warning = slot === consoleSlot && state.extensionEntries[slot] && (state.defaultConsoleMode === 'External' ||
+        : m.description) || '');
+      const disabledReason = switchDisabledReason(m);
+      const warning = !disabledReason && slot === consoleSlot && state.extensionEntries[slot] && (state.defaultConsoleMode === 'External' ||
         Object.values(state.vmConsolePrefs).some((/** @type {any} */ p) => p.defaultConsoleMode === 'External'));
       return `<section class="isa-card ext-module" data-ext-index="${index}">
         <div class="ext-head">
@@ -367,18 +344,11 @@ export function createExtensions(ctx) {
           <div class="ext-copy"><div class="ext-title"><span class="setting-label-title">${name}</span><span>${esc(m.version || '')}</span></div>
           <div class="ext-description">${description}</div></div>
           <div class="ext-actions">
-            <span class="ext-summary">${summary(m)}</span>
-            ${hidden ? '' : toggle('ext-switch-' + slotAttribute(slot), state.extensionEntries[slot] === true, false, name + ' ' + t('显示功能入口'))}
-            <button id="ext-expand-${slotAttribute(slot)}" class="ext-expand fi" aria-label="${name}" aria-expanded="${open}">${open ? '&#xE70E;' : '&#xE70D;'}</button>
+            ${disabledReason ? '<span class="ext-summary">' + disabledReason + '</span>' : ''}
+            ${toggle('ext-switch-' + slotAttribute(slot), !disabledReason && state.extensionEntries[slot] === true, Boolean(disabledReason), name + ' ' + (disabledReason || t('显示功能入口')))}
           </div>
         </div>
         ${warning ? '<div class="ext-description">' + t('关闭后，使用此扩展的默认会话将改为基本会话') + '</div>' : ''}
-        ${open ? `<div class="ext-details">
-          ${m.onDemand && m.service === 'ready' ? row(t('运行方式'), t('按需运行')) : row(t('服务状态'), service(m))}
-          ${row(t('授权状态'), authorization(m))}
-          ${m.capabilities.length ? row(t('支持的功能'), m.capabilities.map(c => capabilityName(c) + (m.restricted?.includes(c) ? t('（不可用）') : '')).join(' / ')) : ''}
-          ${m.diagnosticId ? row(t('诊断编号'), m.diagnosticId) : ''}
-        </div>` : ''}
       </section>`;
     }).join('');
   }
@@ -388,11 +358,11 @@ export function createExtensions(ctx) {
     root.querySelectorAll('[data-ext-index]').forEach(card => {
       const slot = keyOf(state.extensionModules[Number(card.dataset.extIndex)]);
       const button = card.querySelector('.winui-switch');
-      card.querySelector('.ext-expand').onclick = () => {
-        if (expanded.has(slot)) expanded.delete(slot); else expanded.add(slot);
-        renderAgain();
-      };
       if (!button) return;
+      if (button.classList.contains('disabled')) {
+        button.setAttribute('aria-disabled', 'true');
+        return;
+      }
       button.title = t('显示功能入口');
       button.onclick = () => {
         if (version !== generation || scope !== getScope()) return;

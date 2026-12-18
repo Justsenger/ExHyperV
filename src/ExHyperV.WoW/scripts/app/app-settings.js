@@ -8,12 +8,10 @@ import {
 } from '../i18n.js';
 
 export function createAppSettings(appCtx) {
-  // SettingsPage.xaml top-tabs + single-column cards
+  // SettingsPage.xaml sidebar + single-column cards
   const APP_SETTINGS_SUBNAV = [
-    { key: 'appearance', get title() { return t('外观'); }, glyph: '&#xE790;' },
-    { key: 'startup', get title() { return t('系统'); }, glyph: '&#xE770;' },
+    { key: 'general', get title() { return t('常规'); }, glyph: '&#xE713;' },
     { key: 'extensions', get title() { return t('扩展'); }, glyph: '&#xE74C;' },
-    { key: 'diagnostics', get title() { return t('日志'); }, glyph: '&#xE9D9;' },
     { key: 'about', get title() { return t('关于'); }, glyph: '&#xE946;' }
   ];
 
@@ -123,11 +121,11 @@ export function createAppSettings(appCtx) {
         <button type="button" class="isa-pill-btn ${appCtx.state.closeBehavior === 'tray' ? 'active' : ''}" data-close-val="tray">${t('最小化到托盘')}</button>
       </div>`;
 
-    const diagBtnsCtrl = `
-      <div class="app-settings-row-ctrl">
-        <button type="button" class="winui-btn" id="settingsExportLogsBtn">${t('导出')}</button>
-        <button type="button" class="winui-btn" id="settingsOpenLogsBtn">${t('打开目录')}</button>
-        <button type="button" class="winui-btn" id="settingsClearLogsBtn">${t('清空')}</button>
+    const loggingMode = !appCtx.state.loggingEnabled ? 'off' : appCtx.state.verboseDiagnostics ? 'detailed' : 'basic';
+    const loggingCtrl = `
+      <div class="isa-pill-track cols-3" id="settingsLoggingSeg" style="min-width:264px;width:fit-content;max-width:100%;grid-template-columns:repeat(3,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('日志记录')}">
+        ${[['off', t('关闭')], ['basic', t('基本')], ['detailed', t('详细')]].map(([mode, label]) =>
+          `<button type="button" role="radio" aria-checked="${loggingMode === mode}" class="isa-pill-btn ${loggingMode === mode ? 'active' : ''}" data-logging-val="${mode}">${label}</button>`).join('')}
       </div>`;
 
     const githubSvg = '<svg class="about-github-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>';
@@ -157,6 +155,7 @@ export function createAppSettings(appCtx) {
               <span class="about-update-bar-title">${t('启动时自动检查更新')}</span>
               ${switchHtml('settingsAutoUpdateSwitch', appCtx.state.autoCheckUpdate)}
             </div>
+            <a class="winui-btn" href="https://github.com/Justsenger/ExHyperV/releases/latest" target="_blank" rel="noopener noreferrer">${t('查看版本')}</a>
             <button type="button" class="winui-btn accent about-primary-btn is-pill" id="settingsCheckUpdateBtn">
               <span class="fi" style="font-size:13px;">&#xE72C;</span>
               <span>${t('检查更新')}</span>
@@ -172,7 +171,7 @@ export function createAppSettings(appCtx) {
         </div>
       </div>`;
 
-    return { themeCtrl, langCtrl, accentToggleCtrl, paletteInner, switchHtml, autoStartCtrl, closeBehaviorCtrl, diagBtnsCtrl, aboutHtml };
+    return { themeCtrl, langCtrl, accentToggleCtrl, paletteInner, switchHtml, autoStartCtrl, closeBehaviorCtrl, loggingCtrl, aboutHtml };
   }
 
   function renderAppSettingsPage() {
@@ -192,7 +191,7 @@ export function createAppSettings(appCtx) {
       </div>`;
 
     if (!APP_SETTINGS_SUBNAV.some((s) => s.key === appCtx.state.appSettingsSub)) {
-      appCtx.state.appSettingsSub = 'appearance';
+      appCtx.state.appSettingsSub = 'general';
     }
     const navItemsHtml = APP_SETTINGS_SUBNAV.map(
       (s) => `
@@ -203,8 +202,9 @@ export function createAppSettings(appCtx) {
     ).join('');
 
     let bodyHtml = '';
-    if (appCtx.state.appSettingsSub === 'appearance') {
+    if (appCtx.state.appSettingsSub === 'general') {
       bodyHtml = `
+        <h2 class="app-settings-heading">${t('外观')}</h2>
         ${rowCard(t('显示语言'), t('更改界面显示语言，切换后立即生效'), c.langCtrl)}
         ${rowCard(t('应用主题'), t('选择界面的深色或浅色外观，或跟随系统设置'), c.themeCtrl)}
         <div class="isa-card">
@@ -215,27 +215,16 @@ export function createAppSettings(appCtx) {
           <div class="isa-card-row app-settings-palette-inline ${appCtx.state.useThemeAccentForHeader ? '' : 'is-disabled'}" id="settingsPaletteRow">
             ${c.paletteInner}
           </div>
-        </div>`;
-    } else if (appCtx.state.appSettingsSub === 'startup') {
-      bodyHtml = `
+        </div>
+        <h2 class="app-settings-heading">${t('系统')}</h2>
         ${rowCard(t('开机自启动'), t('登录 Windows 时自动启动 ExHyperV，可选择显示主窗口或静默进入托盘。Windows 可能会请求管理员授权。'), c.autoStartCtrl)}
-        ${rowCard(t('关闭主窗口时'), t('选择关闭主窗口后直接退出应用，或最小化到系统托盘继续运行'), c.closeBehaviorCtrl)}`;
+        ${rowCard(t('关闭主窗口时'), t('选择关闭主窗口后直接退出应用，或最小化到系统托盘继续运行'), c.closeBehaviorCtrl)}
+        <h2 class="app-settings-heading">${t('日志')}</h2>
+        ${rowCard(t('日志记录'), t('基本模式记录操作和异常，详细模式还会记录监控采样。'), c.loggingCtrl)}
+        ${rowCard(t('日志导出'), t('导出脱敏的 ZIP 诊断包，供开发者排查问题。'),
+          `<button type="button" class="winui-btn accent" id="settingsExportLogsBtn" style="min-width:96px">${t('导出')}</button>`)}`;
     } else if (appCtx.state.appSettingsSub === 'extensions') {
       bodyHtml = appCtx.extensions.render(c.switchHtml);
-    } else if (appCtx.state.appSettingsSub === 'diagnostics') {
-      bodyHtml = `
-        ${rowCard(t('运行日志'), t('在本地记录操作日志与异常信息，滚动日志最多占用 12 MiB'), c.switchHtml('settingsLoggingSwitch', appCtx.state.loggingEnabled))}
-        ${rowCard(t('详细日志'), t('额外记录常规监控采样，用于排查性能或采样异常'), c.switchHtml('settingsVerboseSwitch', appCtx.state.verboseDiagnostics, !appCtx.state.loggingEnabled), appCtx.state.loggingEnabled ? '' : 'is-disabled', 'settingsVerboseRow', appCtx.state.loggingEnabled ? '' : t('需要先开启“运行日志”'))}
-        ${rowCard(t('日志管理'), t('可以打开日志目录、导出脱敏的 ZIP 诊断包，或清空已保留的运行日志'), c.diagBtnsCtrl)}
-        <div class="isa-card uniform-1row">
-          <div class="isa-card-row">
-            ${appCtx.renderSettingLabelHtml(t('配置与数据目录'), t('打开保存当前用户 ExHyperV 配置和数据的目录'))}
-            <div class="app-settings-row-ctrl">
-              <span class="app-settings-about-kv-val" title="%LocalAppData%\\ExHyperV" style="user-select:text;">%LocalAppData%\\ExHyperV</span>
-              <button type="button" class="winui-btn" id="settingsOpenDataDirBtn">${t('打开目录')}</button>
-            </div>
-          </div>
-        </div>`;
     } else {
       bodyHtml = c.aboutHtml;
     }
@@ -252,7 +241,7 @@ export function createAppSettings(appCtx) {
 
     root.querySelectorAll('[data-app-sub]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextSub = btn.getAttribute('data-app-sub') || 'appearance';
+        const nextSub = btn.getAttribute('data-app-sub') || 'general';
         const changed = appCtx.state.appSettingsSub !== nextSub;
         appCtx.state.appSettingsSub = nextSub;
         renderAppSettingsPage();
@@ -402,35 +391,23 @@ export function createAppSettings(appCtx) {
 
     if (appCtx.state.appSettingsSub === 'extensions') appCtx.extensions.bind(root);
     bindToggle('settingsAutoUpdateSwitch', () => appCtx.state.autoCheckUpdate, (v) => { appCtx.state.autoCheckUpdate = v; });
-    bindToggle('settingsLoggingSwitch', () => appCtx.state.loggingEnabled, (v) => {
-      appCtx.state.loggingEnabled = v;
-      if (!v) appCtx.state.verboseDiagnostics = false;
+    root.querySelectorAll('#settingsLoggingSeg [data-logging-val]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.loggingVal;
+        appCtx.state.loggingEnabled = mode !== 'off';
+        appCtx.state.verboseDiagnostics = mode === 'detailed';
+        renderAppSettingsPage();
+      });
     });
-    bindToggle('settingsVerboseSwitch', () => appCtx.state.verboseDiagnostics, (v) => { appCtx.state.verboseDiagnostics = v; });
-
     root.querySelector('#settingsExportLogsBtn')?.addEventListener('click', () => {
       if (appCtx.serverAdapter.isLive) {
-        appCtx.showNotice(t('当前远程连接模式暂不支持直接导出本地诊断包，请在宿主机桌面端操作'), 'info');
+        appCtx.showNotice(t('请用宿主机上的桌面版导出诊断包'), 'info');
         return;
       }
-      appCtx.showNotice(t('诊断包已保存'), 'success');
-    });
-    root.querySelector('#settingsOpenLogsBtn')?.addEventListener('click', () => {
-      if (appCtx.serverAdapter.isLive) {
-        appCtx.showNotice(t('浏览器端无法直接打开宿主机本地目录，请在宿主机桌面端操作'), 'info');
-        return;
-      }
-      appCtx.showNotice(t('已打开日志目录 %LocalAppData%\\ExHyperV\\Logs'), 'success');
-    });
-    root.querySelector('#settingsOpenDataDirBtn')?.addEventListener('click', () => {
-      if (appCtx.serverAdapter.isLive) {
-        appCtx.showNotice(t('浏览器端无法直接打开宿主机本地目录，请在宿主机桌面端操作'), 'info');
-        return;
-      }
-      appCtx.showNotice(t('已打开配置目录 %LocalAppData%\\ExHyperV'), 'success');
+      appCtx.showNotice(t('已保存诊断包'), 'success');
     });
     root.querySelector('#settingsCheckUpdateBtn')?.addEventListener('click', () => {
-      appCtx.showNotice(t('当前版本为 2.0.0-Beta1216，暂无更新的稳定版本'), 'success');
+      appCtx.showNotice(t('当前版本为 2.0.0-Beta1216，暂无更新的稳定版'), 'info');
     });
     root.querySelector('#settingsCopyVersionBtn')?.addEventListener('click', async () => {
       try {
@@ -438,17 +415,7 @@ export function createAppSettings(appCtx) {
       } catch {}
       appCtx.showNotice(t('已复制版本信息'), 'success');
     });
-    root.querySelector('#settingsClearLogsBtn')?.addEventListener('click', () => {
-      const modal = document.getElementById('settingsClearLogsModal');
-      if (modal) modal.hidden = false;
-    });
   }
-
-  const clearLogsModal = document.getElementById('settingsClearLogsModal');
-
-  const closeClearLogsModal = () => {
-    if (clearLogsModal) clearLogsModal.hidden = true;
-  };
 
   const cpFlyout = document.getElementById('settingsColorFlyout');
 
@@ -629,21 +596,6 @@ export function createAppSettings(appCtx) {
   });
 
   function mount() {
-    document.getElementById('settingsClearLogsCancelBtn')?.addEventListener('click', closeClearLogsModal);
-
-    clearLogsModal?.addEventListener('click', (e) => {
-      if (e.target === clearLogsModal) closeClearLogsModal();
-    });
-
-    document.getElementById('settingsClearLogsConfirmBtn')?.addEventListener('click', () => {
-      closeClearLogsModal();
-      if (appCtx.serverAdapter.isLive) {
-        appCtx.showNotice(t('当前远程连接模式暂不支持清空宿主机运行日志，请在宿主机桌面端操作'), 'info');
-        return;
-      }
-      appCtx.showNotice(t('运行日志已清空'), 'success');
-    });
-
     if (cpSv) {
       let draggingSv = false;
       const pickSv = (e) => {

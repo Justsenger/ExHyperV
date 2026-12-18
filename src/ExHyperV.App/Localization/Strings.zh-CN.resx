@@ -114,6 +114,7 @@
   <data name="Settings_Title" xml:space="preserve">
     <value>应用设置</value>
   </data>
+  <data name="Settings_General" xml:space="preserve"><value>常规</value></data>
   <data name="Settings_Appearance" xml:space="preserve">
     <value>外观</value>
   </data>
@@ -3875,15 +3876,17 @@
     <value>插槽</value>
   </data>
   <data name="Settings_Diagnostics" xml:space="preserve"><value>日志</value></data>
-  <data name="Settings_EnableLogging" xml:space="preserve"><value>运行日志</value></data>
+  <data name="Settings_EnableLogging" xml:space="preserve"><value>日志记录</value></data>
   <data name="Settings_VerboseDiagnostics" xml:space="preserve"><value>详细日志</value></data>
+  <data name="Settings_LogExport" xml:space="preserve"><value>日志导出</value></data>
+  <data name="Settings_LogExportHelp" xml:space="preserve"><value>导出脱敏的 ZIP 诊断包，供开发者排查问题。</value></data>
   <data name="Settings_ExportLogs" xml:space="preserve"><value>导出</value></data>
   <data name="Settings_OpenLogs" xml:space="preserve"><value>打开目录</value></data>
   <data name="Settings_ClearLogs" xml:space="preserve"><value>清空</value></data>
   <data name="Settings_ZipType" xml:space="preserve"><value>诊断包 (.zip)</value></data>
-  <data name="Settings_Exported" xml:space="preserve"><value>诊断包已保存</value></data>
+  <data name="Settings_Exported" xml:space="preserve"><value>已保存诊断包</value></data>
   <data name="Settings_ClearConfirm" xml:space="preserve"><value>要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。</value></data>
-  <data name="Settings_Cleared" xml:space="preserve"><value>运行日志已清空</value></data>
+  <data name="Settings_Cleared" xml:space="preserve"><value>已清空运行日志</value></data>
   <data name="Settings_System" xml:space="preserve"><value>系统</value></data>
   <data name="Settings_About" xml:space="preserve"><value>关于</value></data>
   <data name="Settings_LanguageHelp" xml:space="preserve"><value>更改界面显示语言，切换后立即生效</value></data>
@@ -3897,7 +3900,8 @@
   <data name="Settings_Exit" xml:space="preserve"><value>退出应用</value></data>
   <data name="Settings_ToTray" xml:space="preserve"><value>最小化到托盘</value></data>
   <data name="Settings_ShowWindow" xml:space="preserve"><value>显示主窗口</value></data>
-  <data name="Settings_TrayUnavailable" xml:space="preserve"><value>无法添加托盘图标，主窗口已保留</value></data>
+  <data name="Settings_TrayUnavailable" xml:space="preserve"><value>无法显示托盘图标，主窗口将保持打开</value></data>
+  <data name="Settings_StartupReadFailed" xml:space="preserve"><value>无法读取 Windows 启动项，当前显示已保存的设置。</value></data>
   <data name="Settings_StartupFailed" xml:space="preserve"><value>无法更新 Windows 启动项。{0}</value></data>
   <data name="Settings_StartupConflict" xml:space="preserve"><value>其他程序或另一份 ExHyperV 已使用此启动项</value></data>
   <data name="Settings_StartupPathUnavailable" xml:space="preserve"><value>找不到应用程序文件</value></data>
@@ -3906,7 +3910,9 @@
   <data name="Settings_ConsoleHelp" xml:space="preserve"><value>点击连接或自动打开控制台时默认使用的会话模式</value></data>
   <data name="Settings_Basic" xml:space="preserve"><value>基本会话</value></data>
   <data name="Settings_Enhanced" xml:space="preserve"><value>增强会话</value></data>
-  <data name="Settings_LoggingHelp" xml:space="preserve"><value>在本地记录操作日志与异常信息，滚动日志最多占用 12 MiB</value></data>
+  <data name="Settings_LogBasic" xml:space="preserve"><value>基本</value></data>
+  <data name="Settings_LogDetailed" xml:space="preserve"><value>详细</value></data>
+  <data name="Settings_LoggingHelp" xml:space="preserve"><value>基本模式记录操作和异常，详细模式还会记录监控采样。</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>额外记录常规监控采样，用于排查性能或采样异常</value></data>
   <data name="Settings_VerboseRequiresLogging" xml:space="preserve"><value>需要先开启“运行日志”</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>日志管理</value></data>
@@ -3921,7 +3927,7 @@
   <data name="Settings_Feedback" xml:space="preserve"><value>问题反馈</value></data>
   <data name="Settings_GitHub" xml:space="preserve"><value>GitHub</value></data>
   <data name="Settings_Sponsor" xml:space="preserve"><value>赞助支持</value></data>
-  <data name="Settings_UpToDate" xml:space="preserve"><value>当前版本为 {0}，暂无更新的稳定版本</value></data>
+  <data name="Settings_UpToDate" xml:space="preserve"><value>当前版本为 {0}，暂无更新的稳定版</value></data>
   <data name="Settings_UpdateFound" xml:space="preserve"><value>发现新版本 {0}</value></data>
   <data name="Settings_ViewRelease" xml:space="preserve"><value>查看版本</value></data>
   <data name="Settings_UnknownRelease" xml:space="preserve"><value>无法识别发布版本号</value></data>
@@ -4047,7 +4053,7 @@
   <data name="Extension_LegacyGpuCounters" xml:space="preserve"><value>旧版 GPU 性能指标</value></data>
   <data name="Extension_RunMode" xml:space="preserve"><value>运行方式</value></data>
   <data name="Extension_OnDemand" xml:space="preserve"><value>按需运行</value></data>
-  <data name="Extension_SaveError" xml:space="preserve"><value>无法保存扩展设置</value></data>
+  <data name="Extension_SaveError" xml:space="preserve"><value>保存扩展设置失败</value></data>
   <data name="Extension_Unavailable" xml:space="preserve"><value>（不可用）</value></data>
   <data name="Extension_DemoConsole" xml:space="preserve"><value>提供极致会话、USB 和摄像头重定向</value></data>
   <data name="Extension_DemoStorage" xml:space="preserve"><value>查看虚拟磁盘的空间使用情况</value></data>

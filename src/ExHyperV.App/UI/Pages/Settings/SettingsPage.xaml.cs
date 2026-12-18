@@ -17,20 +17,22 @@ public sealed partial class SettingsPage : Page
     private readonly AppAppearance appearance = ((App)Application.Current).Appearance;
     private readonly ComboBox language = new() { Width = 220 };
     private readonly ComboBox theme = new() { Width = 220 };
-    private readonly ToggleSwitch accent = Switch(), logging = Switch(), verbose = Switch();
+    private enum LoggingMode { Off, Basic, Detailed }
+    private readonly ToggleSwitch accent = Switch();
+    private readonly SettingsSegmentedPill logging = new() { MinWidth = 264 };
     private readonly SettingsSegmentedPill startup = new() { MinWidth = 264 }, close = new() { MinWidth = 220 };
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
     private bool updating = true;
+    private bool startupUnavailable;
+    private int startupReadVersion;
     internal Func<Task>? PrepareLanguageChange { get; init; }
 
     public SettingsPage()
     {
         InitializeComponent();
-        AddCategory("Settings_Appearance", "\uE790", AppearanceSection);
-        AddCategory("Settings_System", "\uE770", SystemSection);
+        AddCategory("Settings_General", "\uE713", GeneralSection);
         AddCategory("Settings_Extensions", "\uE74C", ExtensionsSection);
-        AddCategory("Settings_Diagnostics", "\uE9D9", LogsSection);
         AddCategory("Settings_About", "\uE946", AboutSection);
         AutomationProperties.SetName(Categories, L10n.Get("Settings_Title"));
         Categories.ItemContainerTransitions.Clear();
@@ -40,6 +42,9 @@ public sealed partial class SettingsPage : Page
             language.Items.Add(L10n.Get(key));
         foreach (string key in new[] { "Settings_Theme_System", "Settings_Theme_Light", "Settings_Theme_Dark" })
             theme.Items.Add(L10n.Get(key));
+        AppearanceTitle.Text = L10n.Get("Settings_Appearance");
+        SystemTitle.Text = L10n.Get("Settings_System");
+        LogsTitle.Text = L10n.Get("Settings_Diagnostics");
         AppearanceSection.Children.Insert(0, Card("Settings_Language", "Settings_LanguageHelp", language));
         AppearanceSection.Children.Insert(1, Card("Settings_Theme", "Settings_ThemeHelp", theme));
         AccentRows.Children.Insert(0, Row("Settings_Accent", "Settings_ColorHint", accent));
@@ -50,21 +55,41 @@ public sealed partial class SettingsPage : Page
         close.SetOptions((SettingOption[])[Option(WindowCloseBehavior.Exit, "Settings_Exit"), Option(WindowCloseBehavior.Tray, "Settings_ToTray")]);
         SystemSection.Children.Add(Card("Settings_AutoStart", "Settings_AutoStartHelp", startup));
         SystemSection.Children.Add(Card("Settings_OnClose", "Settings_OnCloseHelp", close));
-        BuildLogs();
+        logging.SetOptions((SettingOption[])[Option(LoggingMode.Off, "Common_Off"), Option(LoggingMode.Basic, "Settings_LogBasic"),
+            Option(LoggingMode.Detailed, "Settings_LogDetailed")]);
+        LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logging));
+        var export = ActionButton("Settings_ExportLogs", ExportLogsAsync);
+        export.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        export.MinWidth = 96;
+        export.Height = 32;
+        LogsSection.Children.Add(Card("Settings_LogExport", "Settings_LogExportHelp", export));
         BuildAbout();
 
         language.SelectionChanged += OnLanguageChanged;
         theme.SelectionChanged += (_, _) => Apply(appearance.Settings with
             { Theme = theme.SelectedIndex switch { 1 => ElementTheme.Light, 2 => ElementTheme.Dark, _ => ElementTheme.Default } });
         accent.Toggled += (_, _) => Apply(appearance.Settings with { AccentEnabled = accent.IsOn });
-        startup.SelectionChanged += value => Apply(appearance.Settings with { AutoStart = (StartupMode)value! });
+        startup.SelectionChanged += value =>
+        {
+            if (updating) return;
+            startupReadVersion++;
+            var next = appearance.Settings with { AutoStart = (StartupMode)value! };
+            Notice.Hide();
+            if (appearance.Set(next, repairStartup: startupUnavailable && next.AutoStart != StartupMode.Off) is { } error)
+                Notice.Show(error);
+            else
+                startupUnavailable = false;
+            Refresh();
+        };
         close.SelectionChanged += value => Apply(appearance.Settings with { CloseBehavior = (WindowCloseBehavior)value! });
-        logging.Toggled += (_, _) => Apply(appearance.Settings with
-            { LoggingEnabled = logging.IsOn, VerboseDiagnostics = logging.IsOn && appearance.Settings.VerboseDiagnostics });
-        verbose.Toggled += (_, _) => Apply(appearance.Settings with { VerboseDiagnostics = logging.IsOn && verbose.IsOn });
+        logging.SelectionChanged += value => Apply(appearance.Settings with
+        {
+            LoggingEnabled = value is not LoggingMode.Off,
+            VerboseDiagnostics = value is LoggingMode.Detailed
+        });
 
         Unloaded += (_, _) => StopExtensions();
-        Loaded += (_, _) => { Refresh(); if (ExtensionsSection.Visibility == Visibility.Visible) StartExtensions(); };
+        Loaded += (_, _) => { Refresh(); if (GeneralSection.Visibility == Visibility.Visible) CheckStartup(); if (ExtensionsSection.Visibility == Visibility.Visible) StartExtensions(); };
         ActualThemeChanged += (_, _) => { RefreshPalette(); RefreshAboutTheme(); if (extensionSource != null) RenderExtensions(); };
         Refresh();
     }
@@ -97,6 +122,7 @@ public sealed partial class SettingsPage : Page
             sections[i].Visibility = i == Categories.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         if (ExtensionsSection.Visibility == Visibility.Visible && IsLoaded) StartExtensions();
         else StopExtensions();
+        if (GeneralSection.Visibility == Visibility.Visible && IsLoaded) CheckStartup();
         Body.ChangeView(null, 0, null, true);
     }
 
@@ -167,6 +193,26 @@ public sealed partial class SettingsPage : Page
         MinHeight = 68, VerticalAlignment = VerticalAlignment.Center, Child = Row(key, help, editor, out info)
     };
 
+    private async void CheckStartup()
+    {
+        int version = ++startupReadVersion;
+        try
+        {
+            bool enabled = await Task.Run(StartupRegistration.IsEnabled);
+            if (version != startupReadVersion || !IsLoaded) return;
+            startupUnavailable = !enabled;
+        }
+        catch (Exception error)
+        {
+            if (version != startupReadVersion || !IsLoaded) return;
+            startupUnavailable = false;
+            AppDiagnostics.Failure("Settings", "StartupReadFailed", error);
+            if (GeneralSection.Visibility == Visibility.Visible)
+                Notice.Show(L10n.Get("Settings_StartupReadFailed"));
+        }
+        Refresh();
+    }
+
     private void Refresh()
     {
         updating = true;
@@ -174,11 +220,10 @@ public sealed partial class SettingsPage : Page
         language.SelectedIndex = prefs.Language switch { "zh-CN" => 1, "en" => 2, _ => 0 };
         theme.SelectedIndex = prefs.Theme switch { ElementTheme.Light => 1, ElementTheme.Dark => 2, _ => 0 };
         accent.IsOn = prefs.AccentEnabled;
-        startup.SelectedValue = prefs.AutoStart;
+        startup.SelectedValue = startupUnavailable ? StartupMode.Off : prefs.AutoStart;
         close.SelectedValue = prefs.CloseBehavior;
-        logging.IsOn = prefs.LoggingEnabled;
-        verbose.IsOn = prefs.VerboseDiagnostics;
-        verbose.IsEnabled = prefs.LoggingEnabled;
+        logging.SelectedValue = !prefs.LoggingEnabled ? LoggingMode.Off
+            : prefs.VerboseDiagnostics ? LoggingMode.Detailed : LoggingMode.Basic;
         AutoUpdate.IsOn = prefs.AutoCheckUpdate;
         RefreshPalette();
         updating = false;
@@ -299,12 +344,4 @@ public sealed partial class SettingsPage : Page
     }
 
     private void OnCancelColor(object sender, RoutedEventArgs e) => ColorFlyout.Hide();
-
-#if DEBUG
-    internal void SelectCategoryForSnapshot(int index)
-    {
-        if (index >= 0 && index < Categories.Items.Count)
-            Categories.SelectedIndex = index;
-    }
-#endif
 }

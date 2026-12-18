@@ -291,20 +291,6 @@ import VmConsoleView from './VmConsoleView.astro';
 
     <NoticeDetails />
 
-    <!-- Settings Clear Logs Confirmation Dialog -->
-    <div class="winui-dialog-backdrop" id="settingsClearLogsModal" hidden>
-      <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsClearLogsTitle">
-        <div class="cp-confirm-title" id="settingsClearLogsTitle" data-i18n="日志管理">日志管理</div>
-        <div class="cp-confirm-body">
-          <p data-i18n="要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。">要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。</p>
-        </div>
-        <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn is-danger" id="settingsClearLogsConfirmBtn" data-i18n="清空">清空</button>
-          <button type="button" class="cp-confirm-btn" id="settingsClearLogsCancelBtn" data-i18n="取消">取消</button>
-        </div>
-      </div>
-    </div>
-
     <!-- Storage Delete File Confirmation Dialog (ContentDialog) -->
     <div class="winui-dialog-backdrop" id="stDeleteConfirmModal" hidden>
       <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="stDeleteConfirmTitle">

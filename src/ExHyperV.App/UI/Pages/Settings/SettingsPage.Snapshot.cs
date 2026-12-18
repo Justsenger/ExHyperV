@@ -13,32 +13,22 @@ namespace ExHyperV.App.UI.Pages.Settings;
 #if DEBUG
 public sealed partial class SettingsPage
 {
-    private ContentDialog? debugSnapshotDialog;
-
     internal async Task ApplyDebugSnapshotTargetAsync(string target)
     {
-        if (debugSnapshotDialog != null)
-        {
-            try { debugSnapshotDialog.Hide(); } catch { }
-            debugSnapshotDialog = null;
-        }
         ColorFlyout.Hide();
         Notice.Hide();
 
         string key = target.ToLowerInvariant();
-        int catIdx = key switch
+        var section = key switch
         {
-            "settings-system" => 1,
             "settings-ext" or "settings-ext-open" or "settings-ext-empty" or "settings-ext-error"
-                or "settings-ext-single" or "settings-ext-installed" or "settings-ext-mixed" => 2,
-            "settings-logs" or "settings-logs-confirm" => 3,
-            "settings-about" => 4,
-            _ => 0
+                or "settings-ext-single" or "settings-ext-installed" or "settings-ext-mixed" => ExtensionsSection,
+            "settings-about" => AboutSection,
+            _ => GeneralSection
         };
 
         fixtureModules = null;
-        expandedSlots.Clear();
-        if (catIdx == 2)
+        if (section == ExtensionsSection)
         {
             using var stream = typeof(SettingsPage).Assembly.GetManifestResourceStream("ExHyperV.Extensions.Fixture.json")!;
             using var doc = JsonDocument.Parse(stream);
@@ -62,10 +52,9 @@ public sealed partial class SettingsPage
                 "settings-ext-error" => new(CatalogState.Failed, []),
                 _ => new(CatalogState.Disabled, [])
             };
-            if (key == "settings-ext-open") expandedSlots.Add(ExtensionFeatures.ConsoleSlot);
         }
-        SelectCategoryForSnapshot(catIdx);
-        if (catIdx == 2) RenderExtensions();
+        Categories.SelectedIndex = sections.IndexOf(section);
+        if (section == ExtensionsSection) RenderExtensions();
         UpdateLayout();
         await Task.Delay(120);
 
@@ -74,22 +63,6 @@ public sealed partial class SettingsPage
             ColorFlyout.ShouldConstrainToRootBounds = true;
             ColorFlyout.AreOpenCloseAnimationsEnabled = false;
             ColorFlyout.ShowAt(CustomColor);
-            await Task.Delay(180);
-        }
-        else if (key == "settings-logs-confirm" && XamlRoot != null)
-        {
-            debugSnapshotDialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                RequestedTheme = ActualTheme,
-                Title = L10n.Get("Settings_LogManagement"),
-                Content = L10n.Get("Settings_ClearConfirm"),
-                PrimaryButtonText = L10n.Get("Settings_ClearLogs"),
-                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
-                CloseButtonText = L10n.Get("Common_Cancel"),
-                DefaultButton = ContentDialogButton.None
-            };
-            _ = debugSnapshotDialog.ShowAsync();
             await Task.Delay(180);
         }
     }

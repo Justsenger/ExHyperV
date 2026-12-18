@@ -289,8 +289,6 @@ internal static partial class DebugUiSnapshot
         "settings-ext-open",
         "settings-ext-empty",
         "settings-ext-error",
-        "settings-logs",
-        "settings-logs-confirm",
         "settings-about",
 
         // 13. Standalone Console Window

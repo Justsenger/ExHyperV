@@ -14,55 +14,6 @@ namespace ExHyperV.App.UI.Pages.Settings;
 
 public sealed partial class SettingsPage
 {
-    private void BuildLogs()
-    {
-        LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logging));
-        var verboseRow = Card("Settings_VerboseDiagnostics", "Settings_VerboseHelp", verbose, out var verboseInfo);
-        void SyncVerboseState()
-        {
-            verboseRow.Opacity = verbose.IsEnabled ? 1 : .55;
-            verboseInfo.SetDescription(L10n.Get("Settings_VerboseHelp"), verbose.IsEnabled ? null : L10n.Get("Settings_VerboseRequiresLogging"));
-        }
-        verbose.IsEnabledChanged += (_, _) => SyncVerboseState();
-        SyncVerboseState();
-        LogsSection.Children.Add(verboseRow);
-        var actions = new WrapPanel { Spacing = 8 };
-        actions.Children.Add(LogActionButton("Settings_ExportLogs", ExportLogsAsync));
-        actions.Children.Add(LogActionButton("Settings_OpenLogs", () => OpenDirectoryAsync(AppDiagnostics.DirectoryPath)));
-        actions.Children.Add(LogActionButton("Settings_ClearLogs", ClearLogsAsync));
-        LogsSection.Children.Add(Card("Settings_LogManagement", "Settings_LogHelp", actions));
-
-        var location = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var path = new TextBlock
-        {
-            Text = @"%LocalAppData%\ExHyperV",
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-            IsTextSelectionEnabled = true
-        };
-        ToolTipService.SetToolTip(path, AppDiagnostics.DataDirectory);
-        location.Children.Add(path);
-        location.Children.Add(LogActionButton("Settings_OpenLogs", () => OpenDirectoryAsync(AppDiagnostics.DataDirectory)));
-        LogsSection.Children.Add(Card("Settings_DataFolder", "Settings_DataHelp", location));
-    }
-
-    private Button LogActionButton(string key, Func<Task> action)
-    {
-        var button = ActionButton(key, action);
-        button.Height = 32;
-        button.Padding = new(12, 0, 12, 0);
-        button.FontSize = 14;
-        button.CornerRadius = new(4);
-        return button;
-    }
-
     private Button ActionButton(string key, Func<Task> action, string? glyph = null)
     {
         string title = L10n.Get(key);
@@ -93,9 +44,6 @@ public sealed partial class SettingsPage
         return panel;
     }
 
-    private static Task OpenDirectoryAsync(string path)
-        => FileShell.OpenOrCreateDirectoryAsync(path, L10n.Format("Dev_OpenFolderFailed", path));
-
     private async Task ExportLogsAsync()
     {
         string? path = await StoragePickers.SaveAsync($"ExHyperV-Diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
@@ -103,19 +51,6 @@ public sealed partial class SettingsPage
         if (path == null) return;
         await AppDiagnostics.ExportAsync(path, appearance.Settings);
         ShowSuccess(L10n.Get("Settings_Exported"));
-    }
-
-    private async Task ClearLogsAsync()
-    {
-        var dialog = new ContentDialog { XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
-            Title = L10n.Get("Settings_LogManagement"), Content = L10n.Get("Settings_ClearConfirm"),
-            PrimaryButtonText = L10n.Get("Settings_ClearLogs"),
-            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
-            CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.None };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        await AppDiagnostics.ClearAsync();
-        ShowSuccess(L10n.Get("Settings_Cleared"));
     }
 
     private void BuildAbout()
