@@ -55,7 +55,6 @@
     "选择部署包": "Select bundle",
     "重新读取快照状态": "Reload snapshot status",
     "重试清理原挂接": "Retry cleaning up previous mounts",
-    "限制虚拟机最多能占用的宿主机 CPU 比例，避免把整台电脑拖卡": "Maximum host CPU share this VM can use to prevent slowing down the entire system",
     "高级扩展": "Advanced Extensions"
   }
 }

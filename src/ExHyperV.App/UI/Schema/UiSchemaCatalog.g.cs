@@ -67,7 +67,7 @@ internal sealed record UiSchemaBespokeCanvas(
 internal static class UiSchemaCatalog
 {
     internal const int SchemaVersion = 1;
-    internal const string SourceSha256 = "4ddf8e4f17a96cfd884914cdd21de4436f7bb99a2764ac1d3bdb432dbd3b7394";
+    internal const string SourceSha256 = "f8ee444982924e6e53ba572b730fe48e31b17885dc241bf4a126d623687df8dc";
     internal const int ConsoleTitlebarSlotCount = 10;
     internal const int ConsoleTitlebarButtonCount = 12;
     internal const int ConsoleCapsuleDefaultVisibleCount = 5;
@@ -134,10 +134,8 @@ internal static class UiSchemaCatalog
 
     internal static readonly UiSchemaNavItem[] SettingsSubNav = new UiSchemaNavItem[]
     {
-        new("appearance", "appearance", null, "Settings_Appearance", null, false),
-        new("system", "startup", null, "Settings_System", null, false),
+        new("general", "general", null, "Settings_General", null, false),
         new("extensions", "extensions", null, "Settings_Extensions", null, false),
-        new("diagnostics", "diagnostics", null, "Settings_Diagnostics", null, false),
         new("about", "about", null, "Settings_About", "Info", false),
     };
 

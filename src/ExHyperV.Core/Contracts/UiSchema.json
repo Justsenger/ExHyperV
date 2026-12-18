@@ -314,18 +314,10 @@
     ],
     "settingsSubNav": [
       {
-        "id": "appearance",
-        "routeKey": "appearance",
-        "zhTitle": "外观",
-        "titleResxKey": "Settings_Appearance",
-        "glyphKey": null,
-        "wowOnly": false
-      },
-      {
-        "id": "system",
-        "routeKey": "startup",
-        "zhTitle": "系统",
-        "titleResxKey": "Settings_System",
+        "id": "general",
+        "routeKey": "general",
+        "zhTitle": "常规",
+        "titleResxKey": "Settings_General",
         "glyphKey": null,
         "wowOnly": false
       },
@@ -334,14 +326,6 @@
         "routeKey": "extensions",
         "zhTitle": "扩展",
         "titleResxKey": "Settings_Extensions",
-        "glyphKey": null,
-        "wowOnly": false
-      },
-      {
-        "id": "diagnostics",
-        "routeKey": "diagnostics",
-        "zhTitle": "日志",
-        "titleResxKey": "Settings_Diagnostics",
         "glyphKey": null,
         "wowOnly": false
       },
@@ -926,7 +910,7 @@
           "titleResxKey": "Cpu_Limit_Title",
           "zhTitle": "限制 (%)",
           "helpResxKey": "Cpu_Limit_Desc",
-          "zhHelp": "限制虚拟机最多能占用的宿主机 CPU 比例，避免把整台电脑拖卡",
+          "zhHelp": "限制这台虚拟机可使用的 CPU 资源比例",
           "writeApi": "VmProcessorService.SetVmProcessorAsync",
           "glyphKey": null,
           "span": 1,
@@ -1070,7 +1054,7 @@
           "titleResxKey": "Cpu_Sockets_Title",
           "zhTitle": "插槽",
           "helpResxKey": "Cpu_Sockets_Desc",
-          "zhHelp": "在虚拟机内模拟成几颗物理 CPU 插槽（一般保持 1 路，按 CPU 颗数授权的软件会看这里）",
+          "zhHelp": "设置虚拟机中显示的 CPU 插槽数。通常保留 1 个即可，部分软件会按插槽数计算授权。",
           "writeApi": "VmProcessorService.SetVmProcessorAsync",
           "glyphKey": null,
           "span": 1,
@@ -1270,7 +1254,7 @@
           "titleResxKey": "Mem_Min_Title",
           "zhTitle": "最小内存",
           "helpResxKey": "Mem_Min_Desc",
-          "zhHelp": "动态缩减时最多减到此下限，防止虚拟机内存太少而卡顿",
+          "zhHelp": "启用动态内存后，虚拟机运行时至少保留的内存量",
           "writeApi": "VmMemoryService.SetVmMemorySettingsAsync",
           "glyphKey": null,
           "span": 1,
@@ -1286,7 +1270,7 @@
           "titleResxKey": "Mem_Max_Title",
           "zhTitle": "最大内存",
           "helpResxKey": "Mem_Max_Desc",
-          "zhHelp": "动态扩容时最多涨到此上限，防止单台虚拟机吃满宿主机内存",
+          "zhHelp": "启用动态内存后，虚拟机最多可使用的内存量",
           "writeApi": "VmMemoryService.SetVmMemorySettingsAsync",
           "glyphKey": null,
           "span": 1,
