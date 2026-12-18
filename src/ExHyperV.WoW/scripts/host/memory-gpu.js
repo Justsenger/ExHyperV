@@ -1232,12 +1232,14 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
   const isMultiGpu = gpuData.cards.length > 1;
 
   const isNpuView = gpuData.deviceKind === 'npu';
-  const emptyTitle = isNpuView ? t('未找到可用 NPU') : t('未找到可用 GPU');
+  if (isNpuView && gpuData.cards.length === 0) {
+    return `<div class="dev-gpu-empty" role="status"><span>${esc(t('未检测到 NPU'))}</span></div>`;
+  }
 
   const sectionsHtml = gpuData.cards.length === 0
     ? `
       <section class="host-gpu-section is-empty">
-        <div class="host-gpu-empty-text" style="font-size:13px;color:var(--TextFillColorSecondaryBrush);">${esc(emptyTitle)}</div>
+        <div class="host-gpu-empty-text" style="font-size:13px;color:var(--TextFillColorSecondaryBrush);">${esc(t('未找到可用 GPU'))}</div>
       </section>
     `
     : gpuData.cards

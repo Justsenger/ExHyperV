@@ -740,7 +740,7 @@ public sealed partial class VmDashboardView
                     if (entry.IsNpuIcon)
                     {
                         var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
-                        iconHost.Children.Add(AppVectorIcons.CreateNpuIcon(16));
+                        iconHost.Children.Add(AppVectorIcons.CreateNpuNavigationIcon());
                         row.Children.Add(iconHost);
                     }
                     else

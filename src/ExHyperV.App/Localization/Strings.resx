@@ -4094,7 +4094,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Host_Mem_SystemTag" xml:space="preserve"><value>System</value></data>
   <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>Paging {0} MB</value></data>
   <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>No available GPUs found</value></data>
-  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>No available NPUs found</value></data>
+  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>No NPU detected</value></data>
   <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>Shared GPU memory</value></data>
   <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>Dedicated GPU memory</value></data>
   <data name="Host_Gpu_Engine3dFull" xml:space="preserve"><value>3D Render</value></data>

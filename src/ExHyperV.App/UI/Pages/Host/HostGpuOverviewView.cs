@@ -257,9 +257,26 @@ internal sealed partial class HostGpuOverviewView : UserControl
             currentLegend = [];
             lastStructSignature = string.Empty;
             lastLegendSignature = string.Empty;
+            if (deviceKindFilter == GpuDeviceKind.Npu)
+            {
+                if (Content == root)
+                {
+                    Content = new TextBlock
+                    {
+                        Text = L10n.Get("Host_Npu_NotDetected"),
+                        Style = (Style)Application.Current.Resources["DescriptionStyle"],
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        TextAlignment = TextAlignment.Center,
+                        Margin = new Thickness(16)
+                    };
+                }
+                return;
+            }
+
             stageStack.Children.Add(CreateSectionCard(ActualTheme, new TextBlock
             {
-                Text = L10n.Get(deviceKindFilter == GpuDeviceKind.Npu ? "Host_Npu_NotDetected" : "Host_Gpu_NotDetected"),
+                Text = L10n.Get("Host_Gpu_NotDetected"),
                 FontSize = 13,
                 Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
             }));
@@ -267,6 +284,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
             return;
         }
 
+        if (Content != root) Content = root;
         var gpuActs = lastSample?.Gpus;
         var vmGpus = lastSample?.VmGpus ?? [];
         bool multiGpu = gpus.Count > 1;

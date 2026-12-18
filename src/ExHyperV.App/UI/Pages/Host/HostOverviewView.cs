@@ -73,7 +73,7 @@ internal sealed partial class HostOverviewView : UserControl
             if (item.IsNpuIcon)
             {
                 var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
-                iconHost.Children.Add(AppVectorIcons.CreateNpuIcon(16));
+                iconHost.Children.Add(AppVectorIcons.CreateNpuNavigationIcon());
                 row.Children.Add(iconHost);
             }
             else if (item.Rotation != 0)

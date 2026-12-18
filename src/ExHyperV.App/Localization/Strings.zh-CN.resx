@@ -4095,7 +4095,7 @@
   <data name="Host_Mem_SystemTag" xml:space="preserve"><value>系统</value></data>
   <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>分页 {0} MB</value></data>
   <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>未找到可用 GPU</value></data>
-  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>未找到可用 NPU</value></data>
+  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>未检测到 NPU</value></data>
   <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>共享显存</value></data>
   <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>专用显存</value></data>
   <data name="Host_Gpu_Engine3dFull" xml:space="preserve"><value>3D 渲染</value></data>

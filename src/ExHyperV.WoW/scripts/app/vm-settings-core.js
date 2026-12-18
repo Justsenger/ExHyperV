@@ -15,7 +15,7 @@ import {
   MEMORY_SECTIONS,
   MERGED_SUBNAV_GROUPS,
   PROCESSOR_SECTIONS,
-  renderNpuIconSvg
+  renderNpuNavigationIconSvg
 } from '../ui-design-data.js';
 import { isVmPoweredOff, isVmPoweredOffOrRunning, isVmRunningState } from '../vm-state.js';
 
@@ -186,7 +186,7 @@ export function createVmSettingsCore(appCtx) {
         const selected = id === String(activeId);
         const dividerHtml = item.dividerBefore ? '<div class="subnav-divider" role="separator"></div>' : '';
         const iconHtml = item.customIcon === 'npu'
-          ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;">${renderNpuIconSvg(16)}</span>`
+          ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;">${renderNpuNavigationIconSvg()}</span>`
           : item.glyph
             ? `<span class="fi ${item.fluent ? 'fi-fluent' : ''} subnav-icon">${item.glyph}</span>`
             : '';

@@ -1,5 +1,5 @@
 import { t, tf } from '../i18n.js';
-import { renderNpuIconSvg } from '../ui-design-data.js';
+import { renderNpuNavigationIconSvg } from '../ui-design-data.js';
 import {
   HOST_LED_OTHER_COLOR,
   HOST_SYS,
@@ -581,7 +581,7 @@ function renderResourceTab() {
   const overviewNavHtml = overviewNav
     .map((item) => {
       const iconHtml = item.customIcon === 'npu'
-        ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;">${renderNpuIconSvg(16)}</span>`
+        ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;">${renderNpuNavigationIconSvg()}</span>`
         : item.rotate
           ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;"><span class="fi" style="transform:rotate(${item.rotate}deg);display:inline-block;">${item.glyph}</span></span>`
           : `<span class="fi subnav-icon" style="flex-shrink:0;">${item.glyph}</span>`;
