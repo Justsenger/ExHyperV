@@ -575,26 +575,22 @@ jobs:
             $commits = @($pages | ForEach-Object { $_.commits })
             if (!$pages.Count -or $commits.Count -ne $pages[0].total_commits) { throw 'Incomplete commit comparison' }
             [array]::Reverse($commits)
-            $title = "自 $($previous.tag_name)（$($base.Substring(0,8))）以来的提交"
             $link = "$url/compare/$base...$head"
           } else {
             $commits = @(Read-ReleaseApi "commits?sha=$head&per_page=100")
-            $title = '首次发布'
             $link = "$url/commits/$head"
           }
           $notes = @(
-            "## $title（共 $($commits.Count) 条）"
-            ''
             foreach ($item in $commits) {
               $subject = ($item.commit.message -split '\r?\n', 2)[0] -replace '([\\`*_\[\]<>])', '\$1'
               "- [$($item.sha.Substring(0,8))]($url/commit/$($item.sha)) $subject"
             }
-            ''
+            if ($commits.Count) { '' }
             "[完整变更 / Full changelog]($link)"
           ) -join "`n"
           if ($notes.Length -gt 120000) {
             Set-Content -LiteralPath release-assets/commits.md -Value $notes -Encoding utf8NoBOM
-            $notes = "## $title（共 $($commits.Count) 条）`n`n完整提交列表见附件 commits.md。`n`n[完整变更 / Full changelog]($link)"
+            $notes = "完整提交列表见附件 commits.md。`n`n[完整变更 / Full changelog]($link)"
           }
           Set-Content -LiteralPath beta-notes.md -Value $notes -Encoding utf8NoBOM
       - name: Delete existing prereleases before publishing beta
