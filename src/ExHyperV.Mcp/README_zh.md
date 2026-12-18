@@ -4,7 +4,7 @@
 
 基于进程内 `ExHyperV.Core` 实现的 Windows Hyper-V MCP 服务，用于本地虚拟化管理与虚拟机控制台操作。
 
-**下载 Windows 独立版**　[x64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Beta1216/ExHyperV.Mcp_V2.0.0-Beta1216_win-x64.zip) / [ARM64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Beta1216/ExHyperV.Mcp_V2.0.0-Beta1216_win-arm64.zip)（公开版 V2.0.0 Beta1216）。无需桌面应用。本文对应当前源码，旧包支持的选项以包内说明和 `--help` 为准。
+**下载 Windows 独立版**　[ExHyperV.Mcp 发布页（x64 / ARM64）](https://github.com/Justsenger/ExHyperV/releases)。无需桌面应用。本文对应当前源码，旧包支持的选项以包内说明和 `--help` 为准。
 
 ## 第一次使用
 

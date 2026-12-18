@@ -4,7 +4,7 @@
 
 Windows MCP server for local Hyper-V management and virtual machine console automation, backed by in-process `ExHyperV.Core`.
 
-**Standalone Windows download**　[x64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Beta1216/ExHyperV.Mcp_V2.0.0-Beta1216_win-x64.zip) / [ARM64](https://github.com/Justsenger/ExHyperV/releases/download/V2.0.0-Beta1216/ExHyperV.Mcp_V2.0.0-Beta1216_win-arm64.zip) (public V2.0.0 Beta1216). No desktop app required. This guide follows the source tree. For older builds check the included guide and `--help`.
+**Standalone Windows download**　[ExHyperV.Mcp for x64 and ARM64](https://github.com/Justsenger/ExHyperV/releases). No desktop app required. This guide follows the source tree. For older builds check the included guide and `--help`.
 
 ## First run
 

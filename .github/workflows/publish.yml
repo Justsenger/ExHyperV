@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_type:
-        description: '发布类型（beta=替换唯一预发布版 / release=正式发布）'
+        description: '发布类型（beta=按北京时间自动生成 BetaMMdd 并替换唯一预发布版 / release=正式发布）'
         required: true
         type: choice
         options:
@@ -23,6 +23,9 @@ env:
 jobs:
   prepare:
     name: 校验版本与发布状态
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.config.outputs.VERSION }}
@@ -67,8 +70,16 @@ jobs:
           if ($ver -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]*$') {
             throw "Unsafe version string: $ver"
           }
-          $tag = "V$ver"
           $mode = '${{ inputs.release_type }}'
+          if ($mode -eq 'beta') {
+            # The original run creation time survives queue delays and re-runs.
+            $created = gh api "repos/$env:GH_REPO/actions/runs/$env:GITHUB_RUN_ID" --jq '.created_at'
+            if ($LASTEXITCODE -ne 0 -or !$created) { throw 'Cannot determine the workflow dispatch date.' }
+            $culture = [Globalization.CultureInfo]::InvariantCulture
+            $date = [DateTimeOffset]::Parse($created, $culture).ToOffset([TimeSpan]::FromHours(8))
+            $ver = ($ver -split '-', 2)[0] + '-Beta' + $date.ToString('MMdd', $culture)
+          }
+          $tag = "V$ver"
 
           $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
           if ($LASTEXITCODE -ne 0) { throw "Failed to query remote tags for $tag" }
@@ -174,8 +185,8 @@ jobs:
           $version = '${{ needs.prepare.outputs.version }}'
           $stage = ".cache/unsigned/$runtime"
           ./.github/setup/Build-Installer.ps1 -Architecture $arch -Version $version -PublishOnly -StageDirectory $stage
-          ./src/ExHyperV.Server/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/server"
-          ./src/ExHyperV.Mcp/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/mcp"
+          ./src/ExHyperV.Server/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/server" -Version $version
+          ./src/ExHyperV.Mcp/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/mcp" -Version $version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: unsigned-${{ matrix.architecture }}
@@ -532,6 +543,54 @@ jobs:
             test -f "release-assets/$file" || { echo "Missing release asset: $file"; exit 1; }
           done
           ls -lh release-assets
+      - name: Collect all commits since the previous beta before replacing its tag
+        if: needs.prepare.outputs.mode == 'beta'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $repo = "repos/$env:GITHUB_REPOSITORY"
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          $head = $env:GITHUB_SHA
+          function Read-ReleaseApi([string]$path) {
+            $json = gh api "$repo/$path" --paginate --slurp
+            if ($LASTEXITCODE -ne 0) { throw "Failed to read $path" }
+            ($json -join "`n" | ConvertFrom-Json -Depth 100) | ForEach-Object { $_ }
+          }
+
+          $releases = Read-ReleaseApi 'releases?per_page=100' | Where-Object { !$_.draft } | Sort-Object published_at -Descending
+          $previous = $releases | Where-Object { $_.prerelease -and $_.tag_name -match '^V[0-9.]+-Beta-?\d{4}$' } | Select-Object -First 1
+          if (!$previous) { $previous = $releases | Where-Object { !$_.prerelease } | Select-Object -First 1 }
+          if ($previous) {
+            $tag = [uri]::EscapeDataString($previous.tag_name)
+            $base = gh api "$repo/commits/$tag" --jq '.sha'
+            if ($LASTEXITCODE -ne 0 -or $base -notmatch '^[0-9a-f]{40}$') { throw 'Cannot resolve previous release commit' }
+            $pages = @(Read-ReleaseApi "compare/$base...${head}?per_page=100")
+            $commits = @($pages | ForEach-Object { $_.commits })
+            if (!$pages.Count -or $commits.Count -ne $pages[0].total_commits) { throw 'Incomplete commit comparison' }
+            [array]::Reverse($commits)
+            $title = "自 $($previous.tag_name)（$($base.Substring(0,8))）以来的提交"
+            $link = "$url/compare/$base...$head"
+          } else {
+            $commits = @(Read-ReleaseApi "commits?sha=$head&per_page=100")
+            $title = '首次发布'
+            $link = "$url/commits/$head"
+          }
+          $notes = @(
+            "## $title（共 $($commits.Count) 条）"
+            ''
+            foreach ($item in $commits) {
+              $subject = ($item.commit.message -split '\r?\n', 2)[0] -replace '([\\`*_\[\]<>])', '\$1'
+              "- [$($item.sha.Substring(0,8))]($url/commit/$($item.sha)) $subject"
+            }
+            ''
+            "[完整变更 / Full changelog]($link)"
+          ) -join "`n"
+          if ($notes.Length -gt 120000) {
+            Set-Content -LiteralPath release-assets/commits.md -Value $notes -Encoding utf8NoBOM
+            $notes = "## $title（共 $($commits.Count) 条）`n`n完整提交列表见附件 commits.md。`n`n[完整变更 / Full changelog]($link)"
+          }
+          Set-Content -LiteralPath beta-notes.md -Value $notes -Encoding utf8NoBOM
       - name: Delete existing prereleases before publishing beta
         if: needs.prepare.outputs.mode == 'beta'
         shell: bash
@@ -552,10 +611,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG='${{ needs.prepare.outputs.tag }}'
-          BUILD_TIME=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')
-          NOTES=$(printf '🧪 这是于 %s（UTC+8）生成的测试版本，包含预览性的功能改进或修复，随时可能被后续测试版本覆盖，具体改动请查看提交记录。\n\n🧪 This is a preview build generated at %s (UTC+8), containing preview changes that may be superseded by later test builds. Please check the commit history for details.' "$BUILD_TIME" "$BUILD_TIME")
           set +e
-          GH_DEBUG=api gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$TAG" --notes "$NOTES" --prerelease 2>release-create.log
+          GH_DEBUG=api gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$TAG" --notes-file beta-notes.md --prerelease 2>release-create.log
           rc=$?
           set -e
           if [ "$rc" -ne 0 ]; then

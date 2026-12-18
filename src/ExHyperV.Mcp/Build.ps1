@@ -3,7 +3,8 @@
 param(
     [ValidateSet('win-arm64', 'win-x64')][string]$Runtime,
     [string]$OutputDirectory,
-    [switch]$FrameworkDependent
+    [switch]$FrameworkDependent,
+    [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z.-]*$')][string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,7 +48,9 @@ $build = Join-Path ([IO.Path]::GetTempPath()) "exhyperv-mcp-stage-$([guid]::NewG
 $stage = Join-Path $build 'publish'
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 try {
-    & $msbuild (Join-Path $PSScriptRoot 'ExHyperV.Mcp.csproj') /restore /t:Publish /warnaserror /nologo /nr:false `
+    $versionArgs = @()
+    if ($Version) { $versionArgs += "/p:Version=$Version" }
+    & $msbuild (Join-Path $PSScriptRoot 'ExHyperV.Mcp.csproj') @versionArgs /restore /t:Publish /warnaserror /nologo /nr:false `
         /p:Configuration=Release "/p:RuntimeIdentifier=$Runtime" "/p:SelfContained=$selfContained" `
         /p:RestoreLockedMode=true /p:UseArtifactsOutput=true "/p:ArtifactsPath=$(Join-Path $build 'artifacts')" `
         "/p:PublishDir=$stage" '/clp:ErrorsOnly;Summary'
