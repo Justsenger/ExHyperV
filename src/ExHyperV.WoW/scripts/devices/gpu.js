@@ -4,6 +4,7 @@ import {
   formatGpuQuotaListSummary,
   getSavedGpuQuota,
   hasActiveGpuQuota,
+  inferQuotaVendor,
   inspectGpuQuotaExtension,
   normalizeGpuQuota,
   renderGpuQuotaSubpage,
@@ -738,16 +739,7 @@ export function renderGpuWorkbench(host, ctx) {
           if (!key || !rawQ) continue;
           const q = normalizeGpuQuota(rawQ);
           if (!hasActiveGpuQuota(q)) continue;
-          const haystack = `${gpu.instanceId || ''} ${gpu.manu || ''} ${gpu.name || ''}`.toUpperCase();
-          const vendor = haystack.includes('VEN_10DE') || haystack.includes('NVIDIA')
-            ? 'nvidia'
-            : haystack.includes('VEN_1002') || haystack.includes('AMD')
-              ? 'amd'
-              : haystack.includes('VEN_8086') || haystack.includes('INTEL')
-                ? 'intel'
-                : haystack.includes('VEN_QCOM') || haystack.includes('QUALCOMM')
-                  ? 'qualcomm'
-                  : 'unknown';
+          const vendor = inferQuotaVendor(gpu);
           const item = { deviceRef: String(gpu.instanceId || gpu.partitionPath || key), vendor };
           if (q.performancePercent < 100) item.computePercent = q.performancePercent;
           if (q.memoryMiB !== null) item.memoryMiB = q.memoryMiB;

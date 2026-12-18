@@ -2,6 +2,7 @@ import { toNullableNumber } from './formatters.js';
 import { cleanVendorName, extractPcieCardKey, sanitizeDiagnosticText } from './host-mappers.js';
 import {
   hasActiveGpuQuota,
+  inferQuotaVendor,
   normalizeGpuQuota,
   resolveGpuQuotaAdapterKey
 } from '../devices/gpu-quota.js';
@@ -419,15 +420,6 @@ export function createGpuPcieOps(context) {
 
   async function getHostPcieControllerDisks(controllerInstanceId) {
     return client.call('M:ExHyperV.Services.HostPcieService.GetControllerDisksAsync(System.String)', { controllerInstanceId });
-  }
-
-  function inferQuotaVendor(gpu) {
-    const raw = `${gpu?.instanceId || ''} ${gpu?.partitionPath || ''} ${gpu?.vendor || ''} ${gpu?.manu || ''} ${gpu?.name || ''}`.toUpperCase();
-    if (raw.includes('VEN_10DE') || raw.includes('NVIDIA') || raw.includes('GEFORCE') || raw.includes('RTX') || raw.includes('GTX') || raw.includes('QUADRO') || raw.includes('TESLA')) return 'nvidia';
-    if (raw.includes('VEN_1002') || raw.includes('AMD') || raw.includes('RADEON')) return 'amd';
-    if (raw.includes('VEN_8086') || raw.includes('INTEL') || raw.includes('ARC') || raw.includes('IRIS') || raw.includes('UHD')) return 'intel';
-    if (raw.includes('VEN_QCOM') || raw.includes('QUALCOMM') || raw.includes('ADRENO')) return 'qualcomm';
-    return 'unknown';
   }
 
   function buildGpuQuotaPayloadItems(gpus = [], quotasByKey = {}) {

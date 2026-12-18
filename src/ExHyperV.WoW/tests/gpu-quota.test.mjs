@@ -133,7 +133,7 @@ test('discrete GPU shows physical VRAM ratio while UMA iGPU shows capacity only'
   assert.equal(stepGpuSessionLimit(1, 1), 2);
   assert.equal(stepGpuSessionLimit(2, -1), 1);
   assert.equal(stepGpuSessionLimit(1, -1), null);
-  // Codec capability defaults: only NVIDIA unlocks encode by default; explicit backend capability always wins
+  // Codec capability defaults: three supported vendors; explicit backend capability always wins
   assert.deepEqual(resolveGpuQuotaCodecSupport(discreteGpu), {
     encodeSupported: true,
     encodeReason: '',
@@ -145,8 +145,11 @@ test('discrete GPU shows physical VRAM ratio while UMA iGPU shows capacity only'
     manu: 'AMD',
     instanceId: 'PCI\\VEN_1002&DEV_7480\\0'
   });
-  assert.equal(amdSupport.encodeSupported, false);
-  assert.match(amdSupport.encodeReason, /暂不支持/);
+  assert.equal(amdSupport.encodeSupported, true);
+  assert.equal(amdSupport.encodeReason, '');
+  assert.equal(resolveGpuQuotaCodecSupport({ vendor: 'Intel' }).encodeSupported, true);
+  assert.equal(resolveGpuQuotaCodecSupport({ vendor: 'Qualcomm' }).decodeSupported, false);
+  assert.equal(resolveGpuQuotaCodecSupport({ vendor: 'AMD', quotaCapabilities: { decode: false } }).decodeSupported, false);
   assert.equal(amdSupport.decodeSupported, true);
   assert.equal(
     resolveGpuQuotaCodecSupport({

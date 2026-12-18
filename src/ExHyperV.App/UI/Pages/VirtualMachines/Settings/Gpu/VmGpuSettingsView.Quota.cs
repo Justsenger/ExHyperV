@@ -302,8 +302,8 @@ public sealed partial class VmGpuSettingsView
         return "unknown";
     }
 
-    private static bool SupportsHardwareEncodeQuota(string? instanceId, string? manu, string? vendor, string? name) =>
-        string.Equals(InferGpuQuotaVendor(instanceId, manu, vendor, name), "nvidia", StringComparison.OrdinalIgnoreCase);
+    private static bool SupportsHardwareCodecQuota(string? instanceId, string? manu, string? vendor, string? name) =>
+        InferGpuQuotaVendor(instanceId, manu, vendor, name) is "nvidia" or "amd" or "intel";
 
     private GpuQuotaDraft GetSavedGpuQuota(string adapterKey)
     {
@@ -616,8 +616,8 @@ public sealed partial class VmGpuSettingsView
 
         // Flat 2x2 Option B quota editor grid
         var bounds = ResolveGpuQuotaMemoryBounds(gpu.MemoryBytes, gpu.SharedSystemMemoryBytes);
-        bool encodeSupported = SupportsHardwareEncodeQuota(gpu.HostDeviceInstanceId, gpu.Manu, gpu.Vendor, gpu.Name);
-        rootStack.Children.Add(BuildGpuQuotaEditorGrid(draft, bounds, slot, encodeSupported, UpdateHeaderState));
+        bool codecSupported = SupportsHardwareCodecQuota(gpu.HostDeviceInstanceId, gpu.Manu, gpu.Vendor, gpu.Name);
+        rootStack.Children.Add(BuildGpuQuotaEditorGrid(draft, bounds, slot, codecSupported, UpdateHeaderState));
 
         quotaSubpage.Content = new ScrollViewer
         {
@@ -635,7 +635,7 @@ public sealed partial class VmGpuSettingsView
         GpuQuotaDraft draft,
         GpuQuotaMemoryBounds bounds,
         GpuQuotaSlotState slot,
-        bool encodeSupported,
+        bool codecSupported,
         Action onChanged)
     {
         var panel = new SettingsFieldPanel { Spacing = 16 };
@@ -646,18 +646,18 @@ public sealed partial class VmGpuSettingsView
             L10n.Get("GpuQuota_EncodeLimitHelp"),
             () => draft.MaxEncodeSessions,
             val => draft.MaxEncodeSessions = val,
-            enabled: slot.Usable && encodeSupported,
+            enabled: slot.Usable && codecSupported,
             disabledReason: !slot.Usable ? slot.Reason : L10n.Get("GpuQuota_EncodeUnsupported"),
-            hardUnsupported: slot.Usable && !encodeSupported,
+            hardUnsupported: slot.Usable && !codecSupported,
             onChanged));
         panel.Children.Add(BuildSessionStepperCard(
             L10n.Get("GpuQuota_DecodeLimitTitle"),
             L10n.Get("GpuQuota_DecodeLimitHelp"),
             () => draft.MaxDecodeSessions,
             val => draft.MaxDecodeSessions = val,
-            enabled: slot.Usable,
-            disabledReason: slot.Reason,
-            hardUnsupported: false,
+            enabled: slot.Usable && codecSupported,
+            disabledReason: !slot.Usable ? slot.Reason : L10n.Get("GpuQuota_DecodeUnsupported"),
+            hardUnsupported: slot.Usable && !codecSupported,
             onChanged));
         return panel;
     }
@@ -1291,8 +1291,8 @@ public sealed partial class VmGpuSettingsView
                 if (drawerHost.Child == null)
                 {
                     var bounds = ResolveGpuQuotaMemoryBounds(gpu.MemoryBytes, gpu.SharedSystemMemoryBytes);
-                    bool encodeSupported = SupportsHardwareEncodeQuota(gpu.InstanceId, gpu.Manu, gpu.Vendor, gpu.Name);
-                    drawerHost.Child = BuildGpuQuotaEditorGrid(draft, bounds, slot, encodeSupported, SyncBadge);
+                    bool codecSupported = SupportsHardwareCodecQuota(gpu.InstanceId, gpu.Manu, gpu.Vendor, gpu.Name);
+                    drawerHost.Child = BuildGpuQuotaEditorGrid(draft, bounds, slot, codecSupported, SyncBadge);
                 }
                 drawerHost.Visibility = Visibility.Visible;
             }

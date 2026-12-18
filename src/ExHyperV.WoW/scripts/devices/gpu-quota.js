@@ -92,7 +92,7 @@ export function normalizeGpuQuota(raw) {
   if (!raw || typeof raw !== 'object') return base;
   const memRaw = raw.memoryMiB ?? raw.MemoryMiB;
   const perfRaw = raw.performancePercent ?? raw.computePercent ?? raw.ComputePercent;
-  const encRaw = raw.maxEncodeSessions ?? raw.maxNvencSessions ?? raw.MaxNvencSessions;
+  const encRaw = raw.maxEncodeSessions ?? raw.MaxEncodeSessions ?? raw.maxNvencSessions ?? raw.MaxNvencSessions;
   const decRaw = raw.maxDecodeSessions ?? raw.MaxDecodeSessions;
   const perfNum = perfRaw === null || perfRaw === undefined || perfRaw === '' ? 100 : Number(perfRaw);
   return {
@@ -350,15 +350,20 @@ export function formatGpuQuotaListSummary(quota, slotInfo) {
   };
 }
 
-function isNvidiaGpu(gpu) {
-  const haystack = `${gpu?.instanceId || ''} ${gpu?.vendor || ''} ${gpu?.manu || ''} ${gpu?.name || ''}`.toUpperCase();
-  return haystack.includes('VEN_10DE') || haystack.includes('NVIDIA');
+export function inferQuotaVendor(gpu) {
+  const raw = `${gpu?.instanceId || ''} ${gpu?.partitionPath || ''} ${gpu?.vendor || ''} ${gpu?.manu || ''} ${gpu?.name || ''}`.toUpperCase();
+  if (raw.includes('VEN_10DE') || raw.includes('NVIDIA') || raw.includes('GEFORCE') || raw.includes('RTX') || raw.includes('GTX') || raw.includes('QUADRO') || raw.includes('TESLA')) return 'nvidia';
+  if (raw.includes('VEN_1002') || raw.includes('AMD') || raw.includes('RADEON')) return 'amd';
+  if (raw.includes('VEN_8086') || raw.includes('INTEL') || raw.includes('ARC') || raw.includes('IRIS') || raw.includes('UHD')) return 'intel';
+  if (raw.includes('VEN_QCOM') || raw.includes('QUALCOMM') || raw.includes('ADRENO')) return 'qualcomm';
+  return 'unknown';
 }
 
 export function resolveGpuQuotaCodecSupport(gpu) {
   const caps = gpu?.quotaCapabilities || gpu?.codecQuotaSupport || null;
-  const encodeSupported = typeof caps?.encode === 'boolean' ? caps.encode : isNvidiaGpu(gpu);
-  const decodeSupported = typeof caps?.decode === 'boolean' ? caps.decode : true;
+  const supported = ['nvidia', 'amd', 'intel'].includes(inferQuotaVendor(gpu));
+  const encodeSupported = typeof caps?.encode === 'boolean' ? caps.encode : supported;
+  const decodeSupported = typeof caps?.decode === 'boolean' ? caps.decode : supported;
   return {
     encodeSupported,
     encodeReason: encodeSupported ? '' : String(caps?.encodeReason || t('当前 GPU 暂不支持配置硬件编码路数限制')),
