@@ -581,6 +581,13 @@ namespace ExHyperV.Services
                             g => g.Key,
                             g => g.ToList(),
                             StringComparer.OrdinalIgnoreCase);
+                    var devicesById = allPciDevices
+                        .Where(d => !string.IsNullOrWhiteSpace(d.InstanceId))
+                        .GroupBy(d => d.InstanceId, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(
+                            g => g.Key,
+                            g => g.OrderByDescending(d => d.IsPresent).First(),
+                            StringComparer.OrdinalIgnoreCase);
 
                     // ── 3. 按设备身份合并 PCI/PCIP 节点并判定当前归属 ──
                     // Service 是功能驱动名，不是设备存在性或 DDA 可用性的依据；未装驱动时合法为空。
@@ -598,6 +605,9 @@ namespace ExHyperV.Services
                             pciDev.InstanceId,
                             classType,
                             childrenByParent);
+                        IReadOnlyList<PcieHardwareRestriction> hardwareRestrictions = ResolveHardwareRestrictions(
+                            pciDev.InstanceId,
+                            devicesById);
 
                         deviceList.Add(new PcieDeviceInfo
                         {
@@ -611,7 +621,8 @@ namespace ExHyperV.Services
                             IncludedDevices = includedDevices,
                             InstanceId = entry.InstanceId,
                             Path = entry.Path,
-                            Vendor = vendor
+                            Vendor = vendor,
+                            HardwareRestrictions = hardwareRestrictions
                         });
                     }
 
@@ -711,8 +722,7 @@ namespace ExHyperV.Services
 
             var deviceGroups = allDevices
                 .Where(d => IsPcip(d)
-                    || (IsPci(d)
-                        && !string.Equals(d.Service, "pci", StringComparison.OrdinalIgnoreCase)))
+                    || (IsPci(d) && !IsPciBridgeOrPort(d)))
                 .Select(d => (Device: d, PureId: GetPureId(d.InstanceId)))
                 .Where(x => !string.IsNullOrWhiteSpace(x.PureId))
                 .GroupBy(x => x.PureId, StringComparer.OrdinalIgnoreCase);
@@ -778,8 +788,69 @@ namespace ExHyperV.Services
         }
 
         private const int MaxIncludedTraversalDepth = 8;
+        private const int MaxHardwareGateParentDepth = 32;
         private const int MaxIncludedActiveNodes = 256;
         private const int MaxIncludedScannedNodes = 4096;
+
+        /// <summary>
+        /// 判定 PCI 节点是否为总线桥、根端口或交换机端口（规则 3：HeaderType != 0，不可直通，直接过滤不入列表）。
+        /// 依据 pciprop.h：DEVPKEY_PciDevice_DeviceType 0..5 为功能端点，6..14 为桥/端口类型；同时兼容未上报属性但绑定 pci 驱动的桥设备。
+        /// </summary>
+        internal static bool IsPciBridgeOrPort(PciDeviceInfo device) =>
+            string.Equals(device.Service, "pci", StringComparison.OrdinalIgnoreCase)
+            || device.PciDeviceType >= 6;
+
+        /// <summary>
+        /// 依据设备及其父链 PnP 属性判定不满足的 Hyper-V PCIe 直通硬性门禁。
+        /// 规则 1：沿父链查找 PCI 根总线的 DEVPKEY_PciRootBus_NativePciExpressControl，对齐 vmms!VerifyNativePciExpressControl。
+        /// </summary>
+        internal static IReadOnlyList<PcieHardwareRestriction> ResolveHardwareRestrictions(
+            string instanceId,
+            IReadOnlyDictionary<string, PciDeviceInfo> devicesById)
+        {
+            if (string.IsNullOrWhiteSpace(instanceId)
+                || !devicesById.TryGetValue(instanceId, out var device))
+                return [];
+
+            List<PcieHardwareRestriction>? restrictions = null;
+            if (IsMissingNativePciExpressControl(device, devicesById))
+                (restrictions ??= []).Add(PcieHardwareRestriction.NoNativePciExpressControl);
+            if (device.RequiresReservedMemoryRegion == true)
+                (restrictions ??= []).Add(PcieHardwareRestriction.RequiresReservedMemoryRegion);
+            // 规则 4：非标准 PCIe 端点（DeviceType 0=Conventional / 1=PCI-X / 5=TreatedAsPci），对齐 vpcivsp/pcip 对显示类 BaseClass==3 的豁免。
+            if (device.PciDeviceType is 0 or 1 or 5 && device.PciBaseClass != 3)
+                (restrictions ??= []).Add(PcieHardwareRestriction.NotPciExpress);
+            // 规则 5：声明了中断但仅支持传统 INTx（bit 0），不支持 MSI（bit 1）或 MSI-X（bit 2）。
+            if (device.PciInterruptSupport is uint intMask && intMask != 0 && (intMask & 0x6u) == 0)
+                (restrictions ??= []).Add(PcieHardwareRestriction.NoMessageSignaledInterrupt);
+
+            return restrictions is null ? [] : restrictions.AsReadOnly();
+        }
+
+        private static bool IsMissingNativePciExpressControl(
+            PciDeviceInfo device,
+            IReadOnlyDictionary<string, PciDeviceInfo> devicesById)
+        {
+            string? currentId = device.ParentInstanceId;
+            if (string.IsNullOrWhiteSpace(currentId))
+                return false;
+
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { device.InstanceId };
+            for (int depth = 0; depth < MaxHardwareGateParentDepth && !string.IsNullOrWhiteSpace(currentId); depth++)
+            {
+                if (!visited.Add(currentId))
+                    return false;
+                if (!devicesById.TryGetValue(currentId, out var parent))
+                    return false;
+                if (parent.NativePciExpressControl is bool hasControl)
+                    return !hasControl;
+                if (string.IsNullOrWhiteSpace(parent.ParentInstanceId))
+                    return true;
+                currentId = parent.ParentInstanceId;
+            }
+
+            return false;
+        }
 
         private static readonly HashSet<string> CompositeParentClasses = new(StringComparer.OrdinalIgnoreCase)
         {

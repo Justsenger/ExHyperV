@@ -113,7 +113,7 @@ public sealed class PcieAssignmentSession
     {
         FriendlyName = device.FriendlyName, ClassType = device.ClassType,
         InstanceId = device.InstanceId, Path = device.Path,
-        Assignment = device.Assignment
+        Assignment = device.Assignment, HardwareRestrictions = device.HardwareRestrictions
     };
 
     /// <summary>推进到下一次需要确认或结束的位置，必要时执行已获决定的操作。</summary>

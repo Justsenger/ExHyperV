@@ -320,6 +320,34 @@ internal static class Win32Api
             var locationPaths = GetDevNodeStringListProperty(devInst, instanceId,
                 new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 37);
 
+            // DEVPKEY_PciRootBus_NativePciExpressControl（仅挂在 PCI 根总线 ACPI 节点上）
+            bool? nativePciExpressControl = null;
+            if (instanceId.StartsWith(@"ACPI\", StringComparison.OrdinalIgnoreCase)
+                && TryGetDevNodeBooleanProperty(devInst,
+                    new Guid("D817FC28-793E-4B9E-9970-469D8BE63073"), 17, out bool nativeControl))
+            {
+                nativePciExpressControl = nativeControl;
+            }
+
+            // DEVPKEY_PciDevice_*（RMRR / DeviceType / BaseClass / InterruptSupport，挂在 PCI/PCIP 设备节点自身）
+            bool? requiresReservedMemoryRegion = null;
+            uint? pciDeviceType = null;
+            uint? pciBaseClass = null;
+            uint? pciInterruptSupport = null;
+            if (instanceId.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase)
+                || instanceId.StartsWith(@"PCIP\", StringComparison.OrdinalIgnoreCase))
+            {
+                var pciDeviceGuid = new Guid("3AB22E31-8264-4B4E-9AF5-A8D2D8E33E62");
+                if (TryGetDevNodeBooleanProperty(devInst, pciDeviceGuid, 34, out bool rmrr))
+                    requiresReservedMemoryRegion = rmrr;
+                if (TryGetDevNodeUInt32Property(devInst, pciDeviceGuid, 1, out uint devType))
+                    pciDeviceType = devType;
+                if (TryGetDevNodeUInt32Property(devInst, pciDeviceGuid, 3, out uint baseClass))
+                    pciBaseClass = baseClass;
+                if (TryGetDevNodeUInt32Property(devInst, pciDeviceGuid, 14, out uint interruptSupport))
+                    pciInterruptSupport = interruptSupport;
+            }
+
             return new PciDeviceInfo
             {
                 InstanceId = instanceId,
@@ -334,7 +362,12 @@ internal static class Win32Api
                 LocationPaths = locationPaths,
                 CompatibleIds = GetDevNodeStringListProperty(devInst, instanceId,
                     new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 4),
-                BusReportedDescription = busReportedDescription
+                BusReportedDescription = busReportedDescription,
+                NativePciExpressControl = nativePciExpressControl,
+                RequiresReservedMemoryRegion = requiresReservedMemoryRegion,
+                PciDeviceType = pciDeviceType,
+                PciBaseClass = pciBaseClass,
+                PciInterruptSupport = pciInterruptSupport
             };
         }).Where(x => x != null).Cast<PciDeviceInfo>().ToList();
 
@@ -445,6 +478,30 @@ internal static class Win32Api
     }
 
     // ── cfgmgr32 属性查询 ─────────────────────────────────────────
+
+    private static bool TryGetDevNodeBooleanProperty(uint devInst, Guid fmtid, uint pid, out bool value)
+    {
+        value = false;
+        var key = new NativeMethods.DEVPROPKEY { fmtid = fmtid, pid = pid };
+        uint propType = 0, bufSize = 1;
+        byte[] buf = new byte[1];
+        int cr = NativeMethods.CM_Get_DevNode_Property(devInst, ref key, out propType, buf, ref bufSize, 0);
+        if (cr != NativeMethods.CR_SUCCESS || propType != 0x11 || bufSize < 1) return false;
+        value = buf[0] == 0xFF;
+        return true;
+    }
+
+    private static bool TryGetDevNodeUInt32Property(uint devInst, Guid fmtid, uint pid, out uint value)
+    {
+        value = 0;
+        var key = new NativeMethods.DEVPROPKEY { fmtid = fmtid, pid = pid };
+        uint propType = 0, bufSize = 4;
+        byte[] buf = new byte[4];
+        int cr = NativeMethods.CM_Get_DevNode_Property(devInst, ref key, out propType, buf, ref bufSize, 0);
+        if (cr != NativeMethods.CR_SUCCESS || propType != 0x07 || bufSize < 4) return false;
+        value = BitConverter.ToUInt32(buf, 0);
+        return true;
+    }
 
     private static string GetDevNodeStringProperty(uint devInst, string instanceId, Guid fmtid, uint pid)
     {
@@ -916,6 +973,16 @@ internal class PciDeviceInfo
     public List<string> CompatibleIds { get; set; } = new();
     /// <summary>总线驱动上报的设备说明。</summary>
     public string BusReportedDescription { get; set; } = string.Empty;
+    /// <summary>PCI 根总线是否获得 ACPI 原生 PCIe 控制权；非根总线节点为 null。</summary>
+    public bool? NativePciExpressControl { get; set; }
+    /// <summary>设备是否依赖固件保留内存（RMRR）；未声明时为 null。</summary>
+    public bool? RequiresReservedMemoryRegion { get; set; }
+    /// <summary>DEVPKEY_PciDevice_DeviceType（pciprop.h：0..5 为终端设备，6..14 为桥/端口）；未声明时为 null。</summary>
+    public uint? PciDeviceType { get; set; }
+    /// <summary>DEVPKEY_PciDevice_BaseClass（0x03 为显示控制器）；未声明时为 null。</summary>
+    public uint? PciBaseClass { get; set; }
+    /// <summary>DEVPKEY_PciDevice_InterruptSupport 位掩码（1=INTx，2=MSI，4=MSI-X）；未声明时为 null。</summary>
+    public uint? PciInterruptSupport { get; set; }
 
     /// <summary>位置路径集合中的首项，没有路径时为 null。</summary>
     public string? FirstLocationPath =>
