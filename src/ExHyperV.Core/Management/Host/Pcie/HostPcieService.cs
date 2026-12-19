@@ -1214,6 +1214,87 @@ namespace ExHyperV.Services
             }
         }
 
+        internal static async Task<ApiResponse> AddPcieResourceKeepingGpuPartitionsAfterAsync(
+            Func<Task<(ApiResponse Result, IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition> Detached)>> detachGpuPartitionsAsync,
+            Func<Task<ApiResponse>> addPcieDeviceAsync,
+            Func<IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition>, Task<ApiResponse>> reattachGpuPartitionsAsync)
+        {
+            var (detachResult, detached) = await detachGpuPartitionsAsync().ConfigureAwait(false);
+            if (!detachResult.Success)
+                return detachResult;
+
+            ApiResponse addResult;
+            try
+            {
+                addResult = await addPcieDeviceAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (detached.Count == 0)
+                    return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+
+                return await RollbackDetachedGpuPartitionsAsync(
+                    ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed),
+                    detached,
+                    reattachGpuPartitionsAsync).ConfigureAwait(false);
+            }
+
+            if (detached.Count == 0)
+                return addResult;
+
+            if (addResult.Success)
+            {
+                var reattachResult = await reattachGpuPartitionsAsync(detached).ConfigureAwait(false);
+                if (reattachResult.Success)
+                    return ApiResponse.Ok();
+
+                return ApiResponse.Fail(
+                    reattachResult.Error,
+                    reattachResult.Code,
+                    reattachResult.ErrorSource,
+                    reattachResult.Exception,
+                    reattachResult.ErrorKind == ApiErrorKind.OutcomeUnknown
+                        ? ApiErrorKind.OutcomeUnknown
+                        : ApiErrorKind.CleanupRequired);
+            }
+
+            if (addResult.ErrorKind == ApiErrorKind.OutcomeUnknown)
+                return addResult;
+
+            return await RollbackDetachedGpuPartitionsAsync(addResult, detached, reattachGpuPartitionsAsync).ConfigureAwait(false);
+        }
+
+        private static async Task<ApiResponse> RollbackDetachedGpuPartitionsAsync(
+            ApiResponse originalFailure,
+            IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition> detached,
+            Func<IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition>, Task<ApiResponse>> reattachGpuPartitionsAsync)
+        {
+            try
+            {
+                var rollback = await reattachGpuPartitionsAsync(detached).ConfigureAwait(false);
+                if (rollback.Success)
+                    return originalFailure;
+
+                return ApiResponse.Fail(
+                    originalFailure.Error + SR.Pcie_DeviceRestoreFailedPrefix + rollback.Error,
+                    rollback.Code,
+                    rollback.ErrorSource,
+                    rollback.Exception ?? originalFailure.Exception,
+                    rollback.ErrorKind == ApiErrorKind.OutcomeUnknown
+                        ? ApiErrorKind.OutcomeUnknown
+                        : ApiErrorKind.CleanupRequired);
+            }
+            catch (Exception rollbackEx)
+            {
+                return ApiResponse.Fail(
+                    originalFailure.Error + SR.Pcie_DeviceRestoreFailedPrefix + rollbackEx.Message,
+                    exception: originalFailure.Exception is null
+                        ? rollbackEx
+                        : new AggregateException(originalFailure.Exception, rollbackEx),
+                    kind: ApiErrorKind.CleanupRequired);
+            }
+        }
+
         private static List<PCIeOperation> PCIeCommands(string targetKey, string instanceId, string path, string currentKey)
         {
             var ops = new List<PCIeOperation>();
@@ -1231,50 +1312,62 @@ namespace ExHyperV.Services
                 Properties.Resources.Status_MountingDevice, PCIeOpType.Wmi,
                 WmiAction: async () =>
                 {
-                    var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
-
-                    // 拿 PciExpress Default 模板
-                    using var templateSearcher = new System.Management.ManagementObjectSearcher(ms,
-                        new System.Management.ObjectQuery(
-                            "SELECT * FROM Msvm_PciExpressSettingData WHERE InstanceID LIKE '%Default%'"));
-                    using var templateCol = templateSearcher.Get();
-                    using var template = templateCol.Cast<System.Management.ManagementObject>().FirstOrDefault();
-                    if (template is null) return ApiResponse.Fail("Cannot find PciExpress Default template");
-
-                    // 刚 Dismount 完，可分配设备注册可能滞后，重试几次避免偶发查不到（取出 __PATH 字符串即可，不留 COM 对象）
-                    string escapedLocationPath = WmiApi.Escape(locationPath);
-                    string? pcipPath = null;
-                    for (int attempt = 0; attempt < 5 && string.IsNullOrEmpty(pcipPath); attempt++)
+                    string vmSettingPath;
+                    string resourceXml;
                     {
-                        if (attempt > 0) await Task.Delay(500);
-                        using var pcipSearcher = new System.Management.ManagementObjectSearcher(ms,
+                        var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
+
+                        // 拿 PciExpress Default 模板
+                        using var templateSearcher = new System.Management.ManagementObjectSearcher(ms,
                             new System.Management.ObjectQuery(
-                                $"SELECT * FROM Msvm_PciExpress WHERE LocationPath='{escapedLocationPath}'"));
-                        using var pcipCol = pcipSearcher.Get();
-                        using var pcipDevice = pcipCol.Cast<System.Management.ManagementObject>().FirstOrDefault();
-                        pcipPath = pcipDevice?["__PATH"]?.ToString();
+                                "SELECT * FROM Msvm_PciExpressSettingData WHERE InstanceID LIKE '%Default%'"));
+                        using var templateCol = templateSearcher.Get();
+                        using var template = templateCol.Cast<System.Management.ManagementObject>().FirstOrDefault();
+                        if (template is null) return ApiResponse.Fail("Cannot find PciExpress Default template");
+
+                        // 刚 Dismount 完，可分配设备注册可能滞后，重试几次避免偶发查不到（取出 __PATH 字符串即可，不留 COM 对象）
+                        string escapedLocationPath = WmiApi.Escape(locationPath);
+                        string? pcipPath = null;
+                        for (int attempt = 0; attempt < 5 && string.IsNullOrEmpty(pcipPath); attempt++)
+                        {
+                            if (attempt > 0) await Task.Delay(500);
+                            using var pcipSearcher = new System.Management.ManagementObjectSearcher(ms,
+                                new System.Management.ObjectQuery(
+                                    $"SELECT * FROM Msvm_PciExpress WHERE LocationPath='{escapedLocationPath}'"));
+                            using var pcipCol = pcipSearcher.Get();
+                            using var pcipDevice = pcipCol.Cast<System.Management.ManagementObject>().FirstOrDefault();
+                            pcipPath = pcipDevice?["__PATH"]?.ToString();
+                        }
+                        if (string.IsNullOrEmpty(pcipPath)) return ApiResponse.Fail($"Cannot find PciExpress device at: {locationPath}");
+
+                        template["HostResource"] = new string[] { pcipPath };
+
+                        // 拿 VM VirtualSystemSettingData 路径
+                        using var vmSettingSearcher = new System.Management.ManagementObjectSearcher(ms,
+                            new System.Management.ObjectQuery(
+                                $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}"));
+                        using var vmSettingCol = vmSettingSearcher.Get();
+                        using var vmSetting = vmSettingCol.Cast<System.Management.ManagementObject>().FirstOrDefault();
+                        if (vmSetting is null) return ApiResponse.Fail($"Cannot find VM setting: {vmId:D}");
+
+                        vmSettingPath = vmSetting["__PATH"]?.ToString() ?? "";
+                        resourceXml = template.GetText(System.Management.TextFormat.CimDtd20);
                     }
-                    if (string.IsNullOrEmpty(pcipPath)) return ApiResponse.Fail($"Cannot find PciExpress device at: {locationPath}");
 
-                    template["HostResource"] = new string[] { pcipPath };
-
-                    // 拿 VM VirtualSystemSettingData 路径
-                    using var vmSettingSearcher = new System.Management.ManagementObjectSearcher(ms,
-                        new System.Management.ObjectQuery(
-                            $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}"));
-                    using var vmSettingCol = vmSettingSearcher.Get();
-                    using var vmSetting = vmSettingCol.Cast<System.Management.ManagementObject>().FirstOrDefault();
-                    if (vmSetting is null) return ApiResponse.Fail($"Cannot find VM setting: {vmId:D}");
-
-                    // AddResourceSettings
-                    return await WmiApi.InvokeAsync(
-                        "SELECT * FROM Msvm_VirtualSystemManagementService",
-                        "AddResourceSettings",
-                        p => {
-                            p["AffectedConfiguration"] = vmSetting["__PATH"]?.ToString();
-                            p["ResourceSettings"] = new string[] { template.GetText(System.Management.TextFormat.CimDtd20) };
-                        },
-                        WmiScope.HyperV);
+                    // 当目标 VM 已挂载 GPU-PV 时，先暂存摘除再于 DDA 之后原样挂回，保证 .vmcx 中 DDA 位于 GPU-PV 之前，
+                    // 避免开机阶段 gpupvdev 先占住 vid.sys 分区互斥锁导致 DDA 报 0x80070032。
+                    return await AddPcieResourceKeepingGpuPartitionsAfterAsync(
+                        () => VmGpuPartitionHotSwap.DetachAllAsync(vmId),
+                        () => WmiApi.InvokeAsync(
+                            "SELECT * FROM Msvm_VirtualSystemManagementService",
+                            "AddResourceSettings",
+                            p =>
+                            {
+                                p["AffectedConfiguration"] = vmSettingPath;
+                                p["ResourceSettings"] = new string[] { resourceXml };
+                            },
+                            WmiScope.HyperV),
+                        detached => VmGpuPartitionHotSwap.ReattachAllAsync(vmId, detached)).ConfigureAwait(false);
                 });
 
             PCIeOperation DismountDevice(string devInstanceId, string locationPath) => new(
