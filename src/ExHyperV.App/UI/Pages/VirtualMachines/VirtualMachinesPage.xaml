@@ -4,6 +4,7 @@
     xmlns:dashboard="using:ExHyperV.App.UI.Pages.VirtualMachines.Dashboard"
     xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback"
     xmlns:local="using:ExHyperV.App.UI.Pages.VirtualMachines"
+    NavigationCacheMode="Required"
     KeyboardAcceleratorPlacementMode="Hidden">
     <Page.Resources>
         <DataTemplate x:Key="VmDisplayIconTemplate">

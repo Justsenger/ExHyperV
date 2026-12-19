@@ -13,7 +13,14 @@ namespace ExHyperV.App.UI.Pages.Host;
 #if DEBUG
 public sealed partial class HostPage
 {
-    internal bool IsNetworkSnapshotPage { get; init; }
+    internal bool IsNetworkSnapshotPage { get; private set; }
+
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        IsNetworkSnapshotPage = e.Parameter is "snapshot-network-host";
+        if (IsNetworkSnapshotPage) IsHitTestVisible = false;
+    }
 
     internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails)
     {

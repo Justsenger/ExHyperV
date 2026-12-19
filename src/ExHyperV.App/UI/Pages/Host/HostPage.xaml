@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ExHyperV.App.UI.Shared.Controls"
     xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback"
+    NavigationCacheMode="Required"
     KeyboardAcceleratorPlacementMode="Hidden">
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F5" Invoked="Refresh_Invoked" />

@@ -14,6 +14,8 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml;
 using Windows.System;
 
@@ -39,6 +41,7 @@ public sealed partial class MainWindow : Window
     private long lastFocusNotifyTimestamp;
     private static readonly TimeSpan FocusSyncCooldown = TimeSpan.FromSeconds(2.5);
 #if DEBUG
+    private bool suppressDebugNavigation;
     private bool debugNetworkRoute;
     private readonly TaskCompletionSource debugLoadedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 #endif
@@ -90,7 +93,7 @@ public sealed partial class MainWindow : Window
         ((App)Application.Current).HostInventory.InvalidateAll();
         ApplyNavigationLocalization();
         ShellNotice.Hide();
-        pages.Clear();
+        ClearCachedPages();
         if (Navigation.SelectedItem is NavigationViewItem { Tag: string route }) ShowPage(route);
     }
 
@@ -107,14 +110,16 @@ public sealed partial class MainWindow : Window
                 if (entry.Value is VirtualMachinesPage vm)
                 {
                     await vm.StopAsync();
-                    vm.ImmersiveRequested -= SetImmersiveMode;
+                    DetachPage(vm);
+                    EvictFromFrameCache(vm);
                     pages.Remove(entry.Key);
                 }
                 else if (entry.Value is HostPage host)
                 {
                     await host.PrepareCloseAsync(Root.XamlRoot);
                     await host.StopAsync();
-                    host.ImmersiveRequested -= SetImmersiveMode;
+                    DetachPage(host);
+                    EvictFromFrameCache(host);
                     pages.Remove(entry.Key);
                 }
             }
@@ -359,38 +364,123 @@ public sealed partial class MainWindow : Window
 
     private async void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args) => await UiEvent.RunAsync(() =>
     {
-        if (args.SelectedItem is NavigationViewItem { Tag: string route }) ShowPage(route);
+#if DEBUG
+        if (suppressDebugNavigation) return Task.CompletedTask;
+#endif
+        if (args.SelectedItem is NavigationViewItem { Tag: string route } item && IsNavigationPageItem(item))
+            ShowPage(route, animateEntrance: PageContent.Content is Page);
         return Task.CompletedTask;
     });
 
-    private void ShowPage(string route)
+    private bool IsNavigationPageItem(NavigationViewItem item) =>
+        ReferenceEquals(item, NavVirtualMachines) || ReferenceEquals(item, NavHost) || ReferenceEquals(item, NavSettings);
+
+    private void ShowPage(string route, bool animateEntrance = false)
     {
 #if DEBUG
         if (route == "host" && debugNetworkRoute) route = "snapshot-network-host";
 #endif
-        if (!pages.TryGetValue(route, out var page))
+        Type pageType = route switch
         {
-            page = route switch
-            {
-                "virtual-machines" => CreateVirtualMachinesPage(),
-                "settings" => new SettingsPage
-                {
-                    PrepareLanguageChange = PrepareLanguageChangeAsync
-                },
-                "host" => CreateHostPage(),
+            "virtual-machines" => typeof(VirtualMachinesPage),
+            "settings" => typeof(SettingsPage),
+            "host" => typeof(HostPage),
 #if DEBUG
-                "snapshot-network-host" => new HostPage { IsNetworkSnapshotPage = true, IsHitTestVisible = false },
+            "snapshot-network-host" => typeof(HostPage),
 #endif
-                _ => throw new InvalidOperationException($"Unknown page: {route}")
-            };
+            _ => throw new InvalidOperationException($"Unknown page: {route}")
+        };
+#if DEBUG
+        // Frame caches one page per type; keep the normal and snapshot HostPage modes from colliding.
+        string? previousHostRoute = route switch
+        {
+            "host" => "snapshot-network-host",
+            "snapshot-network-host" => "host",
+            _ => null
+        };
+        HostPage? retiredHost = null;
+        if (previousHostRoute != null && pages.Remove(previousHostRoute, out var previousHost))
+        {
+            DetachPage(previousHost);
+            EvictFromFrameCache(previousHost);
+            retiredHost = previousHost as HostPage;
+        }
+#endif
+        SetImmersiveMode(false);
+        Diagnostics.AppDiagnostics.Write("Navigation", "PageSelected", $"page={pageType.Name}");
+        ShellFrame.Style = (Style)Root.Resources["ShellPageFrame"];
+        if (!PageContent.Navigate(
+                pageType,
+                route,
+                animateEntrance
+                    ? new EntranceNavigationTransitionInfo()
+                    : new SuppressNavigationTransitionInfo()))
+            throw new InvalidOperationException($"Navigation failed: {route}");
+        if (PageContent.Content is not FrameworkElement page)
+            throw new InvalidOperationException($"Page content missing: {route}");
+        if (pages.TryGetValue(route, out var cached) && !ReferenceEquals(cached, page))
+        {
+            DetachPage(cached);
+            pages.Remove(route);
+        }
+        if (!pages.ContainsKey(route))
+        {
+            AttachPage(page);
             pages.Add(route, page);
         }
-        SetImmersiveMode(false);
         if (page is HostPage host) host.SetWindowVisible(ContentVisible);
         else if (page is VirtualMachinesPage vms) vms.SetWindowVisible(ContentVisible);
-        Diagnostics.AppDiagnostics.Write("Navigation", "PageSelected", $"page={page.GetType().Name}");
-        ShellFrame.Style = (Style)Root.Resources["ShellPageFrame"];
-        PageContent.Content = page;
+#if DEBUG
+        if (retiredHost != null) _ = UiEvent.RunAsync(() => retiredHost.StopAsync());
+#endif
+    }
+
+    private void AttachPage(FrameworkElement page)
+    {
+        switch (page)
+        {
+            case VirtualMachinesPage vms:
+                vms.ImmersiveRequested += SetImmersiveMode;
+                break;
+            case HostPage host:
+                host.ImmersiveRequested += SetImmersiveMode;
+                break;
+            case SettingsPage settings:
+                settings.PrepareLanguageChange = PrepareLanguageChangeAsync;
+                break;
+        }
+    }
+
+    private void DetachPage(FrameworkElement page)
+    {
+        switch (page)
+        {
+            case VirtualMachinesPage vms:
+                vms.ImmersiveRequested -= SetImmersiveMode;
+                break;
+            case HostPage host:
+                host.ImmersiveRequested -= SetImmersiveMode;
+                break;
+            case SettingsPage settings:
+                settings.PrepareLanguageChange = null;
+                break;
+        }
+    }
+
+    private static void EvictFromFrameCache(FrameworkElement page)
+    {
+        if (page is Page nativePage && nativePage.NavigationCacheMode != NavigationCacheMode.Disabled)
+            nativePage.NavigationCacheMode = NavigationCacheMode.Disabled;
+    }
+
+    private void ClearCachedPages()
+    {
+        foreach (var page in pages.Values.ToArray())
+        {
+            DetachPage(page);
+            EvictFromFrameCache(page);
+        }
+        pages.Clear();
     }
 
     internal bool TryHideToTray()
@@ -462,20 +552,6 @@ public sealed partial class MainWindow : Window
         ShellNotice.Show(L10n.Format("Settings_UpdateFound", update), InfoBarSeverity.Informational);
     }
 
-    private VirtualMachinesPage CreateVirtualMachinesPage()
-    {
-        var page = new VirtualMachinesPage();
-        page.ImmersiveRequested += SetImmersiveMode;
-        return page;
-    }
-
-    private HostPage CreateHostPage()
-    {
-        var page = new HostPage();
-        page.ImmersiveRequested += SetImmersiveMode;
-        return page;
-    }
-
     private async void OnClosed(object sender, WindowEventArgs args) => await UiEvent.RunAsync(async () =>
     {
         closed = true;
@@ -512,8 +588,8 @@ public sealed partial class MainWindow : Window
             Navigation.DisplayModeChanged -= OnNavigationDisplayModeChanged;
             Navigation.SizeChanged -= OnNavigationSizeChanged;
             foreach (var page in pages.Values.OfType<VirtualMachinesPage>()) page.ViewModel.Cancel();
+            ClearCachedPages();
             PageContent.Content = null;
-            pages.Clear();
         }
         finally
         {
@@ -633,12 +709,26 @@ public sealed partial class MainWindow : Window
         ShellNotice.Hide();
     }
 
+    private void SelectDebugPage(NavigationViewItem item, string route)
+    {
+        bool previous = suppressDebugNavigation;
+        suppressDebugNavigation = true;
+        try
+        {
+            Navigation.SelectedItem = item;
+            ShowPage(route);
+        }
+        finally
+        {
+            suppressDebugNavigation = previous;
+        }
+    }
+
     internal async Task<string?> NavigateDebugSnapshotPageAsync(string target)
     {
         if (target.StartsWith("shell-", StringComparison.OrdinalIgnoreCase))
         {
-            Navigation.SelectedItem = NavVirtualMachines;
-            ShowPage("virtual-machines");
+            SelectDebugPage(NavVirtualMachines, "virtual-machines");
             if (PageContent.Content is VirtualMachinesPage shellVms)
                 await shellVms.ApplyDebugTopologyTargetAsync("virtual-machines");
 
@@ -676,13 +766,12 @@ public sealed partial class MainWindow : Window
                 : isVmSub
                     ? "virtual-machines"
                     : target;
-        Navigation.SelectedItem = route switch
+        SelectDebugPage(route switch
         {
             "host" => NavHost,
             "settings" => NavSettings,
             _ => NavVirtualMachines
-        };
-        ShowPage(route);
+        }, route);
         if (debugNetworkRoute && PageContent.Content is HostPage host)
         {
             string hostTarget = string.Equals(target, "host", StringComparison.OrdinalIgnoreCase) ? "host-env" : target;
@@ -744,8 +833,7 @@ public sealed partial class MainWindow : Window
 
     internal async Task OpenWizardForSnapshotAsync(string stage)
     {
-        Navigation.SelectedItem = NavVirtualMachines;
-        ShowPage("virtual-machines");
+        SelectDebugPage(NavVirtualMachines, "virtual-machines");
         if (PageContent.Content is VirtualMachinesPage vms)
         {
             await vms.OpenWizardForSnapshotAsync(stage);
