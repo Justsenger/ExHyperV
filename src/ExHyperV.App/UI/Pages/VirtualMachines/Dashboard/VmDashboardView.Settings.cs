@@ -119,6 +119,7 @@ public sealed partial class VmDashboardView
     private Task? closingSettings;
     private bool navigatingSettings;
     private bool selectingSettings;
+    private bool selectingTopTab;
     private string activeTopKey = "overview";
     private string activeDeviceSubKey = "gpu";
     private string activeAdvancedSubKey = "power";
@@ -126,7 +127,7 @@ public sealed partial class VmDashboardView
     private void InitializeNavigation()
     {
         RefreshTabs();
-        PageTabs.SelectionRequested += async index => await UiEvent.RunAsync(() => NavigatePageAsync(index), message => ShowError(message));
+        PageTabs.SelectionChanged += OnPageTabSelectionChanged;
     }
 
     private void RefreshTabs()
@@ -147,6 +148,22 @@ public sealed partial class VmDashboardView
             new("\uF0E2"),
             new("\uE1DF", AppFonts.FluentSystemName),
             new("\uEC7A"));
+        SelectTab(Math.Max(0, Array.IndexOf(topTabKeys, activeTopKey)));
+    }
+
+    private async void OnPageTabSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => await UiEvent.RunAsync(async () =>
+    {
+        if (selectingTopTab) return;
+        await NavigatePageAsync(sender.SelectedIndex());
+    }, message => ShowError(message));
+
+    private void SelectTab(int index)
+    {
+        if (index < 0 || index >= PageTabs.Items.Count) return;
+        bool previous = selectingTopTab;
+        selectingTopTab = true;
+        try { PageTabs.Select(index); }
+        finally { selectingTopTab = previous; }
     }
 
     private Task JumpToSettingsAsync(string topKey, string? subKey = null)
@@ -157,10 +174,15 @@ public sealed partial class VmDashboardView
 
     private async Task NavigatePageAsync(int index, string? subKey = null)
     {
-        if (navigatingSettings || current == null || index < 0 || index >= topTabKeys.Length) return;
+        int activeIndex = Math.Max(0, Array.IndexOf(topTabKeys, activeTopKey));
+        if (navigatingSettings || current == null || index < 0 || index >= topTabKeys.Length)
+        {
+            SelectTab(activeIndex);
+            return;
+        }
         string targetTopKey = topTabKeys[index];
-        if (PageTabs.SelectedIndex == index && subKey == null) return;
-        if (PageTabs.SelectedIndex == index && subKey != null)
+        if (activeIndex == index && subKey == null) return;
+        if (activeIndex == index && subKey != null)
         {
             if (targetTopKey is "processor" or "memory")
             {
@@ -183,6 +205,7 @@ public sealed partial class VmDashboardView
         PageTabs.IsEnabled = false;
         var vm = current;
         int version = selectionVersion;
+        bool accepted = false;
         try
         {
             if (!await TryCloseSettingsAsync(keepSettingsAreaVisible: index > 0 && activeTopKey != "overview")
@@ -191,12 +214,14 @@ public sealed partial class VmDashboardView
             StopDeviceAccess();
             activeTopKey = targetTopKey;
             if (index > 0) OpenTopTab(targetTopKey, subKey);
-            else PageTabs.Select(0);
+            else SelectTab(0);
+            accepted = true;
         }
         finally
         {
             navigatingSettings = false;
             PageTabs.IsEnabled = true;
+            if (!accepted) SelectTab(activeIndex);
         }
     }
 
@@ -354,7 +379,7 @@ public sealed partial class VmDashboardView
             OpenViewForKey(vm, topKey);
         }
 
-        PageTabs.Select(Array.IndexOf(topTabKeys, topKey));
+        SelectTab(Array.IndexOf(topTabKeys, topKey));
         OverviewArea.Visibility = Visibility.Collapsed;
         SettingsArea.Visibility = Visibility.Visible;
         if (topKey is "devices" or "advanced")

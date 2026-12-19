@@ -454,7 +454,7 @@ public sealed partial class VmDashboardView
                 ])
             ];
             ConfigureSubNavigation(allItems, extKey);
-            PageTabs.Select(Array.IndexOf(topTabKeys, "devices"));
+            SelectTab(Array.IndexOf(topTabKeys, "devices"));
             OverviewArea.Visibility = Visibility.Collapsed;
             SettingsArea.Visibility = Visibility.Visible;
             if (current != null)

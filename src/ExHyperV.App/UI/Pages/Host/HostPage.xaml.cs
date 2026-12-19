@@ -1,6 +1,7 @@
 using ExHyperV.App.Backend;
 using System.Diagnostics;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -50,6 +51,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private readonly HashSet<Task> pendingOperations = [];
     private (string? Text, InfoBarSeverity Severity, string? Detail)? deferredNotice;
     private int activeTabIndex;
+    private bool selectingTab;
     private bool appearanceHooked;
     private bool isImmersive;
 
@@ -110,8 +112,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             L10n.Get("Host_Tab_Overview"),
             L10n.Get("Host_Tab_Settings"));
         PageTabs.SetGlyphs("\uE80F", "\uE713");
-        PageTabs.Select(0);
-        PageTabs.SelectionRequested += OnTabSelectionRequested;
+        SelectTab(0);
+        PageTabs.SelectionChanged += OnTabSelectionChanged;
 
         overviewView.BindFeedbackHost(this);
         overviewView.InventoryRefreshRequested += RefreshActiveSlicesAsync;
@@ -225,17 +227,36 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         EnsureTelemetryState();
     }
 
-    private async void OnTabSelectionRequested(int index) => await UiEvent.RunAsync(async () =>
+    private async void OnTabSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
-        if (index < 0 || index > 1 || activeTabIndex == index) return;
+        if (selectingTab) return;
+        int index = sender.SelectedIndex();
+        if (index < 0 || index > 1)
+        {
+            SelectTab(activeTabIndex);
+            return;
+        }
+        if (activeTabIndex == index)
+        {
+            SelectTab(activeTabIndex);
+            return;
+        }
         if (activeTabIndex == 0 && index != 0)
             overviewView.ExitFullscreen();
         activeTabIndex = index;
-        PageTabs.Select(index);
         UpdateVisibleTab();
         EnsureTelemetryState(wakeRunning: index == 0);
         await EnsureActiveViewWithRevalidationAsync();
     }, message => ShowSettingsNotice(message));
+
+    private void SelectTab(int index)
+    {
+        if (index < 0 || index >= PageTabs.Items.Count) return;
+        bool previous = selectingTab;
+        selectingTab = true;
+        try { PageTabs.Select(index); }
+        finally { selectingTab = previous; }
+    }
 
     private async void OnOverviewSectionChanged(HostOverviewSection section) => await UiEvent.RunAsync(async () =>
     {

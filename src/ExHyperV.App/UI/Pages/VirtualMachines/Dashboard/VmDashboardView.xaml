@@ -1,6 +1,5 @@
 <UserControl x:Class="ExHyperV.App.UI.Pages.VirtualMachines.Dashboard.VmDashboardView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- xmlns:local="using:ExHyperV.App.UI.Pages.VirtualMachines.Dashboard"
  xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback">
  <UserControl.Resources>
   <Style x:Key="BadgeStyle" TargetType="Border">
@@ -196,7 +195,7 @@
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
-    <local:VmTabs x:Name="PageTabs" Grid.Column="0" VerticalAlignment="Center"/>
+    <SelectorBar x:Name="PageTabs" Grid.Column="0" VerticalAlignment="Center"/>
     <ContentControl x:Name="PageTabsTrailingHost" Grid.Column="1" IsTabStop="False"
                     HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
    </Grid>

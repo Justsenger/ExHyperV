@@ -1,7 +1,6 @@
 <Page x:Class="ExHyperV.App.UI.Pages.Host.HostPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:ExHyperV.App.UI.Shared.Controls"
     xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback"
     NavigationCacheMode="Required"
     KeyboardAcceleratorPlacementMode="Hidden">
@@ -17,7 +16,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <controls:UnderlineTabs x:Name="PageTabs" Grid.Row="0" Margin="16,12,16,8"/>
+                <SelectorBar x:Name="PageTabs" Grid.Row="0" Margin="16,12,16,8"/>
 
                 <Grid x:Name="ContentArea" Grid.Row="1">
                     <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top" Margin="16,0,16,0"/>

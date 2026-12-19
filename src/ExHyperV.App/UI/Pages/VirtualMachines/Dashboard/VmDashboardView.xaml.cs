@@ -365,7 +365,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     {
         if (stopped) return false;
         int version = ++selectionVersion;
-        int pageIndex = PageTabs.SelectedIndex;
+        int pageIndex = Math.Max(0, Array.IndexOf(topTabKeys, activeTopKey));
         int sectionIndex = SettingsNavigation.SelectedIndex;
         string deviceSub = activeDeviceSubKey;
         string advSub = activeAdvancedSubKey;
@@ -391,7 +391,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             {
                 activeTopKey = "overview";
                 overviewHiddenSinceTimestamp = 0;
-                PageTabs.Select(0);
+                SelectTab(0);
             }
         }
         return true;
