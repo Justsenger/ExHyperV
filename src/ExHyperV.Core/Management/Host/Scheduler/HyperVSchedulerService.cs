@@ -1,9 +1,5 @@
 using ExHyperV.Models;
-using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
-using System.Globalization;
-using System.Runtime.InteropServices;
-using System.Xml.Linq;
 using ExHyperV.Tools;
 using Microsoft.Win32;
 
@@ -33,8 +29,8 @@ public static class HyperVSchedulerService
         return configured.IsEmpty ? GetDefaultSchedulerByProductType() : MapConfiguredType(configured.Data);
     }
 
-    // 仅在内核查询不可用/无法识别时读取日志。启动标记、记录顺序及 uptime 同时吻合才接受。
-    // 若日志被清理、时钟跳变或提供者记录顺序不同，宁可返回 Unknown，不借用更早启动的值。
+    // 仅在内核查询不可用/无法识别时读取日志。
+    // 以最新一次开机事件 12 的 RecordId 为界，排除本次启动失败事件 41，再读取本次启动的事件 2。
     private static HyperVSchedulerType TryGetFromEventLog()
     {
         try
@@ -46,18 +42,12 @@ public static class HyperVSchedulerService
             using var boot = bootReader.ReadEvent();
             if (boot?.RecordId is not long bootId || bootId <= 0) return HyperVSchedulerType.Unknown;
 
-            XNamespace ns = "http://schemas.microsoft.com/win/2004/08/events/event";
-            string? startTime = XDocument.Parse(boot.ToXml()).Root?.Element(ns + "EventData")?
-                .Elements(ns + "Data").SingleOrDefault(element => (string?)element.Attribute("Name") == "StartTime")?.Value;
-            if (!DateTimeOffset.TryParse(startTime, CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var bootTime))
-                return HyperVSchedulerType.Unknown;
-            // 使用 Win32 uptime（含休眠），不依赖不同 .NET 版本的 TickCount64 休眠口径。
-            ulong uptime = GetTickCount64();
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            var estimatedBoot = now - TimeSpan.FromMilliseconds(uptime);
-            if (bootTime > now || Math.Abs((bootTime - estimatedBoot).TotalSeconds) > 2)
-                return HyperVSchedulerType.Unknown;
+            var failQuery = new EventLogQuery("System", PathType.LogName,
+                $"*[System[Provider[@Name='Microsoft-Windows-Hyper-V-Hypervisor'] and (EventID=41) and (EventRecordID>{bootId})]]")
+            { ReverseDirection = true };
+            using var failReader = new EventLogReader(failQuery);
+            using var failRecord = failReader.ReadEvent();
+            if (failRecord != null) return HyperVSchedulerType.Unknown;
 
             string query = "*[System[Provider[@Name='Microsoft-Windows-Hyper-V-Hypervisor'] and (EventID=2)]]";
             var eventQuery = new EventLogQuery("System", PathType.LogName, query)
@@ -68,11 +58,8 @@ public static class HyperVSchedulerService
             using var logReader = new EventLogReader(eventQuery);
             using var record = logReader.ReadEvent();
 
-            if (record?.RecordId is long eventId && eventId > bootId && record.TimeCreated is DateTime created
-                && created.ToUniversalTime() >= bootTime.UtcDateTime && created.ToUniversalTime() <= now.UtcDateTime
-                && record.Properties.Count > 0)
+            if (record?.RecordId is long eventId && eventId > bootId && record.Properties.Count > 0)
             {
-                // 最新记录无效时停止；不继续寻找更早的已知值。
                 return MapRuntimeType(Convert.ToUInt16(record.Properties[0].Value));
             }
         }
@@ -83,9 +70,6 @@ public static class HyperVSchedulerService
 
         return HyperVSchedulerType.Unknown;
     }
-
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern ulong GetTickCount64();
 
     // 运行值与 BCD 值使用不同编号，不能混用。
     internal static HyperVSchedulerType MapRuntimeType(ushort value) => value switch
