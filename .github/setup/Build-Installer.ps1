@@ -17,7 +17,11 @@ param(
 
     [string]$PrebuiltPublishRoot,
 
-    [switch]$FastCompression
+    [switch]$FastCompression,
+
+    [switch]$EmitSymbols,
+
+    [switch]$IncludeNonAot
 )
 
 $ErrorActionPreference = "Stop"
@@ -88,6 +92,9 @@ if ($PublishOnly -and $PrebuiltPublishRoot) {
 if ($PublishOnly -and ($Architecture.Count -ne 1 -or [string]::IsNullOrWhiteSpace($StageDirectory))) {
     throw "PublishOnly requires a single Architecture and StageDirectory"
 }
+if ($IncludeNonAot -and -not $PublishOnly) {
+    throw "IncludeNonAot is only supported with PublishOnly"
+}
 
 $msbuild = Find-MSBuild
 $iscc = if ($PublishOnly) { $null } else { Find-InnoCompiler }
@@ -127,11 +134,18 @@ foreach ($item in $Architecture) {
         $publishDirectory = Join-Path $buildDirectory ("publish-" + [Guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Path $publishDirectory -Force | Out-Null
 
+        $debugArgs = if ($EmitSymbols) {
+            @("/p:DebugType=portable", "/p:DebugSymbols=true", "/p:StripSymbols=false", "/p:CopyOutputSymbolsToPublishDirectory=true")
+        }
+        else {
+            @("/p:DebugType=none", "/p:DebugSymbols=false")
+        }
+
         & $msbuild $projectPath /restore /t:Publish /nologo /nr:false '/clp:ErrorsOnly;Summary' "/p:Configuration=Release" `
             "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$buildDirectory" "/p:Platform=$($definition.Platform)" `
-            "/p:Version=$Version" "/p:RestoreLockedMode=true" `
+            "/p:Version=$Version" "/p:RestoreLockedMode=true" "/p:GenerateSatelliteAssembliesForCore=true" `
             "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
-            "/p:DebugType=none" "/p:DebugSymbols=false" "/p:PublishDir=$publishDirectory"
+            @debugArgs "/p:PublishDir=$publishDirectory"
         if ($LASTEXITCODE -ne 0) {
             throw "Application publishing failed for $item"
         }
@@ -153,6 +167,48 @@ foreach ($item in $Architecture) {
         }
         New-Item -ItemType Directory -Path $stagePublish, $stageTool, $stageBrotli, $stageNotices -Force | Out-Null
         Copy-Item -Path (Join-Path $publishDirectory '*') -Destination $stagePublish -Recurse -Force
+
+        if ($EmitSymbols) {
+            $stageSymbols = Join-Path $stagePath 'symbols'
+            New-Item -ItemType Directory -Path $stageSymbols -Force | Out-Null
+            $stagePublishPrefix = $stagePublish.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+            $pdbFiles = @(Get-ChildItem -LiteralPath $stagePublish -Recurse -File -Filter '*.pdb')
+            foreach ($pdb in $pdbFiles) {
+                $relPath = $pdb.FullName.Substring($stagePublishPrefix.Length)
+                $destPath = Join-Path $stageSymbols $relPath
+                $destDir = Split-Path -Parent $destPath
+                if ($destDir) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
+                Move-Item -LiteralPath $pdb.FullName -Destination $destPath -Force
+            }
+            if (-not (Test-Path -LiteralPath (Join-Path $stageSymbols 'ExHyperV.pdb'))) {
+                throw "Expected AOT symbol file was not found in staged symbols: $(Join-Path $stageSymbols 'ExHyperV.pdb')"
+            }
+        }
+
+        if ($IncludeNonAot) {
+            $nonAotBuildDirectory = "$buildDirectory-nonaot"
+            $nonAotPublishDirectory = Join-Path $nonAotBuildDirectory ("publish-" + [Guid]::NewGuid().ToString("N"))
+            New-Item -ItemType Directory -Path $nonAotPublishDirectory -Force | Out-Null
+
+            & $msbuild $projectPath /restore /t:Publish /nologo /nr:false '/clp:ErrorsOnly;Summary' "/p:Configuration=Release" `
+                "/p:PublishAot=false" "/p:PublishTrimmed=false" "/p:GenerateSatelliteAssembliesForCore=true" `
+                "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$nonAotBuildDirectory" "/p:Platform=$($definition.Platform)" `
+                "/p:Version=$Version" `
+                "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
+                "/p:DebugType=portable" "/p:DebugSymbols=true" "/p:CopyOutputSymbolsToPublishDirectory=true" `
+                "/p:PublishDir=$nonAotPublishDirectory"
+            if ($LASTEXITCODE -ne 0) {
+                throw "Non-AOT application publishing failed for $item"
+            }
+            foreach ($required in @('ExHyperV.exe', 'ExHyperV.dll', 'ExHyperV.pdb', 'ExHyperV.Core.pdb')) {
+                if (-not (Test-Path -LiteralPath (Join-Path $nonAotPublishDirectory $required))) {
+                    throw "Non-AOT publish output is missing required file: $required"
+                }
+            }
+            $stageNonAot = Join-Path $stagePath 'nonaot'
+            New-Item -ItemType Directory -Path $stageNonAot -Force | Out-Null
+            Copy-Item -Path (Join-Path $nonAotPublishDirectory '*') -Destination $stageNonAot -Recurse -Force
+        }
 
         $toolProject = Join-Path $repoRoot '.github/build/winui-publish/WinUI.Publish.csproj'
         & $msbuild $toolProject /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:RestoreLockedMode=true /p:UseArtifactsOutput=true "/p:ArtifactsPath=$buildDirectory/tool"

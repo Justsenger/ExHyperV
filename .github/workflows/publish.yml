@@ -147,7 +147,7 @@ jobs:
       matrix:
         architecture: [x64, arm64]
     runs-on: windows-2025-vs2026
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -191,8 +191,9 @@ jobs:
           $arch = '${{ matrix.architecture }}'
           $runtime = "win-$arch"
           $version = '${{ needs.prepare.outputs.version }}'
+          $isBeta = '${{ needs.prepare.outputs.mode }}' -eq 'beta'
           $stage = ".cache/unsigned/$runtime"
-          ./.github/setup/Build-Installer.ps1 -Architecture $arch -Version $version -PublishOnly -StageDirectory $stage
+          ./.github/setup/Build-Installer.ps1 -Architecture $arch -Version $version -PublishOnly -StageDirectory $stage -EmitSymbols:$isBeta -IncludeNonAot:$isBeta
           ./src/ExHyperV.Server/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/server" -Version $version
           ./src/ExHyperV.Mcp/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/mcp" -Version $version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -319,6 +320,23 @@ jobs:
             Copy-Item $serverZip $archStage -Force
             Copy-Item $mcpZip $archStage -Force
             Copy-Item ".cache/installer-work/${runtime}/application.sha256" (Join-Path $archStage 'application.sha256') -Force
+
+            if ($fast) {
+              $nonAotDir = "$unsignedRoot/nonaot"
+              $nonAotTargets = @(Get-ChildItem -LiteralPath $nonAotDir -Recurse -File | Where-Object { $_.Name -like 'ExHyperV.*' -and $_.Extension -iin @('.exe', '.dll') })
+              if ($nonAotTargets.Count -eq 0) { throw "No ExHyperV binaries found in $nonAotDir" }
+              foreach ($file in $nonAotTargets) {
+                $global:LASTEXITCODE = 0
+                & ./.github/setup/Sign-File.ps1 -FilePath $file.FullName
+                if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($file.FullName)" }
+              }
+              $nonAotZip = ".cache/release/ExHyperV_V${version}_NonAOT_${arch}.zip"
+              $symbolsZip = ".cache/release/ExHyperV_V${version}_Symbols_${arch}.zip"
+              Compress-Archive -Path "./$nonAotDir/*" -DestinationPath $nonAotZip -CompressionLevel $zipLevel -Force
+              Compress-Archive -Path "./$unsignedRoot/symbols/*" -DestinationPath $symbolsZip -CompressionLevel $zipLevel -Force
+              Copy-Item $nonAotZip $archStage -Force
+              Copy-Item $symbolsZip $archStage -Force
+            }
           }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -519,6 +537,40 @@ jobs:
           if ($lanExit -ne 2) {
             throw "Expected exit code 2 for unauthenticated LAN HTTP bind, got $lanExit"
           }
+      - name: Verify Beta Non-AOT and AOT symbol packages
+        if: needs.prepare.outputs.mode == 'beta'
+        shell: pwsh
+        env:
+          CERTUM_CERTIFICATE_SHA1: ${{ secrets.CERTUM_CERTIFICATE_SHA1 }}
+        run: |
+          if ($env:CERTUM_CERTIFICATE_SHA1 -notmatch '\A[0-9a-fA-F]{40}\z') {
+            throw "CERTUM_CERTIFICATE_SHA1 is missing or invalid"
+          }
+          $version = '${{ needs.prepare.outputs.version }}'
+          $arch = '${{ matrix.architecture }}'
+
+          $symbolsExtract = 'verify-extract/Symbols'
+          Expand-Archive -LiteralPath "verify-assets/ExHyperV_V${version}_Symbols_${arch}.zip" -DestinationPath $symbolsExtract -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $symbolsExtract 'ExHyperV.pdb'))) {
+            throw "Beta Symbols package is missing ExHyperV.pdb"
+          }
+
+          $nonAotExtract = 'verify-extract/NonAOT'
+          Expand-Archive -LiteralPath "verify-assets/ExHyperV_V${version}_NonAOT_${arch}.zip" -DestinationPath $nonAotExtract -Force
+          foreach ($required in @('ExHyperV.exe', 'ExHyperV.dll', 'ExHyperV.pdb', 'ExHyperV.Core.dll', 'ExHyperV.Core.pdb', 'coreclr.dll')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $nonAotExtract $required))) {
+              throw "Beta Non-AOT package is missing required file: $required"
+            }
+          }
+          $nonAotTargets = @(Get-ChildItem -LiteralPath $nonAotExtract -Recurse -File | Where-Object { $_.Name -like 'ExHyperV.*' -and $_.Extension -iin @('.exe', '.dll') })
+          if ($nonAotTargets.Count -eq 0) { throw "No ExHyperV binaries found in $nonAotExtract" }
+          foreach ($file in $nonAotTargets) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if ($sig.Status -ne 'Valid') { throw "Invalid signature on $($file.FullName): $($sig.Status)" }
+            if ($sig.SignerCertificate.Thumbprint -ne $env:CERTUM_CERTIFICATE_SHA1) {
+              throw "Unexpected signing certificate on $($file.FullName)"
+            }
+          }
 
   release:
     name: 创建 GitHub Release
@@ -531,10 +583,11 @@ jobs:
         with:
           name: signed-release-assets
           path: release-assets
-      - name: Verify all 8 release assets exist
+      - name: Verify release assets exist
         shell: bash
         run: |
           VERSION='${{ needs.prepare.outputs.version }}'
+          MODE='${{ needs.prepare.outputs.mode }}'
           expected=(
             "ExHyperV_V${VERSION}_x64.exe"
             "ExHyperV_V${VERSION}_arm64.exe"
@@ -545,6 +598,14 @@ jobs:
             "ExHyperV.Mcp_V${VERSION}_win-x64.zip"
             "ExHyperV.Mcp_V${VERSION}_win-arm64.zip"
           )
+          if [ "$MODE" = "beta" ]; then
+            expected+=(
+              "ExHyperV_V${VERSION}_NonAOT_x64.zip"
+              "ExHyperV_V${VERSION}_NonAOT_arm64.zip"
+              "ExHyperV_V${VERSION}_Symbols_x64.zip"
+              "ExHyperV_V${VERSION}_Symbols_arm64.zip"
+            )
+          fi
           for file in "${expected[@]}"; do
             test -f "release-assets/$file" || { echo "Missing release asset: $file"; exit 1; }
           done

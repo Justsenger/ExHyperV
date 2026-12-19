@@ -24,32 +24,35 @@
 
     <AllowedReferenceRelatedFileExtensions>.pdb;.pri;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <!-- Debug omits PublishAot so it must not share or overwrite the Release NativeAOT packages.lock.json. -->
+    <!-- Debug and Release Non-AOT omit PublishAot so they must not share or overwrite the Release NativeAOT packages.lock.json. -->
     <NuGetLockFilePath Condition="'$(Configuration)' != 'Release'">$(BaseIntermediateOutputPath)packages.debug.lock.json</NuGetLockFilePath>
-    <RestoreLockedMode Condition="'$(Configuration)' != 'Release'">false</RestoreLockedMode>
+    <NuGetLockFilePath Condition="'$(Configuration)' == 'Release' And '$(PublishAot)' == 'false'">$(BaseIntermediateOutputPath)packages.nonaot.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(Configuration)' != 'Release' Or '$(PublishAot)' == 'false'">false</RestoreLockedMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <PublishAot>true</PublishAot>
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
+    <DebugType Condition="'$(DebugType)' == ''">none</DebugType>
+    <DebugSymbols Condition="'$(DebugSymbols)' == ''">false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions Condition="'$(DebugSymbols)' != 'true'">.pri;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(CopyOutputSymbolsToPublishDirectory)' == ''">false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(PublishAot)' == 'true'">
     <OptimizationPreference>Size</OptimizationPreference>
     <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
     <IlcTrimMetadata>true</IlcTrimMetadata>
-    <StripSymbols>true</StripSymbols>
+    <StripSymbols Condition="'$(StripSymbols)' == ''">true</StripSymbols>
     <EventSourceSupport>false</EventSourceSupport>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
     <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
     <MvvmToolkitEnableINotifyPropertyChangingSupport>false</MvvmToolkitEnableINotifyPropertyChangingSupport>
-    <EnableMsixTooling>true</EnableMsixTooling>
-    <ProjectPriFileName>resources.pri</ProjectPriFileName>
-    <DebugType>none</DebugType>
-    <DebugSymbols>false</DebugSymbols>
-    <AllowedReferenceRelatedFileExtensions>.pri;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
-    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
-    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <!-- Match packages.lock.json even when the build host selects a newer SDK patch. -->
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
@@ -68,7 +71,7 @@
     <ProjectReference Include="..\ExHyperV.Core\ExHyperV.Core.csproj">
       <!-- Visual Studio builds Core separately in the solution configuration. Only request
            the RID-specific output when MSBuild also builds that project reference. -->
-      <AdditionalProperties Condition="'$(PublishAot)' == 'true' And '$(BuildingInsideVisualStudio)' != 'true' And '$(DesignTimeBuild)' != 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
+      <AdditionalProperties Condition="'$(Configuration)' == 'Release' And '$(BuildingInsideVisualStudio)' != 'true' And '$(DesignTimeBuild)' != 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
     </ProjectReference>
     <EmbeddedResource Include="..\ExHyperV.Core\Contracts\ExtensionCatalog.json" LogicalName="ExHyperV.Extensions.Catalog.json" />
     <EmbeddedResource Condition="'$(Configuration)' == 'Debug'" Include="..\ExHyperV.Core\Contracts\Fixtures\extensions.json" LogicalName="ExHyperV.Extensions.Fixture.json" />
@@ -102,7 +105,7 @@
   </Target>
   <Target Name="PruneSelfContainedWinUiOutputs"
           AfterTargets="CopyFilesToPublishDirectory"
-          Condition="'$(PublishAot)' == 'true' And '$(WindowsAppSDKSelfContained)' == 'true' And '$(PublishDir)' != '' And Exists('$(PublishDir)')">
+          Condition="'$(Configuration)' == 'Release' And '$(WindowsAppSDKSelfContained)' == 'true' And '$(PublishDir)' != '' And Exists('$(PublishDir)')">
     <ItemGroup>
       <_PruneWinUiFiles Include="$(PublishDir)**\*.winmd" />
       <_PruneWinUiFiles Include="$(PublishDir)Microsoft.UI.Designer.dll;
