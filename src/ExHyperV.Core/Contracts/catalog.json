@@ -997,6 +997,17 @@
       ],
       "group": "devices"
     },
+    "ExHyperV.Models.PcieHardwareRestriction": {
+      "title": "PCIe 硬件直通限制",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "PCIe"
+      ],
+      "group": "devices"
+    },
     "ExHyperV.Models.PcieIncludedDevice": {
       "title": "PCIe 复合子设备",
       "role": "contract",
@@ -2314,6 +2325,17 @@
     },
     "ExHyperV.Services.HostProductTypeSwitchResult": {
       "title": "产品类型切换结果",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "系统产品类型"
+      ],
+      "group": "host"
+    },
+    "ExHyperV.Services.HostIovState": {
+      "title": "宿主机 IOV 配置状态",
       "role": "contract",
       "path": [
         "管理层面",
@@ -10236,6 +10258,71 @@
       "group": "host",
       "readOnly": false
     },
+    "F:ExHyperV.Services.HostIovState.Disabled": {
+      "title": "未开启",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.HostIovState.EnabledViaBcd": {
+      "title": "通过启动项开启",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.HostIovState.EnabledViaRegistry": {
+      "title": "通过注册表开启",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.HostIovState.NativeServer": {
+      "title": "原生服务器",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.HostIovState.Unsupported": {
+      "title": "系统不支持",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
     "F:ExHyperV.Services.HostProductTypeSwitchState.AlreadyPending": {
       "title": "AlreadyPending",
       "paths": [
@@ -10587,8 +10674,34 @@
       "group": "host",
       "readOnly": false
     },
-    "F:ExHyperV.Models.HyperVSchedulerType.Unknown": {
-      "title": "Unknown",
+    "F:ExHyperV.Models.HyperVSchedulerType.NotRunning": {
+      "title": "NotRunning",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "调度器"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.HyperVSchedulerType.LaunchFailed": {
+      "title": "LaunchFailed",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "调度器"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.HyperVSchedulerType.Unreadable": {
+      "title": "Unreadable",
       "paths": [
         [
           "管理层面",
@@ -10729,6 +10842,58 @@
       ],
       "group": "devices",
       "readOnly": false
+    },
+    "F:ExHyperV.Models.PcieHardwareRestriction.NoNativePciExpressControl": {
+      "title": "NoNativePciExpressControl",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieHardwareRestriction.RequiresReservedMemoryRegion": {
+      "title": "RequiresReservedMemoryRegion",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieHardwareRestriction.NotPciExpress": {
+      "title": "NotPciExpress",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieHardwareRestriction.NoMessageSignaledInterrupt": {
+      "title": "NoMessageSignaledInterrupt",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
     },
     "F:ExHyperV.Services.PcieAssignmentStep.Cancelled": {
       "title": "Cancelled",
@@ -17436,6 +17601,19 @@
       "group": "host",
       "readOnly": true
     },
+    "M:ExHyperV.Services.HostProductTypeService.SetIovEnabled(System.Boolean)": {
+      "title": "设置 IOV 启动配置",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "修改",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
     "M:ExHyperV.Services.HostProductTypeService.ApplySwitch(System.Boolean)": {
       "title": "切换系统产品类型",
       "paths": [
@@ -17461,6 +17639,19 @@
       ],
       "group": "host",
       "readOnly": false
+    },
+    "M:ExHyperV.Services.HostProductTypeService.GetIovState": {
+      "title": "读取 IOV 配置状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
     },
     "M:ExHyperV.Services.HostProductTypeService.GetPendingSwitch": {
       "title": "待处理切换",
@@ -23569,6 +23760,19 @@
     },
     "P:ExHyperV.Models.PcieDeviceInfo.FriendlyName": {
       "title": "设备名称",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.PcieDeviceInfo.HardwareRestrictions": {
+      "title": "硬件限制",
       "paths": [
         [
           "管理层面",
@@ -38689,6 +38893,20 @@
       "area": "查询",
       "category": "系统产品类型",
       "label": "待处理切换"
+    },
+    {
+      "owner": "HostProductTypeService",
+      "member": "SetIovEnabled",
+      "area": "修改",
+      "category": "系统产品类型",
+      "label": "设置 IOV 启动配置"
+    },
+    {
+      "owner": "HostProductTypeService",
+      "member": "GetIovState",
+      "area": "查询",
+      "category": "系统产品类型",
+      "label": "读取 IOV 配置状态"
     },
     {
       "owner": "HostProductTypeService",

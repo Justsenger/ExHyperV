@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "9f6822eb793a36feac3c81bf00f9566eb6668bf58703d5bf7dec28864923d46f"
+    "contentSha256": "13e73ccc5d0b6c6277be2c9ff9e77543a8edefaaf1df05e8480543bb6f725063"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -14152,7 +14152,7 @@
       "sources": [
         "Management/Host/Scheduler/HyperVSchedulerType.cs"
       ],
-      "summaryHtml": "Hyper-V \u8C03\u5EA6\u5668\u6A21\u5F0F\uFF1BUnknown \u8868\u793A\u672A\u8BC6\u522B\u7684\u7ED3\u679C\u3002",
+      "summaryHtml": "Hyper-V \u8C03\u5EA6\u5668\u8FD0\u884C\u6001\u4E0E\u5F15\u5BFC\u914D\u7F6E\u679A\u4E3E\uFF0C\u8986\u76D6\u5168\u90E8 6 \u79CD\u786E\u5B9A\u72B6\u6001\u3002",
       "descriptionHtml": "",
       "examplesHtml": "",
       "members": [
@@ -14191,7 +14191,7 @@
             "enumTypeId": "api-e49e9732156bd92c",
             "callable": false,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EClassic \u4F20\u7EDF\u8C03\u5EA6\u5668\uFF0C\u7531\u76D1\u63A7\u7A0B\u5E8F\u8C03\u5EA6\u6765\u5BBE\u865A\u62DF\u5904\u7406\u5668\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EClassic \u7ECF\u5178\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u6309\u5355\u903B\u8F91\u5904\u7406\u5668\u72EC\u7ACB\u8C03\u5EA6\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
             "returnsHtml": "",
@@ -14212,8 +14212,8 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "Classic \u4F20\u7EDF\u8C03\u5EA6\u5668\uFF0C\u7531\u76D1\u63A7\u7A0B\u5E8F\u8C03\u5EA6\u6765\u5BBE\u865A\u62DF\u5904\u7406\u5668\u3002",
-          "summaryText": "Classic \u4F20\u7EDF\u8C03\u5EA6\u5668\uFF0C\u7531\u76D1\u63A7\u7A0B\u5E8F\u8C03\u5EA6\u6765\u5BBE\u865A\u62DF\u5904\u7406\u5668\u3002"
+          "summaryHtml": "Classic \u7ECF\u5178\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u6309\u5355\u903B\u8F91\u5904\u7406\u5668\u72EC\u7ACB\u8C03\u5EA6\u3002",
+          "summaryText": "Classic \u7ECF\u5178\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u6309\u5355\u903B\u8F91\u5904\u7406\u5668\u72EC\u7ACB\u8C03\u5EA6\u3002"
         },
         {
           "id": "api-a7100dbb7521998f",
@@ -14250,7 +14250,7 @@
             "enumTypeId": "api-e49e9732156bd92c",
             "callable": false,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECore \u6838\u5FC3\u8C03\u5EA6\u5668\uFF0C\u6309\u7269\u7406\u6838\u5FC3\u7684 SMT \u62D3\u6251\u534F\u8C03\u540C\u4E00\u865A\u62DF\u673A\u7684\u865A\u62DF\u5904\u7406\u5668\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECore \u6838\u5FC3\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u6309\u7269\u7406\u6838\u5FC3\u6210\u5BF9\u534F\u8C03\u540C\u6838\u8D85\u7EBF\u7A0B\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
             "returnsHtml": "",
@@ -14271,8 +14271,126 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "Core \u6838\u5FC3\u8C03\u5EA6\u5668\uFF0C\u6309\u7269\u7406\u6838\u5FC3\u7684 SMT \u62D3\u6251\u534F\u8C03\u540C\u4E00\u865A\u62DF\u673A\u7684\u865A\u62DF\u5904\u7406\u5668\u3002",
-          "summaryText": "Core \u6838\u5FC3\u8C03\u5EA6\u5668\uFF0C\u6309\u7269\u7406\u6838\u5FC3\u7684 SMT \u62D3\u6251\u534F\u8C03\u540C\u4E00\u865A\u62DF\u673A\u7684\u865A\u62DF\u5904\u7406\u5668\u3002"
+          "summaryHtml": "Core \u6838\u5FC3\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u6309\u7269\u7406\u6838\u5FC3\u6210\u5BF9\u534F\u8C03\u540C\u6838\u8D85\u7EBF\u7A0B\u3002",
+          "summaryText": "Core \u6838\u5FC3\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u6309\u7269\u7406\u6838\u5FC3\u6210\u5BF9\u534F\u8C03\u540C\u6838\u8D85\u7EBF\u7A0B\u3002"
+        },
+        {
+          "id": "api-c9d556b1b5af4c3e",
+          "uid": "F:ExHyperV.Models.HyperVSchedulerType.LaunchFailed",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "LaunchFailed",
+          "displayName": "LaunchFailed",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u8C03\u5EA6\u5668"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u8C03\u5EA6\u5668"
+            ]
+          ],
+          "source": "Management/Host/Scheduler/HyperVSchedulerType.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 15,
+          "signature": "LaunchFailed = 4",
+          "signatureHtml": "LaunchFailed = \u003Cspan class=\u0022literal\u0022\u003E4\u003C/span\u003E",
+          "presentation": {
+            "expression": "HyperVSchedulerType.LaunchFailed",
+            "valueType": "HyperVSchedulerType",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E",
+            "enumTypeId": "api-e49e9732156bd92c",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u542F\u52A8\u5931\u8D25\uFF1AHypervisor \u672A\u542F\u52A8\uFF0C\u4E14\u672C\u6B21\u5F00\u673A\u53D1\u751F\u8FC7\u542F\u52A8\u5931\u8D25\uFF08\u4E8B\u4EF6 41\uFF09\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-e49e9732156bd92c"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u542F\u52A8\u5931\u8D25\uFF1AHypervisor \u672A\u542F\u52A8\uFF0C\u4E14\u672C\u6B21\u5F00\u673A\u53D1\u751F\u8FC7\u542F\u52A8\u5931\u8D25\uFF08\u4E8B\u4EF6 41\uFF09\u3002",
+          "summaryText": "\u542F\u52A8\u5931\u8D25\uFF1AHypervisor \u672A\u542F\u52A8\uFF0C\u4E14\u672C\u6B21\u5F00\u673A\u53D1\u751F\u8FC7\u542F\u52A8\u5931\u8D25\uFF08\u4E8B\u4EF6 41\uFF09\u3002"
+        },
+        {
+          "id": "api-c2ced8e4a2ac24a2",
+          "uid": "F:ExHyperV.Models.HyperVSchedulerType.NotRunning",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "NotRunning",
+          "displayName": "NotRunning",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u8C03\u5EA6\u5668"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u8C03\u5EA6\u5668"
+            ]
+          ],
+          "source": "Management/Host/Scheduler/HyperVSchedulerType.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 13,
+          "signature": "NotRunning = 3",
+          "signatureHtml": "NotRunning = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
+          "presentation": {
+            "expression": "HyperVSchedulerType.NotRunning",
+            "valueType": "HyperVSchedulerType",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E",
+            "enumTypeId": "api-e49e9732156bd92c",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u672A\u8FD0\u884C\uFF1AHypervisor \u672A\u542F\u52A8\uFF0C\u4E14\u672C\u6B21\u5F00\u673A\u672A\u53D1\u751F\u542F\u52A8\u5931\u8D25\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-e49e9732156bd92c"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u672A\u8FD0\u884C\uFF1AHypervisor \u672A\u542F\u52A8\uFF0C\u4E14\u672C\u6B21\u5F00\u673A\u672A\u53D1\u751F\u542F\u52A8\u5931\u8D25\u3002",
+          "summaryText": "\u672A\u8FD0\u884C\uFF1AHypervisor \u672A\u542F\u52A8\uFF0C\u4E14\u672C\u6B21\u5F00\u673A\u672A\u53D1\u751F\u542F\u52A8\u5931\u8D25\u3002"
         },
         {
           "id": "api-ecd3aef65bbe1fd4",
@@ -14309,7 +14427,7 @@
             "enumTypeId": "api-e49e9732156bd92c",
             "callable": false,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ERoot \u6839\u5206\u533A\u8C03\u5EA6\u5668\uFF0C\u7531\u6839\u5206\u533A\u7684 Windows \u8C03\u5EA6\u5668\u5B89\u6392\u5904\u7406\u5668\u5DE5\u4F5C\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ERoot \u6839\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u4EA4\u7531\u6839\u5206\u533A Windows \u5185\u6838\u8C03\u5EA6\u5668\u6392\u7A0B\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
             "returnsHtml": "",
@@ -14330,16 +14448,16 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "Root \u6839\u5206\u533A\u8C03\u5EA6\u5668\uFF0C\u7531\u6839\u5206\u533A\u7684 Windows \u8C03\u5EA6\u5668\u5B89\u6392\u5904\u7406\u5668\u5DE5\u4F5C\u3002",
-          "summaryText": "Root \u6839\u5206\u533A\u8C03\u5EA6\u5668\uFF0C\u7531\u6839\u5206\u533A\u7684 Windows \u8C03\u5EA6\u5668\u5B89\u6392\u5904\u7406\u5668\u5DE5\u4F5C\u3002"
+          "summaryHtml": "Root \u6839\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u4EA4\u7531\u6839\u5206\u533A Windows \u5185\u6838\u8C03\u5EA6\u5668\u6392\u7A0B\u3002",
+          "summaryText": "Root \u6839\u8C03\u5EA6\u5668\uFF1AHypervisor \u6B63\u5728\u8FD0\u884C\uFF0C\u4EA4\u7531\u6839\u5206\u533A Windows \u5185\u6838\u8C03\u5EA6\u5668\u6392\u7A0B\u3002"
         },
         {
-          "id": "api-df1090429812e0ae",
-          "uid": "F:ExHyperV.Models.HyperVSchedulerType.Unknown",
+          "id": "api-9753b52becf3a067",
+          "uid": "F:ExHyperV.Models.HyperVSchedulerType.Unreadable",
           "toolGroup": "host",
           "readOnly": false,
-          "name": "Unknown",
-          "displayName": "Unknown",
+          "name": "Unreadable",
+          "displayName": "Unreadable",
           "isPrimary": false,
           "navigationPath": [
             "\u7BA1\u7406\u5C42\u9762",
@@ -14358,17 +14476,17 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerType.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 13,
-          "signature": "Unknown = 3",
-          "signatureHtml": "Unknown = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
+          "order": 17,
+          "signature": "Unreadable = 5",
+          "signatureHtml": "Unreadable = \u003Cspan class=\u0022literal\u0022\u003E5\u003C/span\u003E",
           "presentation": {
-            "expression": "HyperVSchedulerType.Unknown",
+            "expression": "HyperVSchedulerType.Unreadable",
             "valueType": "HyperVSchedulerType",
             "valueTypeHtml": "\u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E",
             "enumTypeId": "api-e49e9732156bd92c",
             "callable": false,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u65E0\u6CD5\u786E\u5B9A\u8C03\u5EA6\u5668\u7C7B\u578B\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u65E0\u6CD5\u8BFB\u53D6\uFF1A\u8FD0\u884C\u6001\u4EC5\u9650 Windows Build 17134\u201319045 Hypervisor \u8FD0\u884C\u4E2D\u4F46\u7CFB\u7EDF\u4E8B\u4EF6\u65E5\u5FD7\u7F3A\u5931\u6216\u4E0D\u53EF\u8BFB\uFF1B\u914D\u7F6E\u6001\u8868\u793A\u5F15\u5BFC\u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
             "returnsHtml": "",
@@ -14389,8 +14507,8 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "\u65E0\u6CD5\u786E\u5B9A\u8C03\u5EA6\u5668\u7C7B\u578B\u3002",
-          "summaryText": "\u65E0\u6CD5\u786E\u5B9A\u8C03\u5EA6\u5668\u7C7B\u578B\u3002"
+          "summaryHtml": "\u65E0\u6CD5\u8BFB\u53D6\uFF1A\u8FD0\u884C\u6001\u4EC5\u9650 Windows Build 17134\u201319045 Hypervisor \u8FD0\u884C\u4E2D\u4F46\u7CFB\u7EDF\u4E8B\u4EF6\u65E5\u5FD7\u7F3A\u5931\u6216\u4E0D\u53EF\u8BFB\uFF1B\u914D\u7F6E\u6001\u8868\u793A\u5F15\u5BFC\u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\u3002",
+          "summaryText": "\u65E0\u6CD5\u8BFB\u53D6\uFF1A\u8FD0\u884C\u6001\u4EC5\u9650 Windows Build 17134\u201319045 Hypervisor \u8FD0\u884C\u4E2D\u4F46\u7CFB\u7EDF\u4E8B\u4EF6\u65E5\u5FD7\u7F3A\u5931\u6216\u4E0D\u53EF\u8BFB\uFF1B\u914D\u7F6E\u6001\u8868\u793A\u5F15\u5BFC\u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\u3002"
         }
       ]
     },
@@ -16497,7 +16615,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 70,
+          "order": 83,
           "signature": "public PcieAssignmentTarget Assignment { get; set; } = PcieAssignmentTarget.Unassigned;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E Assignment { get; set; } = \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E.Unassigned;",
           "presentation": {
@@ -16556,7 +16674,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 42,
+          "order": 55,
           "signature": "public string ClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16613,7 +16731,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 47,
+          "order": 60,
           "signature": "public string DisplayClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DisplayClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16670,7 +16788,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 36,
+          "order": 49,
           "signature": "public string FriendlyName { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FriendlyName { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16703,6 +16821,65 @@
           "summaryText": "PCIe \u8BBE\u5907\u7684\u53CB\u597D\u540D\u79F0\u3002"
         },
         {
+          "id": "api-3162ecfe7371b5bc",
+          "uid": "P:ExHyperV.Models.PcieDeviceInfo.HardwareRestrictions",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "HardwareRestrictions",
+          "displayName": "\u786C\u4EF6\u9650\u5236",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 89,
+          "signature": "public IReadOnlyList\u003CPcieHardwareRestriction\u003E HardwareRestrictions { get; init; } = [];",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E\u0026gt; HardwareRestrictions { get; init; } = [];",
+          "presentation": {
+            "expression": "PcieDeviceInfo.HardwareRestrictions",
+            "valueType": "IReadOnlyList\u003CPcieHardwareRestriction\u003E",
+            "valueTypeHtml": "IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E\u0026gt;",
+            "enumTypeId": null,
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u5907\u4E0D\u6EE1\u8DB3\u7684 Hyper-V PCIe \u76F4\u901A\u786C\u6027\u786C\u4EF6\u9650\u5236\u96C6\u5408\uFF1B\u4E3A\u7A7A\u8868\u793A\u5F53\u524D\u5DF2\u68C0\u6D4B\u9879\u5168\u90E8\u901A\u8FC7\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u5907\u4E0D\u6EE1\u8DB3\u7684 Hyper-V PCIe \u76F4\u901A\u786C\u6027\u786C\u4EF6\u9650\u5236\u96C6\u5408\uFF1B\u4E3A\u7A7A\u8868\u793A\u5F53\u524D\u5DF2\u68C0\u6D4B\u9879\u5168\u90E8\u901A\u8FC7\u3002",
+          "summaryText": "\u8BBE\u5907\u4E0D\u6EE1\u8DB3\u7684 Hyper-V PCIe \u76F4\u901A\u786C\u6027\u786C\u4EF6\u9650\u5236\u96C6\u5408\uFF1B\u4E3A\u7A7A\u8868\u793A\u5F53\u524D\u5DF2\u68C0\u6D4B\u9879\u5168\u90E8\u901A\u8FC7\u3002"
+        },
+        {
           "id": "api-b10abe6db4ed9958",
           "uid": "P:ExHyperV.Models.PcieDeviceInfo.IncludedDevices",
           "toolGroup": "devices",
@@ -16727,7 +16904,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 52,
+          "order": 65,
           "signature": "public IReadOnlyList\u003CPcieIncludedDevice\u003E IncludedDevices { get; init; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-0a8f2281664b8d74\u0022\u003EPcieIncludedDevice\u003C/a\u003E\u0026gt; IncludedDevices { get; init; } = [];",
           "presentation": {
@@ -16786,7 +16963,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 57,
+          "order": 70,
           "signature": "public string InstanceId { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E InstanceId { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16843,7 +17020,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 62,
+          "order": 75,
           "signature": "public string Path { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Path { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16900,7 +17077,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 67,
+          "order": 80,
           "signature": "public string Vendor { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Vendor { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16931,6 +17108,276 @@
           "instanceEntry": null,
           "summaryHtml": "PCIe \u8BBE\u5907\u5236\u9020\u5546\u540D\u79F0\u3002",
           "summaryText": "PCIe \u8BBE\u5907\u5236\u9020\u5546\u540D\u79F0\u3002"
+        }
+      ]
+    },
+    {
+      "id": "api-834ec9516f3d0ca1",
+      "uid": "T:ExHyperV.Models.PcieHardwareRestriction",
+      "name": "ExHyperV.Models.PcieHardwareRestriction",
+      "toolGroup": "devices",
+      "displayName": "PCIe \u786C\u4EF6\u76F4\u901A\u9650\u5236",
+      "role": "contract",
+      "shortName": "PcieHardwareRestriction",
+      "namespace": "ExHyperV.Models",
+      "kind": "\u679A\u4E3E",
+      "area": "\u7BA1\u7406\u5C42\u9762 / \u5BBF\u4E3B / \u67E5\u8BE2 / PCIe",
+      "navigationPaths": [
+        [
+          "\u7BA1\u7406\u5C42\u9762",
+          "\u5BBF\u4E3B",
+          "\u67E5\u8BE2",
+          "PCIe"
+        ]
+      ],
+      "signature": "public enum PcieHardwareRestriction",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eenum\u003C/span\u003E \u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+      "baseTypeHtml": "",
+      "interfacesHtml": "",
+      "derivedTypesHtml": "",
+      "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+      "sources": [
+        "Management/Host/Pcie/PcieDeviceInfo.cs"
+      ],
+      "summaryHtml": "PCIe \u8BBE\u5907\u65E0\u6CD5\u901A\u8FC7 Hyper-V \u786C\u4EF6\u76F4\u901A\u95E8\u7981\u7684\u786C\u6027\u9650\u5236\u539F\u56E0\u3002",
+      "descriptionHtml": "",
+      "examplesHtml": "",
+      "members": [
+        {
+          "id": "api-620e47c559d3384a",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.NoMessageSignaledInterrupt",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "NoMessageSignaledInterrupt",
+          "displayName": "NoMessageSignaledInterrupt",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 13,
+          "signature": "NoMessageSignaledInterrupt = 4",
+          "signatureHtml": "NoMessageSignaledInterrupt = \u003Cspan class=\u0022literal\u0022\u003E4\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.NoMessageSignaledInterrupt",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u5907\u4EC5\u652F\u6301\u4F20\u7EDF\u7EBF\u4E2D\u65AD\uFF08INTx\uFF09\uFF0C\u4E0D\u652F\u6301 MSI \u6216 MSI-X \u6D88\u606F\u4E2D\u65AD\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u5907\u4EC5\u652F\u6301\u4F20\u7EDF\u7EBF\u4E2D\u65AD\uFF08INTx\uFF09\uFF0C\u4E0D\u652F\u6301 MSI \u6216 MSI-X \u6D88\u606F\u4E2D\u65AD\u3002",
+          "summaryText": "\u8BBE\u5907\u4EC5\u652F\u6301\u4F20\u7EDF\u7EBF\u4E2D\u65AD\uFF08INTx\uFF09\uFF0C\u4E0D\u652F\u6301 MSI \u6216 MSI-X \u6D88\u606F\u4E2D\u65AD\u3002"
+        },
+        {
+          "id": "api-7a7ea19857069800",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.NoNativePciExpressControl",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "NoNativePciExpressControl",
+          "displayName": "NoNativePciExpressControl",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 7,
+          "signature": "NoNativePciExpressControl = 1",
+          "signatureHtml": "NoNativePciExpressControl = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.NoNativePciExpressControl",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6240\u5C5E PCIe \u6839\u603B\u7EBF\u672A\u83B7\u5F97 ACPI \u539F\u751F\u63A7\u5236\u6743\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u6240\u5C5E PCIe \u6839\u603B\u7EBF\u672A\u83B7\u5F97 ACPI \u539F\u751F\u63A7\u5236\u6743\u3002",
+          "summaryText": "\u6240\u5C5E PCIe \u6839\u603B\u7EBF\u672A\u83B7\u5F97 ACPI \u539F\u751F\u63A7\u5236\u6743\u3002"
+        },
+        {
+          "id": "api-3e7d5a9450a20ac7",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.NotPciExpress",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "NotPciExpress",
+          "displayName": "NotPciExpress",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 11,
+          "signature": "NotPciExpress = 3",
+          "signatureHtml": "NotPciExpress = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.NotPciExpress",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u5907\u4E3A\u4F20\u7EDF PCI \u6216\u975E\u6807\u51C6 PCIe \u7AEF\u70B9\uFF0C\u7F3A\u5C11\u6807\u51C6 PCIe \u80FD\u529B\u7ED3\u6784\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u5907\u4E3A\u4F20\u7EDF PCI \u6216\u975E\u6807\u51C6 PCIe \u7AEF\u70B9\uFF0C\u7F3A\u5C11\u6807\u51C6 PCIe \u80FD\u529B\u7ED3\u6784\u3002",
+          "summaryText": "\u8BBE\u5907\u4E3A\u4F20\u7EDF PCI \u6216\u975E\u6807\u51C6 PCIe \u7AEF\u70B9\uFF0C\u7F3A\u5C11\u6807\u51C6 PCIe \u80FD\u529B\u7ED3\u6784\u3002"
+        },
+        {
+          "id": "api-9bf3f13e3e791a23",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.RequiresReservedMemoryRegion",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "RequiresReservedMemoryRegion",
+          "displayName": "RequiresReservedMemoryRegion",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 9,
+          "signature": "RequiresReservedMemoryRegion = 2",
+          "signatureHtml": "RequiresReservedMemoryRegion = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.RequiresReservedMemoryRegion",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u5907\u4F9D\u8D56\u4E3B\u677F\u56FA\u4EF6\u5212\u5B9A\u7684\u4FDD\u7559\u5185\u5B58\uFF08RMRR\uFF09\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u5907\u4F9D\u8D56\u4E3B\u677F\u56FA\u4EF6\u5212\u5B9A\u7684\u4FDD\u7559\u5185\u5B58\uFF08RMRR\uFF09\u3002",
+          "summaryText": "\u8BBE\u5907\u4F9D\u8D56\u4E3B\u677F\u56FA\u4EF6\u5212\u5B9A\u7684\u4FDD\u7559\u5185\u5B58\uFF08RMRR\uFF09\u3002"
         }
       ]
     },
@@ -16991,7 +17438,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 17,
+          "order": 30,
           "signature": "public string ClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17048,7 +17495,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 10,
+          "order": 23,
           "signature": "public string Name { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Name { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -72948,7 +73395,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u57FA\u672C\u4FE1\u606F",
             "label": "\u91C7\u6837\u5BBF\u4E3B\u8BBE\u5907\u8D1F\u8F7D",
-            "order": 98,
+            "order": 100,
             "valueType": "(double? CpuGHz, IReadOnlyDictionary\u003Cint, HostDiskActivity\u003E Disks, IReadOnlyDictionary\u003Cstring, HostGpuActivity\u003E Gpus)",
             "reader": null,
             "related": null
@@ -73015,7 +73462,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7F51\u7EDC",
             "label": "\u67E5\u8BE2\u5BBF\u4E3B\u63A5\u53E3\u5730\u5740",
-            "order": 99,
+            "order": 101,
             "valueType": "IReadOnlyDictionary\u003CGuid, HostAdapterAddress\u003E",
             "reader": null,
             "related": null
@@ -76954,6 +77401,335 @@
       ]
     },
     {
+      "id": "api-5b2136bfbdf74d50",
+      "uid": "T:ExHyperV.Services.HostIovState",
+      "name": "ExHyperV.Services.HostIovState",
+      "toolGroup": "host",
+      "displayName": "\u5BBF\u4E3B\u673A IOV \u914D\u7F6E\u72B6\u6001",
+      "role": "contract",
+      "shortName": "HostIovState",
+      "namespace": "ExHyperV.Services",
+      "kind": "\u679A\u4E3E",
+      "area": "\u7BA1\u7406\u5C42\u9762 / \u5BBF\u4E3B / \u67E5\u8BE2 / \u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
+      "navigationPaths": [
+        [
+          "\u7BA1\u7406\u5C42\u9762",
+          "\u5BBF\u4E3B",
+          "\u67E5\u8BE2",
+          "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+        ]
+      ],
+      "signature": "public enum HostIovState",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eenum\u003C/span\u003E \u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E",
+      "baseTypeHtml": "",
+      "interfacesHtml": "",
+      "derivedTypesHtml": "",
+      "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+      "sources": [
+        "Management/Host/ProductType/HostProductTypeService.Iov.cs"
+      ],
+      "summaryHtml": "\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u4E0D\u4EE3\u8868\u786C\u4EF6\u652F\u6301\u6216\u672C\u6B21\u542F\u52A8\u5DF2\u751F\u6548\u3002",
+      "descriptionHtml": "",
+      "examplesHtml": "",
+      "members": [
+        {
+          "id": "api-12ace54cb98b9eb3",
+          "uid": "F:ExHyperV.Services.HostIovState.Disabled",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "Disabled",
+          "displayName": "\u672A\u5F00\u542F",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 19,
+          "signature": "Disabled = 4",
+          "signatureHtml": "Disabled = \u003Cspan class=\u0022literal\u0022\u003E4\u003C/span\u003E",
+          "presentation": {
+            "expression": "HostIovState.Disabled",
+            "valueType": "HostIovState",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E",
+            "enumTypeId": "api-5b2136bfbdf74d50",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u672A\u5F00\u542F\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-5b2136bfbdf74d50"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u672A\u5F00\u542F\u3002",
+          "summaryText": "\u672A\u5F00\u542F\u3002"
+        },
+        {
+          "id": "api-13237aa7869c3aed",
+          "uid": "F:ExHyperV.Services.HostIovState.EnabledViaBcd",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "EnabledViaBcd",
+          "displayName": "\u901A\u8FC7\u542F\u52A8\u9879\u5F00\u542F",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 17,
+          "signature": "EnabledViaBcd = 3",
+          "signatureHtml": "EnabledViaBcd = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
+          "presentation": {
+            "expression": "HostIovState.EnabledViaBcd",
+            "valueType": "HostIovState",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E",
+            "enumTypeId": "api-5b2136bfbdf74d50",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5DF2\u901A\u8FC7\u542F\u52A8\u9879\u5F00\u542F\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-5b2136bfbdf74d50"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5DF2\u901A\u8FC7\u542F\u52A8\u9879\u5F00\u542F\u3002",
+          "summaryText": "\u5DF2\u901A\u8FC7\u542F\u52A8\u9879\u5F00\u542F\u3002"
+        },
+        {
+          "id": "api-9b8389246c281cff",
+          "uid": "F:ExHyperV.Services.HostIovState.EnabledViaRegistry",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "EnabledViaRegistry",
+          "displayName": "\u901A\u8FC7\u6CE8\u518C\u8868\u5F00\u542F",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 15,
+          "signature": "EnabledViaRegistry = 2",
+          "signatureHtml": "EnabledViaRegistry = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
+          "presentation": {
+            "expression": "HostIovState.EnabledViaRegistry",
+            "valueType": "HostIovState",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E",
+            "enumTypeId": "api-5b2136bfbdf74d50",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5DF2\u901A\u8FC7\u6CE8\u518C\u8868\u5F00\u542F\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-5b2136bfbdf74d50"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5DF2\u901A\u8FC7\u6CE8\u518C\u8868\u5F00\u542F\u3002",
+          "summaryText": "\u5DF2\u901A\u8FC7\u6CE8\u518C\u8868\u5F00\u542F\u3002"
+        },
+        {
+          "id": "api-9ecf1e732e363e80",
+          "uid": "F:ExHyperV.Services.HostIovState.NativeServer",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "NativeServer",
+          "displayName": "\u539F\u751F\u670D\u52A1\u5668",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 13,
+          "signature": "NativeServer = 1",
+          "signatureHtml": "NativeServer = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
+          "presentation": {
+            "expression": "HostIovState.NativeServer",
+            "valueType": "HostIovState",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E",
+            "enumTypeId": "api-5b2136bfbdf74d50",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u670D\u52A1\u5668\u7CFB\u7EDF\u539F\u751F\u652F\u6301\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-5b2136bfbdf74d50"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u670D\u52A1\u5668\u7CFB\u7EDF\u539F\u751F\u652F\u6301\u3002",
+          "summaryText": "\u670D\u52A1\u5668\u7CFB\u7EDF\u539F\u751F\u652F\u6301\u3002"
+        },
+        {
+          "id": "api-20b752bc7b94c3a6",
+          "uid": "F:ExHyperV.Services.HostIovState.Unsupported",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "Unsupported",
+          "displayName": "\u7CFB\u7EDF\u4E0D\u652F\u6301",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 11,
+          "signature": "Unsupported = 0",
+          "signatureHtml": "Unsupported = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
+          "presentation": {
+            "expression": "HostIovState.Unsupported",
+            "valueType": "HostIovState",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E",
+            "enumTypeId": "api-5b2136bfbdf74d50",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5F53\u524D\u5E73\u53F0\u4E0D\u652F\u6301\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-5b2136bfbdf74d50"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5F53\u524D\u5E73\u53F0\u4E0D\u652F\u6301\u3002",
+          "summaryText": "\u5F53\u524D\u5E73\u53F0\u4E0D\u652F\u6301\u3002"
+        }
+      ]
+    },
+    {
       "id": "api-90a99e60c4861486",
       "uid": "T:ExHyperV.Services.HostNetworkService",
       "name": "ExHyperV.Services.HostNetworkService",
@@ -78116,7 +78892,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1016,
+          "order": 1087,
           "signature": "public static Task\u003CApiResponse\u003E ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress\u003Cstring\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecutePCIeOperationAsync(\u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target, \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E current, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E instanceId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -79156,13 +79932,14 @@
           "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
         ]
       ],
-      "signature": "public static class HostProductTypeService",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-b3bf26b1b466b9c0\u0022\u003EHostProductTypeService\u003C/a\u003E",
+      "signature": "public static partial class HostProductTypeService",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E partial \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-b3bf26b1b466b9c0\u0022\u003EHostProductTypeService\u003C/a\u003E",
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
-      "source": "Management/Host/ProductType/HostProductTypeService.cs",
+      "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
       "sources": [
+        "Management/Host/ProductType/HostProductTypeService.Iov.cs",
         "Management/Host/ProductType/HostProductTypeService.cs"
       ],
       "summaryHtml": "\u8BFB\u53D6\u548C\u5B9E\u9A8C\u6027\u4FEE\u6539\u5BBF\u4E3B Windows \u4EA7\u54C1\u7C7B\u578B\uFF0C\u901A\u8FC7 SYSTEM hive \u66FF\u6362\u5B89\u6392\u91CD\u542F\u540E\u751F\u6548\u3002",
@@ -79194,7 +79971,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 164,
+          "order": 169,
           "signature": "public static HostProductTypeSwitchResult ApplySwitch(bool toServer);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-9f55bd406a2d2ac3\u0022\u003EHostProductTypeSwitchResult\u003C/a\u003E ApplySwitch(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E toServer);",
           "presentation": {
@@ -79229,7 +80006,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u5207\u6362\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
-            "order": 97,
+            "order": 99,
             "valueType": "HostProductTypeSwitchResult",
             "reader": null,
             "related": null
@@ -79266,7 +80043,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 152,
+          "order": 157,
           "signature": "public static bool CanApplySwitch(HostProductTypePendingSwitch? pending);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanApplySwitch(\u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E? pending);",
           "presentation": {
@@ -79306,6 +80083,74 @@
           "summaryText": "\u4EC5\u6839\u636E\u5DF2\u7ECF\u6210\u529F\u8BFB\u53D6\u7684\u6302\u8D77\u4FE1\u606F\u5224\u65AD\u662F\u5426\u5141\u8BB8\u5C1D\u8BD5\u63D0\u4EA4\uFF1B\u6267\u884C\u4ECD\u4F1A\u91CD\u65B0\u68C0\u67E5\u5E76\u83B7\u53D6\u8DE8\u8FDB\u7A0B\u9501\u3002"
         },
         {
+          "id": "api-e586a02ba3c1b275",
+          "uid": "M:ExHyperV.Services.HostProductTypeService.GetIovState",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "GetIovState",
+          "displayName": "\u8BFB\u53D6 IOV \u914D\u7F6E\u72B6\u6001",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 47,
+          "signature": "public static ApiResponse\u003CHostIovState\u003E GetIovState();",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E\u0026gt; GetIovState();",
+          "presentation": {
+            "expression": "HostProductTypeService.GetIovState",
+            "valueType": "ApiResponse\u003CHostIovState\u003E",
+            "valueTypeHtml": "ApiResponse\u0026lt;\u003Ca href=\u0022#api-5b2136bfbdf74d50\u0022\u003EHostIovState\u003C/a\u003E\u0026gt;",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u4E0D\u68C0\u67E5\u786C\u4EF6\u80FD\u529B\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u914D\u7F6E\u6765\u6E90\u6216\u5E73\u53F0\u72B6\u6001\uFF0C\u8BFB\u53D6\u5931\u8D25\u65F6\u8FD4\u56DE\u9519\u8BEF\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [
+              "api-dd3269fca7449cd0",
+              "api-5b2136bfbdf74d50"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u67E5\u8BE2",
+            "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
+            "label": "\u8BFB\u53D6 IOV \u914D\u7F6E\u72B6\u6001",
+            "order": 98,
+            "valueType": "ApiResponse\u003CHostIovState\u003E",
+            "reader": null,
+            "related": null
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u4E0D\u68C0\u67E5\u786C\u4EF6\u80FD\u529B\u3002",
+          "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u4E0D\u68C0\u67E5\u786C\u4EF6\u80FD\u529B\u3002"
+        },
+        {
           "id": "api-46651c2ef821b281",
           "uid": "M:ExHyperV.Services.HostProductTypeService.GetPendingSwitch",
           "toolGroup": "host",
@@ -79330,7 +80175,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 147,
+          "order": 152,
           "signature": "public static ApiResponse\u003CHostProductTypePendingSwitch\u003E GetPendingSwitch();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E\u0026gt; GetPendingSwitch();",
           "presentation": {
@@ -79398,7 +80243,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 121,
+          "order": 126,
           "signature": "public static bool IsGenuineServerSystem();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsGenuineServerSystem();",
           "presentation": {
@@ -79463,7 +80308,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 130,
+          "order": 135,
           "signature": "public static bool IsServerSwitchApplicable();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServerSwitchApplicable();",
           "presentation": {
@@ -79528,7 +80373,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 95,
+          "order": 101,
           "signature": "public static bool IsServerSystem();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServerSystem();",
           "presentation": {
@@ -79593,7 +80438,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 108,
+          "order": 113,
           "signature": "public static string ReadEditionId();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ReadEditionId();",
           "presentation": {
@@ -79632,6 +80477,78 @@
           "instanceEntry": null,
           "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u771F\u5B9E\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6\uFF08EditionID\uFF09\uFF0C\u4E0D\u53D7 ProductType \u5207\u6362\u5F71\u54CD\u3002",
           "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u771F\u5B9E\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6\uFF08EditionID\uFF09\uFF0C\u4E0D\u53D7 ProductType \u5207\u6362\u5F71\u54CD\u3002"
+        },
+        {
+          "id": "api-30bcd3a21c45d21d",
+          "uid": "M:ExHyperV.Services.HostProductTypeService.SetIovEnabled(System.Boolean)",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "SetIovEnabled",
+          "displayName": "\u8BBE\u7F6E IOV \u542F\u52A8\u914D\u7F6E",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u4FEE\u6539",
+            "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u4FEE\u6539",
+              "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B"
+            ]
+          ],
+          "source": "Management/Host/ProductType/HostProductTypeService.Iov.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 77,
+          "signature": "public static ApiResponse SetIovEnabled(bool enabled);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse SetIovEnabled(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
+          "presentation": {
+            "expression": "HostProductTypeService.SetIovEnabled",
+            "valueType": "ApiResponse",
+            "valueTypeHtml": "ApiResponse",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u7F6E\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u91CD\u542F\u540E\u751F\u6548\u3002\u4E0D\u4F1A\u4FEE\u6539\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B\u6216\u81EA\u52A8\u91CD\u542F\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Eenabled\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5F00\u542F\u65F6\u6309\u5E73\u53F0\u5199\u5165\u6CE8\u518C\u8868\u6216\u5F53\u524D\u542F\u52A8\u9879\uFF0C\u5173\u95ED\u65F6\u5220\u9664\u4E24\u5904\u914D\u7F6E\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u56DE\u8BFB\u6821\u9A8C\u7ED3\u679C\u3002\u670D\u52A1\u5668\u7CFB\u7EDF\u4E0D\u5199\u5165\uFF0C\u6E05\u7406\u4E0D\u5B8C\u6574\u65F6\u8FD4\u56DE\u5931\u8D25\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [
+              {
+                "name": "enabled",
+                "types": []
+              }
+            ],
+            "returns": [
+              "api-422efc6c1478ebfe"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u4FEE\u6539",
+            "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
+            "label": "\u8BBE\u7F6E IOV \u542F\u52A8\u914D\u7F6E",
+            "order": 97,
+            "valueType": "ApiResponse",
+            "reader": null,
+            "related": null
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u7F6E\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u91CD\u542F\u540E\u751F\u6548\u3002\u4E0D\u4F1A\u4FEE\u6539\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B\u6216\u81EA\u52A8\u91CD\u542F\u3002",
+          "summaryText": "\u8BBE\u7F6E\u5BBF\u4E3B\u673A IOV \u542F\u52A8\u914D\u7F6E\uFF0C\u91CD\u542F\u540E\u751F\u6548\u3002\u4E0D\u4F1A\u4FEE\u6539\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B\u6216\u81EA\u52A8\u91CD\u542F\u3002"
         }
       ]
     },
@@ -80496,7 +81413,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u5185\u5B58\u89C4\u683C\u6458\u8981",
-            "order": 101,
+            "order": 103,
             "valueType": "Task\u003Cstring\u003E",
             "reader": null,
             "related": null
@@ -80693,7 +81610,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u67E5\u8BE2\u5BBF\u4E3B\u7269\u7406\u5185\u5B58",
-            "order": 100,
+            "order": 102,
             "valueType": "(long AvailableMiB, long TotalMiB)?",
             "reader": null,
             "related": null
@@ -80760,7 +81677,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u6309 NUMA \u8282\u70B9\u67E5\u8BE2\u5BBF\u4E3B\u7269\u7406\u5185\u5B58",
-            "order": 102,
+            "order": 104,
             "valueType": "IReadOnlyList\u003CHostMemoryNodeUsage\u003E",
             "reader": null,
             "related": null
@@ -80827,7 +81744,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u67E5\u8BE2\u865A\u62DF\u673A NUMA \u5185\u5B58\u5206\u5E03",
-            "order": 103,
+            "order": 105,
             "valueType": "IReadOnlyDictionary\u003Cstring, VmMemoryNodePlacement\u003E",
             "reader": null,
             "related": null
@@ -85958,7 +86875,7 @@
       "sources": [
         "Management/Host/Scheduler/HyperVSchedulerService.cs"
       ],
-      "summaryHtml": "\u5206\u522B\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684\u8C03\u5EA6\u5668\u548C\u5F15\u5BFC\u914D\u7F6E\uFF0C\u5E76\u8BBE\u7F6E\u540E\u7EED\u542F\u52A8\u7684\u8C03\u5EA6\u5668\u9009\u62E9\u3002",
+      "summaryHtml": "\u5206\u522B\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684\u8C03\u5EA6\u5668\u5B9E\u9645\u72B6\u6001\u548C\u5F15\u5BFC\u914D\u7F6E\uFF0C\u5E76\u8BBE\u7F6E\u540E\u7EED\u542F\u52A8\u7684\u8C03\u5EA6\u5668\u9009\u62E9\u3002",
       "descriptionHtml": "",
       "examplesHtml": "",
       "members": [
@@ -85987,7 +86904,7 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 29,
+          "order": 67,
           "signature": "public static HyperVSchedulerType GetConfiguredSchedulerType();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E GetConfiguredSchedulerType();",
           "presentation": {
@@ -85998,9 +86915,9 @@
             "callable": true,
             "valuesHtml": "",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u4E0B\u6B21\u542F\u52A8\u91C7\u7528\u7684\u8C03\u5EA6\u5668\u914D\u7F6E\u3002\u003C/div\u003E",
-            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5F53\u524D\u542F\u52A8\u9879\u7684 BCD \u914D\u7F6E\uFF1B\u672A\u914D\u7F6E\u65F6\u6309\u5F53\u524D\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B\u548C\u6784\u5EFA\u53F7\u786E\u5B9A\u9ED8\u8BA4\u503C\uFF0C\u65E0\u6CD5\u786E\u5B9A\u65F6\u8FD4\u56DE Unknown\u3002\u6B64\u914D\u7F6E\u53EF\u80FD\u4E0E\u6B63\u5728\u8FD0\u884C\u7684\u8C03\u5EA6\u5668\u4E0D\u540C\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5F53\u524D\u542F\u52A8\u9879\u7684 BCD \u914D\u7F6E\uFF1B\u672A\u914D\u7F6E\u65F6\u6309\u5F53\u524D\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B\u548C\u6784\u5EFA\u53F7\u786E\u5B9A\u9ED8\u8BA4\u503C\uFF0C\u8BFB\u53D6\u5931\u8D25\u65F6\u8FD4\u56DE Unreadable\u3002\u6B64\u914D\u7F6E\u53EF\u80FD\u4E0E\u6B63\u5728\u8FD0\u884C\u7684\u8C03\u5EA6\u5668\u4E0D\u540C\u3002\u003C/div\u003E",
             "parametersHtml": "",
-            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u660E\u786E\u914D\u7F6E\u6216\u6309\u5F53\u524D\u7CFB\u7EDF\u63A8\u5B9A\u7684\u542F\u52A8\u8C03\u5EA6\u5668\uFF1B\u65E0\u6CD5\u786E\u5B9A\u65F6\u4E3A Unknown\u3002\u003C/div\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u660E\u786E\u914D\u7F6E\u6216\u6309\u5F53\u524D\u7CFB\u7EDF\u63A8\u5B9A\u7684\u542F\u52A8\u8C03\u5EA6\u5668\uFF1B\u8BFB\u53D6\u5931\u8D25\u65F6\u4E3A Unreadable\u3002\u003C/div\u003E",
             "exceptionsHtml": "",
             "examplesHtml": ""
           },
@@ -86057,7 +86974,7 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 18,
+          "order": 16,
           "signature": "public static HyperVSchedulerType GetSchedulerType();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E GetSchedulerType();",
           "presentation": {
@@ -86067,10 +86984,10 @@
             "enumTypeId": "api-e49e9732156bd92c",
             "callable": true,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684 Hyper-V \u8C03\u5EA6\u5668\u3002\u003C/div\u003E",
-            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4F18\u5148\u67E5\u8BE2\u5185\u6838\u8FD0\u884C\u4FE1\u606F\uFF0C\u65E0\u6CD5\u8BC6\u522B\u65F6\u8BFB\u53D6\u672C\u6B21\u542F\u52A8\u7684\u4E8B\u4EF6\u65E5\u5FD7\u3002\u5185\u6838\u8C03\u5EA6\u5668\u5B57\u6BB5\u672A\u6587\u6863\u5316\uFF1B\u4E24\u79CD\u6765\u6E90\u5747\u65E0\u6CD5\u786E\u8BA4\u65F6\u8FD4\u56DE Unknown\u3002\u4E0B\u6B21\u542F\u52A8\u914D\u7F6E\u89C1 GetConfiguredSchedulerType\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684 Hyper-V \u8C03\u5EA6\u5668\u5B9E\u9645\u72B6\u6001\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EBuild \u2265 20348 \u4F18\u5148\u901A\u8FC7\u5185\u6838\u5B9E\u65F6\u67E5\u8BE2\u8BFB\u53D6\uFF0C\u7ED3\u5408\u672C\u6B21\u5F00\u673A\u542F\u52A8\u5931\u8D25\u4E8B\u4EF6\u533A\u5206 NotRunning \u4E0E LaunchFailed\uFF1BBuild \u2264 19045 \u7ECF\u672C\u6B21\u5F00\u673A\u7CFB\u7EDF\u4E8B\u4EF6\u65E5\u5FD7\u4E0E\u6839\u5206\u533A\u68C0\u6D4B\u5224\u5B9A\uFF0C\u5176\u4E2D Build \u2264 16299 \u8FD0\u884C\u4E2D\u6052\u4E3A Classic\uFF0C\u4EC5 Build 17134\u201319045 \u5728 Hypervisor \u8FD0\u884C\u4E14\u65E5\u5FD7\u7F3A\u5931\u65F6\u8FD4\u56DE Unreadable\u3002\u003C/div\u003E",
             "parametersHtml": "",
-            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5F53\u524D\u8BC6\u522B\u51FA\u7684\u8C03\u5EA6\u5668\uFF1B\u672A\u8FD0\u884C\u6216\u65E0\u6CD5\u786E\u5B9A\u65F6\u4E3A Unknown\u3002\u003C/div\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E6 \u79CD\u786E\u5B9A\u72B6\u6001\u4E4B\u4E00\uFF1AClassic\u3001Core\u3001Root\u3001NotRunning\u3001LaunchFailed \u6216 Unreadable\u3002\u003C/div\u003E",
             "exceptionsHtml": "",
             "examplesHtml": ""
           },
@@ -86096,8 +87013,8 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684 Hyper-V \u8C03\u5EA6\u5668\u3002",
-          "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684 Hyper-V \u8C03\u5EA6\u5668\u3002"
+          "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684 Hyper-V \u8C03\u5EA6\u5668\u5B9E\u9645\u72B6\u6001\u3002",
+          "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u5F53\u524D\u8FD0\u884C\u7684 Hyper-V \u8C03\u5EA6\u5668\u5B9E\u9645\u72B6\u6001\u3002"
         },
         {
           "id": "api-adc24aad5fb31ddb",
@@ -86124,7 +87041,7 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 131,
+          "order": 182,
           "signature": "public static Task\u003CApiResponse\u003E SetSchedulerTypeAsync(HyperVSchedulerType type);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetSchedulerTypeAsync(\u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E type);",
           "presentation": {
@@ -86137,7 +87054,7 @@
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5199\u5165\u5BBF\u4E3B\u5F15\u5BFC\u914D\u7F6E\u4E2D\u7684 Hyper-V \u8C03\u5EA6\u5668\u9009\u62E9\u3002\u003C/div\u003E",
             "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u901A\u8FC7 BCD WMI Provider \u5199\u5165\u5E76\u56DE\u8BFB\uFF0C\u9700\u8981\u7BA1\u7406\u5458\u53CA\u5907\u4EFD\u3001\u8FD8\u539F\u7279\u6743\u3002\u5BBF\u4E3B\u91CD\u542F\u540E\u751F\u6548\u3002\u003C/div\u003E",
             "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Etype\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u8981\u5199\u5165\u7684\u8C03\u5EA6\u5668\u6A21\u5F0F\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
-            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5F15\u5BFC\u914D\u7F6E\u5199\u5165\u53CA\u8BFB\u56DE\u7ED3\u679C\uFF1BUnknown \u6216\u672A\u5B9A\u4E49\u7684\u679A\u4E3E\u503C\u4E0D\u4F1A\u63D0\u4EA4\u3002\u5931\u8D25\u4FE1\u606F\u533A\u5206\u5199\u5165\u5931\u8D25\u3001\u7ED3\u679C\u672A\u77E5\u548C\u5199\u5165\u6210\u529F\u540E\u8BFB\u56DE\u5931\u8D25\u3002\u003C/div\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5F15\u5BFC\u914D\u7F6E\u5199\u5165\u53CA\u8BFB\u56DE\u7ED3\u679C\uFF1B\u975E Classic / Core / Root \u503C\u4E0D\u4F1A\u63D0\u4EA4\u3002\u5931\u8D25\u4FE1\u606F\u533A\u5206\u5199\u5165\u5931\u8D25\u3001\u7ED3\u679C\u672A\u77E5\u548C\u5199\u5165\u6210\u529F\u540E\u8BFB\u56DE\u5931\u8D25\u3002\u003C/div\u003E",
             "exceptionsHtml": "",
             "examplesHtml": ""
           },

@@ -828,6 +828,20 @@ View kept open so you can review before leaving.</value>
   <data name="Pcie_SystemDisk" xml:space="preserve">
     <value>This controller connects a host system or boot disk and cannot be dismounted</value>
   </data>
+  <data name="Pcie_HardwareRestriction_NoNativePciExpressControl" xml:space="preserve">
+    <value>The motherboard BIOS has not granted native PCIe control to the operating system.
+Enable PCI Express Native Power Management or Native PCIe Enable in BIOS.
+If no such option exists in BIOS, this device does not support passthrough.</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_RequiresReservedMemoryRegion" xml:space="preserve">
+    <value>This device depends on firmware-reserved memory (RMRR) and cannot be safely isolated from the host.</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_NotPciExpress" xml:space="preserve">
+    <value>This device does not expose a standard PCIe capability interface</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_NoMessageSignaledInterrupt" xml:space="preserve">
+    <value>This device does not support message-signaled interrupts (MSI / MSI-X)</value>
+  </data>
   <data name="Pcie_DiskQueryFailed" xml:space="preserve">
     <value>Could not verify the attached disks. {0}</value>
   </data>
@@ -1933,6 +1947,15 @@ Fixed tries to hold the target MHz.</value>
   <data name="Host_Sched_Root" xml:space="preserve">
     <value>Root</value>
   </data>
+  <data name="Host_Sched_NotRunning" xml:space="preserve">
+    <value>Not Running</value>
+  </data>
+  <data name="Host_Sched_LaunchFailed" xml:space="preserve">
+    <value>Launch Failed</value>
+  </data>
+  <data name="Host_Sched_Unreadable" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
   <data name="Host_Sched_Unknown" xml:space="preserve">
     <value>Unknown</value>
   </data>
@@ -2041,9 +2064,6 @@ Fixed tries to hold the target MHz.</value>
   <data name="Host_Env_IommuStatus" xml:space="preserve">
     <value>IOMMU Status</value>
   </data>
-  <data name="Host_Env_ServerOs" xml:space="preserve">
-    <value>Windows Server Edition</value>
-  </data>
   <data name="Host_Env_PendingRestart" xml:space="preserve">
     <value>Restart pending</value>
   </data>
@@ -2109,15 +2129,6 @@ Fixed tries to hold the target MHz.</value>
   </data>
   <data name="Host_Env_IommuInfo_Unavailable" xml:space="preserve">
     <value>Hardware DMA protection was not detected. Enable IOMMU or SMMU support in the host firmware.</value>
-  </data>
-  <data name="Host_Env_ServerInfo_Ready" xml:space="preserve">
-    <value>This host runs Windows Server, which supports Discrete Device Assignment (DDA) for PCIe passthrough</value>
-  </data>
-  <data name="Host_Env_ServerInfo_Workstation" xml:space="preserve">
-    <value>This host runs a client edition of Windows. Native PCIe passthrough with Discrete Device Assignment (DDA) requires Windows Server.</value>
-  </data>
-  <data name="Host_Env_ServerInfo_Pending" xml:space="preserve">
-    <value>Native PCIe passthrough (DDA) requires Windows Server. The product type change to {0} takes effect when the host restarts.</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
     <value>CPU Scheduler</value>
@@ -2208,45 +2219,6 @@ Fixed tries to hold the target MHz.</value>
   </data>
   <data name="Host_Set_OpenHcl_Desc" xml:space="preserve">
     <value>Allows Hyper-V to load OpenHCL firmware from a local file</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_Title" xml:space="preserve">
-    <value>Switch OS to Server edition</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ToServerTitle" xml:space="preserve">
-    <value>Switch to Server Edition?</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ToServerBtn" xml:space="preserve">
-    <value>Confirm</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ConfirmTitle" xml:space="preserve">
-    <value>Confirm system product type switch</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ConfirmToServer" xml:space="preserve">
-    <value>After switching to Server edition, some drivers and applications may not work correctly, and in extreme cases the system may fail to start normally. By continuing, you accept the associated risks. Continue?</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ConfirmToClient" xml:space="preserve">
-    <value>The system will revert to the workstation product type after the host restarts. The backup will be saved in the current user’s local application data folder. Continue?</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
-    <value>The new system identity takes effect after the host restarts</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_Desc" xml:space="preserve">
-    <value>Switch the Windows product identity to Server edition to unlock PCIe passthrough and other Hyper-V capabilities. A host restart is required.</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_GenuineServer" xml:space="preserve">
-    <value>This host is already running Windows Server.</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_UnsupportedEdition" xml:space="preserve">
-    <value>This Windows edition ({0}) does not support switching to the Server product identity.</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_UnsupportedUnknown" xml:space="preserve">
-    <value>This Windows edition does not support switching to the Server product identity.</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_PendingNote" xml:space="preserve">
-    <value>The system product type will change when the host restarts. You cannot undo this change before restarting.</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ReadFailed" xml:space="preserve">
-    <value>Unable to read system switch status: {0}</value>
   </data>
   <data name="Host_Env_DisableConfirmTitle" xml:space="preserve">
     <value>Disable Hyper-V service</value>
@@ -2344,12 +2316,6 @@ Fixed tries to hold the target MHz.</value>
   </data>
   <data name="Cp_Unresolved" xml:space="preserve">
     <value>Snapshot writes are paused. Verify the original Hyper-V job and any remaining mounts before making further changes.</value>
-  </data>
-  <data name="Host_ProductRecovery" xml:space="preserve">
-    <value>Recovery materials</value>
-  </data>
-  <data name="Host_ProductSubmitted" xml:space="preserve">
-    <value>The hive replacement has been submitted</value>
   </data>
   <data name="Cp_Verified" xml:space="preserve">
     <value>I verified the original job and remaining resources</value>
@@ -4448,4 +4414,43 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="GpuQuota_WindowsOnlyEmpty" xml:space="preserve"><value>Only unencrypted Windows partitions are supported</value></data>
   <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>Needs verification</value></data>
   <data name="VmList_RemovedCleanup" xml:space="preserve"><value>Virtual machine “{0}” was removed, but some files could not be cleaned up</value></data>
+  <data name="Host_Iov_Title" xml:space="preserve">
+    <value>Enable PCIe Passthrough (IOV)</value>
+  </data>
+  <data name="Host_Iov_Restart" xml:space="preserve">
+    <value>Restart the host for this change to take effect</value>
+  </data>
+  <data name="Host_Iov_Native" xml:space="preserve">
+    <value>This host runs Windows Server with native IOV support.</value>
+  </data>
+  <data name="Host_Iov_Unsupported" xml:space="preserve">
+    <value>Not supported on this Windows version or architecture.</value>
+  </data>
+  <data name="Host_Iov_ReadFailed" xml:space="preserve">
+    <value>Could not read the IOV configuration</value>
+  </data>
+  <data name="Host_Iov_Label" xml:space="preserve">
+    <value>PCIe Passthrough (IOV)</value>
+  </data>
+  <data name="Host_Iov_Server" xml:space="preserve">
+    <value>Windows Server supports PCIe passthrough (IOV) natively</value>
+  </data>
+  <data name="Host_Iov_Pending" xml:space="preserve">
+    <value>Configured to enable PCIe passthrough after the host restarts</value>
+  </data>
+  <data name="Host_Iov_Registry" xml:space="preserve">
+    <value>PCIe passthrough (IOV) is enabled through the registry</value>
+  </data>
+  <data name="Host_Iov_Bcd" xml:space="preserve">
+    <value>PCIe passthrough (IOV) is enabled through the boot entry</value>
+  </data>
+  <data name="Host_Iov_Disabled" xml:space="preserve">
+    <value>PCIe passthrough (IOV) is off. Enable it in Settings → Advanced.</value>
+  </data>
+  <data name="Host_Iov_Unavailable" xml:space="preserve">
+    <value>This Windows version or architecture does not support PCIe passthrough (IOV)</value>
+  </data>
+  <data name="Host_Snapshot_OsCaption" xml:space="preserve">
+    <value>Windows 11 Pro for Workstations (Build 28000)</value>
+  </data>
 </root>

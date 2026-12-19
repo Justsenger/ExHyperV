@@ -828,6 +828,20 @@
   <data name="Pcie_SystemDisk" xml:space="preserve">
     <value>关联宿主机系统盘或启动盘，不能从宿主机卸下</value>
   </data>
+  <data name="Pcie_HardwareRestriction_NoNativePciExpressControl" xml:space="preserve">
+    <value>主板 BIOS 未向操作系统移交 PCIe 原生控制权。
+请在 BIOS 中开启 PCI Express Native Power Management 或 Native PCIe Enable。
+若 BIOS 中无相关选项，则该设备不支持直通。</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_RequiresReservedMemoryRegion" xml:space="preserve">
+    <value>该设备依赖主板固件划定的保留内存（RMRR），无法与宿主机安全隔离。</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_NotPciExpress" xml:space="preserve">
+    <value>该设备未提供标准 PCIe 能力接口</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_NoMessageSignaledInterrupt" xml:space="preserve">
+    <value>该设备不支持消息中断（MSI / MSI-X）</value>
+  </data>
   <data name="Pcie_DiskQueryFailed" xml:space="preserve">
     <value>无法确认关联磁盘状态。{0}</value>
   </data>
@@ -1934,6 +1948,15 @@
   <data name="Host_Sched_Root" xml:space="preserve">
     <value>根</value>
   </data>
+  <data name="Host_Sched_NotRunning" xml:space="preserve">
+    <value>未运行</value>
+  </data>
+  <data name="Host_Sched_LaunchFailed" xml:space="preserve">
+    <value>启动失败</value>
+  </data>
+  <data name="Host_Sched_Unreadable" xml:space="preserve">
+    <value>无法读取</value>
+  </data>
   <data name="Host_Sched_Unknown" xml:space="preserve">
     <value>未知</value>
   </data>
@@ -2042,9 +2065,6 @@
   <data name="Host_Env_IommuStatus" xml:space="preserve">
     <value>IOMMU 状态</value>
   </data>
-  <data name="Host_Env_ServerOs" xml:space="preserve">
-    <value>属于 Windows Server 系统</value>
-  </data>
   <data name="Host_Env_PendingRestart" xml:space="preserve">
     <value>待重启</value>
   </data>
@@ -2110,15 +2130,6 @@
   </data>
   <data name="Host_Env_IommuInfo_Unavailable" xml:space="preserve">
     <value>未检测到硬件 DMA 保护，请在宿主机固件中启用 IOMMU 或 SMMU</value>
-  </data>
-  <data name="Host_Env_ServerInfo_Ready" xml:space="preserve">
-    <value>当前宿主机属于 Windows Server 产品类型，支持原生 PCIe 设备直通 (DDA)</value>
-  </data>
-  <data name="Host_Env_ServerInfo_Workstation" xml:space="preserve">
-    <value>当前宿主机属于工作站产品类型，原生 PCIe 设备直通 (DDA) 需要 Windows Server</value>
-  </data>
-  <data name="Host_Env_ServerInfo_Pending" xml:space="preserve">
-    <value>原生 PCIe 设备直通 (DDA) 需要 Windows Server。宿主机已配置切换为 {0}，重启后生效。</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
     <value>CPU 调度</value>
@@ -2209,45 +2220,6 @@
   </data>
   <data name="Host_Set_OpenHcl_Desc" xml:space="preserve">
     <value>允许 Hyper-V 从本地文件加载 OpenHCL 固件</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_Title" xml:space="preserve">
-    <value>切换系统为服务器版本</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ToServerTitle" xml:space="preserve">
-    <value>切换系统为服务器版本？</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ToServerBtn" xml:space="preserve">
-    <value>确认</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ConfirmTitle" xml:space="preserve">
-    <value>确认切换系统产品类型</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ConfirmToServer" xml:space="preserve">
-    <value>切换为服务器版本后，部分驱动、应用程序可能出现异常，极端情况下可能导致系统无法正常启动，继续即表示你自愿承担相关风险。确定继续吗？</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ConfirmToClient" xml:space="preserve">
-    <value>重启宿主机后，系统将恢复为工作站标识。备份会保存在当前用户的本地应用数据文件夹中。确定继续吗？</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
-    <value>重启宿主机后，新的系统标识将生效</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_Desc" xml:space="preserve">
-    <value>切换为服务器版系统标识，用于解锁 PCIe 直通等 Hyper-V 能力，切换后需重启宿主机生效。</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_GenuineServer" xml:space="preserve">
-    <value>当前已是 Windows Server 系统，无需切换。</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_UnsupportedEdition" xml:space="preserve">
-    <value>当前系统版本（{0}）不支持切换为服务器版标识。</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_UnsupportedUnknown" xml:space="preserve">
-    <value>当前系统版本不支持切换为服务器版标识。</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_PendingNote" xml:space="preserve">
-    <value>重启宿主机后切换系统标识，重启前无法撤销</value>
-  </data>
-  <data name="Host_Set_ServerSpoof_ReadFailed" xml:space="preserve">
-    <value>无法读取当前系统切换状态：{0}</value>
   </data>
   <data name="Host_Env_DisableConfirmTitle" xml:space="preserve">
     <value>禁用 Hyper-V 服务</value>
@@ -2345,12 +2317,6 @@
   </data>
   <data name="Cp_Unresolved" xml:space="preserve">
     <value>快照写入已暂停，请先核实原 Hyper-V 作业和剩余挂接状态</value>
-  </data>
-  <data name="Host_ProductRecovery" xml:space="preserve">
-    <value>恢复材料</value>
-  </data>
-  <data name="Host_ProductSubmitted" xml:space="preserve">
-    <value>注册表替换已提交</value>
   </data>
   <data name="Cp_Verified" xml:space="preserve">
     <value>我已核实原作业及剩余资源</value>
@@ -4449,4 +4415,43 @@
   <data name="GpuQuota_WindowsOnlyEmpty" xml:space="preserve"><value>仅支持未加密的 Windows 分区</value></data>
   <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>待核实</value></data>
   <data name="VmList_RemovedCleanup" xml:space="preserve"><value>虚拟机“{0}”已移除，但部分文件未能清理</value></data>
+  <data name="Host_Iov_Title" xml:space="preserve">
+    <value>启用 PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Iov_Restart" xml:space="preserve">
+    <value>修改后需重启宿主机生效</value>
+  </data>
+  <data name="Host_Iov_Native" xml:space="preserve">
+    <value>当前已是 Windows Server，原生支持 IOV。</value>
+  </data>
+  <data name="Host_Iov_Unsupported" xml:space="preserve">
+    <value>当前系统版本或架构不支持。</value>
+  </data>
+  <data name="Host_Iov_ReadFailed" xml:space="preserve">
+    <value>无法读取 IOV 配置</value>
+  </data>
+  <data name="Host_Iov_Label" xml:space="preserve">
+    <value>PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Iov_Server" xml:space="preserve">
+    <value>Windows Server 原生支持 PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Iov_Pending" xml:space="preserve">
+    <value>已配置启用，重启宿主机后生效</value>
+  </data>
+  <data name="Host_Iov_Registry" xml:space="preserve">
+    <value>已通过注册表启用 PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Iov_Bcd" xml:space="preserve">
+    <value>已通过启动项启用 PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Iov_Disabled" xml:space="preserve">
+    <value>未启用，可在“设置 → 高级”中启用 PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Iov_Unavailable" xml:space="preserve">
+    <value>当前系统版本或架构不支持 PCIe 设备直通 (IOV)</value>
+  </data>
+  <data name="Host_Snapshot_OsCaption" xml:space="preserve">
+    <value>Windows 11 专业工作站版 (Build 28000)</value>
+  </data>
 </root>

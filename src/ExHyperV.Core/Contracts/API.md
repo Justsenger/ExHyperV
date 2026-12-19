@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 9f6822eb793a36feac3c81bf00f9566eb6668bf58703d5bf7dec28864923d46f -->
+<!-- source-sha256: 13e73ccc5d0b6c6277be2c9ff9e77543a8edefaaf1df05e8480543bb6f725063 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -1123,6 +1123,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` PcieDeviceInfo `](#api-f5ca6ddfa1385521) | ` ExHyperV.Models ` | 具有 DDA 位置路径的 PCIe 设备及其当前归属。 |
+| [` PcieHardwareRestriction `](#api-834ec9516f3d0ca1) | ` ExHyperV.Models ` | PCIe 设备无法通过 Hyper-V 硬件直通门禁的硬性限制原因。 |
 | [` PcieIncludedDevice `](#api-0a8f2281664b8d74) | ` ExHyperV.Models ` | 宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。 |
 | [` ControllerDisk `](#api-300a4de29fad713b) | ` ExHyperV.Services ` | PCIe 存储控制器名下的物理磁盘，用于直通前确认能否脱机。 |
 | [` HostPcieService `](#api-35590b81f811c4b0) | ` ExHyperV.Services ` | 读取宿主 PCIe/DDA 分配状态并执行设备转移。 |
@@ -1132,8 +1133,8 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
-| [` HyperVSchedulerType `](#api-e49e9732156bd92c) | ` ExHyperV.Models ` | Hyper-V 调度器模式；Unknown 表示未识别的结果。 |
-| [` HyperVSchedulerService `](#api-631237297addc003) | ` ExHyperV.Services ` | 分别读取宿主当前运行的调度器和引导配置，并设置后续启动的调度器选择。 |
+| [` HyperVSchedulerType `](#api-e49e9732156bd92c) | ` ExHyperV.Models ` | Hyper-V 调度器运行态与引导配置枚举，覆盖全部 6 种确定状态。 |
+| [` HyperVSchedulerService `](#api-631237297addc003) | ` ExHyperV.Services ` | 分别读取宿主当前运行的调度器实际状态和引导配置，并设置后续启动的调度器选择。 |
 
 **电源**
 
@@ -1192,6 +1193,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
+| [` HostIovState `](#api-5b2136bfbdf74d50) | ` ExHyperV.Services ` | 宿主机 IOV 启动配置，不代表硬件支持或本次启动已生效。 |
 | [` HostProductTypePendingSwitch `](#api-5e4d7f06de4c8c7b) | ` ExHyperV.Services ` | 此前产品类型切换的挂起记录。 |
 | [` HostProductTypeService `](#api-b3bf26b1b466b9c0) | ` ExHyperV.Services ` | 读取和实验性修改宿主 Windows 产品类型，通过 SYSTEM hive 替换安排重启后生效。 |
 | [` HostProductTypeSwitchResult `](#api-9f55bd406a2d2ac3) | ` ExHyperV.Services ` | 产品类型切换结果；即使失败也保留恢复材料和未卸载注册表键。 |
@@ -5569,7 +5571,7 @@ public int PartitionNumber { get; init; }
 
 ### `HyperVSchedulerType` 枚举
 
-Hyper-V 调度器模式；Unknown 表示未识别的结果。
+Hyper-V 调度器运行态与引导配置枚举，覆盖全部 6 种确定状态。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -5585,10 +5587,12 @@ Hyper-V 调度器模式；Unknown 表示未识别的结果。
 
 | 成员 | 说明 |
 | --- | --- |
-| [` Classic = 0 `](#api-9133103580bb75c9) | Classic 传统调度器，由监控程序调度来宾虚拟处理器。 |
-| [` Core = 1 `](#api-a7100dbb7521998f) | Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。 |
-| [` Root = 2 `](#api-ecd3aef65bbe1fd4) | Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。 |
-| [` Unknown = 3 `](#api-df1090429812e0ae) | 无法确定调度器类型。 |
+| [` Classic = 0 `](#api-9133103580bb75c9) | Classic 经典调度器：Hypervisor 正在运行，按单逻辑处理器独立调度。 |
+| [` Core = 1 `](#api-a7100dbb7521998f) | Core 核心调度器：Hypervisor 正在运行，按物理核心成对协调同核超线程。 |
+| [` LaunchFailed = 4 `](#api-c9d556b1b5af4c3e) | 启动失败：Hypervisor 未启动，且本次开机发生过启动失败（事件 41）。 |
+| [` NotRunning = 3 `](#api-c2ced8e4a2ac24a2) | 未运行：Hypervisor 未启动，且本次开机未发生启动失败。 |
+| [` Root = 2 `](#api-ecd3aef65bbe1fd4) | Root 根调度器：Hypervisor 正在运行，交由根分区 Windows 内核调度器排程。 |
+| [` Unreadable = 5 `](#api-9753b52becf3a067) | 无法读取：运行态仅限 Windows Build 17134–19045 Hypervisor 运行中但系统事件日志缺失或不可读；配置态表示引导配置读取失败。 |
 
 #### 详细说明
 
@@ -5606,7 +5610,7 @@ public enum HyperVSchedulerType
 Classic = 0
 ```
 
-Classic 传统调度器，由监控程序调度来宾虚拟处理器。
+Classic 经典调度器：Hypervisor 正在运行，按单逻辑处理器独立调度。
 
 <a id="api-a7100dbb7521998f"></a>
 
@@ -5616,7 +5620,27 @@ Classic 传统调度器，由监控程序调度来宾虚拟处理器。
 Core = 1
 ```
 
-Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。
+Core 核心调度器：Hypervisor 正在运行，按物理核心成对协调同核超线程。
+
+<a id="api-c9d556b1b5af4c3e"></a>
+
+##### LaunchFailed（枚举值）
+
+```csharp
+LaunchFailed = 4
+```
+
+启动失败：Hypervisor 未启动，且本次开机发生过启动失败（事件 41）。
+
+<a id="api-c2ced8e4a2ac24a2"></a>
+
+##### NotRunning（枚举值）
+
+```csharp
+NotRunning = 3
+```
+
+未运行：Hypervisor 未启动，且本次开机未发生启动失败。
 
 <a id="api-ecd3aef65bbe1fd4"></a>
 
@@ -5626,17 +5650,17 @@ Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚�
 Root = 2
 ```
 
-Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。
+Root 根调度器：Hypervisor 正在运行，交由根分区 Windows 内核调度器排程。
 
-<a id="api-df1090429812e0ae"></a>
+<a id="api-9753b52becf3a067"></a>
 
-##### Unknown（枚举值）
+##### Unreadable（枚举值）
 
 ```csharp
-Unknown = 3
+Unreadable = 5
 ```
 
-无法确定调度器类型。
+无法读取：运行态仅限 Windows Build 17134–19045 Hypervisor 运行中但系统事件日志缺失或不可读；配置态表示引导配置读取失败。
 
 <a id="api-0b7bca920fae2662"></a>
 
@@ -6238,6 +6262,7 @@ public override int GetHashCode();
 | [` public string ClassType { get; init; } = string.Empty `](#api-8cf16802c6bcef3c) | Windows 驱动提供的 PnP 设备类别，用于设备类型判断。 |
 | [` public string DisplayClassType { get; init; } = string.Empty `](#api-eb1caba95827d988) | 用于显示的设备类别文本，与 ClassType 保持简洁对应。 |
 | [` public string FriendlyName { get; init; } = string.Empty `](#api-125d55e58d165a64) | PCIe 设备的友好名称。 |
+| [` public IReadOnlyList<PcieHardwareRestriction> HardwareRestrictions { get; init; } = [] `](#api-3162ecfe7371b5bc) | 设备不满足的 Hyper-V PCIe 直通硬性硬件限制集合；为空表示当前已检测项全部通过。 |
 | [` public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [] `](#api-b10abe6db4ed9958) | 宿主机当前在位观测到的主要非 PCI 硬件子设备，已过滤软件节点与外设边界，设备卸除或分配后不可观测时为空。 |
 | [` public string InstanceId { get; init; } = string.Empty `](#api-2996d719dac0c695) | PCIe 设备的 PnP 实例标识，用于核对设备身份。 |
 | [` public string Path { get; init; } = string.Empty `](#api-5777150ec481d057) | DDA 分配使用的 PCIe 位置路径。 |
@@ -6310,6 +6335,22 @@ PCIe 设备的友好名称。
 | --- | --- |
 | 详细含义 | PCIe 设备的友好名称。 |
 
+<a id="api-3162ecfe7371b5bc"></a>
+
+##### 硬件限制（属性）
+
+```csharp
+public IReadOnlyList<PcieHardwareRestriction> HardwareRestrictions { get; init; } = [];
+```
+
+设备不满足的 Hyper-V PCIe 直通硬性硬件限制集合；为空表示当前已检测项全部通过。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 设备不满足的 Hyper-V PCIe 直通硬性硬件限制集合；为空表示当前已检测项全部通过。 |
+
 <a id="api-b10abe6db4ed9958"></a>
 
 ##### 包含设备（属性）
@@ -6373,6 +6414,79 @@ PCIe 设备制造商名称。
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | PCIe 设备制造商名称。 |
+
+<a id="api-834ec9516f3d0ca1"></a>
+
+### `PcieHardwareRestriction` 枚举
+
+PCIe 设备无法通过 Hyper-V 硬件直通门禁的硬性限制原因。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / PCIe |
+| 源文件 | ` Management/Host/Pcie/PcieDeviceInfo.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` NoMessageSignaledInterrupt = 4 `](#api-620e47c559d3384a) | 设备仅支持传统线中断（INTx），不支持 MSI 或 MSI-X 消息中断。 |
+| [` NoNativePciExpressControl = 1 `](#api-7a7ea19857069800) | 所属 PCIe 根总线未获得 ACPI 原生控制权。 |
+| [` NotPciExpress = 3 `](#api-3e7d5a9450a20ac7) | 设备为传统 PCI 或非标准 PCIe 端点，缺少标准 PCIe 能力结构。 |
+| [` RequiresReservedMemoryRegion = 2 `](#api-9bf3f13e3e791a23) | 设备依赖主板固件划定的保留内存（RMRR）。 |
+
+#### 详细说明
+
+```csharp
+public enum PcieHardwareRestriction
+```
+
+#### 枚举值说明
+
+<a id="api-620e47c559d3384a"></a>
+
+##### NoMessageSignaledInterrupt（枚举值）
+
+```csharp
+NoMessageSignaledInterrupt = 4
+```
+
+设备仅支持传统线中断（INTx），不支持 MSI 或 MSI-X 消息中断。
+
+<a id="api-7a7ea19857069800"></a>
+
+##### NoNativePciExpressControl（枚举值）
+
+```csharp
+NoNativePciExpressControl = 1
+```
+
+所属 PCIe 根总线未获得 ACPI 原生控制权。
+
+<a id="api-3e7d5a9450a20ac7"></a>
+
+##### NotPciExpress（枚举值）
+
+```csharp
+NotPciExpress = 3
+```
+
+设备为传统 PCI 或非标准 PCIe 端点，缺少标准 PCIe 能力结构。
+
+<a id="api-9bf3f13e3e791a23"></a>
+
+##### RequiresReservedMemoryRegion（枚举值）
+
+```csharp
+RequiresReservedMemoryRegion = 2
+```
+
+设备依赖主板固件划定的保留内存（RMRR）。
 
 <a id="api-0a8f2281664b8d74"></a>
 
@@ -23530,6 +23644,90 @@ public static ApiResponse SetAssignmentRestrictionsRelaxed(bool relaxed);
 
 调用约定：写入或删除可能部分完成；第二个值失败时不撤销第一个值。false 表示恢复默认，不恢复此前自定义的值。通过 `HostGpuService.GetAssignmentRestrictionsRelaxed` 读取是否已放宽限制。
 
+<a id="api-5b2136bfbdf74d50"></a>
+
+### `HostIovState` 枚举
+
+宿主机 IOV 启动配置，不代表硬件支持或本次启动已生效。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / 系统产品类型 |
+| 源文件 | ` Management/Host/ProductType/HostProductTypeService.Iov.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` Disabled = 4 `](#api-12ace54cb98b9eb3) | 未开启。 |
+| [` EnabledViaBcd = 3 `](#api-13237aa7869c3aed) | 已通过启动项开启。 |
+| [` EnabledViaRegistry = 2 `](#api-9b8389246c281cff) | 已通过注册表开启。 |
+| [` NativeServer = 1 `](#api-9ecf1e732e363e80) | 服务器系统原生支持。 |
+| [` Unsupported = 0 `](#api-20b752bc7b94c3a6) | 当前平台不支持。 |
+
+#### 详细说明
+
+```csharp
+public enum HostIovState
+```
+
+#### 枚举值说明
+
+<a id="api-12ace54cb98b9eb3"></a>
+
+##### 未开启（枚举值）
+
+```csharp
+Disabled = 4
+```
+
+未开启。
+
+<a id="api-13237aa7869c3aed"></a>
+
+##### 通过启动项开启（枚举值）
+
+```csharp
+EnabledViaBcd = 3
+```
+
+已通过启动项开启。
+
+<a id="api-9b8389246c281cff"></a>
+
+##### 通过注册表开启（枚举值）
+
+```csharp
+EnabledViaRegistry = 2
+```
+
+已通过注册表开启。
+
+<a id="api-9ecf1e732e363e80"></a>
+
+##### 原生服务器（枚举值）
+
+```csharp
+NativeServer = 1
+```
+
+服务器系统原生支持。
+
+<a id="api-20b752bc7b94c3a6"></a>
+
+##### 系统不支持（枚举值）
+
+```csharp
+Unsupported = 0
+```
+
+当前平台不支持。
+
 <a id="api-90a99e60c4861486"></a>
 
 ### `HostNetworkService` 类
@@ -24265,7 +24463,7 @@ public string TargetType { get; init; }
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 宿主 / 系统产品类型 |
-| 源文件 | ` Management/Host/ProductType/HostProductTypeService.cs ` |
+| 源文件 | ` Management/Host/ProductType/HostProductTypeService.Iov.cs ` |
 
 #### 成员概览
 
@@ -24275,16 +24473,18 @@ public string TargetType { get; init; }
 | --- | --- |
 | [` public static HostProductTypeSwitchResult ApplySwitch(bool toServer) `](#api-b6b86ecb2adae1f9) | 准备并提交实验性 SYSTEM hive 产品类型替换，不重启宿主。 |
 | [` public static bool CanApplySwitch(HostProductTypePendingSwitch? pending) `](#api-6a0f2cd3f00229e6) | 仅根据已经成功读取的挂起信息判断是否允许尝试提交；执行仍会重新检查并获取跨进程锁。 |
+| [` public static ApiResponse<HostIovState> GetIovState() `](#api-e586a02ba3c1b275) | 读取宿主机 IOV 启动配置，不检查硬件能力。 |
 | [` public static ApiResponse<HostProductTypePendingSwitch> GetPendingSwitch() `](#api-46651c2ef821b281) | 读取此前提交的挂起标记，并检查遗留恢复文件是否仍被占用。 |
 | [` public static bool IsGenuineServerSystem() `](#api-a0f58da8c14de8b6) | 判断宿主是否为原生 Windows Server（排除企业多会话客户端 ServerRdsh）。 |
 | [` public static bool IsServerSwitchApplicable() `](#api-9558e4e3d4ec4935) | 判断当前 SKU 是否适用系统服务器标识切换（WinNT 与 ServerNT 互切）。 |
 | [` public static bool IsServerSystem() `](#api-dc41fee6c57a4513) | 读取宿主是否属于服务器产品类型。 |
 | [` public static string ReadEditionId() `](#api-f560ef53d7f0d9b8) | 读取宿主真实系统版本标识（EditionID），不受 ProductType 切换影响。 |
+| [` public static ApiResponse SetIovEnabled(bool enabled) `](#api-30bcd3a21c45d21d) | 设置宿主机 IOV 启动配置，重启后生效。 |
 
 #### 详细说明
 
 ```csharp
-public static class HostProductTypeService
+public static partial class HostProductTypeService
 ```
 
 调用约定：此功能为实验性 Windows 产品类型修改，需要管理员及备份、还原特权。每次使用独立工作目录，恢复材料保存在当前用户的 LocalApplicationData/ExHyperV/Recovery 下。挂起替换所用文件需保留到重启完成并核对结果；同一宿主禁止并行提交。
@@ -24328,6 +24528,20 @@ public static bool CanApplySwitch(HostProductTypePendingSwitch? pending);
 | `pending` | 成功查询得到的挂起信息；null 表示没有发现挂起线索。 |
 
 返回：不存在挂起线索时为 true；查询失败时不应调用此判断。
+
+<a id="api-e586a02ba3c1b275"></a>
+
+##### 读取 IOV 配置状态（方法）
+
+```csharp
+public static ApiResponse<HostIovState> GetIovState();
+```
+
+功能归属：管理层面 / 宿主 / 系统产品类型。
+
+读取宿主机 IOV 启动配置，不检查硬件能力。
+
+返回：配置来源或平台状态，读取失败时返回错误。
 
 <a id="api-46651c2ef821b281"></a>
 
@@ -24400,6 +24614,24 @@ public static string ReadEditionId();
 读取宿主真实系统版本标识（EditionID），不受 ProductType 切换影响。
 
 返回：64 位注册表中的 EditionID；无法读取时返回空字符串。
+
+<a id="api-30bcd3a21c45d21d"></a>
+
+##### 设置 IOV 启动配置（方法）
+
+```csharp
+public static ApiResponse SetIovEnabled(bool enabled);
+```
+
+功能归属：管理层面 / 宿主 / 系统产品类型。
+
+设置宿主机 IOV 启动配置，重启后生效。不会修改系统产品类型或自动重启。
+
+| 参数 | 说明 |
+| --- | --- |
+| `enabled` | 开启时按平台写入注册表或当前启动项，关闭时删除两处配置。 |
+
+返回：回读校验结果。服务器系统不写入，清理不完整时返回失败。
 
 <a id="api-9f55bd406a2d2ac3"></a>
 
@@ -26257,7 +26489,7 @@ public static async Task<ApiResponse> SetNumaSpanningEnabledAsync(bool enabled);
 
 ### `HyperVSchedulerService` 类
 
-分别读取宿主当前运行的调度器和引导配置，并设置后续启动的调度器选择。
+分别读取宿主当前运行的调度器实际状态和引导配置，并设置后续启动的调度器选择。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -26274,7 +26506,7 @@ public static async Task<ApiResponse> SetNumaSpanningEnabledAsync(bool enabled);
 | 成员 | 说明 |
 | --- | --- |
 | [` public static HyperVSchedulerType GetConfiguredSchedulerType() `](#api-bb62581e3974b990) | 读取下次启动采用的调度器配置。 |
-| [` public static HyperVSchedulerType GetSchedulerType() `](#api-e4d7f01e1b9f7594) | 读取宿主当前运行的 Hyper-V 调度器。 |
+| [` public static HyperVSchedulerType GetSchedulerType() `](#api-e4d7f01e1b9f7594) | 读取宿主当前运行的 Hyper-V 调度器实际状态。 |
 | [` public static Task<ApiResponse> SetSchedulerTypeAsync(HyperVSchedulerType type) `](#api-adc24aad5fb31ddb) | 写入宿主引导配置中的 Hyper-V 调度器选择。 |
 
 #### 详细说明
@@ -26297,9 +26529,9 @@ public static HyperVSchedulerType GetConfiguredSchedulerType();
 
 读取下次启动采用的调度器配置。
 
-返回：明确配置或按当前系统推定的启动调度器；无法确定时为 Unknown。
+返回：明确配置或按当前系统推定的启动调度器；读取失败时为 Unreadable。
 
-调用约定：读取当前启动项的 BCD 配置；未配置时按当前系统产品类型和构建号确定默认值，无法确定时返回 Unknown。此配置可能与正在运行的调度器不同。
+调用约定：读取当前启动项的 BCD 配置；未配置时按当前系统产品类型和构建号确定默认值，读取失败时返回 Unreadable。此配置可能与正在运行的调度器不同。
 
 <a id="api-e4d7f01e1b9f7594"></a>
 
@@ -26311,11 +26543,11 @@ public static HyperVSchedulerType GetSchedulerType();
 
 功能归属：管理层面 / 宿主 / 调度器。
 
-读取宿主当前运行的 Hyper-V 调度器。
+读取宿主当前运行的 Hyper-V 调度器实际状态。
 
-返回：当前识别出的调度器；未运行或无法确定时为 Unknown。
+返回：6 种确定状态之一：Classic、Core、Root、NotRunning、LaunchFailed 或 Unreadable。
 
-调用约定：优先查询内核运行信息，无法识别时读取本次启动的事件日志。内核调度器字段未文档化；两种来源均无法确认时返回 Unknown。下次启动配置见 GetConfiguredSchedulerType。
+调用约定：Build ≥ 20348 优先通过内核实时查询读取，结合本次开机启动失败事件区分 NotRunning 与 LaunchFailed；Build ≤ 19045 经本次开机系统事件日志与根分区检测判定，其中 Build ≤ 16299 运行中恒为 Classic，仅 Build 17134–19045 在 Hypervisor 运行且日志缺失时返回 Unreadable。
 
 <a id="api-adc24aad5fb31ddb"></a>
 
@@ -26333,7 +26565,7 @@ public static Task<ApiResponse> SetSchedulerTypeAsync(HyperVSchedulerType type);
 | --- | --- |
 | `type` | 要写入的调度器模式。 |
 
-返回：引导配置写入及读回结果；Unknown 或未定义的枚举值不会提交。失败信息区分写入失败、结果未知和写入成功后读回失败。
+返回：引导配置写入及读回结果；非 Classic / Core / Root 值不会提交。失败信息区分写入失败、结果未知和写入成功后读回失败。
 
 调用约定：通过 BCD WMI Provider 写入并回读，需要管理员及备份、还原特权。宿主重启后生效。
 
