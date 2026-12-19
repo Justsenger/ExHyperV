@@ -47,11 +47,13 @@ public sealed partial class VmProcessorSettingsView
         var contextTask = ReadFormAsync(VmSettingsCache.Context);
         var maxCpuTask = ReadFormAsync(VmSettingsCache.MaxProcessors);
         var memTask = ReadFormAsync(VmSettingsCache.Memory);
-        await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask, memTask).WaitAsync(CancellationToken);
+        var schedulerTask = Task.Run(AppBackend.Current.Host.GetSchedulerType);
+        await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask, memTask, schedulerTask).WaitAsync(CancellationToken);
         if (!CanApplyForm(version)) return;
         var observation = await settingsTask;
         var settings = observation.Values;
         var memObs = await memTask;
+        bool isRootScheduler = await schedulerTask == HyperVSchedulerType.Root;
         dynamicMemoryEnabled = memObs.States.GetValueOrDefault(nameof(VmMemorySettings.DynamicMemoryEnabled)) != VmQueryValueState.Available
             || memObs.Values.DynamicMemoryEnabled;
         host = await hostTask;
@@ -83,6 +85,11 @@ public sealed partial class VmProcessorSettingsView
                         field.Load(value, false, L10n.Get("Err_NoValidData"));
                         continue;
                     }
+                }
+                if (isRootScheduler && capability is VmProcessorCapability.ResourceReservation or VmProcessorCapability.ResourceLimit or VmProcessorCapability.SchedulingWeight)
+                {
+                    field.Load(value, false, null, SettingDisabledTone.NotApplicable);
+                    continue;
                 }
                 var condition = AppBackend.Current.Settings.GetProcessorModificationCondition(settings, field.Property.Name, powerState, host, vmVersion);
                 if (!condition.CanModify)

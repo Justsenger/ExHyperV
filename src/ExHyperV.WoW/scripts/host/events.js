@@ -15,11 +15,10 @@ import {
   saveScheduler,
   hostRuntime,
   hostState,
+  toggleIov,
   isMacPoolDefault,
   isMacPoolDirty,
   normalizeMacForCompare,
-  openHostProductSwitchConfirmDialog,
-  resolveEffectiveServerProductSwitch,
   toggleSelectionKey,
   writePersistedUnifiedVmPath
 } from './state.js';
@@ -531,38 +530,20 @@ export function initHostPage(options = {}) {
     if (draftSw && !draftSw.classList.contains('disabled') && draftSw.getAttribute('aria-disabled') !== 'true' && !hostState.policyBusy) {
       const key = draftSw.getAttribute('data-host-draft-switch');
       if (key && key in hostState.draft) {
-        const curVal = key === 'serverProductTypeSpoof' ? resolveEffectiveServerProductSwitch() : hostState.draft[key];
-        if (curVal === null) return;
-        const next = !curVal;
-        const commitToggle = () => {
-          const notice =
-            key === 'serverProductTypeSpoof'
-              ? { severity: 'info', text: t('重启宿主机后，新的系统标识将生效') }
-              : key === 'nativeNvme'
-                ? { severity: 'info', text: t('NVMe 驱动设置已更改，请重启宿主机生效') }
-                : { severity: 'success', text: t('已应用') };
-          dispatchHostMutation(
-            key,
-            { enabled: next },
-            () => {
-              hostState.draft[key] = next;
-              hostState.saved[key] = next;
-              if (key === 'serverProductTypeSpoof') {
-                hostState.pendingProductSwitch = next !== Boolean(hostState.isWindowsServer)
-                  ? { isConfirmed: true, targetType: next ? 'ServerNT' : 'WinNT' }
-                  : null;
-              }
-            },
-            notice
-          );
-        };
-        if (key === 'serverProductTypeSpoof') {
-          void openHostProductSwitchConfirmDialog(next).then((confirmed) => {
-            if (confirmed) commitToggle();
-          });
+        if (key === 'iovEnabled') {
+          toggleIov();
           return;
         }
-        commitToggle();
+        const curVal = hostState.draft[key];
+        if (curVal === null) return;
+        const next = !curVal;
+        const notice = key === 'nativeNvme'
+          ? { severity: 'info', text: t('NVMe 驱动设置已更改，请重启宿主机生效') }
+          : { severity: 'success', text: t('已应用') };
+        dispatchHostMutation(key, { enabled: next }, () => {
+          hostState.draft[key] = next;
+          hostState.saved[key] = next;
+        }, notice);
       }
       return;
     }

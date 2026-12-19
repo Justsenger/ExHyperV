@@ -932,7 +932,7 @@ export function applyLiveHostSnapshot(snapshot) {
       'pciePolicyUnlocked',
       'nativeNvme',
       'openHclFirmware',
-      'serverProductTypeSpoof'
+      'iovEnabled'
     ];
     for (const k of nullablePolicyKeys) {
       if (k in pol) {
@@ -962,18 +962,11 @@ export function applyLiveHostSnapshot(snapshot) {
   } else if ('nativeNvmeSupported' in snapshot) {
     hostState.nativeNvmeSupported = snapshot.nativeNvmeSupported === null ? null : Boolean(snapshot.nativeNvmeSupported);
   }
-  if ('pendingProductSwitch' in pol) hostState.pendingProductSwitch = pol.pendingProductSwitch || null;
-  else if ('pendingProductSwitch' in snapshot) hostState.pendingProductSwitch = snapshot.pendingProductSwitch || null;
-  if ('canApplyProductSwitch' in pol) hostState.canApplyProductSwitch = pol.canApplyProductSwitch;
-  else if ('canApplyProductSwitch' in snapshot) hostState.canApplyProductSwitch = snapshot.canApplyProductSwitch;
-  if ('isGenuineServerSystem' in pol) hostState.isGenuineServerSystem = Boolean(pol.isGenuineServerSystem);
-  else if ('isGenuineServerSystem' in snapshot) hostState.isGenuineServerSystem = Boolean(snapshot.isGenuineServerSystem);
-  if ('serverSwitchApplicable' in pol) hostState.serverSwitchApplicable = pol.serverSwitchApplicable;
-  else if ('serverSwitchApplicable' in snapshot) hostState.serverSwitchApplicable = snapshot.serverSwitchApplicable;
-  if ('hostEditionId' in pol) hostState.hostEditionId = String(pol.hostEditionId ?? '');
-  else if ('hostEditionId' in snapshot) hostState.hostEditionId = String(snapshot.hostEditionId ?? '');
-  if ('productSwitchReadError' in pol) hostState.productSwitchReadError = pol.productSwitchReadError ?? null;
-  else if ('productSwitchReadError' in snapshot) hostState.productSwitchReadError = snapshot.productSwitchReadError ?? null;
+  if ('iovState' in pol) {
+    hostState.iovState = pol.iovState;
+    hostState.iovError = pol.iovError;
+    if (pol.iovState === 'Disabled') hostState.iovPending = false;
+  }
 
   if (snapshot.sys && 'hyperVDiagnostics' in snapshot.sys) hostState.hyperVDiagnostics = snapshot.sys.hyperVDiagnostics || null;
   else if ('hyperVDiagnostics' in snapshot) hostState.hyperVDiagnostics = snapshot.hyperVDiagnostics || null;
@@ -990,7 +983,6 @@ export function applyLiveHostSnapshot(snapshot) {
   if (typeof snapshot.sys?.gpuPvOk === 'boolean') hostState.gpuPvOk = snapshot.sys.gpuPvOk;
   else if (typeof snapshot.gpuPvOk === 'boolean') hostState.gpuPvOk = snapshot.gpuPvOk;
   if (typeof snapshot.iommuOk === 'boolean') hostState.iommuOk = snapshot.iommuOk;
-  if (typeof snapshot.isWindowsServer === 'boolean') hostState.isWindowsServer = snapshot.isWindowsServer;
   if (Array.isArray(snapshot.nics)) hostState.nics = snapshot.nics;
   if (Array.isArray(snapshot.switches)) hostState.switches = snapshot.switches;
   if (Array.isArray(snapshot.gpus)) hostState.gpus = snapshot.gpus;
@@ -1044,15 +1036,11 @@ export function resetHostToDemo() {
   hostState.cpuVirtOk = DEMO_HOST_SNAPSHOT.cpuVirtOk;
   hostState.gpuPvOk = DEMO_HOST_SNAPSHOT.gpuPvOk;
   hostState.iommuOk = DEMO_HOST_SNAPSHOT.iommuOk;
-  hostState.isWindowsServer = DEMO_HOST_SNAPSHOT.isWindowsServer;
-  hostState.isGenuineServerSystem = DEMO_HOST_SNAPSHOT.isGenuineServerSystem;
-  hostState.serverSwitchApplicable = DEMO_HOST_SNAPSHOT.serverSwitchApplicable;
-  hostState.hostEditionId = DEMO_HOST_SNAPSHOT.hostEditionId;
+  hostState.iovState = DEMO_HOST_SNAPSHOT.iovState;
+  hostState.iovPending = false;
+  hostState.iovError = null;
   hostState.runningScheduler = DEMO_HOST_SNAPSHOT.runningScheduler;
   hostState.nativeNvmeSupported = DEMO_HOST_SNAPSHOT.nativeNvmeSupported;
-  hostState.pendingProductSwitch = null;
-  hostState.canApplyProductSwitch = true;
-  hostState.productSwitchReadError = null;
   hostState.policyBusy = false;
   hostState.liveHostThreadReport = null;
   hostState.cpuLayoutMode = 'bars';

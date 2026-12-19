@@ -62,38 +62,17 @@ export function createHostOps(context) {
     if (!isCurrent()) return null;
     if (!context.connection.hasToolset('host')) return null;
 
-    const readPendingProductSwitch = async () => {
+    const readIov = async () => {
       try {
-        const rawReply = await client.call(
-          'M:ExHyperV.Services.HostProductTypeService.GetPendingSwitch',
-          {},
-          { raw: true, retainResult: true }
-        );
-        if (rawReply && typeof rawReply === 'object' && pickField(rawReply, 'Success', 'success') === false) {
-          return {
-            ok: false,
-            rawReply,
-            data: null,
-            error: sanitizeDiagnosticText(pickField(rawReply, 'Error', 'error')) || t('读取待处理系统类型切换失败')
-          };
-        }
-        const hasDataFlag = pickField(rawReply, 'HasData', 'hasData');
-        const innerData = pickField(rawReply, 'Data', 'data');
-        const isEnvelope =
-          pickField(rawReply, 'Success', 'success') !== undefined ||
-          hasDataFlag !== undefined ||
-          innerData !== undefined;
-        const data = isEnvelope
-          ? (hasDataFlag === false ? null : (innerData ?? null))
-          : (rawReply && typeof rawReply === 'object' ? rawReply : null);
-        return { ok: true, rawReply, data, error: null };
+        const raw = await client.call('M:ExHyperV.Services.HostProductTypeService.GetIovState', {});
+        const states = ['Unsupported', 'NativeServer', 'EnabledViaRegistry', 'EnabledViaBcd', 'Disabled'];
+        const value = pickField(raw, 'Data', 'data') ?? raw;
+        const state = typeof value === 'number' ? states[value] : value;
+        if (!states.includes(state) || pickField(raw, 'Success', 'success') === false)
+          throw new Error(pickField(raw, 'Error', 'error') || t('无法读取 IOV 配置'));
+        return { state, error: null };
       } catch (err) {
-        return {
-          ok: false,
-          rawReply: null,
-          data: null,
-          error: sanitizeDiagnosticText(err?.message) || t('读取待处理系统类型切换失败')
-        };
+        return { state: null, error: sanitizeDiagnosticText(err?.message) || t('无法读取 IOV 配置') };
       }
     };
 
@@ -117,11 +96,7 @@ export function createHostOps(context) {
       affinityProcs,
       pcieInfoRes,
       vmGroupsRes,
-      serverProduct,
-      genuineServerProduct,
-      serverSwitchApplicableRaw,
-      hostEditionIdRaw,
-      pendingSwitchRes,
+      iov,
       nativeNvmeSupportedRaw,
       nativeNvmeRaw,
       openHcl,
@@ -149,11 +124,7 @@ export function createHostOps(context) {
       safeCall('M:ExHyperV.Services.HostProcessorService.GetAffinityProcessorsAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostPcieService.GetPCIeInfoAsync', {}, null),
       safeCall('M:ExHyperV.Services.VmGroupService.ReadAsync', {}, null),
-      safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSystem', {}, null),
-      safeCall('M:ExHyperV.Services.HostProductTypeService.IsGenuineServerSystem', {}, null),
-      safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSwitchApplicable', {}, null),
-      safeCall('M:ExHyperV.Services.HostProductTypeService.ReadEditionId', {}, ''),
-      readPendingProductSwitch(),
+      readIov(),
       safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeSupported(System.Nullable{System.Int32})', { buildNumber: null }, null),
       safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled', {}, null),
       safeCall('M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled', {}, null),
@@ -164,41 +135,6 @@ export function createHostOps(context) {
     ]);
 
     if (!isCurrent()) return null;
-    const pendingSwitchData = pendingSwitchRes?.ok ? pendingSwitchRes.data : null;
-    const productSwitchReadError = pendingSwitchRes?.ok ? null : (pendingSwitchRes?.error || null);
-    let canApplyProductSwitch = null;
-    if (pendingSwitchRes?.ok) {
-      if (pendingSwitchData) {
-        const pendingArg = context.handleStore.rawArg(pendingSwitchData);
-        const canApplyRaw = await context.handleStore.withPinnedHandles(pendingArg, () =>
-          safeCall(
-            'M:ExHyperV.Services.HostProductTypeService.CanApplySwitch(ExHyperV.Services.HostProductTypePendingSwitch)',
-            { pending: pendingArg },
-            null
-          )
-        );
-        canApplyProductSwitch = toNullableBool(canApplyRaw);
-      } else {
-        const canApplyRaw = await safeCall(
-          'M:ExHyperV.Services.HostProductTypeService.CanApplySwitch(ExHyperV.Services.HostProductTypePendingSwitch)',
-          { pending: null },
-          true
-        );
-        canApplyProductSwitch = toNullableBool(canApplyRaw);
-      }
-    }
-    if (!isCurrent()) return null;
-    const pendingProductSwitch = pendingSwitchData
-      ? {
-          targetType: String(pickField(pendingSwitchData, 'TargetType', 'targetType') || ''),
-          isConfirmed: Boolean(pickField(pendingSwitchData, 'IsConfirmed', 'isConfirmed')),
-          recoveryPaths: Array.isArray(pickField(pendingSwitchData, 'RecoveryPaths', 'recoveryPaths'))
-            ? pickField(pendingSwitchData, 'RecoveryPaths', 'recoveryPaths').map(String)
-            : [],
-          _raw: pendingSwitchData
-        }
-      : null;
-
     const runningScheduler = mapSchedulerType(schedRunningRaw);
     const configuredScheduler = mapSchedulerType(schedConfiguredRaw);
     const schedulerType = configuredScheduler ?? runningScheduler;
@@ -549,9 +485,6 @@ export function createHostOps(context) {
       vmAllocatedVcpu: adapterState.liveVms.reduce((sum, v) => sum + (v.running ? v.cores || 0 : 0), 0)
     };
 
-    const isGenuineServerSystem = toNullableBool(genuineServerProduct);
-    const serverSwitchApplicable = toNullableBool(serverSwitchApplicableRaw);
-    const hostEditionId = String(hostEditionIdRaw ?? '').trim();
 
     const policy = {
       schedulerType,
@@ -565,16 +498,12 @@ export function createHostOps(context) {
       macMin: context.networkMappers.formatDashedMac(pickField(hostSettings, 'MinimumMacAddress', 'minimumMacAddress')) || '',
       macMax: context.networkMappers.formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress')) || '',
       pciePolicyUnlocked: toNullableBool(pciePolicyRelaxed),
-      serverProductTypeSpoof: toNullableBool(serverProduct),
-      isGenuineServerSystem,
-      serverSwitchApplicable,
-      hostEditionId,
+      iovEnabled: iov.state == null ? null : !['Disabled', 'Unsupported'].includes(iov.state),
       nativeNvme,
       nativeNvmeSupported,
       openHclFirmware: toNullableBool(openHcl),
-      pendingProductSwitch,
-      canApplyProductSwitch,
-      productSwitchReadError
+      iovState: iov.state,
+      iovError: iov.error
     };
 
     const snapshot = {
@@ -586,16 +515,9 @@ export function createHostOps(context) {
       gpuPvOk: gpuPvSupported,
       gpuPvSupported,
       iommuOk: toNullableBool(iommuEnabled),
-      isWindowsServer: toNullableBool(serverProduct),
-      isGenuineServerSystem,
-      serverSwitchApplicable,
-      hostEditionId,
       runningScheduler,
       configuredScheduler,
       nativeNvmeSupported,
-      pendingProductSwitch,
-      canApplyProductSwitch,
-      productSwitchReadError,
       policy,
       saved: {
         scheduler: schedulerType || '',
@@ -610,16 +532,10 @@ export function createHostOps(context) {
         macMin: policy.macMin,
         macMax: policy.macMax,
         pciePolicyUnlocked: policy.pciePolicyUnlocked,
-        serverProductTypeSpoof: policy.serverProductTypeSpoof,
-        isGenuineServerSystem,
-        serverSwitchApplicable,
-        hostEditionId,
+        iovEnabled: policy.iovEnabled,
         nativeNvme: policy.nativeNvme,
         nativeNvmeSupported: policy.nativeNvmeSupported,
         openHclFirmware: policy.openHclFirmware,
-        pendingProductSwitch,
-        canApplyProductSwitch,
-        productSwitchReadError
       },
       ...context.networkMappers.mapNetworkInventory(netInfoTuple),
       gpus: mappedGpus,
@@ -650,7 +566,6 @@ export function createHostOps(context) {
       disksRaw,
       netValue: netInfoTuple?.value,
       pcieInfoRes,
-      pendingSwitchReply: pendingSwitchRes?.rawReply
     });
     context.handleStore.replaceScopeHandles('hostNetwork', null);
     adapterState.liveHostSnapshot = snapshot;
@@ -711,27 +626,11 @@ export function createHostOps(context) {
           enabled: Boolean(payload.enabled)
         });
         break;
-      case 'serverProductTypeSpoof': {
-        const res = await client.call(
-          'M:ExHyperV.Services.HostProductTypeService.ApplySwitch(System.Boolean)',
-          { toServer: Boolean(payload.enabled) },
-          { raw: true }
-        );
-        if (res && typeof res === 'object' && pickField(res, 'Success', 'success') === false) {
-          const innerResp = pickField(res, 'Response', 'response');
-          const errMsg =
-            pickField(innerResp, 'Error', 'error') ||
-            pickField(res, 'Error', 'error') ||
-            t('切换系统产品类型失败');
-          /** @type {Error & { switchState?: string, recoveryPaths?: string[], result?: unknown }} */
-          const err = new Error(sanitizeDiagnosticText(errMsg));
-          err.switchState = pickField(res, 'State', 'state') ?? null;
-          err.recoveryPaths = pickField(res, 'RecoveryPaths', 'recoveryPaths') || [];
-          err.result = res;
-          throw err;
-        }
+      case 'iovEnabled':
+        await client.call('M:ExHyperV.Services.HostProductTypeService.SetIovEnabled(System.Boolean)', {
+          enabled: Boolean(payload.enabled)
+        });
         break;
-      }
       case 'openHclFirmware': {
         const res = await client.call('M:ExHyperV.Services.HostOpenHclService.SetFirmwareLoadFromFileEnabled(System.Boolean)', {
           enabled: Boolean(payload.enabled)

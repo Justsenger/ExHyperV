@@ -32,16 +32,16 @@ function sanitizeDiagnosticText(text) {
     .replace(/\u00B7/g, ',');
 }
 
-const SCHEDULER_ENUM = ['Classic', 'Core', 'Root', 'Unknown'];
+const SCHEDULER_ENUM = ['Classic', 'Core', 'Root', 'NotRunning', 'LaunchFailed', 'Unreadable'];
 function mapSchedulerType(raw) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'number' && Number.isInteger(raw)) {
-    return SCHEDULER_ENUM[raw] ?? 'Unknown';
+    return SCHEDULER_ENUM[raw] ?? 'Unreadable';
   }
   if (typeof raw === 'object') return null;
   const s = String(raw).trim();
   if (!s) return null;
-  if (/^\d+$/.test(s)) return SCHEDULER_ENUM[Number(s)] ?? 'Unknown';
+  if (/^\d+$/.test(s)) return SCHEDULER_ENUM[Number(s)] ?? 'Unreadable';
   const hit = SCHEDULER_ENUM.find((item) => item.toLowerCase() === s.toLowerCase());
   return hit || s;
 }

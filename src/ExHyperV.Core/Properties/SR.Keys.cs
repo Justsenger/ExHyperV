@@ -1574,6 +1574,10 @@ internal static partial class SR
     internal static string ProductType_PendingRebootRecordWriteFailed => Get(nameof(ProductType_PendingRebootRecordWriteFailed));
     /// <summary>无法确定持久恢复材料目录。</summary>
     internal static string ProductType_RecoveryDirectoryUnknown => Get(nameof(ProductType_RecoveryDirectoryUnknown));
+    /// <summary>EnableIov 回读校验失败。</summary>
+    internal static string ProductType_IovRegistryVerificationFailed => Get(nameof(ProductType_IovRegistryVerificationFailed));
+    /// <summary>当前平台不支持配置 IOV。</summary>
+    internal static string ProductType_IovUnsupportedPlatform => Get(nameof(ProductType_IovUnsupportedPlatform));
     /// <summary>恢复文件仍被占用，无法确认是否存在待重启替换，请先核对。</summary>
     internal static string ProductType_RecoveryFileInUse => Get(nameof(ProductType_RecoveryFileInUse));
     /// <summary>无法打开关机事件跟踪策略。</summary>

@@ -2364,6 +2364,12 @@ Device restore failed: {1}</value>
   <data name="ProductType_RecoveryDirectoryUnknown" xml:space="preserve">
     <value>Unable to determine the persistent recovery data directory.</value>
   </data>
+  <data name="ProductType_IovRegistryVerificationFailed" xml:space="preserve">
+    <value>EnableIov verification failed.</value>
+  </data>
+  <data name="ProductType_IovUnsupportedPlatform" xml:space="preserve">
+    <value>IOV configuration is unsupported on this platform.</value>
+  </data>
   <data name="ProductType_RecoveryFileInUse" xml:space="preserve">
     <value>The recovery file is still in use, so it cannot be confirmed whether a pending reboot replacement exists. Please verify first.</value>
   </data>

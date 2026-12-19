@@ -223,7 +223,6 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "Windows 10 家庭版": "Windows 10 Home",
   "Windows 10 教育版": "Windows 10 Education",
   "Windows 11 与 BitLocker 所需": "Required for Windows 11 and BitLocker",
-  "Windows 11 专业工作站版 (Build 28000)": "Windows 11 Pro for Workstations (Build 28000)",
   "Windows 11 企业版": "Windows 11 Enterprise",
   "Windows 11 家庭版": "Windows 11 Home",
   "Windows 11 建议保持开启": "Recommended for Windows 11",

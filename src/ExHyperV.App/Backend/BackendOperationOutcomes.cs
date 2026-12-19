@@ -35,18 +35,6 @@ internal sealed record CpuAffinitySaveOutcome(
     CpuAffinityService.PreferenceStatus SavedPreferenceStatus,
     string? SavedPreferenceIssue);
 
-internal sealed record HostProductTypeSwitchOutcome(
-    HostProductTypeSwitchState State,
-    BackendResult Response,
-    string TargetType,
-    IReadOnlyList<string> RecoveryPaths,
-    string? MountedHiveKey,
-    bool ReplacementSubmitted)
-{
-    internal bool Success => Response.Success && State is HostProductTypeSwitchState.SubmittedAwaitingRestart or HostProductTypeSwitchState.AlreadyPending;
-    internal bool RequiresRestart => ReplacementSubmitted || State == HostProductTypeSwitchState.AlreadyPending;
-}
-
 internal sealed record VmPcieChangeOutcome(bool Cancelled, BackendResult Response)
 {
     internal bool Success => !Cancelled && Response.Success;

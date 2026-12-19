@@ -2364,6 +2364,12 @@
   <data name="ProductType_RecoveryDirectoryUnknown" xml:space="preserve">
     <value>无法确定持久恢复材料目录。</value>
   </data>
+  <data name="ProductType_IovRegistryVerificationFailed" xml:space="preserve">
+    <value>EnableIov 回读校验失败。</value>
+  </data>
+  <data name="ProductType_IovUnsupportedPlatform" xml:space="preserve">
+    <value>当前平台不支持配置 IOV。</value>
+  </data>
   <data name="ProductType_RecoveryFileInUse" xml:space="preserve">
     <value>恢复文件仍被占用，无法确认是否存在待重启替换，请先核对。</value>
   </data>

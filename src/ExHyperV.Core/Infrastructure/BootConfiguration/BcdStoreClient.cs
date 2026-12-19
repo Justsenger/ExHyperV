@@ -10,7 +10,7 @@ internal enum BcdSetting
     HypervisorSchedulerType,
 }
 
-// 只管理本项目使用的当前启动项整数元素；不公开通用 BCD 编辑或原生对象。
+// 只管理本项目使用的当前启动项元素；不公开通用 BCD 编辑或原生对象。
 internal static class BcdStoreClient
 {
     private const string CurrentBootObject = "{fa926493-6f1c-4193-a414-58f0b2456d1e}";
@@ -25,6 +25,54 @@ internal static class BcdStoreClient
     {
         ApiResponse<ulong> Read(uint element);
         ApiResponse Write(uint element, ulong value);
+        ApiResponse<string> ReadString(uint element);
+        ApiResponse SetString(uint element, string value);
+        ApiResponse Delete(uint element);
+    }
+
+    private const uint ProductType = 0x22000112;
+
+    internal static ApiResponse<string> ReadString(Func<ISession>? open = null)
+    {
+        try
+        {
+            using var session = (open ?? OpenCurrent)();
+            return session.ReadString(ProductType);
+        }
+        catch (Exception ex) { return ReadFailure<string>(SR.Bcd_BootEntryReadFailed, ex); }
+    }
+
+    internal static ApiResponse SetString(string value, Func<ISession>? open = null)
+        => value == "ServerNT" ? ChangeString(value, open ?? OpenCurrent)
+            : ApiResponse.Fail(SR.Bcd_ElementOrValueInvalid, kind: ApiErrorKind.InvalidArgument);
+
+    internal static ApiResponse Delete(Func<ISession>? open = null) => ChangeString(null, open ?? OpenCurrent);
+
+    private static ApiResponse ChangeString(string? value, Func<ISession> open)
+    {
+        bool submitted = false;
+        try
+        {
+            using var session = open();
+            if (value == null)
+            {
+                var before = session.ReadString(ProductType);
+                if (!before.Success) return ApiResponse.FromFailure(before);
+                if (!before.HasData) return ApiResponse.Ok();
+            }
+            submitted = true;
+            var result = value == null ? session.Delete(ProductType) : session.SetString(ProductType, value);
+            if (!result.Success) return result;
+            var actual = session.ReadString(ProductType);
+            if (!actual.Success)
+                return ApiResponse.Fail(SR.Bcd_WriteReadBackFailed(actual.Error), actual.Code,
+                    actual.ErrorSource, actual.Exception, ApiErrorKind.OutcomeUnknown);
+            if (!actual.HasData)
+                return value == null ? ApiResponse.Ok() : ApiResponse.Fail(SR.Bcd_WriteReadBackElementMissing, kind: ApiErrorKind.Conflict);
+            return actual.Data == value ? ApiResponse.Ok() :
+                ApiResponse.Fail(SR.Bcd_WriteReadBackValueMismatch(actual.Data, value ?? "<absent>"), kind: ApiErrorKind.Conflict);
+        }
+        catch (Exception ex) { return Failure(SR.Bcd_BootEntryProcessFailed, ex, submitted); }
     }
 
     internal static ApiResponse<ulong> Read(BcdSetting setting, Func<ISession> open)
@@ -38,7 +86,7 @@ internal static class BcdStoreClient
         }
         catch (Exception ex)
         {
-            return ReadFailure(SR.Bcd_BootEntryReadFailed, ex);
+            return ReadFailure<ulong>(SR.Bcd_BootEntryReadFailed, ex);
         }
     }
 
@@ -57,7 +105,7 @@ internal static class BcdStoreClient
 
             ApiResponse<ulong> actual;
             try { actual = session.Read(element); }
-            catch (Exception ex) { actual = ReadFailure(SR.Bcd_BootEntryReadBackFailed, ex); }
+            catch (Exception ex) { actual = ReadFailure<ulong>(SR.Bcd_BootEntryReadBackFailed, ex); }
             if (!actual.Success)
                 return ApiResponse.Fail(SR.Bcd_WriteReadBackFailed(actual.Error), actual.Code,
                     actual.ErrorSource, actual.Exception, ApiErrorKind.OutcomeUnknown);
@@ -111,7 +159,10 @@ internal static class BcdStoreClient
 
     private sealed class WmiSession(ManagementObject current) : ISession
     {
-        public ApiResponse<ulong> Read(uint element)
+        public ApiResponse<ulong> Read(uint element) => ReadElement<ulong>(element, "Integer");
+        public ApiResponse<string> ReadString(uint element) => ReadElement<string>(element, "String");
+
+        private ApiResponse<T> ReadElement<T>(uint element, string property)
         {
             ManagementBaseObject result;
             try
@@ -122,35 +173,39 @@ internal static class BcdStoreClient
             {
                 // 只在 GetElement 阶段解释为缺省；打开存储或启动对象失败不得成为 Empty。
                 // 元素不存在与整个对象已消失可能使用相同原生错误，先重查当前对象。
-                try { current.Get(); return ApiResponse<ulong>.Empty(); }
-                catch (Exception identityError) { return ReadFailure(SR.Bcd_ElementMissingIdentityUnverified, identityError); }
+                try { current.Get(); return ApiResponse<T>.Empty(); }
+                catch (Exception identityError) { return ReadFailure<T>(SR.Bcd_ElementMissingIdentityUnverified, identityError); }
             }
-            catch (Exception ex) { return ReadFailure(SR.Bcd_ElementReadFailed, ex); }
+            catch (Exception ex) { return ReadFailure<T>(SR.Bcd_ElementReadFailed, ex); }
             using (result)
             {
                 try
                 {
                     using var item = RequiredObject(result, "Element");
-                    if (item["Type"] is not uint returnedType || returnedType != element || item["Integer"] is not ulong value)
-                        return ApiResponse<ulong>.Fail(SR.Bcd_ElementTypeOrIntegerInvalid,
+                    if (item["Type"] is not uint returnedType || returnedType != element || item[property] is not T value)
+                        return ApiResponse<T>.Fail(property == "Integer" ? SR.Bcd_ElementTypeOrIntegerInvalid : SR.Bcd_ProviderElementInvalid,
                             source: ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
-                    return ApiResponse<ulong>.Ok(value);
+                    return ApiResponse<T>.Ok(value);
                 }
-                catch (Exception ex) { return ReadFailure(SR.Bcd_ProviderElementInvalid, ex); }
+                catch (Exception ex) { return ReadFailure<T>(SR.Bcd_ProviderElementInvalid, ex); }
             }
         }
 
-        public ApiResponse Write(uint element, ulong value)
+        public ApiResponse Write(uint element, ulong value) => Change("SetIntegerElement", element, "Integer", value);
+        public ApiResponse SetString(uint element, string value) => Change("SetStringElement", element, "String", value);
+        public ApiResponse Delete(uint element) => Change("DeleteElement", element, null, null);
+
+        private ApiResponse Change(string method, uint element, string? property, object? value)
         {
             bool submitted = false;
             try
             {
-                using var input = current.GetRequiredMethodParameters("SetIntegerElement");
+                using var input = current.GetRequiredMethodParameters(method);
                 input["Type"] = element;
-                input["Integer"] = value;
+                if (property != null) input[property] = value;
                 submitted = true;
-                using var output = current.InvokeMethod("SetIntegerElement", input, null);
-                RequireSuccess(output?["ReturnValue"], "SetIntegerElement");
+                using var output = current.InvokeMethod(method, input, null);
+                RequireSuccess(output?["ReturnValue"], method);
                 return ApiResponse.Ok();
             }
             catch (Exception ex) { return Failure(SR.Bcd_ElementWriteFailed, ex, submitted); }
@@ -239,10 +294,10 @@ internal static class BcdStoreClient
         => ex is ManagementException { ErrorCode: ManagementStatus.NotFound }
             || ex is COMException && unchecked((uint)ex.HResult) == 0xD0000225u;
 
-    private static ApiResponse<ulong> ReadFailure(string message, Exception ex)
+    private static ApiResponse<T> ReadFailure<T>(string message, Exception ex)
     {
         ApiResponse failure = Failure(message, ex);
-        return ApiResponse<ulong>.Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
+        return ApiResponse<T>.Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
     }
 
     private static ApiResponse Failure(string message, Exception ex, bool writeSubmitted = false)

@@ -1,14 +1,18 @@
 namespace ExHyperV.Models;
 
-/// <summary>Hyper-V 调度器模式；Unknown 表示未识别的结果。</summary>
+/// <summary>Hyper-V 调度器运行态与引导配置枚举，覆盖全部 6 种确定状态。</summary>
 public enum HyperVSchedulerType
 {
-    /// <summary>Classic 传统调度器，由监控程序调度来宾虚拟处理器。</summary>
+    /// <summary>Classic 经典调度器：Hypervisor 正在运行，按单逻辑处理器独立调度。</summary>
     Classic,
-    /// <summary>Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。</summary>
+    /// <summary>Core 核心调度器：Hypervisor 正在运行，按物理核心成对协调同核超线程。</summary>
     Core,
-    /// <summary>Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。</summary>
+    /// <summary>Root 根调度器：Hypervisor 正在运行，交由根分区 Windows 内核调度器排程。</summary>
     Root,
-    /// <summary>无法确定调度器类型。</summary>
-    Unknown
+    /// <summary>未运行：Hypervisor 未启动，且本次开机未发生启动失败。</summary>
+    NotRunning,
+    /// <summary>启动失败：Hypervisor 未启动，且本次开机发生过启动失败（事件 41）。</summary>
+    LaunchFailed,
+    /// <summary>无法读取：运行态仅限 Windows Build 17134–19045 Hypervisor 运行中但系统事件日志缺失或不可读；配置态表示引导配置读取失败。</summary>
+    Unreadable
 }

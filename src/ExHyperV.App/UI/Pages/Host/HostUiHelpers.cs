@@ -27,7 +27,9 @@ internal static class HostUiHelpers
         HyperVSchedulerType.Classic => L10n.Get(full ? "Host_Sched_ClassicFull" : "Host_Sched_Classic"),
         HyperVSchedulerType.Core => L10n.Get(full ? "Host_Sched_CoreFull" : "Host_Sched_Core"),
         HyperVSchedulerType.Root => L10n.Get(full ? "Host_Sched_RootFull" : "Host_Sched_Root"),
-        _ => L10n.Get("Host_Sched_Unknown")
+        HyperVSchedulerType.NotRunning => L10n.Get("Host_Sched_NotRunning"),
+        HyperVSchedulerType.LaunchFailed => L10n.Get("Host_Sched_LaunchFailed"),
+        _ => L10n.Get("Host_Sched_Unreadable")
     };
 
     internal static bool HasSwitchError(SwitchInfo sw) => !string.IsNullOrWhiteSpace(sw.StateError) ||

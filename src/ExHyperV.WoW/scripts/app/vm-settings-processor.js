@@ -23,6 +23,7 @@ export function createVmSettingsProcessor(appCtx) {
             vm,
             getVm: appCtx.getVm,
             vmDetail: vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null,
+            runningScheduler: appCtx.serverAdapter?.state?.liveHostSnapshot?.runningScheduler ?? null,
             processorFields: sec.fields,
             onApplied: (saved, targetVm, changedKeys) => {
               const effectiveVm = targetVm || vm;

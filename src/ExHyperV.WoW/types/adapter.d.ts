@@ -133,7 +133,12 @@ export interface HostSnapshot {
     vmAllocatedVcpu: number
     cpu: string
   }
-  saved: { defaultVmPath: string, defaultVhdPath: string }
+  policy: {
+    iovState: 'Disabled' | 'NativeServer' | 'EnabledViaRegistry' | 'EnabledViaBcd' | 'Unsupported' | null
+    iovError: string | null
+    iovEnabled: boolean | null
+  }
+  saved: { defaultVmPath: string, defaultVhdPath: string, iovEnabled: boolean | null }
   nics: HostInterface[]
   switches: HostSwitchView[]
   gpus: HostGpuView[]

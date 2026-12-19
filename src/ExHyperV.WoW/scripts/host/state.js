@@ -956,15 +956,11 @@ export const hostState = {
   cpuVirtOk: true,
   gpuPvOk: true,
   iommuOk: true,
-  isWindowsServer: false,
-  isGenuineServerSystem: false,
-  serverSwitchApplicable: true,
-  hostEditionId: '',
+  iovState: 'Disabled',
+  iovPending: false,
+  iovError: null,
   runningScheduler: 'Core',
   nativeNvmeSupported: true,
-  pendingProductSwitch: null,
-  canApplyProductSwitch: true,
-  productSwitchReadError: null,
   policyBusy: false,
   isLive: false,
   liveVms: [],
@@ -982,7 +978,7 @@ export const hostState = {
     macMin: '00-15-5D-01-00-00',
     macMax: '00-15-5D-01-FF-FF',
     pciePolicyUnlocked: false,
-    serverProductTypeSpoof: false,
+    iovEnabled: false,
     nativeNvme: false,
     openHclFirmware: false
   },
@@ -1018,15 +1014,9 @@ export const DEMO_HOST_SNAPSHOT = {
   cpuVirtOk: true,
   gpuPvOk: true,
   iommuOk: true,
-  isWindowsServer: false,
-  isGenuineServerSystem: false,
-  serverSwitchApplicable: true,
-  hostEditionId: '',
+  iovState: 'Disabled',
   runningScheduler: 'Core',
   nativeNvmeSupported: true,
-  pendingProductSwitch: null,
-  canApplyProductSwitch: true,
-  productSwitchReadError: null
 };
 
 export function resolveHostWindowTheme() {
@@ -1073,84 +1063,6 @@ export function sanitizeEnvDiagnosticText(text) {
   return raw.replaceAll('\uFF1B', '\uFF0C').replaceAll(';', ',').replaceAll('\u00B7', ',');
 }
 
-export function resolveEffectiveServerProductSwitch() {
-  if (hostState.isGenuineServerSystem) return true;
-  const pendingSw = hostState.pendingProductSwitch;
-  const isPendingConfirmed = Boolean(pendingSw && (pendingSw.isConfirmed ?? pendingSw.IsConfirmed));
-  const pendingTarget = String(pendingSw?.targetType ?? pendingSw?.TargetType ?? '').trim();
-  if (isPendingConfirmed && pendingTarget) {
-    return pendingTarget.toLowerCase() === 'servernt';
-  }
-  return hostState.draft.serverProductTypeSpoof;
-}
-
-export function openHostProductSwitchConfirmDialog(toServer) {
-  if (typeof document === 'undefined' || typeof document.createElement !== 'function' || !document.body) {
-    return Promise.resolve(false);
-  }
-  return new Promise((resolve) => {
-    document.getElementById('hostConfirmDialogBackdrop')?.remove();
-    const backdrop = document.createElement('div');
-    backdrop.id = 'hostConfirmDialogBackdrop';
-    backdrop.className = 'winui-dialog-backdrop vm-delete-backdrop';
-    const syncTheme = () => {
-      backdrop.setAttribute('data-theme', resolveHostWindowTheme());
-    };
-    syncTheme();
-
-    let themeObserver = null;
-    if (typeof MutationObserver === 'function') {
-      const hostWin = document.querySelector?.('.winui-window[data-theme]') || document.getElementById?.('winuiWindow');
-      themeObserver = new MutationObserver(syncTheme);
-      if (hostWin) themeObserver.observe(hostWin, { attributes: true, attributeFilter: ['data-theme'] });
-      if (document.documentElement && document.documentElement !== hostWin) {
-        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-      }
-    }
-
-    const titleText = toServer ? t('切换系统为服务器版本？') : t('确认切换系统产品类型');
-    const bodyText = toServer
-      ? t('切换为服务器版本后，部分驱动、应用程序可能出现异常，极端情况下可能导致系统无法正常启动，继续即表示你自愿承担相关风险。确定继续吗？')
-      : t('重启宿主机后，系统将恢复为工作站标识。备份会保存在当前用户的本地应用数据文件夹中。确定继续吗？');
-
-    backdrop.innerHTML = `
-      <div class="cp-confirm-dialog vm-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="hostConfirmDialogTitle">
-        <div class="host-confirm-content">
-          <div class="cp-confirm-title" id="hostConfirmDialogTitle">${esc(titleText)}</div>
-          <div class="cp-confirm-body"><p>${esc(bodyText)}</p></div>
-        </div>
-        <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn is-danger" id="hostConfirmOkBtn">${esc(toServer ? t('确认') : t('确定'))}</button>
-          <button type="button" class="cp-confirm-btn" id="hostConfirmCancelBtn">${esc(t('取消'))}</button>
-        </div>
-      </div>
-    `;
-
-    let settled = false;
-    const finish = (confirmed) => {
-      if (settled) return;
-      settled = true;
-      themeObserver?.disconnect();
-      themeObserver = null;
-      document.removeEventListener('keydown', onKeyDown, true);
-      backdrop.remove();
-      resolve(Boolean(confirmed));
-    };
-    const onKeyDown = (ev) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        finish(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    backdrop.querySelector('#hostConfirmOkBtn')?.addEventListener('click', () => finish(true));
-    backdrop.querySelector('#hostConfirmCancelBtn')?.addEventListener('click', () => finish(false));
-    document.body.appendChild(backdrop);
-    (/** @type {HTMLElement} */ (backdrop.querySelector('#hostConfirmCancelBtn')))?.focus?.();
-  });
-}
-
 const HOST_POLICY_MUTATION_ACTIONS = new Set([
   'scheduler',
   'defaultUnifiedVmPath',
@@ -1161,8 +1073,20 @@ const HOST_POLICY_MUTATION_ACTIONS = new Set([
   'pciePolicyUnlocked',
   'nativeNvme',
   'openHclFirmware',
-  'serverProductTypeSpoof'
+  'iovEnabled'
 ]);
+
+export function toggleIov() {
+  if (hostState.policyBusy || hostState.iovError ||
+      !['Disabled', 'EnabledViaRegistry', 'EnabledViaBcd'].includes(hostState.iovState)) return;
+  const enabled = hostState.iovState === 'Disabled';
+  const applied = () => { hostState.iovPending = enabled; };
+  dispatchHostMutation('iovEnabled', { enabled }, () => {
+    hostState.draft.iovEnabled = hostState.saved.iovEnabled = enabled;
+    hostState.iovState = enabled ? 'EnabledViaBcd' : 'Disabled';
+    applied();
+  }, { severity: 'info', text: t('修改后需重启宿主机生效') }, applied);
+}
 
 export function saveScheduler(next) {
   if (hostState.saved.scheduler?.toLowerCase() === next.toLowerCase()) return;

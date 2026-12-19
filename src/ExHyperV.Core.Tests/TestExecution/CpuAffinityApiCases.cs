@@ -19,15 +19,15 @@ internal static class CpuAffinityApiCases
         if (p.Api == "HostProcessorService.GetAffinityProcessorsAsync()")
         {
             var actual = await c.CallAsync(HostProcessorService.GetAffinityProcessorsAsync);
-            if (mode == HyperVSchedulerType.Unknown || mode == HyperVSchedulerType.Root && GetActiveProcessorGroupCount() != 1)
-            { c.Require(!actual.Success && actual.ErrorKind == ApiErrorKind.Unsupported, "未知后端或 Root 多组返回 Unsupported"); return; }
+            if (mode is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root) || mode == HyperVSchedulerType.Root && GetActiveProcessorGroupCount() != 1)
+            { c.Require(!actual.Success && actual.ErrorKind == ApiErrorKind.Unsupported, "非运行态或 Root 多组返回 Unsupported"); return; }
             c.Require(actual.HasData, actual.Error);
             if (mode == HyperVSchedulerType.Root) c.Sequence(Enumerable.Range(0, checked((int)GetActiveProcessorCount(0))), actual.Data!.Select(v => v.Index), "Windows 活动处理器编号");
             else { var raw = await HcsApi.GetProcessorTopologyAsync(); c.Require(raw.HasData, raw.Error); c.Sequence(raw.Data!.OrderBy(v => v.LpIndex).Select(v => (v.LpIndex, v.CoreId, v.PackageId, (uint)v.NodeNumber)), actual.Data!.Select(v => ((uint)v.Index, v.CoreId!.Value, v.PackageId!.Value, v.NumaNode!.Value)), "HCS 编号及拓扑逐项对照"); }
             return;
         }
         if (p.Api.StartsWith("HostCpuGroupService.")) { await GroupsAsync(p, c, mode); return; }
-        if (mode == HyperVSchedulerType.Unknown) throw new ApiCheckSkippedException("当前运行期调度器未知，亲和性后端尚无可用依据。");
+        if (mode is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root)) throw new ApiCheckSkippedException($"当前运行期调度器状态为 {mode}，亲和性后端尚无可用依据。");
         var processors = await HostProcessorService.GetAffinityProcessorsAsync();
         if (!processors.HasData) throw new ApiCheckSkippedException("亲和性拓扑暂不可用：" + processors.Error);
         int[] selected = processors.Data!.Select(v => v.Index).Take(Math.Max(1, processors.Data!.Count / 2)).ToArray();

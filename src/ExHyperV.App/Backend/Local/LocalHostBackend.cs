@@ -91,26 +91,18 @@ internal sealed class LocalHostBackend : IHostBackend
         CancellationToken cancellationToken = default) =>
         BackendMapping.MapAsync(() => HostCpuGroupService.SetRelativeWeightAsync(groupId, weight, expectedRevision, cancellationToken));
 
-    public HostProductTypeSwitchOutcome ApplySwitch(bool toServer) =>
-        BackendMapping.FromCore(BackendMapping.Run(() => HostProductTypeService.ApplySwitch(toServer)));
+    private volatile bool iovRestartPending;
+    public bool IovRestartPending => iovRestartPending;
 
-    public bool CanApplySwitch(HostProductTypePendingSwitch? pending) =>
-        BackendMapping.Run(() => HostProductTypeService.CanApplySwitch(pending));
+    public BackendResult<HostIovState> GetIovState() =>
+        BackendMapping.Map(HostProductTypeService.GetIovState);
 
-    public BackendResult<HostProductTypePendingSwitch> GetPendingSwitch() =>
-        BackendMapping.Map(() => HostProductTypeService.GetPendingSwitch());
-
-    public bool IsServerSystem() =>
-        BackendMapping.Run(() => HostProductTypeService.IsServerSystem());
-
-    public bool IsGenuineServerSystem() =>
-        BackendMapping.Run(() => HostProductTypeService.IsGenuineServerSystem());
-
-    public bool IsServerSwitchApplicable() =>
-        BackendMapping.Run(() => HostProductTypeService.IsServerSwitchApplicable());
-
-    public string ReadEditionId() =>
-        BackendMapping.Run(() => HostProductTypeService.ReadEditionId());
+    public BackendResult SetIovEnabled(bool enabled)
+    {
+        var result = BackendMapping.Map(() => HostProductTypeService.SetIovEnabled(enabled));
+        if (result.Success) iovRestartPending = enabled;
+        return result;
+    }
 
     public Task<string> GetMemoryDisplaySpecAsync() =>
         BackendMapping.RunAsync(() => HostSystemInfoService.GetMemoryDisplaySpecAsync());

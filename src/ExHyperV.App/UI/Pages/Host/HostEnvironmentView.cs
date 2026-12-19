@@ -42,7 +42,7 @@ internal sealed partial class HostEnvironmentView : UserControl
 
     public HostEnvironmentView()
     {
-        scroll.AttachScrollbarClearance(stack, bottomSpacing: 0);
+        stack.Margin = new Thickness(0, 0, 16, 0);
         AutomationProperties.SetAutomationId(groupsPanel, "HostEnvGroupsPanel");
 
         busyRing.HorizontalAlignment = HorizontalAlignment.Right;
@@ -82,10 +82,10 @@ internal sealed partial class HostEnvironmentView : UserControl
         => a.CpuVirtOk != b.CpuVirtOk ||
            a.GpuPvSupported != b.GpuPvSupported ||
            a.IommuOk != b.IommuOk ||
-           a.IsServerSystem != b.IsServerSystem ||
+           a.IovState != b.IovState || a.IovRestartPending != b.IovRestartPending ||
            a.Arch != b.Arch ||
            !string.Equals(a.OsCaption, b.OsCaption, StringComparison.Ordinal) ||
-           !Equals(a.PendingProductSwitch, b.PendingProductSwitch) ||
+           a.IovReadError != b.IovReadError ||
            !Equals(a.Diagnostics, b.Diagnostics);
 
     private void RenderInventory(HostInventorySnapshot inventory)
@@ -106,13 +106,21 @@ internal sealed partial class HostEnvironmentView : UserControl
         string iommuLabel = inventory.Arch == Architecture.Arm64
             ? L10n.Get("Host_Env_SmmuStatus")
             : L10n.Get("Host_Env_IommuStatus");
-        string serverInfo = inventory.PendingProductSwitch is { IsConfirmed: true } pending
-            ? L10n.Format("Host_Env_ServerInfo_Pending", pending.TargetType)
-            : L10n.Get(inventory.IsServerSystem ? "Host_Env_ServerInfo_Ready" : "Host_Env_ServerInfo_Workstation");
+        var (iovStatus, iovInfo) = inventory.IovState switch
+        {
+            HostIovState.NativeServer => (RowState.Ok, L10n.Get("Host_Iov_Server")),
+            HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd when inventory.IovRestartPending
+                => (RowState.Warning, L10n.Get("Host_Iov_Pending")),
+            HostIovState.EnabledViaRegistry => (RowState.Ok, L10n.Get("Host_Iov_Registry")),
+            HostIovState.EnabledViaBcd => (RowState.Ok, L10n.Get("Host_Iov_Bcd")),
+            HostIovState.Disabled => (RowState.Fail, L10n.Get("Host_Iov_Disabled")),
+            HostIovState.Unsupported => (RowState.Fail, L10n.Get("Host_Iov_Unavailable")),
+            _ => (RowState.Unknown, inventory.IovReadError ?? L10n.Get("Host_Iov_ReadFailed"))
+        };
         AddGroup(L10n.Get("Host_Env_Group_Pcie"),
             BuildStatusRow("HostEnvRowIommu", inventory.IommuOk ? RowState.Ok : RowState.Fail, iommuLabel,
                 L10n.Get(inventory.IommuOk ? "Host_Env_IommuInfo_Ready" : "Host_Env_IommuInfo_Unavailable")),
-            BuildStatusRow("HostEnvRowServerOs", inventory.IsServerSystem ? RowState.Ok : RowState.Fail, L10n.Get("Host_Env_ServerOs"), serverInfo));
+            BuildStatusRow("HostEnvRowIov", iovStatus, L10n.Get("Host_Iov_Label"), iovInfo));
     }
 
     private HyperVRow ResolveHyperVRow(HyperVEnvironmentStatus? diag)

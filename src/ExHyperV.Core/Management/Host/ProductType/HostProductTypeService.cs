@@ -85,10 +85,16 @@ public sealed class HostProductTypeSwitchResult
 
 /// <summary>读取和实验性修改宿主 Windows 产品类型，通过 SYSTEM hive 替换安排重启后生效。</summary>
 /// <remarks>此功能为实验性 Windows 产品类型修改，需要管理员及备份、还原特权。每次使用独立工作目录，恢复材料保存在当前用户的 LocalApplicationData/ExHyperV/Recovery 下。挂起替换所用文件需保留到重启完成并核对结果；同一宿主禁止并行提交。</remarks>
-public static class HostProductTypeService
+public static partial class HostProductTypeService
 {
     internal const string PendingKeyPath = @"SOFTWARE\ExHyperV\PendingSystemTypeSwitch";
     private static readonly IHostProductTypeBackend Backend = new HostProductTypeBackend();
+
+    private static string? ReadProductType()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
+        return key?.GetValue("ProductType")?.ToString();
+    }
 
     /// <summary>读取宿主是否属于服务器产品类型。</summary>
     /// <returns>ProductType 为非 WinNT 值时返回 true；工作站、未取得或读取失败时返回 false。</returns>
@@ -96,8 +102,7 @@ public static class HostProductTypeService
     {
         try
         {
-            using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
-            string? type = key?.GetValue("ProductType")?.ToString();
+            string? type = ReadProductType();
             return type != null && !type.Equals("WinNT", StringComparison.OrdinalIgnoreCase);
         }
         catch { return false; }

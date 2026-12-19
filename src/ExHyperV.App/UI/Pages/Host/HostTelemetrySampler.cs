@@ -58,12 +58,11 @@ internal sealed class HostTelemetrySampler
         bool needHostSettings = (slices & HostInventorySlices.Settings) != 0;
         bool needNuma = (slices & (HostInventorySlices.Compute | HostInventorySlices.Settings)) != 0;
         bool needEnvFlags = (slices & HostInventorySlices.Environment) != 0;
-        bool needPendingSwitch = (slices & (HostInventorySlices.Environment | HostInventorySlices.Settings)) != 0;
         bool needSched = (slices & (HostInventorySlices.Compute | HostInventorySlices.Settings)) != 0;
         bool needDiskPolicy = (slices & (HostInventorySlices.Storage | HostInventorySlices.Settings)) != 0;
         bool needGpuPolicy = (slices & (HostInventorySlices.Gpu | HostInventorySlices.Settings)) != 0;
         bool needOpenHcl = (slices & HostInventorySlices.Settings) != 0;
-        bool needServerFlag = (slices & (HostInventorySlices.Environment | HostInventorySlices.Settings)) != 0;
+        bool needIov = needEnvFlags || needHostSettings;
 
         var sysTask = needSys ? AppBackend.Current.Host.GetSystemInfoAsync() : null;
         var memSpecTask = needSys ? AppBackend.Current.Host.GetMemoryDisplaySpecAsync() : null;
@@ -77,12 +76,9 @@ internal sealed class HostTelemetrySampler
         bool cpuVirtOk = baseSnap.CpuVirtOk;
         bool gpuPv = baseSnap.GpuPvSupported;
         bool iommuOk = baseSnap.IommuOk;
-        bool isServer = baseSnap.IsServerSystem;
-        bool isGenuineServer = baseSnap.IsGenuineServerSystem;
-        bool serverSwitchApplicable = baseSnap.ServerSwitchApplicable;
-        string editionId = baseSnap.EditionId;
-        string? productSwitchReadError = baseSnap.ProductSwitchReadError;
-        HostProductTypePendingSwitch? pendingSwitch = baseSnap.PendingProductSwitch;
+        var iovState = baseSnap.IovState;
+        var iovError = baseSnap.IovReadError;
+        bool iovPending = baseSnap.IovRestartPending;
         HyperVSchedulerType runSched = baseSnap.RunningScheduler;
         HyperVSchedulerType cfgSched = baseSnap.ConfiguredScheduler;
         bool? autoMount = baseSnap.VolumeAutoMountEnabled;
@@ -99,35 +95,25 @@ internal sealed class HostTelemetrySampler
                 gpuPv = AppBackend.Current.Host.IsGpuPartitioningVersionSupported();
                 iommuOk = AppBackend.Current.Host.IsIommuEnabled();
             }
-            if (needServerFlag)
-            {
-                isServer = AppBackend.Current.Host.IsServerSystem();
-                isGenuineServer = AppBackend.Current.Host.IsGenuineServerSystem();
-                serverSwitchApplicable = AppBackend.Current.Host.IsServerSwitchApplicable();
-                editionId = AppBackend.Current.Host.ReadEditionId();
-            }
             if (needSched)
             {
                 runSched = AppBackend.Current.Host.GetSchedulerType();
                 if (needHostSettings)
                     cfgSched = AppBackend.Current.Host.GetConfiguredSchedulerType();
             }
-            if (needPendingSwitch)
+            if (needIov)
             {
+                iovState = null;
                 try
                 {
-                    var pending = AppBackend.Current.Host.GetPendingSwitch();
-                    if (!pending.Success)
-                    {
-                        productSwitchReadError = CoreMessageResolver.ResolveError(pending);
-                    }
-                    else
-                    {
-                        productSwitchReadError = null;
-                        pendingSwitch = pending.HasData ? pending.Data : null;
-                    }
+                    var host = AppBackend.Current.Host;
+                    var result = host.GetIovState();
+                    if (result.HasData) iovState = result.Data;
+                    iovPending = host.IovRestartPending;
+                    iovError = result.HasData ? null : result.Success
+                        ? L10n.Get("Host_Iov_ReadFailed") : CoreMessageResolver.ResolveError(result);
                 }
-                catch (Exception ex) { productSwitchReadError = CoreMessageResolver.ResolveException(ex); }
+                catch (Exception ex) { iovError = CoreMessageResolver.ResolveException(ex); }
             }
             if (needDiskPolicy)
             {
@@ -201,12 +187,9 @@ internal sealed class HostTelemetrySampler
             CpuVirtOk = cpuVirtOk,
             GpuPvSupported = gpuPv,
             IommuOk = iommuOk,
-            IsServerSystem = isServer,
-            IsGenuineServerSystem = isGenuineServer,
-            ServerSwitchApplicable = serverSwitchApplicable,
-            EditionId = editionId,
-            PendingProductSwitch = pendingSwitch,
-            ProductSwitchReadError = productSwitchReadError,
+            IovState = iovState,
+            IovReadError = iovError,
+            IovRestartPending = iovPending,
             Diagnostics = diag,
             RunningScheduler = runSched,
             ConfiguredScheduler = cfgSched,

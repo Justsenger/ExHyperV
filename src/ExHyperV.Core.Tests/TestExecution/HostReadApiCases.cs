@@ -13,6 +13,7 @@ internal static class HostReadApiCases
     internal static bool Supports(string api) => api is "HyperVHostService.GetVmmsStatus()" or "HyperVHostService.IsHypervisorPresent()"
         or "HyperVHostService.IsHyperVWmiNamespaceAvailable()"
         or "HostNvmeService.IsNativeNvmeEnabled()" or "HostOpenHclService.IsFirmwareLoadFromFileEnabled()"
+        or "HostProductTypeService.GetIovState()" or "HostProductTypeService.SetIovEnabled()"
         or "HostProductTypeService.IsServerSystem()" or "HostProductTypeService.ReadEditionId()"
         or "HostProductTypeService.IsGenuineServerSystem()" or "HostProductTypeService.IsServerSwitchApplicable()"
         or "HostProcessorPlatformService.GetManufacturersAsync()"
@@ -23,6 +24,21 @@ internal static class HostReadApiCases
     {
         switch (api)
         {
+            case "HostProductTypeService.GetIovState()":
+            case "HostProductTypeService.SetIovEnabled()":
+            {
+                var state = context.Call(HostProductTypeService.GetIovState);
+                context.Require(state.HasData && Enum.IsDefined(state.Data), state.Error);
+                if (api == "HostProductTypeService.SetIovEnabled()")
+                {
+                    if (state.Data != HostIovState.NativeServer)
+                        throw new ApiCheckSkippedException("客户端写入仅在隔离虚拟机内验证");
+                    var result = context.Call(() => HostProductTypeService.SetIovEnabled(true));
+                    context.Require(result.Success, result.Error);
+                    context.Equal(HostIovState.NativeServer, context.Call(HostProductTypeService.GetIovState).Data, "服务器状态保持不变");
+                }
+                break;
+            }
             case "HostNvmeService.IsNativeNvmeEnabled()":
             {
                 bool value = ReadRegistry(@"SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides", "1176759950") is int number && number == 1;

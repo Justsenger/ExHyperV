@@ -68,8 +68,7 @@ public sealed partial class HostPage
             UpdateLayout();
             return "sample";
         }
-        if (target is "host-settings" or "host-settings-scheduler" or "host-settings-compat"
-            or "host-settings-spoof-confirm" or "host-settings-spoof-client-confirm")
+        if (target is "host-settings" or "host-settings-scheduler" or "host-settings-compat")
         {
             activeTabIndex = 1;
             PageTabs.Select(1);
@@ -80,32 +79,11 @@ public sealed partial class HostPage
             string subKey = target switch
             {
                 "host-settings-scheduler" => "scheduler",
-                "host-settings-compat" or "host-settings-spoof-confirm" or "host-settings-spoof-client-confirm" => "compat",
+                "host-settings-compat" => "compat",
                 _ => "general"
             };
             settingsView?.SelectSection(subKey);
             UpdateLayout();
-            if (target is "host-settings-spoof-confirm" or "host-settings-spoof-client-confirm" && XamlRoot != null)
-            {
-                bool toServer = target == "host-settings-spoof-confirm";
-                var confirm = new ContentDialog
-                {
-                    XamlRoot = XamlRoot,
-                    RequestedTheme = ActualTheme,
-                    Title = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerTitle" : "Host_Set_ServerSpoof_ConfirmTitle"),
-                    Content = new TextBlock
-                    {
-                        Text = L10n.Get(toServer ? "Host_Set_ServerSpoof_ConfirmToServer" : "Host_Set_ServerSpoof_ConfirmToClient"),
-                        TextWrapping = TextWrapping.Wrap
-                    },
-                    PrimaryButtonText = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerBtn" : "Common_Confirm"),
-                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
-                    CloseButtonText = L10n.Get("Common_Cancel"),
-                    DefaultButton = ContentDialogButton.None
-                };
-                _ = confirm.ShowAsync();
-                await Task.Delay(180);
-            }
             return "sample";
         }
         if (target is "host-env" or "host-mem" or "host-gpu" or "host-npu" or "host-storage")
@@ -125,6 +103,18 @@ public sealed partial class HostPage
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 var tok = cts.Token;
                 inventory = await Task.Run(() => sampler.LoadSlicesAsync(inventory, slices, tok), tok).WaitAsync(tok);
+                if (section == HostOverviewSection.Env)
+                {
+                    // Match the WoW snapshot fixture without changing host configuration.
+                    inventory = inventory with
+                    {
+                        Arch = System.Runtime.InteropServices.Architecture.Arm64,
+                        OsCaption = L10n.Get("Host_Snapshot_OsCaption"),
+                        IovState = HostIovState.Disabled,
+                        IovReadError = null,
+                        IovRestartPending = false
+                    };
+                }
                 overviewView.ApplyInventory(inventory);
                 LoadingBar.Visibility = Visibility.Collapsed;
                 UpdateVisibleTab();
@@ -247,6 +237,7 @@ public sealed partial class HostPage
 
     private static HostInventorySnapshot MakeSettingsExample() => new()
     {
+        IovState = HostIovState.Disabled,
         LoadedSlices = HostInventorySlices.Environment | HostInventorySlices.Settings,
         HostSettings = new HyperVHostSettings(
             EnhancedSessionModeEnabled: true,

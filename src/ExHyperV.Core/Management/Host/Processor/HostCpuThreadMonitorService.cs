@@ -489,7 +489,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             lock (_gate)
             {
                 // 非 Hyper-V 宿主或来宾虚拟机内可能未安装 Hyper-V WMI；允许纯系统逻辑处理器计数器继续工作。
-                if (_schedulerType == HyperVSchedulerType.Unknown && _trace == null)
+                if (_schedulerType is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root) && _trace == null)
                 {
                     _virtualMachines = [];
                     _vmSnapshotValid = true;

@@ -19,7 +19,6 @@ import {
   labelHtml,
   readNullableFloat,
   renderHostSegmentedBarHtml,
-  resolveEffectiveServerProductSwitch,
   sanitizeEnvDiagnosticText
 } from './state.js';
 import { buildHostStorageBreakdown, renderHostStorageOverview } from './storage.js';
@@ -834,10 +833,6 @@ function renderEnvSectionHtml() {
       </div>
     `;
   };
-  const pendingSw = hostState.pendingProductSwitch;
-  const isPendingConfirmed = Boolean(pendingSw && (pendingSw.isConfirmed ?? pendingSw.IsConfirmed));
-  const pendingTarget = String(pendingSw?.targetType ?? pendingSw?.TargetType ?? '').trim();
-  const demoPending = !hostState.isLive && Boolean(hostState.saved.serverProductTypeSpoof) !== Boolean(hostState.isWindowsServer);
   const hvMeta = resolveHyperVRowFromState();
   const isArm64 = /arm64/i.test(String(HOST_SYS.arch || ''));
   const cpuVirtInfo = hostState.cpuVirtOk
@@ -849,13 +844,16 @@ function renderEnvSectionHtml() {
   const iommuInfo = hostState.iommuOk
     ? t('宿主机检测到硬件 DMA 保护，满足 PCIe 设备直通的地址隔离要求')
     : t('未检测到硬件 DMA 保护，请在宿主机固件中启用 IOMMU 或 SMMU');
-  const serverInfo = isPendingConfirmed && pendingTarget
-    ? tf('原生 PCIe 设备直通 (DDA) 需要 Windows Server。宿主机已配置切换为 {0}，重启后生效。', pendingTarget)
-    : demoPending
-      ? tf('原生 PCIe 设备直通 (DDA) 需要 Windows Server。宿主机已配置切换为 {0}，重启后生效。', hostState.saved.serverProductTypeSpoof ? 'ServerNT' : 'WinNT')
-      : hostState.isWindowsServer
-        ? t('当前宿主机属于 Windows Server 产品类型，支持原生 PCIe 设备直通 (DDA)')
-        : t('当前宿主机属于工作站产品类型，原生 PCIe 设备直通 (DDA) 需要 Windows Server');
+  const enabled = ['EnabledViaRegistry', 'EnabledViaBcd'].includes(hostState.iovState);
+  const pending = enabled && hostState.iovPending;
+  const iovStatus = hostState.iovError ? 'unknown' : pending ? 'warn' : enabled || hostState.iovState === 'NativeServer';
+  const iovInfo = hostState.iovError || (pending ? t('已配置启用，重启宿主机后生效') : {
+    NativeServer: t('Windows Server 原生支持 PCIe 设备直通 (IOV)'),
+    EnabledViaRegistry: t('已通过注册表启用 PCIe 设备直通 (IOV)'),
+    EnabledViaBcd: t('已通过启动项启用 PCIe 设备直通 (IOV)'),
+    Disabled: t('未启用，可在“设置 → 高级”中启用 PCIe 设备直通 (IOV)'),
+    Unsupported: t('当前系统版本或架构不支持 PCIe 设备直通 (IOV)')
+  }[hostState.iovState] || t('无法读取 IOV 配置'));
   const hypervActionHtml = hvMeta.action
     ? `<button type="button" class="winui-btn ${hvMeta.action.cls || ''}" id="hostToggleHyperVBtn"${hvMeta.action.disabled ? ' disabled' : ''} style="flex-shrink:0;padding:0 14px;">${esc(hvMeta.action.label)}</button>`
     : '';
@@ -880,9 +878,7 @@ function renderEnvSectionHtml() {
         ${statusRowHtml(hostState.iommuOk, isArm64 ? t('SMMU 状态') : t('IOMMU 状态'), {
           infoText: iommuInfo
         })}
-        ${statusRowHtml(hostState.isWindowsServer, t('属于 Windows Server 系统'), {
-          infoText: serverInfo
-        })}
+        ${statusRowHtml(iovStatus, t('PCIe 设备直通 (IOV)'), { infoText: iovInfo })}
       </div>
     </div>
   `;
@@ -891,13 +887,13 @@ function renderEnvSectionHtml() {
 // ============================================================================
 // Tab 4: 设置 (Left Subnav + Single-Row WinUI Settings Cards)
 // ============================================================================
-function policySwitchCardHtml(key, title, desc, { disabled = false, disabledReason = '', reasonTone = 'action', checkedOverride = undefined } = {}) {
+function policySwitchCardHtml(key, title, desc, { disabled = false, disabledReason = '', reasonTone = 'action', checkedOverride = undefined, keepLabelEnabled = false } = {}) {
   const rawVal = checkedOverride !== undefined ? checkedOverride : hostState.draft[key];
   const isUnknown = rawVal === null;
   const isDisabled = Boolean(disabled) || isUnknown || Boolean(hostState.policyBusy);
   const on = rawVal === true;
   return `
-    <div class="isa-card uniform-1row ${isDisabled ? 'is-disabled' : ''}">
+    <div class="isa-card uniform-1row ${isDisabled && !keepLabelEnabled ? 'is-disabled' : ''}">
       <div class="isa-card-row">
         ${labelHtml(title, desc, disabledReason, reasonTone)}
         <div class="winui-switch ${on ? 'on' : ''} ${isDisabled ? 'disabled' : ''}" data-host-draft-switch="${key}" role="switch" aria-checked="${on}" aria-disabled="${isDisabled}" tabindex="${isDisabled ? -1 : 0}">
@@ -1025,31 +1021,15 @@ function renderPolicyTab() {
     const nvmeUnsupported = hostState.nativeNvmeSupported === false;
     const nvmeDisabled = nvmeUnsupported || hostState.nativeNvmeSupported === null || hostState.draft.nativeNvme === null;
     const nvmeReason = nvmeUnsupported ? t('仅支持 Windows Build 26100 及以上系统') : '';
-    const serverEffective = resolveEffectiveServerProductSwitch();
-    const serverApplicable = hostState.serverSwitchApplicable !== false;
-    const serverDisabled =
-      !serverApplicable ||
-      hostState.productSwitchReadError != null ||
-      hostState.canApplyProductSwitch === false ||
-      serverEffective === null;
-    let serverDisabledReason = '';
-    if (hostState.isGenuineServerSystem) {
-      serverDisabledReason = t('当前已是 Windows Server 系统，无需切换。');
-    } else if (!serverApplicable) {
-      serverDisabledReason = hostState.hostEditionId
-        ? tf('当前系统版本（{0}）不支持切换为服务器版标识。', hostState.hostEditionId)
-        : t('当前系统版本不支持切换为服务器版标识。');
-    } else if (hostState.productSwitchReadError != null) {
-      serverDisabledReason = tf('无法读取当前系统切换状态：{0}', String(hostState.productSwitchReadError));
-    } else if (hostState.pendingProductSwitch != null) {
-      serverDisabledReason = t('重启宿主机后切换系统标识，重启前无法撤销');
-    }
+    const iovReason = hostState.iovError || (hostState.iovState === 'NativeServer'
+      ? t('当前已是 Windows Server，原生支持 IOV。')
+      : hostState.iovState === 'Unsupported' ? t('当前系统版本或架构不支持。') : '');
     contentHtml = `
       <div class="proc-group-stack">
         ${policySwitchCardHtml('pciePolicyUnlocked', t('解锁消费级硬件限制'), t('放宽设备分配限制，允许尝试使用未经认证的硬件进行 GPU 分区或设备直通'))}
         ${policySwitchCardHtml('nativeNvme', t('主机原生 NVMe'), t('绕过 SCSI 转换层，使用原生 NVMe 存储驱动。重启后生效，部分设备可能不兼容。'), { disabled: nvmeDisabled, disabledReason: nvmeReason, reasonTone: 'hard' })}
         ${policySwitchCardHtml('openHclFirmware', t('从文件加载 OpenHCL 固件'), t('允许 Hyper-V 从本地文件加载 OpenHCL 固件'))}
-        ${policySwitchCardHtml('serverProductTypeSpoof', t('切换系统为服务器版本'), t('切换为服务器版系统标识，用于解锁 PCIe 直通等 Hyper-V 能力，切换后需重启宿主机生效。'), { disabled: serverDisabled, disabledReason: serverDisabledReason, reasonTone: !serverApplicable ? 'hard' : 'soft', checkedOverride: serverEffective })}
+        ${policySwitchCardHtml('iovEnabled', t('启用 PCIe 设备直通 (IOV)'), '', { disabled: Boolean(iovReason), disabledReason: iovReason, reasonTone: 'hard' })}
       </div>
     `;
   }

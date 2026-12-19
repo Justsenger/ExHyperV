@@ -1,5 +1,5 @@
 using ExHyperV.App.Backend;
-
+using ExHyperV.Services;
 using ExHyperV.Models;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
@@ -224,12 +224,7 @@ internal sealed partial class HostSettingsView : UserControl
            a.NativeNvmeSupported != b.NativeNvmeSupported ||
            a.NativeNvmeEnabled != b.NativeNvmeEnabled ||
            a.OpenHclFromFileEnabled != b.OpenHclFromFileEnabled ||
-           a.IsServerSystem != b.IsServerSystem ||
-           a.IsGenuineServerSystem != b.IsGenuineServerSystem ||
-           a.ServerSwitchApplicable != b.ServerSwitchApplicable ||
-           !string.Equals(a.EditionId, b.EditionId, StringComparison.Ordinal) ||
-           !string.Equals(a.ProductSwitchReadError, b.ProductSwitchReadError, StringComparison.Ordinal) ||
-           !Equals(a.PendingProductSwitch, b.PendingProductSwitch) ||
+           a.IovState != b.IovState || a.IovReadError != b.IovReadError ||
            !Equals(a.HostSettings, b.HostSettings);
 
     public void RefreshTheme()
@@ -267,8 +262,10 @@ internal sealed partial class HostSettingsView : UserControl
     {
         var panel = new SettingsFieldPanel { Spacing = 16 };
 
-        string schedDesc = inv.ConfiguredScheduler != HyperVSchedulerType.Unknown
-            && inv.RunningScheduler != HyperVSchedulerType.Unknown
+        bool cfgKnown = inv.ConfiguredScheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root;
+        bool runKnown = inv.RunningScheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root;
+        string schedDesc = cfgKnown
+            && runKnown
             && inv.ConfiguredScheduler != inv.RunningScheduler
             ? L10n.Format("Host_Set_Sched_PendingMismatch",
                 HostUiHelpers.FormatSchedulerLabel(inv.RunningScheduler, true),
@@ -287,7 +284,7 @@ internal sealed partial class HostSettingsView : UserControl
                 }
                 else if (next != inv.RunningScheduler)
                 {
-                    feedbackHost?.ShowSuccessToast(L10n.Get(inv.RunningScheduler == HyperVSchedulerType.Unknown
+                    feedbackHost?.ShowSuccessToast(L10n.Get(!runKnown
                         ? "Host_Set_Sched_SavedNotice"
                         : "Host_Set_Sched_ChangedNotice"));
                 }
@@ -815,87 +812,30 @@ internal sealed partial class HostSettingsView : UserControl
         SettingsFieldPanel.SetSpan2(openHclCard, true);
         panel.Children.Add(openHclCard);
 
-        // ProductType Server/WinNT toggle
-        var pending = inv.PendingProductSwitch;
-        bool switchApplicable = inv.ServerSwitchApplicable;
-        bool canSwitch = switchApplicable && inv.ProductSwitchReadError == null && AppBackend.Current.Host.CanApplySwitch(pending);
-        bool effectiveState = inv.IsGenuineServerSystem
-            ? true
-            : pending is { IsConfirmed: true }
-                ? string.Equals(pending.TargetType, "ServerNT", StringComparison.OrdinalIgnoreCase)
-                : inv.IsServerSystem;
-        string? serverSubNote = null;
-        if (inv.IsGenuineServerSystem)
-            serverSubNote = L10n.Get("Host_Set_ServerSpoof_GenuineServer");
-        else if (!switchApplicable)
-            serverSubNote = string.IsNullOrWhiteSpace(inv.EditionId)
-                ? L10n.Get("Host_Set_ServerSpoof_UnsupportedUnknown")
-                : L10n.Format("Host_Set_ServerSpoof_UnsupportedEdition", inv.EditionId);
-        else if (inv.ProductSwitchReadError != null)
-            serverSubNote = L10n.Format("Host_Set_ServerSpoof_ReadFailed", inv.ProductSwitchReadError);
-        else if (pending != null)
-            serverSubNote = L10n.Get("Host_Set_ServerSpoof_PendingNote");
-        var serverSwitch = CreateToggle(effectiveState, canSwitch && !busy);
-
-        serverSwitch.Toggled += async (_, _) => await UiEvent.RunAsync(async () =>
+        bool enabled = inv.IovState is HostIovState.NativeServer or HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd;
+        string? reason = inv.IovState switch
         {
-            if (updating || busy || XamlRoot == null) return;
-            bool toServer = serverSwitch.IsOn;
-            var confirm = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                RequestedTheme = ActualTheme,
-                Title = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerTitle" : "Host_Set_ServerSpoof_ConfirmTitle"),
-                Content = new TextBlock
-                {
-                    Text = L10n.Get(toServer ? "Host_Set_ServerSpoof_ConfirmToServer" : "Host_Set_ServerSpoof_ConfirmToClient"),
-                    TextWrapping = TextWrapping.Wrap
-                },
-                PrimaryButtonText = L10n.Get(toServer ? "Host_Set_ServerSpoof_ToServerBtn" : "Common_Confirm"),
-                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
-                CloseButtonText = L10n.Get("Common_Cancel"),
-                DefaultButton = ContentDialogButton.None
-            };
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
-            {
-                updating = true;
-                try { serverSwitch.IsOn = !toServer; }
-                finally { updating = false; }
-                return;
-            }
-
+            HostIovState.NativeServer => L10n.Get("Host_Iov_Native"),
+            HostIovState.Unsupported => L10n.Get("Host_Iov_Unsupported"),
+            HostIovState.Disabled or HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd => null,
+            _ => inv.IovReadError ?? L10n.Get("Host_Iov_ReadFailed")
+        };
+        var iovSwitch = CreateToggle(enabled, reason == null && !busy);
+        iovSwitch.Toggled += async (_, _) => await UiEvent.RunAsync(async () =>
+        {
+            if (updating || busy || reason != null || XamlRoot == null) return;
+            bool requested = iovSwitch.IsOn;
             await RunBusyAsync(async () =>
             {
-                var result = await Task.Run(() => AppBackend.Current.Host.ApplySwitch(toServer));
-                if (!result.Success)
-                {
-                    var details = new List<string> { CoreMessageResolver.ResolveError(result.Response) };
-                    if (result.ReplacementSubmitted) details.Add(L10n.Get("Host_ProductSubmitted"));
-                    if (result.MountedHiveKey != null) details.Add(result.MountedHiveKey);
-                    if (result.RecoveryPaths.Count > 0)
-                    {
-                        details.Add(L10n.Get("Host_ProductRecovery"));
-                        details.AddRange(result.RecoveryPaths);
-                    }
-                    feedbackHost?.ShowSettingsNotice(string.Join(Environment.NewLine, details), InfoBarSeverity.Error);
-                }
-                else
-                {
-                    feedbackHost?.ShowSettingsNotice(
-                        L10n.Get("Host_Set_ServerSpoof_Restart"),
-                        InfoBarSeverity.Informational);
-                }
-                await RefreshInventoryAsync();
+                var result = await Task.Run(() => AppBackend.Current.Host.SetIovEnabled(requested));
+                HandleApiResponse(result, "Host_Iov_Restart");
+                if (result.Success) await RefreshInventoryAsync();
             });
         }, message => feedbackHost?.ShowSettingsNotice(message));
 
-        var serverCard = SettingCard(Row(
-            L10n.Get("Host_Set_ServerSpoof_Title"),
-            L10n.Get("Host_Set_ServerSpoof_Desc"),
-            serverSwitch,
-            serverSubNote ?? string.Empty));
-        SettingsFieldPanel.SetSpan2(serverCard, true);
-        panel.Children.Add(serverCard);
+        var iovCard = SettingCard(Row(L10n.Get("Host_Iov_Title"), string.Empty, iovSwitch, disabledReason: reason));
+        SettingsFieldPanel.SetSpan2(iovCard, true);
+        panel.Children.Add(iovCard);
 
         return panel;
     }
@@ -925,7 +865,7 @@ internal sealed partial class HostSettingsView : UserControl
         };
     }
 
-    private Grid Row(string title, string desc, FrameworkElement editor, string subNote = "", string? disabledReason = null, bool isHardUnsupported = true)
+    private Grid Row(string title, string desc, FrameworkElement editor, string? disabledReason = null, bool isHardUnsupported = true, bool keepLabelEnabled = false)
     {
         var row = new Grid { Margin = new Thickness(17, 14, 17, 14), MinHeight = 36, ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -934,8 +874,6 @@ internal sealed partial class HostSettingsView : UserControl
         var labelGrid = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, ColumnSpacing = 4 };
         labelGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         labelGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        labelGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        labelGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var titleTb = new TextBlock { Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         labelGrid.Children.Add(titleTb);
@@ -947,22 +885,7 @@ internal sealed partial class HostSettingsView : UserControl
             labelGrid.Children.Add(infoBtn);
         }
 
-        if (!string.IsNullOrWhiteSpace(subNote))
-        {
-            var noteTb = new TextBlock
-            {
-                Text = subNote,
-                FontSize = 12,
-                Foreground = ThemeHelper.TryResourceBrush(ActualTheme, "SystemFillColorCautionBrush", Color.FromArgb(255, 0xFC, 0xE1, 0x00)),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 0)
-            };
-            Grid.SetRow(noteTb, 1);
-            Grid.SetColumnSpan(noteTb, 2);
-            labelGrid.Children.Add(noteTb);
-        }
-
-        if (editor is Control ctrl && !ctrl.IsEnabled) labelGrid.Opacity = 0.55;
+        if (!keepLabelEnabled && editor is Control ctrl && !ctrl.IsEnabled) labelGrid.Opacity = 0.55;
 
         Grid.SetColumn(editor, 1);
         editor.VerticalAlignment = VerticalAlignment.Center;

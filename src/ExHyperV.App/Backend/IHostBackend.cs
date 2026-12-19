@@ -38,13 +38,9 @@ internal interface IHostBackend
     Task<BackendResult<HostCpuGroupInfo>> SetCpuGroupRelativeWeightAsync(Guid groupId, uint weight, string expectedRevision,
         CancellationToken cancellationToken = default);
 
-    HostProductTypeSwitchOutcome ApplySwitch(bool toServer);
-    bool CanApplySwitch(HostProductTypePendingSwitch? pending);
-    BackendResult<HostProductTypePendingSwitch> GetPendingSwitch();
-    bool IsServerSystem();
-    bool IsGenuineServerSystem();
-    bool IsServerSwitchApplicable();
-    string ReadEditionId();
+    BackendResult<HostIovState> GetIovState();
+    BackendResult SetIovEnabled(bool enabled);
+    bool IovRestartPending { get; }
     Task<string> GetMemoryDisplaySpecAsync();
     Task<string> GetProcessorDisplayNameAsync();
     Task<HostSystemInfoService.SystemInfo> GetSystemInfoAsync();

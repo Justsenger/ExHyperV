@@ -339,7 +339,7 @@ public sealed class HostCpuThreadMonitorTests
         int step = 0;
 
         var backend = new HostCpuThreadMonitorService.Backend(
-            ReadSchedulerType: () => HyperVSchedulerType.Unknown,
+            ReadSchedulerType: () => HyperVSchedulerType.NotRunning,
             ReadTopology: () =>
             [
                 new(0, 0, 0, CpuCoreType.Performance),

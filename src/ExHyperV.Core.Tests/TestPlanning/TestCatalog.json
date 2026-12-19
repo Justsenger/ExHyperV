@@ -7925,6 +7925,19 @@
     "operation": "读取主机从文件加载 OpenHCL 固件的策略"
   },
   {
+    "id": "T-85fd123c71c635a2-1",
+    "api": "HostProductTypeService.GetIovState()",
+    "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
+    "name": "读取 IOV 配置状态",
+    "expected": "成功读取已定义的启动配置状态",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "读取 IOV 配置状态"
+  },
+  {
     "id": "T-17525ac50774dfcf-1",
     "api": "HostProductTypeService.GetPendingSwitch()",
     "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
@@ -8894,6 +8907,22 @@
     "recovery": [],
     "order": 0,
     "operation": "根据挂起目标判断本轮是否允许再次提交产品类型切换"
+  },
+  {
+    "id": "T-c065a732f10162ce-1",
+    "api": "HostProductTypeService.SetIovEnabled()",
+    "group": "管理层面 / 宿主 / 修改 / 系统产品类型",
+    "name": "设置 IOV 启动配置",
+    "expected": "原生服务器保持原生状态，不写入配置",
+    "requirements": [
+      "windows",
+      "hostwrite"
+    ],
+    "recovery": [
+      "只在原生服务器上验证无需写入的分支。"
+    ],
+    "order": 1,
+    "operation": "设置 IOV 启动配置"
   },
   {
     "id": "T-b6b86ecb2adae1f9-1",

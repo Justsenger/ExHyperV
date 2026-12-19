@@ -105,8 +105,8 @@ internal static class HostInventoryApiCases
             {
                 var value = await WindowsTestCommand.RunAsync("$s=bcdedit /enum '{current}'; if($LASTEXITCODE){throw ($s -join ' ')}; ($s -join \"`n\")|ConvertTo-Json");
                 string text = value.GetString()!; var match = System.Text.RegularExpressions.Regex.Match(text, @"(?im)^hypervisorschedulertype\s+(\S+)");
-                if (match.Success) expected = Enum.TryParse<HyperVSchedulerType>(match.Groups[1].Value, true, out var type) ? type : HyperVSchedulerType.Unknown;
-                else { using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions"); string? type = key?.GetValue("ProductType") as string; expected = type == "WinNT" ? HyperVSchedulerType.Root : type is "ServerNT" or "LanmanNT" ? Environment.OSVersion.Version.Build >= 17763 ? HyperVSchedulerType.Core : HyperVSchedulerType.Classic : HyperVSchedulerType.Unknown; }
+                if (match.Success) expected = Enum.TryParse<HyperVSchedulerType>(match.Groups[1].Value, true, out var type) ? type : HyperVSchedulerType.Unreadable;
+                else { using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions"); string? type = key?.GetValue("ProductType") as string; expected = type == "WinNT" ? HyperVSchedulerType.Root : type is "ServerNT" or "LanmanNT" ? Environment.OSVersion.Version.Build >= 17763 ? HyperVSchedulerType.Core : HyperVSchedulerType.Classic : HyperVSchedulerType.Unreadable; }
                 c.Equal(expected, c.Call(HyperVSchedulerService.GetConfiguredSchedulerType), "独立 BCD 配置与产品类型基准");
             }
             else
@@ -121,8 +121,8 @@ internal static class HostInventoryApiCases
                     throw new ApiCheckSkippedException(hasEvent ? "本次启动存在调度器事件，缺席事件场景留待对应环境。" : "本次启动缺席调度器事件，存在事件场景留待对应环境。");
                 byte[] buffer = new byte[16]; int status = NtQuerySystemInformation(91, buffer, 16, out uint length);
                 if (status < 0 || length != 16 || buffer[2] > 1 || Environment.OSVersion.Version.Build < 18362) throw new ApiCheckSkippedException("内核未提供可独立核验的运行期调度器字段。");
-                expected = buffer[2] == 0 ? HyperVSchedulerType.Unknown : buffer[3] switch { 1 or 2 => HyperVSchedulerType.Classic, 3 => HyperVSchedulerType.Core, 4 => HyperVSchedulerType.Root, _ => HyperVSchedulerType.Unknown };
-                if (buffer[2] == 1 && expected == HyperVSchedulerType.Unknown) throw new ApiCheckSkippedException("当前内核调度器编号尚无可核验定义：" + buffer[3]);
+                expected = buffer[3] switch { 1 or 2 => HyperVSchedulerType.Classic, 3 => HyperVSchedulerType.Core, 4 => HyperVSchedulerType.Root, 0 => HyperVSchedulerType.NotRunning, _ => HyperVSchedulerType.Unreadable };
+                if (buffer[2] == 1 && expected == HyperVSchedulerType.Unreadable) throw new ApiCheckSkippedException("当前内核调度器编号尚无可核验定义：" + buffer[3]);
                 c.Equal(expected, c.Call(HyperVSchedulerService.GetSchedulerType), "独立内核运行期字段，事件日志仅为 Core 的后备来源");
             }
             return;
