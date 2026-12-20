@@ -143,7 +143,7 @@ public sealed partial class VmDashboardView
         PageTabs.SetItems(titles);
         PageTabs.SetIcons(
             new("\uE9D9"),
-            new("\uF58E", Rotation: 90),
+            new("\uEEA1"),
             new("\uEEA0"),
             new("\uF0E2"),
             new("\uE1DF", AppFonts.FluentSystemName),

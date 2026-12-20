@@ -667,16 +667,14 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         {
             Width = 36,
             Height = 36,
-            CornerRadius = new CornerRadius(4),
-            Background = ThemeHelper.TryBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(16, 255, 255, 255)),
-            BorderBrush = ThemeHelper.TryBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
-            BorderThickness = new Thickness(1),
             Child = new FontIcon
             {
                 Glyph = "\uE710",
                 FontFamily = AppFonts.SegoeFluent,
-                FontSize = 16,
-                Foreground = Brush("TextFillColorPrimaryBrush")
+                FontSize = 22,
+                Foreground = Brush("TextFillColorPrimaryBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             }
         };
         Grid.SetColumn(badge, 0);

@@ -523,17 +523,16 @@ public sealed partial class VmStorageSettingsView
         });
         var iconBadge = new Border
         {
-            Width = 36, Height = 36, CornerRadius = new(4),
+            Width = 36, Height = 36,
             Opacity = available ? 1.0 : 0.55,
-            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
-            BorderThickness = new(1),
             Child = new FontIcon
             {
                 Glyph = c.Disk != null ? "\uEC59" : "\uE958",
                 FontFamily = AppFonts.SegoeFluent,
-                FontSize = 17,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
+                FontSize = 22,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             }
         };
         var right = Actions(8, [.. rightItems]);

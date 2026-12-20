@@ -235,11 +235,9 @@
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
          </Grid.ColumnDefinitions>
-         <Border x:Name="OverviewDetailIconBox" Width="36" Height="36" CornerRadius="7" VerticalAlignment="Center"
-                 Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
+         <Border x:Name="OverviewDetailIconBox" Width="28" Height="28" VerticalAlignment="Center">
           <Grid>
-           <FontIcon x:Name="OverviewDetailIcon" FontSize="16" RenderTransformOrigin="0.5,0.5">
+           <FontIcon x:Name="OverviewDetailIcon" FontSize="24" RenderTransformOrigin="0.5,0.5">
             <FontIcon.RenderTransform>
              <RotateTransform x:Name="OverviewDetailIconRotation" Angle="0"/>
             </FontIcon.RenderTransform>

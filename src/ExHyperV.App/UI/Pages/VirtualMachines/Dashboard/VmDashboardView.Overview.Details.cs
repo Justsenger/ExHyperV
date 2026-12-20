@@ -30,8 +30,8 @@ public sealed partial class VmDashboardView
 
         if (selectedOverviewKey == "cpu")
         {
-            OverviewDetailIcon.Glyph = "\uF58E";
-            OverviewDetailIconRotation.Angle = 90;
+            OverviewDetailIcon.Glyph = "\uEEA1";
+            OverviewDetailIconRotation.Angle = 0;
             OverviewDetailTitle.FontSize = 16;
             OverviewDetailTitle.Text = cachedHostCpuTitle;
             OverviewDetailSubtitle.Text = "";
