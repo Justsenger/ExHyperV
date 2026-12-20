@@ -19,6 +19,17 @@ namespace ExHyperV.Models
         NotDisableable = 7,
     }
 
+    /// <summary>PCIe 设备的已知硬件复位缺陷类别，仅用于非拦截提示。</summary>
+    public enum PcieResetQuirk
+    {
+        /// <summary>无已知硬件复位缺陷。</summary>
+        None = 0,
+        /// <summary>AMD Polaris / Vega / Navi 1x 已知 Reset Bug。</summary>
+        AmdResetBug = 1,
+        /// <summary>已知假 FLR 或 SBR 后掉线缺陷。</summary>
+        BrokenReset = 2,
+    }
+
     /// <summary>宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。</summary>
     public sealed class PcieIncludedDevice
     {
@@ -99,5 +110,11 @@ namespace ExHyperV.Models
         /// <meaning>显示设备是否位于宿主机主显示输出引导路径。</meaning>
         /// </fielddoc>
         public bool OnPostPath { get; init; }
+
+        /// <summary>设备命中的已知硬件复位缺陷类别，用于选择器非拦截提示。</summary>
+        /// <fielddoc>
+        /// <meaning>设备命中的已知硬件复位缺陷类别。</meaning>
+        /// </fielddoc>
+        public PcieResetQuirk ResetQuirk { get; init; }
     }
 }

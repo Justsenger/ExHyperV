@@ -52,14 +52,74 @@ public static class VmMemoryService
             var memResponse = await WmiApi.QueryFirstAsync(memWql, obj => MapMemorySnapshot(MapMemory(obj),
                 obj.Properties.Cast<PropertyData>().ToDictionary(p => p.Name, p => (object?)p.Value)));
 
-            return memResponse.IsEmpty
-                ? ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound)
-                : memResponse;
+            if (memResponse.IsEmpty)
+                return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
+
+            if (memResponse.HasData)
+            {
+                bool hasAssigned = await HasAssignedDeviceOrGpuAsync(vmInstanceId).ConfigureAwait(false);
+                memResponse.Data!.Values.ConfigureAssignedDeviceLock(hasAssigned);
+            }
+            return memResponse;
         }
         catch (Exception ex)
         {
             CoreDiagnostics.Report("MemoryConfigurationReadFailed", error: ex);
             return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+        }
+    }
+
+    internal static async Task<bool> HasAssignedDeviceOrGpuAsync(string vmInstanceId)
+    {
+        if (string.IsNullOrWhiteSpace(vmInstanceId)) return false;
+        try
+        {
+            string escaped = WmiApi.Escape(vmInstanceId);
+            var pcie = await WmiApi.QueryAsync(
+                $"SELECT InstanceID FROM Msvm_PciExpressSettingData WHERE InstanceID LIKE 'Microsoft:{escaped}\\\\%'",
+                obj => obj["InstanceID"]?.ToString() ?? string.Empty,
+                WmiScope.HyperV).ConfigureAwait(false);
+            if (pcie.HasData && pcie.Data!.Count > 0) return true;
+
+            var gpu = await WmiApi.QueryAsync(
+                $"SELECT InstanceID FROM Msvm_GpuPartitionSettingData WHERE InstanceID LIKE 'Microsoft:{escaped}\\\\%'",
+                obj => obj["InstanceID"]?.ToString() ?? string.Empty,
+                WmiScope.HyperV).ConfigureAwait(false);
+            return gpu.HasData && gpu.Data!.Count > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>当目标 VM 启用了动态内存且最小内存小于启动内存时，自动将最小内存对齐到启动内存。</summary>
+    internal static async Task<ApiResponse> AlignDynamicMemoryMinimumToStartupIfNeededAsync(Guid vmId)
+    {
+        try
+        {
+            string memWql = $"SELECT * FROM Msvm_MemorySettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%' AND ResourceType = 4";
+            string? updatedXml = null;
+            var query = await WmiApi.QueryFirstAsync(memWql, obj =>
+            {
+                bool dyn = Convert.ToBoolean(obj["DynamicMemoryEnabled"] ?? false);
+                long startup = Convert.ToInt64(obj["VirtualQuantity"] ?? 0);
+                long minimum = Convert.ToInt64(obj["Reservation"] ?? 0);
+                if (!dyn || startup <= 0 || minimum >= startup) return string.Empty;
+                obj["Reservation"] = (ulong)startup;
+                return obj.GetText(TextFormat.CimDtd20);
+            }).ConfigureAwait(false);
+            if (!query.Success) return ApiResponse.FromFailure(query);
+            updatedXml = query.Data;
+            if (string.IsNullOrEmpty(updatedXml)) return ApiResponse.Ok();
+            return await WmiApi.InvokeAsync(
+                "SELECT * FROM Msvm_VirtualSystemManagementService",
+                "ModifyResourceSettings",
+                p => p["ResourceSettings"] = new[] { updatedXml }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
         }
     }
 
@@ -424,6 +484,7 @@ public static class VmMemoryService
             isVmRunning = vm.Data.State != VmState.PoweredOff;
             var hostResponse = await VmProcessorService.GetHostCapabilitiesAsync().ConfigureAwait(false);
             var hostCapabilities = hostResponse.HasData ? hostResponse.Data : null;
+            bool hasAssignedDeviceOrGpu = await HasAssignedDeviceOrGpuAsync(vmId.ToString("D")).ConfigureAwait(false);
             ApiResponse? validation = null;
             ApiResponse? selectionError = null;
             var plan = await WmiApi.QueryFirstAsync(
@@ -434,12 +495,17 @@ public static class VmMemoryService
                     selectionError = GetMemorySelectionError(raw, selection);
                     if (selectionError != null) return null;
                     var current = MapMemory(obj);
+                    current.ConfigureAssignedDeviceLock(hasAssignedDeviceOrGpu);
                     var target = MergeMemorySelection(current, selection);
+                    bool forceAlignMinimum = hasAssignedDeviceOrGpu && target.DynamicMemoryEnabled && target.Minimum != target.Startup;
+                    if (forceAlignMinimum)
+                        target.Minimum = target.Startup;
                     validation = ValidateMemoryChange(current, target, vm.Data.State, host: hostCapabilities,
                         vmVersion: vm.Data.Version, generation: vm.Data.Generation);
                     if (!validation.Success) return null;
                     var writes = BuildMemoryWrites(raw, target, selection, isVmRunning);
                     foreach (var (name, value) in writes) obj[name] = value;
+                    if (forceAlignMinimum) obj["Reservation"] = (ulong)target.Startup;
                     return new { Xml = obj.GetText(TextFormat.CimDtd20), Target = target, Before = current };
                 });
             if (!plan.Success) return ApiResponse.FromFailure(plan);

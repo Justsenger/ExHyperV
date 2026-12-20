@@ -48,11 +48,17 @@ namespace ExHyperV.Models
         /// <summary>宿主是否提供 BackingPageSize 属性；旧宿主通过 HugePagesEnabled 映射大页和巨页。</summary>
         public bool SupportsBackingPageSize { get; private set; }
 
+        /// <summary>虚拟机当前是否已分配 PCIe 直通设备或 GPU 分区；为 true 且启用动态内存时，最小内存须等于启动内存。</summary>
+        public bool HasAssignedDeviceOrGpu { get; private set; }
+
         /// <summary>创建内存配置编辑值。</summary>
         public VmMemorySettings() { }
 
         internal void ConfigurePageSizeSupport(bool supportsBackingPageSize)
             => SupportsBackingPageSize = supportsBackingPageSize;
+
+        internal void ConfigureAssignedDeviceLock(bool hasAssignedDeviceOrGpu)
+            => HasAssignedDeviceOrGpu = hasAssignedDeviceOrGpu;
 
         // --- 实验性功能 ---
         /// <summary>实验性。选择承载虚拟机内存的后备方式。此项与后备页大小、冷热提示及压缩存储有联动。</summary>
@@ -270,6 +276,7 @@ namespace ExHyperV.Models
             _weight = _weight,
             _backingPageSize = _backingPageSize,
             SupportsBackingPageSize = SupportsBackingPageSize,
+            HasAssignedDeviceOrGpu = HasAssignedDeviceOrGpu,
             SupportedProps = SupportedProps == null ? null : new(SupportedProps, StringComparer.Ordinal),
             _backingType = _backingType,
             _dynMemOperationAlignment = _dynMemOperationAlignment,
@@ -301,6 +308,7 @@ namespace ExHyperV.Models
             Buffer = other.Buffer;
             Weight = other.Weight;
             ConfigurePageSizeSupport(other.SupportsBackingPageSize);
+            ConfigureAssignedDeviceLock(other.HasAssignedDeviceOrGpu);
             SupportedProps = other.SupportedProps == null ? null : new(other.SupportedProps, StringComparer.Ordinal);
             BackingPageSize = other.BackingPageSize;
             MemoryEncryptionPolicy = other.MemoryEncryptionPolicy;

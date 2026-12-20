@@ -53,7 +53,13 @@ public sealed partial class VmPcieSettingsView
                 if (!off && !running) return new(device, T("Unavailable"), false, F("OwnerMustStop", name));
                 return new(device, T("OtherVm"), true, Reason: F("TransferFrom", name));
             }
-            return new(device, T("Available"), true);
+            string? quirkReason = device.ResetQuirk switch
+            {
+                PcieResetQuirk.AmdResetBug => T("ResetQuirk_AmdResetBug"),
+                PcieResetQuirk.BrokenReset => T("ResetQuirk_BrokenReset"),
+                _ => null
+            };
+            return new(device, T("Available"), true, Reason: quirkReason);
         }
 
         var sort = StringComparer.Create(CultureInfo.GetCultureInfo("en-US"), CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);

@@ -590,8 +590,12 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             if (field.HasPendingEdit) field.Property.SetValue(draft, field.Read());
 
         bool dynOn = draft.DynamicMemoryEnabled;
-        foreach (string propName in new[] { nameof(VmMemorySettings.Minimum), nameof(VmMemorySettings.Maximum), nameof(VmMemorySettings.Buffer) })
+        foreach (string propName in new[] { nameof(VmMemorySettings.Maximum), nameof(VmMemorySettings.Buffer) })
             ApplyDependencyAvailability(propName, !dynOn, L10n.Get("Mem_Cond_NeedDynRam"), s => s.DynamicMemoryEnabled = true);
+        if (dynOn && snapshot.HasAssignedDeviceOrGpu)
+            ApplyDependencyAvailability(nameof(VmMemorySettings.Minimum), true, L10n.Get("Mem_Cond_MinLockedByAssignedDevice"), s => s.DynamicMemoryEnabled = true);
+        else
+            ApplyDependencyAvailability(nameof(VmMemorySettings.Minimum), !dynOn, L10n.Get("Mem_Cond_NeedDynRam"), s => s.DynamicMemoryEnabled = true);
 
         bool physicalBacking = draft.BackingType == 0;
         foreach (string propName in BackingFeatureProps)
@@ -863,6 +867,8 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         if (proposed.DynamicMemoryEnabled && changed.Any(p => p is nameof(VmMemorySettings.Minimum)
             or nameof(VmMemorySettings.Maximum) or nameof(VmMemorySettings.Startup) or nameof(VmMemorySettings.DynamicMemoryEnabled) or nameof(VmMemorySettings.Buffer)))
         {
+            if (proposed.HasAssignedDeviceOrGpu)
+                proposed.Minimum = proposed.Startup;
             if (proposed.Minimum > proposed.Maximum)
                 throw new ArgumentException(L10n.Format("Mem_Val_MinGtMax", proposed.Minimum, proposed.Maximum));
             if (proposed.Minimum > proposed.Startup)

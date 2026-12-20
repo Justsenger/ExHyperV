@@ -114,6 +114,10 @@ export function createVmSettingsMemory({ appCtx }) {
     );
     const SGX_SUB_IDS = new Set(['SgxLaunchControlMode', 'SgxSize', 'SgxLaunchControlDefault']);
     const supportsBackingPageSize = curMemDetail?.memRaw?.SupportsBackingPageSize ?? curMemDetail?.memRaw?.supportsBackingPageSize;
+    const hasAssignedDeviceOrGpu = Boolean(
+      curMemDetail?.memRaw?.HasAssignedDeviceOrGpu ??
+      curMemDetail?.memRaw?.hasAssignedDeviceOrGpu
+    );
     const isMemSaving = Boolean(curMemVm?.id && appCtx.state._memSavingByVm?.[curMemVm.id]);
     const renderMemCard = (f, idx, forceNoSpan = false) => {
       const obs = appCtx.resolveObservationDisabled(curMemStates, f.id);
@@ -140,7 +144,10 @@ export function createVmSettingsMemory({ appCtx }) {
             runtimeReason = t('虚拟机处于关机或运行状态时才能修改此项');
           }
         } else if (DYN_DEP_IDS.has(f.id)) {
-          if (dynEnabled && !memVmOffOrRunning) {
+          if (f.id === 'Minimum' && dynEnabled && hasAssignedDeviceOrGpu) {
+            isRuntimeLocked = true;
+            runtimeReason = t('已分配直通设备或 GPU 分区，最小内存须等于启动内存');
+          } else if (dynEnabled && !memVmOffOrRunning) {
             isRuntimeLocked = true;
             runtimeReason = t('虚拟机处于关机或运行状态时才能修改此项');
           }
@@ -634,12 +641,13 @@ export function createVmSettingsMemory({ appCtx }) {
           return;
         }
         if (dynOn) {
-          if (minVal > maxVal) {
-            appCtx.showNotice(tf('最小内存（{0} MiB）不能超过最大内存（{1} MiB）', minVal, maxVal), 'warning');
+          const effectiveMinVal = hasAssignedDeviceOrGpu ? startupVal : minVal;
+          if (effectiveMinVal > maxVal) {
+            appCtx.showNotice(tf('最小内存（{0} MiB）不能超过最大内存（{1} MiB）', effectiveMinVal, maxVal), 'warning');
             return;
           }
-          if (minVal > startupVal) {
-            appCtx.showNotice(tf('最小内存（{0} MiB）不能超过启动内存（{1} MiB）', minVal, startupVal), 'warning');
+          if (effectiveMinVal > startupVal) {
+            appCtx.showNotice(tf('最小内存（{0} MiB）不能超过启动内存（{1} MiB）', effectiveMinVal, startupVal), 'warning');
             return;
           }
           if (startupVal > maxVal) {

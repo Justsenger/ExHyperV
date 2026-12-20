@@ -854,6 +854,15 @@
   <data name="Pcie_HardwareRestriction_NotDisableable" xml:space="preserve">
     <value>此设备不能从宿主机卸下</value>
   </data>
+  <data name="Pcie_ResetQuirk_AmdResetBug" xml:space="preserve">
+    <value>此显卡存在已知硬件复位缺陷，虚拟机重启后可能掉线或报错，通常需重启宿主机恢复。</value>
+  </data>
+  <data name="Pcie_ResetQuirk_BrokenReset" xml:space="preserve">
+    <value>此设备存在已知硬件复位缺陷，虚拟机重启后可能掉线，需彻底关机或重启宿主机恢复。</value>
+  </data>
+  <data name="Mem_Cond_MinLockedByAssignedDevice" xml:space="preserve">
+    <value>已分配直通设备或 GPU 分区，最小内存须等于启动内存</value>
+  </data>
   <data name="Pcie_DiskQueryFailed" xml:space="preserve">
     <value>无法确认关联磁盘状态。{0}</value>
   </data>

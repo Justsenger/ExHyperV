@@ -675,6 +675,9 @@ namespace ExHyperV.Services
                     obj => obj.Path.Path);
                 if (!vmSettingResp.HasData) return new(ApiResponse.Fail(Properties.Resources.Error_Vm_GetSettings));
 
+                var aligned = await VmMemoryService.AlignDynamicMemoryMinimumToStartupIfNeededAsync(vmId).ConfigureAwait(false);
+                if (!aligned.Success) return new(aligned);
+
                 ownershipUncertain = true;
                 var result = await WmiApi.InvokeCreationAsync(
                     "SELECT * FROM Msvm_VirtualSystemManagementService",

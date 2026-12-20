@@ -243,4 +243,19 @@ public sealed class HostPcieRollbackTests
         Assert.AreEqual(ApiErrorKind.CleanupRequired, mountFailed.ErrorKind);
         StringAssert.Contains(mountFailed.Error, "\n");
     }
+
+    [TestMethod]
+    public void ResetQuirks_ResolvesAmdResetBugBrokenResetAndCleanDevices()
+    {
+        Assert.AreEqual(ExHyperV.Models.PcieResetQuirk.AmdResetBug,
+            PcieResetQuirks.Resolve(@"PCI\VEN_1002&DEV_67DF&SUBSYS_00000000&REV_E7\4&1"));
+        Assert.AreEqual(ExHyperV.Models.PcieResetQuirk.AmdResetBug,
+            PcieResetQuirks.Resolve(@"PCI\VEN_1002&DEV_731F&SUBSYS_00000000\4&1"));
+        Assert.AreEqual(ExHyperV.Models.PcieResetQuirk.BrokenReset,
+            PcieResetQuirks.Resolve(@"PCI\VEN_14C3&DEV_0616&SUBSYS_00000000\4&1"));
+        Assert.AreEqual(ExHyperV.Models.PcieResetQuirk.BrokenReset,
+            PcieResetQuirks.Resolve(@"PCI\VEN_10DE&DEV_2350&SUBSYS_00000000\4&1"));
+        Assert.AreEqual(ExHyperV.Models.PcieResetQuirk.None,
+            PcieResetQuirks.Resolve(@"PCI\VEN_10DE&DEV_1F15&SUBSYS_00000000\4&1"));
+    }
 }

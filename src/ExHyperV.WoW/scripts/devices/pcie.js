@@ -880,7 +880,14 @@ export function renderPcieWorkbench(host, ctx) {
           const transferText = tf('由 {0} 使用，选中后可转移到当前虚拟机', vmName);
           tagHtml = `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${t('其他虚拟机使用中')}</span><button class="setting-info-btn" style="width:22px;height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(transferText)}" title="${escapeDeviceHtml(transferText)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button></span>`;
         } else {
-          tagHtml = `<span class="dev-picker-tag">${t('可分配')}</span>`;
+          const quirkText = hd.resetQuirk === 'AmdResetBug'
+            ? t('此显卡存在已知硬件复位缺陷，虚拟机重启后可能掉线或报错，通常需重启宿主机恢复。')
+            : hd.resetQuirk === 'BrokenReset'
+              ? t('此设备存在已知硬件复位缺陷，虚拟机重启后可能掉线，需彻底关机或重启宿主机恢复。')
+              : '';
+          tagHtml = quirkText
+            ? `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${t('可分配')}</span><button class="setting-info-btn" style="width:22px;height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(quirkText)}" title="${escapeDeviceHtml(quirkText)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button></span>`
+            : `<span class="dev-picker-tag">${t('可分配')}</span>`;
         }
 
         const kvItems = expanded

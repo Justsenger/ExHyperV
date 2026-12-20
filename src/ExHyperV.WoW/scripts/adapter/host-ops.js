@@ -413,6 +413,12 @@ export function createHostOps(context) {
         canPassthrough,
         unavailabilityReason: restrictionReason || (canPassthrough ? '' : String(pickField(pd, 'UnavailabilityReason', 'unavailabilityReason') || '')),
         onPostPath: Boolean(pickField(pd, 'OnPostPath', 'onPostPath')),
+        resetQuirk: (() => {
+          const rq = String(pickField(pd, 'ResetQuirk', 'resetQuirk') ?? '').trim();
+          if (rq === '1' || rq === 'AmdResetBug') return 'AmdResetBug';
+          if (rq === '2' || rq === 'BrokenReset') return 'BrokenReset';
+          return 'None';
+        })(),
         expanded: false,
         _raw: pd
       };
