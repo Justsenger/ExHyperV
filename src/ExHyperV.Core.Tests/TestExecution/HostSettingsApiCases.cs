@@ -8,6 +8,7 @@ namespace ExHyperV.Core.Tests.TestExecution;
 internal static class HostSettingsApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api is "HostGpuService.GetAssignmentRestrictionsRelaxed()" or "HostGpuService.SetAssignmentRestrictionsRelaxed()"
+        or "HostGpuService.SetMultiPlaneOverlayEnabled()" or "HostGpuService.SetHardwareGpuSchedulingEnabled()"
         or "HostOpenHclService.SetFirmwareLoadFromFileEnabled()" or "HyperVNumaService.GetNumaSpanningEnabledAsync()" or "HyperVNumaService.SetNumaSpanningEnabledAsync()"
         or "HyperVHostSettingsService.GetAsync()" or "HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync()" or "HostDiskService.SetDefaultVirtualHardDiskPathAsync()"
         or "HostNetworkService.SetDynamicMacAddressRangeAsync()" or "HostConsoleService.SetEnhancedSessionModeEnabledAsync()"
@@ -15,6 +16,34 @@ internal static class HostSettingsApiCases
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
         await using var restore = new HostStateJournal(c);
+        if (p.Api is "HostGpuService.SetMultiPlaneOverlayEnabled()")
+        {
+            const string key = @"SOFTWARE\Microsoft\Windows\Dwm"; const string value = "OverlayTestMode";
+            restore.Registry(key, value);
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            foreach (bool enabled in new[] { false, true })
+            {
+                var result = c.Call(() => HostGpuService.SetMultiPlaneOverlayEnabled(enabled)); c.Require(result.Success, result.Error);
+                using var opened = root.OpenSubKey(key);
+                c.Require(enabled ? opened?.GetValue(value) is null : opened?.GetValue(value) is int v && v == 5, "多平面叠加原始注册表值");
+            }
+            return;
+        }
+        if (p.Api is "HostGpuService.SetHardwareGpuSchedulingEnabled()")
+        {
+            if (!HostGpuService.IsHardwareGpuSchedulingSupported())
+                throw new ApiCheckSkippedException("硬件加速 GPU 计划开关要求 Windows Build 19041 及以上。");
+            const string key = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers"; const string value = "HwSchMode";
+            restore.Registry(key, value);
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            foreach (bool enabled in new[] { false, true })
+            {
+                var result = c.Call(() => HostGpuService.SetHardwareGpuSchedulingEnabled(enabled)); c.Require(result.Success, result.Error);
+                using var opened = root.OpenSubKey(key);
+                c.Require(opened?.GetValue(value) is int v && v == (enabled ? 2 : 1), "硬件加速 GPU 计划原始注册表值");
+            }
+            return;
+        }
         if (p.Api.StartsWith("HostGpuService.", StringComparison.Ordinal))
         {
             const string key = @"SOFTWARE\Policies\Microsoft\Windows\HyperV";

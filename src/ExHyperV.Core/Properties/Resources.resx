@@ -4317,16 +4317,16 @@ The host will lose access to these devices after passthrough. Continue?</value>
   </data>
   <data name="PCIePage_Error_FailedEnableAfterReturn" xml:space="preserve">
     <value>{0} passthrough failed: {1}. Returned to host.
-Automatic re-enable failed; enable it in Device Manager or restart the host.</value>
+Automatic re-enable failed. Enable it in Device Manager or restart the host.</value>
   </data>
   <data name="PCIePage_Error_FailedReturnToHost" xml:space="preserve">
     <value>{0} passthrough failed: {1}.
-Failed to return to host. The device remains dismounted; mount it back manually or restart the host.</value>
+Failed to return to host. The device remains dismounted. Mount it back manually or restart the host.</value>
   </data>
   <data name="PCIePage_Error_PcipLoadFailedWithReason" xml:space="preserve">
     <value>pcip.sys failed to load ({0})</value>
   </data>
   <data name="PCIePage_Error_PcipLoadFailedRestart" xml:space="preserve">
-    <value>pcip.sys failed to load; restart the host and try again</value>
+    <value>pcip.sys failed to load, restart the host and try again</value>
   </data>
 </root>

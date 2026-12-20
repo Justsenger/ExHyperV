@@ -539,7 +539,11 @@ export function initHostPage(options = {}) {
         const next = !curVal;
         const notice = key === 'nativeNvme'
           ? { severity: 'info', text: t('NVMe 驱动设置已更改，请重启宿主机生效') }
-          : { severity: 'success', text: t('已应用') };
+          : key === 'multiPlaneOverlay'
+            ? { severity: 'info', text: t('多平面叠加设置已更改，请重启宿主机生效') }
+            : key === 'hardwareGpuScheduling'
+              ? { severity: 'info', text: t('硬件加速 GPU 计划设置已更改，请重启宿主机生效') }
+              : { severity: 'success', text: t('已应用') };
         dispatchHostMutation(key, { enabled: next }, () => {
           hostState.draft[key] = next;
           hostState.saved[key] = next;

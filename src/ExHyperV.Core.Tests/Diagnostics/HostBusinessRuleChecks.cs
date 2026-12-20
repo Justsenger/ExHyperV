@@ -1,5 +1,6 @@
 using System.Globalization;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using R = ExHyperV.Properties.Resources;
 
 internal static class HostBusinessRuleChecks
@@ -9,6 +10,26 @@ internal static class HostBusinessRuleChecks
         check(!HostGpuService.IsGpuPartitioningVersionSupported(17133)
             && HostGpuService.IsGpuPartitioningVersionSupported(17134),
             "Host rules: GPU-PV indicator retains the original build boundary");
+        check(!HostGpuService.IsHardwareGpuSchedulingSupported(19040)
+            && HostGpuService.IsHardwareGpuSchedulingSupported(19041),
+            "Host rules: HAGS availability retains the Windows 19041 build boundary");
+        bool hagsRejected = false;
+        try { HostGpuService.EnsureHardwareGpuSchedulingSupported(19040); }
+        catch (PlatformNotSupportedException) { hagsRejected = true; }
+        check(hagsRejected, "Host rules: unsupported HAGS requests fail before registry access");
+        HostGpuService.EnsureHardwareGpuSchedulingSupported(19041);
+        check(HostGpuService.ReadMultiPlaneOverlay(() => null) is { HasData: true, Data: true }
+            && HostGpuService.ReadMultiPlaneOverlay(() => 0) is { HasData: true, Data: true }
+            && HostGpuService.ReadMultiPlaneOverlay(() => 5) is { HasData: true, Data: false }
+            && HostGpuService.ReadMultiPlaneOverlay(() => throw new UnauthorizedAccessException("denied")) is { Success: false, ErrorKind: ApiErrorKind.AccessDenied },
+            "Host rules: MPO registry state treats DWORD 5 as disabled and missing or other values as enabled");
+        check(HostGpuService.ReadHardwareGpuScheduling(() => null) is { HasData: true, Data: false }
+            && HostGpuService.ReadHardwareGpuScheduling(() => 1) is { HasData: true, Data: false }
+            && HostGpuService.ReadHardwareGpuScheduling(() => 2) is { HasData: true, Data: true }
+            && HostGpuService.ReadHardwareGpuScheduling(() => throw new UnauthorizedAccessException("denied")) is { Success: false, ErrorKind: ApiErrorKind.AccessDenied },
+            "Host rules: HAGS registry state treats DWORD 2 as enabled and missing or other values as disabled");
+        check(HostGpuService.ChangeHardwareGpuScheduling(() => throw new UnauthorizedAccessException("denied"), 26100) is { Success: false, ErrorKind: ApiErrorKind.AccessDenied },
+            "Host rules: HAGS registry write denial maps to AccessDenied");
         check(!HostNvmeService.IsNativeNvmeSupported(26099)
             && HostNvmeService.IsNativeNvmeSupported(26100),
             "Host rules: native NVMe availability retains the original build boundary");

@@ -1021,6 +1021,9 @@ function renderPolicyTab() {
     const nvmeUnsupported = hostState.nativeNvmeSupported === false;
     const nvmeDisabled = nvmeUnsupported || hostState.nativeNvmeSupported === null || hostState.draft.nativeNvme === null;
     const nvmeReason = nvmeUnsupported ? t('仅支持 Windows Build 26100 及以上系统') : '';
+    const hagsUnsupported = hostState.hardwareGpuSchedulingSupported === false;
+    const hagsDisabled = hagsUnsupported || hostState.hardwareGpuSchedulingSupported === null || hostState.draft.hardwareGpuScheduling === null;
+    const hagsReason = hagsUnsupported ? t('仅支持 Windows Build 19041 及以上系统') : '';
     const iovReason = hostState.iovError || (hostState.iovState === 'NativeServer'
       ? t('当前已是 Windows Server，原生支持 IOV。')
       : hostState.iovState === 'Unsupported' ? t('当前系统版本或架构不支持。') : '');
@@ -1030,6 +1033,8 @@ function renderPolicyTab() {
         ${policySwitchCardHtml('nativeNvme', t('主机原生 NVMe'), t('绕过 SCSI 转换层，使用原生 NVMe 存储驱动。重启后生效，部分设备可能不兼容。'), { disabled: nvmeDisabled, disabledReason: nvmeReason, reasonTone: 'hard' })}
         ${policySwitchCardHtml('openHclFirmware', t('从文件加载 OpenHCL 固件'), t('允许 Hyper-V 从本地文件加载 OpenHCL 固件'))}
         ${policySwitchCardHtml('iovEnabled', t('启用 PCIe 设备直通 (IOV)'), '', { disabled: Boolean(iovReason), disabledReason: iovReason, reasonTone: 'hard' })}
+        ${policySwitchCardHtml('multiPlaneOverlay', t('禁用多平面叠加（MPO）'), t('解决虚拟机分配 GPU 后画面冻结问题，重启后生效'), { disabled: hostState.draft.multiPlaneOverlay === null, checkedOverride: hostState.draft.multiPlaneOverlay === null ? null : !hostState.draft.multiPlaneOverlay })}
+        ${policySwitchCardHtml('hardwareGpuScheduling', t('禁用硬件加速 GPU 计划（HAGS）'), t('解决虚拟机分配 GPU 后关机卡死问题，重启后生效'), { disabled: hagsDisabled, disabledReason: hagsReason, reasonTone: 'hard', checkedOverride: hagsDisabled || hostState.draft.hardwareGpuScheduling === null ? null : !hostState.draft.hardwareGpuScheduling })}
       </div>
     `;
   }

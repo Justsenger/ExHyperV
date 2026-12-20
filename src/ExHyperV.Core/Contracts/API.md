@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 13e73ccc5d0b6c6277be2c9ff9e77543a8edefaaf1df05e8480543bb6f725063 -->
+<!-- source-sha256: 4f7e665492427d0ffd7f8b031c78cb7a386ae134c07d4811872f726f2e9b4fff -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -6265,6 +6265,7 @@ public override int GetHashCode();
 | [` public IReadOnlyList<PcieHardwareRestriction> HardwareRestrictions { get; init; } = [] `](#api-3162ecfe7371b5bc) | 设备不满足的 Hyper-V PCIe 直通硬性硬件限制集合；为空表示当前已检测项全部通过。 |
 | [` public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [] `](#api-b10abe6db4ed9958) | 宿主机当前在位观测到的主要非 PCI 硬件子设备，已过滤软件节点与外设边界，设备卸除或分配后不可观测时为空。 |
 | [` public string InstanceId { get; init; } = string.Empty `](#api-2996d719dac0c695) | PCIe 设备的 PnP 实例标识，用于核对设备身份。 |
+| [` public bool OnPostPath { get; init; } `](#api-0155dc4e08f35ead) | 显示设备是否位于宿主机主显示输出引导路径（DEVPKEY\_PciDevice\_OnPostPath）。 |
 | [` public string Path { get; init; } = string.Empty `](#api-5777150ec481d057) | DDA 分配使用的 PCIe 位置路径。 |
 | [` public string Vendor { get; init; } = string.Empty `](#api-5d9fa510299579b6) | PCIe 设备制造商名称。 |
 
@@ -6383,6 +6384,22 @@ PCIe 设备的 PnP 实例标识，用于核对设备身份。
 | --- | --- |
 | 详细含义 | PCIe 设备的 PnP 实例标识，用于核对设备身份。 |
 
+<a id="api-0155dc4e08f35ead"></a>
+
+##### 主显示输出路径（属性）
+
+```csharp
+public bool OnPostPath { get; init; }
+```
+
+显示设备是否位于宿主机主显示输出引导路径（DEVPKEY_PciDevice_OnPostPath）。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 显示设备是否位于宿主机主显示输出引导路径。 |
+
 <a id="api-5777150ec481d057"></a>
 
 ##### 路径（属性）
@@ -6435,9 +6452,12 @@ PCIe 设备无法通过 Hyper-V 硬件直通门禁的硬性限制原因。
 
 | 成员 | 说明 |
 | --- | --- |
+| [` HostIovUnsupported = 5 `](#api-97ed83bf47664552) | 宿主机未开启硬件 IOMMU（Intel VT-d / AMD-Vi）。 |
 | [` NoMessageSignaledInterrupt = 4 `](#api-620e47c559d3384a) | 设备仅支持传统线中断（INTx），不支持 MSI 或 MSI-X 消息中断。 |
 | [` NoNativePciExpressControl = 1 `](#api-7a7ea19857069800) | 所属 PCIe 根总线未获得 ACPI 原生控制权。 |
+| [` NotDisableable = 7 `](#api-7796b479a7021ab5) | 宿主机系统不允许停用该设备，不能从宿主机卸下。 |
 | [` NotPciExpress = 3 `](#api-3e7d5a9450a20ac7) | 设备为传统 PCI 或非标准 PCIe 端点，缺少标准 PCIe 能力结构。 |
+| [` PcipDriverMissing = 6 `](#api-25910c2273a3ed44) | 宿主机缺少直通驱动 pcip.sys 或服务注册。 |
 | [` RequiresReservedMemoryRegion = 2 `](#api-9bf3f13e3e791a23) | 设备依赖主板固件划定的保留内存（RMRR）。 |
 
 #### 详细说明
@@ -6447,6 +6467,16 @@ public enum PcieHardwareRestriction
 ```
 
 #### 枚举值说明
+
+<a id="api-97ed83bf47664552"></a>
+
+##### HostIovUnsupported（枚举值）
+
+```csharp
+HostIovUnsupported = 5
+```
+
+宿主机未开启硬件 IOMMU（Intel VT-d / AMD-Vi）。
 
 <a id="api-620e47c559d3384a"></a>
 
@@ -6468,6 +6498,16 @@ NoNativePciExpressControl = 1
 
 所属 PCIe 根总线未获得 ACPI 原生控制权。
 
+<a id="api-7796b479a7021ab5"></a>
+
+##### NotDisableable（枚举值）
+
+```csharp
+NotDisableable = 7
+```
+
+宿主机系统不允许停用该设备，不能从宿主机卸下。
+
 <a id="api-3e7d5a9450a20ac7"></a>
 
 ##### NotPciExpress（枚举值）
@@ -6477,6 +6517,16 @@ NotPciExpress = 3
 ```
 
 设备为传统 PCI 或非标准 PCIe 端点，缺少标准 PCIe 能力结构。
+
+<a id="api-25910c2273a3ed44"></a>
+
+##### PcipDriverMissing（枚举值）
+
+```csharp
+PcipDriverMissing = 6
+```
+
+宿主机缺少直通驱动 pcip.sys 或服务注册。
 
 <a id="api-9bf3f13e3e791a23"></a>
 
@@ -20482,7 +20532,7 @@ PCIe 存储控制器名下的物理磁盘，用于直通前确认能否脱机。
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 宿主 / PCIe |
-| 源文件 | ` Management/Host/Pcie/HostPcieService.cs ` |
+| 源文件 | ` Management/Host/Pcie/PcieControllerDiskOperation.cs ` |
 
 #### 成员概览
 
@@ -20497,6 +20547,7 @@ PCIe 存储控制器名下的物理磁盘，用于直通前确认能否脱机。
 | 成员 | 说明 |
 | --- | --- |
 | [` public string FriendlyName { get; init; } `](#api-f4bc8369699b3649) | 磁盘显示名称。 |
+| [` public bool HasSpecialFiles { get; init; } `](#api-0a8e610a75934b32) | 是否承载宿主机分页文件、休眠文件或崩溃转储文件。 |
 | [` public bool IsBoot { get; init; } `](#api-c3d81943ccee9f57) | 是否为启动磁盘。 |
 | [` public bool IsOffline { get; init; } `](#api-0bdc6ac27aff2f3c) | 是否已经脱机。 |
 | [` public bool IsSystem { get; init; } `](#api-3fb60c52a213641b) | 是否包含系统分区。 |
@@ -20545,6 +20596,16 @@ public string FriendlyName { get; init; }
 ```
 
 磁盘显示名称。
+
+<a id="api-0a8e610a75934b32"></a>
+
+##### 系统特殊文件标记（属性）
+
+```csharp
+public bool HasSpecialFiles { get; init; }
+```
+
+是否承载宿主机分页文件、休眠文件或崩溃转储文件。
 
 <a id="api-c3d81943ccee9f57"></a>
 
@@ -23566,7 +23627,12 @@ public string RawName { get; init; }
 | [` public static ApiResponse<bool> GetAssignmentRestrictionsRelaxed() `](#api-f98b9400716fd8af) | 读取宿主是否已放宽 GPU 分配限制。 |
 | [` public static async Task<ApiResponse<IReadOnlyList<HostGpuInfo>>> GetHostGpusAsync() `](#api-e3d65bd68b3e9065) | 读取当前在位的 PCI/ACPI 显示适配器，并关联 Hyper-V 可分区资源。 |
 | [` public static bool IsGpuPartitioningVersionSupported(int? buildNumber = null) `](#api-9d62ac5622edf619) | 按应用规则检查 Windows 构建号是否达到 GPU 分区功能的版本门槛。 |
+| [` public static ApiResponse<bool> IsHardwareGpuSchedulingEnabled() `](#api-cab116fa238b5505) | 读取宿主机硬件加速 GPU 计划（HAGS）的启用配置。 |
+| [` public static bool IsHardwareGpuSchedulingSupported(int? buildNumber = null) `](#api-4c1bbfc65cbdc37d) | 判断宿主机硬件加速 GPU 计划（HAGS）开关是否满足 Windows build ≥ 19041 的版本条件。 |
+| [` public static ApiResponse<bool> IsMultiPlaneOverlayEnabled() `](#api-3d2ccfe035f06e9f) | 读取宿主机多平面叠加（MPO）的启用配置。 |
 | [` public static ApiResponse SetAssignmentRestrictionsRelaxed(bool relaxed) `](#api-b627bf14aaea7eda) | 设置是否放宽宿主 GPU 分配限制。 |
+| [` public static ApiResponse SetHardwareGpuSchedulingEnabled(bool enabled) `](#api-244bf0c4b6347bc7) | 设置宿主机硬件加速 GPU 计划（HAGS）开关，供重启宿主机后生效。 |
+| [` public static ApiResponse SetMultiPlaneOverlayEnabled(bool enabled) `](#api-f4e0fd08fc2cd071) | 设置宿主机多平面叠加（MPO）开关，供重启宿主机后生效。 |
 
 #### 详细说明
 
@@ -23624,6 +23690,58 @@ public static bool IsGpuPartitioningVersionSupported(int? buildNumber = null);
 
 返回：构建号至少为 17134 时为 true。
 
+<a id="api-cab116fa238b5505"></a>
+
+##### 读取硬件加速 GPU 计划状态（方法）
+
+```csharp
+public static ApiResponse<bool> IsHardwareGpuSchedulingEnabled();
+```
+
+功能归属：管理层面 / 宿主 / GPU。
+
+读取宿主机硬件加速 GPU 计划（HAGS）的启用配置。
+
+返回：成功时 HwSchMode 为 DWORD 2 返回 true，不存在或其他值返回 false；读取异常返回失败。
+
+调用约定：修改此开关要求 Windows build ≥ 19041，通过 `HostGpuService.SetHardwareGpuSchedulingEnabled(bool)` 提交并于重启宿主机后生效。
+
+<a id="api-4c1bbfc65cbdc37d"></a>
+
+##### 检查硬件加速 GPU 计划版本条件（方法）
+
+```csharp
+public static bool IsHardwareGpuSchedulingSupported(int? buildNumber = null);
+```
+
+功能归属：管理层面 / 宿主 / GPU。
+
+判断宿主机硬件加速 GPU 计划（HAGS）开关是否满足 Windows build ≥ 19041 的版本条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `buildNumber` | 待判断的 Windows 构建号；null 使用当前系统构建号。 |
+
+返回：构建号至少为 19041 时为 true。
+
+调用约定：此结果只检查构建号；物理 GPU 驱动是否支持硬件调度由 Windows 决定。
+
+<a id="api-3d2ccfe035f06e9f"></a>
+
+##### 读取多平面叠加状态（方法）
+
+```csharp
+public static ApiResponse<bool> IsMultiPlaneOverlayEnabled();
+```
+
+功能归属：管理层面 / 宿主 / GPU。
+
+读取宿主机多平面叠加（MPO）的启用配置。
+
+返回：成功时 OverlayTestMode 为 DWORD 5 返回 false，缺失或其他值返回 true；读取异常返回失败。
+
+调用约定：通过 `HostGpuService.SetMultiPlaneOverlayEnabled(bool)` 修改配置，重启宿主机后生效。
+
 <a id="api-b627bf14aaea7eda"></a>
 
 ##### 设置 GPU 分配限制（方法）
@@ -23643,6 +23761,48 @@ public static ApiResponse SetAssignmentRestrictionsRelaxed(bool relaxed);
 返回：两个策略值均完成修改时成功；否则返回失败原因。
 
 调用约定：写入或删除可能部分完成；第二个值失败时不撤销第一个值。false 表示恢复默认，不恢复此前自定义的值。通过 `HostGpuService.GetAssignmentRestrictionsRelaxed` 读取是否已放宽限制。
+
+<a id="api-244bf0c4b6347bc7"></a>
+
+##### 设置硬件加速 GPU 计划状态（方法）
+
+```csharp
+public static ApiResponse SetHardwareGpuSchedulingEnabled(bool enabled);
+```
+
+功能归属：管理层面 / 宿主 / GPU。
+
+设置宿主机硬件加速 GPU 计划（HAGS）开关，供重启宿主机后生效。
+
+| 参数 | 说明 |
+| --- | --- |
+| `enabled` | true 写入 HwSchMode = 2 启用硬件调度；false 写入 HwSchMode = 1 关闭硬件调度。 |
+
+返回：配置写入结果；修改后需重启宿主机生效。
+
+调用约定：可用条件为 Windows build ≥ 19041；Core 在访问注册表前执行检查。不满足时抛出 PlatformNotSupportedException；注册表操作失败通过响应返回。关闭后可规避 GPU 分区虚拟机关机或重置时的调度死锁，重启宿主机后生效。
+
+- 异常 `PlatformNotSupportedException`：当前系统构建号不满足硬件加速 GPU 计划的版本门槛。
+
+<a id="api-f4e0fd08fc2cd071"></a>
+
+##### 设置多平面叠加状态（方法）
+
+```csharp
+public static ApiResponse SetMultiPlaneOverlayEnabled(bool enabled);
+```
+
+功能归属：管理层面 / 宿主 / GPU。
+
+设置宿主机多平面叠加（MPO）开关，供重启宿主机后生效。
+
+| 参数 | 说明 |
+| --- | --- |
+| `enabled` | true 删除 OverlayTestMode 覆盖值以恢复系统默认启用；false 写入 DWORD 5 以关闭多平面叠加。 |
+
+返回：配置写入结果；修改后需重启宿主机生效。
+
+调用约定：这是宿主机全局显示配置。关闭后可规避与宿主机显示器共用同一张 GPU 分区时的桌面冻结问题，重启宿主机后生效。
 
 <a id="api-5b2136bfbdf74d50"></a>
 
@@ -28850,6 +29010,7 @@ PCIe 分配流程当前执行或确认步骤。
 | [` Cancelled = 5 `](#api-a19696e52bc45ae1) | 用户取消了需要确认的操作。 |
 | [` Completed = 4 `](#api-07b6e90bf39b5db5) | 主分配流程完成。 |
 | [` ConfirmCompanions = 3 `](#api-e3ffdd4c3ff2ad1d) | 等待选择是否连同同卡伴随设备一起分配。 |
+| [` ConfirmInputDevices = 8 `](#api-1cd5e2a4a3ca4d62) | 等待确认是否直通下挂着输入设备的控制器。 |
 | [` ConfirmLastGpu = 1 `](#api-882b471bf27e70d5) | 等待确认是否移出宿主最后一块 GPU。 |
 | [` ConfirmMmio = 7 `](#api-bfcf096559b00e95) | 等待确认关闭目标虚拟机、按需启停探测并修改 MMIO 配置。 |
 | [` ConfirmOfflineDisks = 2 `](#api-33965c43de094e4a) | 等待确认将控制器关联的数据盘脱机。 |
@@ -28893,6 +29054,16 @@ ConfirmCompanions = 3
 ```
 
 等待选择是否连同同卡伴随设备一起分配。
+
+<a id="api-1cd5e2a4a3ca4d62"></a>
+
+##### ConfirmInputDevices（枚举值）
+
+```csharp
+ConfirmInputDevices = 8
+```
+
+等待确认是否直通下挂着输入设备的控制器。
 
 <a id="api-882b471bf27e70d5"></a>
 

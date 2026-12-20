@@ -221,6 +221,9 @@ internal sealed partial class HostSettingsView : UserControl
            a.NumaSpanningEnabled != b.NumaSpanningEnabled ||
            a.VolumeAutoMountEnabled != b.VolumeAutoMountEnabled ||
            a.GpuRestrictionsRelaxed != b.GpuRestrictionsRelaxed ||
+           a.MultiPlaneOverlayEnabled != b.MultiPlaneOverlayEnabled ||
+           a.HardwareGpuSchedulingSupported != b.HardwareGpuSchedulingSupported ||
+           a.HardwareGpuSchedulingEnabled != b.HardwareGpuSchedulingEnabled ||
            a.NativeNvmeSupported != b.NativeNvmeSupported ||
            a.NativeNvmeEnabled != b.NativeNvmeEnabled ||
            a.OpenHclFromFileEnabled != b.OpenHclFromFileEnabled ||
@@ -837,6 +840,40 @@ internal sealed partial class HostSettingsView : UserControl
         SettingsFieldPanel.SetSpan2(iovCard, true);
         panel.Children.Add(iovCard);
 
+        var mpoSwitch = CreateToggle(inv.MultiPlaneOverlayEnabled == false, inv.MultiPlaneOverlayEnabled.HasValue && !busy);
+        mpoSwitch.Toggled += async (_, _) =>
+        {
+            if (updating || busy) return;
+            bool enabled = !mpoSwitch.IsOn;
+            await RunBusyAsync(async () =>
+            {
+                var res = await Task.Run(() => AppBackend.Current.Host.SetMultiPlaneOverlayEnabled(enabled));
+                HandleApiResponse(res, restartNoticeKey: "Host_Set_Mpo_Restart");
+                await RefreshInventoryAsync();
+            });
+        };
+        var mpoCard = SettingCard(Row(L10n.Get("Host_Set_Mpo_Title"), L10n.Get("Host_Set_Mpo_Desc"), mpoSwitch));
+        SettingsFieldPanel.SetSpan2(mpoCard, true);
+        panel.Children.Add(mpoCard);
+
+        bool hagsSupported = inv.HardwareGpuSchedulingSupported;
+        var hagsSwitch = CreateToggle(inv.HardwareGpuSchedulingEnabled == false, hagsSupported && inv.HardwareGpuSchedulingEnabled.HasValue && !busy);
+        string? hagsDisabledReason = hagsSupported ? null : L10n.Get("Host_Set_Hags_Unsupported");
+        hagsSwitch.Toggled += async (_, _) =>
+        {
+            if (updating || busy) return;
+            bool enabled = !hagsSwitch.IsOn;
+            await RunBusyAsync(async () =>
+            {
+                var res = await Task.Run(() => AppBackend.Current.Host.SetHardwareGpuSchedulingEnabled(enabled));
+                HandleApiResponse(res, restartNoticeKey: "Host_Set_Hags_Restart");
+                await RefreshInventoryAsync();
+            });
+        };
+        var hagsCard = SettingCard(Row(L10n.Get("Host_Set_Hags_Title"), L10n.Get("Host_Set_Hags_Desc"), hagsSwitch, disabledReason: hagsDisabledReason));
+        SettingsFieldPanel.SetSpan2(hagsCard, true);
+        panel.Children.Add(hagsCard);
+
         return panel;
     }
 
@@ -861,13 +898,14 @@ internal sealed partial class HostSettingsView : UserControl
                 Color.FromArgb(0x18, 0x80, 0x80, 0x80)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
+            MinHeight = 68,
             Child = child
         };
     }
 
     private Grid Row(string title, string desc, FrameworkElement editor, string? disabledReason = null, bool isHardUnsupported = true, bool keepLabelEnabled = false)
     {
-        var row = new Grid { Margin = new Thickness(17, 14, 17, 14), MinHeight = 36, ColumnSpacing = 12 };
+        var row = new Grid { Margin = new Thickness(17, 14, 17, 14), MinHeight = 36, VerticalAlignment = VerticalAlignment.Center, ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 

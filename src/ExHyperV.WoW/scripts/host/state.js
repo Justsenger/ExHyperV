@@ -961,6 +961,7 @@ export const hostState = {
   iovError: null,
   runningScheduler: 'Core',
   nativeNvmeSupported: true,
+  hardwareGpuSchedulingSupported: true,
   policyBusy: false,
   isLive: false,
   liveVms: [],
@@ -980,7 +981,9 @@ export const hostState = {
     pciePolicyUnlocked: false,
     iovEnabled: false,
     nativeNvme: false,
-    openHclFirmware: false
+    openHclFirmware: false,
+    multiPlaneOverlay: true,
+    hardwareGpuScheduling: true
   },
   draft: null,
 
@@ -1017,6 +1020,7 @@ export const DEMO_HOST_SNAPSHOT = {
   iovState: 'Disabled',
   runningScheduler: 'Core',
   nativeNvmeSupported: true,
+  hardwareGpuSchedulingSupported: true,
 };
 
 export function resolveHostWindowTheme() {
@@ -1073,7 +1077,9 @@ const HOST_POLICY_MUTATION_ACTIONS = new Set([
   'pciePolicyUnlocked',
   'nativeNvme',
   'openHclFirmware',
-  'iovEnabled'
+  'iovEnabled',
+  'multiPlaneOverlay',
+  'hardwareGpuScheduling'
 ]);
 
 export function toggleIov() {

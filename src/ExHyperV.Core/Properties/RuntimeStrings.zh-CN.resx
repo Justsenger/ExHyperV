@@ -1011,6 +1011,12 @@
   <data name="HostGpu_AssignmentPolicyKeyOpenFailed" xml:space="preserve">
     <value>无法打开 GPU 分配的主机策略项。</value>
   </data>
+  <data name="HostGpu_MultiPlaneOverlayKeyOpenFailed" xml:space="preserve">
+    <value>无法打开宿主机多平面叠加策略项。</value>
+  </data>
+  <data name="HostGpu_HardwareGpuSchedulingKeyOpenFailed" xml:space="preserve">
+    <value>无法打开宿主机硬件加速 GPU 计划策略项。</value>
+  </data>
   <data name="HostMemory_NumaSettingsNotFound" xml:space="preserve">
     <value>未找到宿主 NUMA 设置。</value>
   </data>

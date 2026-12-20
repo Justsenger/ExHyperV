@@ -15,6 +15,11 @@ internal interface IHostBackend
     Task<BackendResult<IReadOnlyList<HostGpuInfo>>> GetHostGpusAsync();
     bool IsGpuPartitioningVersionSupported(int? buildNumber = null);
     BackendResult SetAssignmentRestrictionsRelaxed(bool relaxed);
+    BackendResult<bool> IsMultiPlaneOverlayEnabled();
+    BackendResult SetMultiPlaneOverlayEnabled(bool enabled);
+    bool IsHardwareGpuSchedulingSupported(int? buildNumber = null);
+    BackendResult<bool> IsHardwareGpuSchedulingEnabled();
+    BackendResult SetHardwareGpuSchedulingEnabled(bool enabled);
     Task<BackendResult> SetDynamicMacAddressRangeAsync(string minimum, string maximum);
     IHostNetworkTelemetry CreateNetworkTelemetry();
     BackendResult<bool> IsNativeNvmeEnabled();

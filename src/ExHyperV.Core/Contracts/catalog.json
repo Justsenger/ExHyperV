@@ -1008,6 +1008,17 @@
       ],
       "group": "devices"
     },
+    "ExHyperV.Models.PcieResetQuirk": {
+      "title": "PCIe 已知硬件复位缺陷",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "PCIe"
+      ],
+      "group": "devices"
+    },
     "ExHyperV.Models.PcieIncludedDevice": {
       "title": "PCIe 复合子设备",
       "role": "contract",
@@ -10895,6 +10906,84 @@
       "group": "devices",
       "readOnly": true
     },
+    "F:ExHyperV.Models.PcieHardwareRestriction.HostIovUnsupported": {
+      "title": "HostIovUnsupported",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieHardwareRestriction.PcipDriverMissing": {
+      "title": "PcipDriverMissing",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieHardwareRestriction.NotDisableable": {
+      "title": "NotDisableable",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieResetQuirk.None": {
+      "title": "None",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieResetQuirk.AmdResetBug": {
+      "title": "AmdResetBug",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.PcieResetQuirk.BrokenReset": {
+      "title": "BrokenReset",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.PcieAssignmentStep.Cancelled": {
       "title": "Cancelled",
       "paths": [
@@ -10949,6 +11038,19 @@
     },
     "F:ExHyperV.Services.PcieAssignmentStep.ConfirmMmio": {
       "title": "ConfirmMmio",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.PcieAssignmentStep.ConfirmInputDevices": {
+      "title": "ConfirmInputDevices",
       "paths": [
         [
           "管理层面",
@@ -17380,6 +17482,71 @@
       "group": "devices",
       "readOnly": false
     },
+    "M:ExHyperV.Services.HostGpuService.IsMultiPlaneOverlayEnabled": {
+      "title": "读取多平面叠加状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostGpuService.SetMultiPlaneOverlayEnabled(System.Boolean)": {
+      "title": "设置多平面叠加状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.HostGpuService.IsHardwareGpuSchedulingSupported(System.Nullable{System.Int32})": {
+      "title": "检查硬件加速 GPU 计划版本条件",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostGpuService.IsHardwareGpuSchedulingEnabled": {
+      "title": "读取硬件加速 GPU 计划状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostGpuService.SetHardwareGpuSchedulingEnabled(System.Boolean)": {
+      "title": "设置硬件加速 GPU 计划状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
     "M:ExHyperV.Services.HostNetworkService.SetDynamicMacAddressRangeAsync(System.String,System.String)": {
       "title": "动态 MAC 地址池",
       "paths": [
@@ -23784,6 +23951,32 @@
       "group": "devices",
       "readOnly": true
     },
+    "P:ExHyperV.Models.PcieDeviceInfo.OnPostPath": {
+      "title": "主显示输出路径",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.PcieDeviceInfo.ResetQuirk": {
+      "title": "已知硬件复位缺陷",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.PcieDeviceInfo.IncludedDevices": {
       "title": "包含设备",
       "paths": [
@@ -29997,6 +30190,19 @@
     },
     "P:ExHyperV.Services.ControllerDisk.FriendlyName": {
       "title": "设备名称",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.ControllerDisk.HasSpecialFiles": {
+      "title": "系统特殊文件标记",
       "paths": [
         [
           "管理层面",
@@ -38631,6 +38837,38 @@
       "related": "HostGpuService.GetAssignmentRestrictionsRelaxed"
     },
     {
+      "owner": "HostGpuService",
+      "member": "IsMultiPlaneOverlayEnabled",
+      "area": "查询",
+      "category": "GPU",
+      "label": "多平面叠加",
+      "related": "HostGpuService.SetMultiPlaneOverlayEnabled"
+    },
+    {
+      "owner": "HostGpuService",
+      "member": "SetMultiPlaneOverlayEnabled",
+      "area": "修改",
+      "category": "GPU",
+      "label": "多平面叠加",
+      "related": "HostGpuService.IsMultiPlaneOverlayEnabled"
+    },
+    {
+      "owner": "HostGpuService",
+      "member": "IsHardwareGpuSchedulingEnabled",
+      "area": "查询",
+      "category": "GPU",
+      "label": "硬件加速 GPU 计划",
+      "related": "HostGpuService.SetHardwareGpuSchedulingEnabled"
+    },
+    {
+      "owner": "HostGpuService",
+      "member": "SetHardwareGpuSchedulingEnabled",
+      "area": "修改",
+      "category": "GPU",
+      "label": "硬件加速 GPU 计划",
+      "related": "HostGpuService.IsHardwareGpuSchedulingEnabled"
+    },
+    {
       "owner": "HostPcieService",
       "member": "GetPCIeInfoAsync",
       "area": "查询",
@@ -39049,6 +39287,13 @@
       "area": "查询",
       "category": "GPU",
       "label": "GPU 分区的版本条件"
+    },
+    {
+      "owner": "HostGpuService",
+      "member": "IsHardwareGpuSchedulingSupported",
+      "area": "查询",
+      "category": "GPU",
+      "label": "硬件加速 GPU 计划的版本条件"
     },
     {
       "owner": "ArpSnoopService",

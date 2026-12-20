@@ -85,6 +85,9 @@ internal sealed class HostTelemetrySampler
         bool? nvmeEnabled = baseSnap.NativeNvmeEnabled;
         bool nvmeSupported = baseSnap.NativeNvmeSupported;
         bool? gpuRelaxed = baseSnap.GpuRestrictionsRelaxed;
+        bool? mpoEnabled = baseSnap.MultiPlaneOverlayEnabled;
+        bool hagsSupported = baseSnap.HardwareGpuSchedulingSupported;
+        bool? hagsEnabled = baseSnap.HardwareGpuSchedulingEnabled;
         bool? openHcl = baseSnap.OpenHclFromFileEnabled;
 
         var syncTask = Task.Run(() =>
@@ -130,6 +133,14 @@ internal sealed class HostTelemetrySampler
             {
                 var gpu = AppBackend.Current.Host.GetAssignmentRestrictionsRelaxed();
                 if (gpu.HasData) gpuRelaxed = gpu.Data;
+                var mpo = AppBackend.Current.Host.IsMultiPlaneOverlayEnabled();
+                if (mpo.HasData) mpoEnabled = mpo.Data;
+                hagsSupported = AppBackend.Current.Host.IsHardwareGpuSchedulingSupported();
+                if (hagsSupported)
+                {
+                    var hags = AppBackend.Current.Host.IsHardwareGpuSchedulingEnabled();
+                    if (hags.HasData) hagsEnabled = hags.Data;
+                }
             }
             if (needOpenHcl)
             {
@@ -199,6 +210,9 @@ internal sealed class HostTelemetrySampler
             NativeNvmeEnabled = nvmeEnabled,
             NativeNvmeSupported = nvmeSupported,
             GpuRestrictionsRelaxed = gpuRelaxed,
+            MultiPlaneOverlayEnabled = mpoEnabled,
+            HardwareGpuSchedulingSupported = hagsSupported,
+            HardwareGpuSchedulingEnabled = hagsEnabled,
             OpenHclFromFileEnabled = openHcl,
             VmSummary = baseSnap.VmSummary,
             Gpus = gpus,

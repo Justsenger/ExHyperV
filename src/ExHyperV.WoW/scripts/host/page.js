@@ -932,7 +932,9 @@ export function applyLiveHostSnapshot(snapshot) {
       'pciePolicyUnlocked',
       'nativeNvme',
       'openHclFirmware',
-      'iovEnabled'
+      'iovEnabled',
+      'multiPlaneOverlay',
+      'hardwareGpuScheduling'
     ];
     for (const k of nullablePolicyKeys) {
       if (k in pol) {
@@ -961,6 +963,11 @@ export function applyLiveHostSnapshot(snapshot) {
     hostState.nativeNvmeSupported = pol.nativeNvmeSupported === null ? null : Boolean(pol.nativeNvmeSupported);
   } else if ('nativeNvmeSupported' in snapshot) {
     hostState.nativeNvmeSupported = snapshot.nativeNvmeSupported === null ? null : Boolean(snapshot.nativeNvmeSupported);
+  }
+  if ('hardwareGpuSchedulingSupported' in pol) {
+    hostState.hardwareGpuSchedulingSupported = pol.hardwareGpuSchedulingSupported === null ? null : Boolean(pol.hardwareGpuSchedulingSupported);
+  } else if ('hardwareGpuSchedulingSupported' in snapshot) {
+    hostState.hardwareGpuSchedulingSupported = snapshot.hardwareGpuSchedulingSupported === null ? null : Boolean(snapshot.hardwareGpuSchedulingSupported);
   }
   if ('iovState' in pol) {
     hostState.iovState = pol.iovState;
@@ -1041,6 +1048,7 @@ export function resetHostToDemo() {
   hostState.iovError = null;
   hostState.runningScheduler = DEMO_HOST_SNAPSHOT.runningScheduler;
   hostState.nativeNvmeSupported = DEMO_HOST_SNAPSHOT.nativeNvmeSupported;
+  hostState.hardwareGpuSchedulingSupported = DEMO_HOST_SNAPSHOT.hardwareGpuSchedulingSupported;
   hostState.policyBusy = false;
   hostState.liveHostThreadReport = null;
   hostState.cpuLayoutMode = 'bars';

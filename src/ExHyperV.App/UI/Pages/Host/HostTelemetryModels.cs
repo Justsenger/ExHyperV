@@ -220,6 +220,9 @@ internal sealed record HostInventorySnapshot
     public bool? NativeNvmeEnabled { get; init; }
     public bool NativeNvmeSupported { get; init; }
     public bool? GpuRestrictionsRelaxed { get; init; }
+    public bool? MultiPlaneOverlayEnabled { get; init; }
+    public bool HardwareGpuSchedulingSupported { get; init; }
+    public bool? HardwareGpuSchedulingEnabled { get; init; }
     public bool? OpenHclFromFileEnabled { get; init; }
     public HostVmSummary? VmSummary { get; init; }
     public IReadOnlyList<HostGpuInfo> Gpus { get; init; } = [];

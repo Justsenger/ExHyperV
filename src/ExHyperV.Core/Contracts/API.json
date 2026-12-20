@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "13e73ccc5d0b6c6277be2c9ff9e77543a8edefaaf1df05e8480543bb6f725063"
+    "contentSha256": "4f7e665492427d0ffd7f8b031c78cb7a386ae134c07d4811872f726f2e9b4fff"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -16615,7 +16615,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 83,
+          "order": 89,
           "signature": "public PcieAssignmentTarget Assignment { get; set; } = PcieAssignmentTarget.Unassigned;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E Assignment { get; set; } = \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E.Unassigned;",
           "presentation": {
@@ -16674,7 +16674,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 55,
+          "order": 61,
           "signature": "public string ClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16731,7 +16731,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 60,
+          "order": 66,
           "signature": "public string DisplayClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DisplayClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16788,7 +16788,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 49,
+          "order": 55,
           "signature": "public string FriendlyName { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FriendlyName { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16845,7 +16845,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 89,
+          "order": 95,
           "signature": "public IReadOnlyList\u003CPcieHardwareRestriction\u003E HardwareRestrictions { get; init; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E\u0026gt; HardwareRestrictions { get; init; } = [];",
           "presentation": {
@@ -16904,7 +16904,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 65,
+          "order": 71,
           "signature": "public IReadOnlyList\u003CPcieIncludedDevice\u003E IncludedDevices { get; init; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-0a8f2281664b8d74\u0022\u003EPcieIncludedDevice\u003C/a\u003E\u0026gt; IncludedDevices { get; init; } = [];",
           "presentation": {
@@ -16963,7 +16963,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 70,
+          "order": 76,
           "signature": "public string InstanceId { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E InstanceId { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16996,6 +16996,63 @@
           "summaryText": "PCIe \u8BBE\u5907\u7684 PnP \u5B9E\u4F8B\u6807\u8BC6\uFF0C\u7528\u4E8E\u6838\u5BF9\u8BBE\u5907\u8EAB\u4EFD\u3002"
         },
         {
+          "id": "api-0155dc4e08f35ead",
+          "uid": "P:ExHyperV.Models.PcieDeviceInfo.OnPostPath",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "OnPostPath",
+          "displayName": "\u4E3B\u663E\u793A\u8F93\u51FA\u8DEF\u5F84",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 101,
+          "signature": "public bool OnPostPath { get; init; }",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E OnPostPath { get; init; }",
+          "presentation": {
+            "expression": "PcieDeviceInfo.OnPostPath",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u663E\u793A\u8BBE\u5907\u662F\u5426\u4F4D\u4E8E\u5BBF\u4E3B\u673A\u4E3B\u663E\u793A\u8F93\u51FA\u5F15\u5BFC\u8DEF\u5F84\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u663E\u793A\u8BBE\u5907\u662F\u5426\u4F4D\u4E8E\u5BBF\u4E3B\u673A\u4E3B\u663E\u793A\u8F93\u51FA\u5F15\u5BFC\u8DEF\u5F84\uFF08DEVPKEY_PciDevice_OnPostPath\uFF09\u3002",
+          "summaryText": "\u663E\u793A\u8BBE\u5907\u662F\u5426\u4F4D\u4E8E\u5BBF\u4E3B\u673A\u4E3B\u663E\u793A\u8F93\u51FA\u5F15\u5BFC\u8DEF\u5F84\uFF08DEVPKEY_PciDevice_OnPostPath\uFF09\u3002"
+        },
+        {
           "id": "api-5777150ec481d057",
           "uid": "P:ExHyperV.Models.PcieDeviceInfo.Path",
           "toolGroup": "devices",
@@ -17020,7 +17077,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 75,
+          "order": 81,
           "signature": "public string Path { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Path { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17077,7 +17134,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 80,
+          "order": 86,
           "signature": "public string Vendor { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Vendor { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17143,6 +17200,65 @@
       "descriptionHtml": "",
       "examplesHtml": "",
       "members": [
+        {
+          "id": "api-97ed83bf47664552",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.HostIovUnsupported",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "HostIovUnsupported",
+          "displayName": "HostIovUnsupported",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 15,
+          "signature": "HostIovUnsupported = 5",
+          "signatureHtml": "HostIovUnsupported = \u003Cspan class=\u0022literal\u0022\u003E5\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.HostIovUnsupported",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5BBF\u4E3B\u673A\u672A\u5F00\u542F\u786C\u4EF6 IOMMU\uFF08Intel VT-d / AMD-Vi\uFF09\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5BBF\u4E3B\u673A\u672A\u5F00\u542F\u786C\u4EF6 IOMMU\uFF08Intel VT-d / AMD-Vi\uFF09\u3002",
+          "summaryText": "\u5BBF\u4E3B\u673A\u672A\u5F00\u542F\u786C\u4EF6 IOMMU\uFF08Intel VT-d / AMD-Vi\uFF09\u3002"
+        },
         {
           "id": "api-620e47c559d3384a",
           "uid": "F:ExHyperV.Models.PcieHardwareRestriction.NoMessageSignaledInterrupt",
@@ -17262,6 +17378,65 @@
           "summaryText": "\u6240\u5C5E PCIe \u6839\u603B\u7EBF\u672A\u83B7\u5F97 ACPI \u539F\u751F\u63A7\u5236\u6743\u3002"
         },
         {
+          "id": "api-7796b479a7021ab5",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.NotDisableable",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "NotDisableable",
+          "displayName": "NotDisableable",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 19,
+          "signature": "NotDisableable = 7",
+          "signatureHtml": "NotDisableable = \u003Cspan class=\u0022literal\u0022\u003E7\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.NotDisableable",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5BBF\u4E3B\u673A\u7CFB\u7EDF\u4E0D\u5141\u8BB8\u505C\u7528\u8BE5\u8BBE\u5907\uFF0C\u4E0D\u80FD\u4ECE\u5BBF\u4E3B\u673A\u5378\u4E0B\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5BBF\u4E3B\u673A\u7CFB\u7EDF\u4E0D\u5141\u8BB8\u505C\u7528\u8BE5\u8BBE\u5907\uFF0C\u4E0D\u80FD\u4ECE\u5BBF\u4E3B\u673A\u5378\u4E0B\u3002",
+          "summaryText": "\u5BBF\u4E3B\u673A\u7CFB\u7EDF\u4E0D\u5141\u8BB8\u505C\u7528\u8BE5\u8BBE\u5907\uFF0C\u4E0D\u80FD\u4ECE\u5BBF\u4E3B\u673A\u5378\u4E0B\u3002"
+        },
+        {
           "id": "api-3e7d5a9450a20ac7",
           "uid": "F:ExHyperV.Models.PcieHardwareRestriction.NotPciExpress",
           "toolGroup": "devices",
@@ -17319,6 +17494,65 @@
           "instanceEntry": null,
           "summaryHtml": "\u8BBE\u5907\u4E3A\u4F20\u7EDF PCI \u6216\u975E\u6807\u51C6 PCIe \u7AEF\u70B9\uFF0C\u7F3A\u5C11\u6807\u51C6 PCIe \u80FD\u529B\u7ED3\u6784\u3002",
           "summaryText": "\u8BBE\u5907\u4E3A\u4F20\u7EDF PCI \u6216\u975E\u6807\u51C6 PCIe \u7AEF\u70B9\uFF0C\u7F3A\u5C11\u6807\u51C6 PCIe \u80FD\u529B\u7ED3\u6784\u3002"
+        },
+        {
+          "id": "api-25910c2273a3ed44",
+          "uid": "F:ExHyperV.Models.PcieHardwareRestriction.PcipDriverMissing",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "PcipDriverMissing",
+          "displayName": "PcipDriverMissing",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 17,
+          "signature": "PcipDriverMissing = 6",
+          "signatureHtml": "PcipDriverMissing = \u003Cspan class=\u0022literal\u0022\u003E6\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieHardwareRestriction.PcipDriverMissing",
+            "valueType": "PcieHardwareRestriction",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E",
+            "enumTypeId": "api-834ec9516f3d0ca1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5BBF\u4E3B\u673A\u7F3A\u5C11\u76F4\u901A\u9A71\u52A8 pcip.sys \u6216\u670D\u52A1\u6CE8\u518C\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-834ec9516f3d0ca1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5BBF\u4E3B\u673A\u7F3A\u5C11\u76F4\u901A\u9A71\u52A8 pcip.sys \u6216\u670D\u52A1\u6CE8\u518C\u3002",
+          "summaryText": "\u5BBF\u4E3B\u673A\u7F3A\u5C11\u76F4\u901A\u9A71\u52A8 pcip.sys \u6216\u670D\u52A1\u6CE8\u518C\u3002"
         },
         {
           "id": "api-9bf3f13e3e791a23",
@@ -17438,7 +17672,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 30,
+          "order": 36,
           "signature": "public string ClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17495,7 +17729,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 23,
+          "order": 29,
           "signature": "public string Name { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Name { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -55524,7 +55758,7 @@
             "area": "\u67E5\u8BE2",
             "category": "ARP \u55C5\u63A2",
             "label": "MAC \u5BF9\u5E94\u7684 IPv4 \u5730\u5740",
-            "order": 89,
+            "order": 93,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -55648,7 +55882,7 @@
             "area": "\u67E5\u8BE2",
             "category": "ARP \u55C5\u63A2",
             "label": "\u6355\u83B7\u72B6\u6001",
-            "order": 87,
+            "order": 91,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -55715,7 +55949,7 @@
             "area": "\u67E5\u8BE2",
             "category": "ARP \u55C5\u63A2",
             "label": "\u6355\u83B7\u9519\u8BEF",
-            "order": 88,
+            "order": 92,
             "valueType": "ApiResponse?",
             "reader": null,
             "related": null
@@ -66920,9 +67154,9 @@
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;ControllerDisk\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
-      "source": "Management/Host/Pcie/HostPcieService.cs",
+      "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
       "sources": [
-        "Management/Host/Pcie/HostPcieService.cs"
+        "Management/Host/Pcie/PcieControllerDiskOperation.cs"
       ],
       "summaryHtml": "PCIe \u5B58\u50A8\u63A7\u5236\u5668\u540D\u4E0B\u7684\u7269\u7406\u78C1\u76D8\uFF0C\u7528\u4E8E\u76F4\u901A\u524D\u786E\u8BA4\u80FD\u5426\u8131\u673A\u3002",
       "descriptionHtml": "",
@@ -66950,10 +67184,10 @@
               "PCIe"
             ]
           ],
-          "source": "Management/Host/Pcie/HostPcieService.cs",
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 15,
+          "order": 12,
           "signature": "public ControllerDisk(int Number, string FriendlyName, bool IsSystem, bool IsBoot, bool IsOffline);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-300a4de29fad713b\u0022\u003EControllerDisk\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Number, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FriendlyName, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsSystem, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsBoot, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsOffline);",
           "presentation": {
@@ -67007,10 +67241,10 @@
               "PCIe"
             ]
           ],
-          "source": "Management/Host/Pcie/HostPcieService.cs",
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 15,
+          "order": 12,
           "signature": "public string FriendlyName { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FriendlyName { get; init; }",
           "presentation": {
@@ -67043,6 +67277,63 @@
           "summaryText": "\u78C1\u76D8\u663E\u793A\u540D\u79F0\u3002"
         },
         {
+          "id": "api-0a8e610a75934b32",
+          "uid": "P:ExHyperV.Services.ControllerDisk.HasSpecialFiles",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "HasSpecialFiles",
+          "displayName": "\u7CFB\u7EDF\u7279\u6B8A\u6587\u4EF6\u6807\u8BB0",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 15,
+          "signature": "public bool HasSpecialFiles { get; init; }",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasSpecialFiles { get; init; }",
+          "presentation": {
+            "expression": "ControllerDisk.HasSpecialFiles",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u662F\u5426\u627F\u8F7D\u5BBF\u4E3B\u673A\u5206\u9875\u6587\u4EF6\u3001\u4F11\u7720\u6587\u4EF6\u6216\u5D29\u6E83\u8F6C\u50A8\u6587\u4EF6\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u662F\u5426\u627F\u8F7D\u5BBF\u4E3B\u673A\u5206\u9875\u6587\u4EF6\u3001\u4F11\u7720\u6587\u4EF6\u6216\u5D29\u6E83\u8F6C\u50A8\u6587\u4EF6\u3002",
+          "summaryText": "\u662F\u5426\u627F\u8F7D\u5BBF\u4E3B\u673A\u5206\u9875\u6587\u4EF6\u3001\u4F11\u7720\u6587\u4EF6\u6216\u5D29\u6E83\u8F6C\u50A8\u6587\u4EF6\u3002"
+        },
+        {
           "id": "api-c3d81943ccee9f57",
           "uid": "P:ExHyperV.Services.ControllerDisk.IsBoot",
           "toolGroup": "devices",
@@ -67064,10 +67355,10 @@
               "PCIe"
             ]
           ],
-          "source": "Management/Host/Pcie/HostPcieService.cs",
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 15,
+          "order": 12,
           "signature": "public bool IsBoot { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsBoot { get; init; }",
           "presentation": {
@@ -67121,10 +67412,10 @@
               "PCIe"
             ]
           ],
-          "source": "Management/Host/Pcie/HostPcieService.cs",
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 15,
+          "order": 12,
           "signature": "public bool IsOffline { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsOffline { get; init; }",
           "presentation": {
@@ -67178,10 +67469,10 @@
               "PCIe"
             ]
           ],
-          "source": "Management/Host/Pcie/HostPcieService.cs",
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 15,
+          "order": 12,
           "signature": "public bool IsSystem { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsSystem { get; init; }",
           "presentation": {
@@ -67235,10 +67526,10 @@
               "PCIe"
             ]
           ],
-          "source": "Management/Host/Pcie/HostPcieService.cs",
+          "source": "Management/Host/Pcie/PcieControllerDiskOperation.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 15,
+          "order": 12,
           "signature": "public int Number { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Number { get; init; }",
           "presentation": {
@@ -71292,7 +71583,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u63A7\u5236\u53F0",
             "label": "\u5141\u8BB8\u589E\u5F3A\u4F1A\u8BDD",
-            "order": 79,
+            "order": 83,
             "valueType": "Task\u003CApiResponse\u003E",
             "reader": null,
             "related": {
@@ -73395,7 +73686,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u57FA\u672C\u4FE1\u606F",
             "label": "\u91C7\u6837\u5BBF\u4E3B\u8BBE\u5907\u8D1F\u8F7D",
-            "order": 100,
+            "order": 104,
             "valueType": "(double? CpuGHz, IReadOnlyDictionary\u003Cint, HostDiskActivity\u003E Disks, IReadOnlyDictionary\u003Cstring, HostGpuActivity\u003E Gpus)",
             "reader": null,
             "related": null
@@ -73462,7 +73753,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7F51\u7EDC",
             "label": "\u67E5\u8BE2\u5BBF\u4E3B\u63A5\u53E3\u5730\u5740",
-            "order": 101,
+            "order": 105,
             "valueType": "IReadOnlyDictionary\u003CGuid, HostAdapterAddress\u003E",
             "reader": null,
             "related": null
@@ -77148,7 +77439,7 @@
           "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 12,
+          "order": 20,
           "signature": "public static ApiResponse\u003Cbool\u003E GetAssignmentRestrictionsRelaxed();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt; GetAssignmentRestrictionsRelaxed();",
           "presentation": {
@@ -77324,6 +77615,208 @@
           "summaryText": "\u6309\u5E94\u7528\u89C4\u5219\u68C0\u67E5 Windows \u6784\u5EFA\u53F7\u662F\u5426\u8FBE\u5230 GPU \u5206\u533A\u529F\u80FD\u7684\u7248\u672C\u95E8\u69DB\u3002"
         },
         {
+          "id": "api-cab116fa238b5505",
+          "uid": "M:ExHyperV.Services.HostGpuService.IsHardwareGpuSchedulingEnabled",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "IsHardwareGpuSchedulingEnabled",
+          "displayName": "\u8BFB\u53D6\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\u72B6\u6001",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "GPU"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "GPU"
+            ]
+          ],
+          "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 122,
+          "signature": "public static ApiResponse\u003Cbool\u003E IsHardwareGpuSchedulingEnabled();",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt; IsHardwareGpuSchedulingEnabled();",
+          "presentation": {
+            "expression": "HostGpuService.IsHardwareGpuSchedulingEnabled",
+            "valueType": "ApiResponse\u003Cbool\u003E",
+            "valueTypeHtml": "ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u7684\u542F\u7528\u914D\u7F6E\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4FEE\u6539\u6B64\u5F00\u5173\u8981\u6C42 Windows build \u2265 19041\uFF0C\u901A\u8FC7 \u003Ccode\u003EHostGpuService.SetHardwareGpuSchedulingEnabled(bool)\u003C/code\u003E \u63D0\u4EA4\u5E76\u4E8E\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002\u003C/div\u003E",
+            "parametersHtml": "",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6210\u529F\u65F6 HwSchMode \u4E3A DWORD 2 \u8FD4\u56DE true\uFF0C\u4E0D\u5B58\u5728\u6216\u5176\u4ED6\u503C\u8FD4\u56DE false\uFF1B\u8BFB\u53D6\u5F02\u5E38\u8FD4\u56DE\u5931\u8D25\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [
+              "api-dd3269fca7449cd0"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u67E5\u8BE2",
+            "category": "GPU",
+            "label": "\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212",
+            "order": 63,
+            "valueType": "ApiResponse\u003Cbool\u003E",
+            "reader": null,
+            "related": {
+              "id": "api-244bf0c4b6347bc7",
+              "expression": "HostGpuService.SetHardwareGpuSchedulingEnabled"
+            }
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u7684\u542F\u7528\u914D\u7F6E\u3002",
+          "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u7684\u542F\u7528\u914D\u7F6E\u3002"
+        },
+        {
+          "id": "api-4c1bbfc65cbdc37d",
+          "uid": "M:ExHyperV.Services.HostGpuService.IsHardwareGpuSchedulingSupported(System.Nullable{System.Int32})",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "IsHardwareGpuSchedulingSupported",
+          "displayName": "\u68C0\u67E5\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\u7248\u672C\u6761\u4EF6",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "GPU"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "GPU"
+            ]
+          ],
+          "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 111,
+          "signature": "public static bool IsHardwareGpuSchedulingSupported(int? buildNumber = null);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsHardwareGpuSchedulingSupported(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E? buildNumber = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
+          "presentation": {
+            "expression": "HostGpuService.IsHardwareGpuSchedulingSupported",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5224\u65AD\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u5F00\u5173\u662F\u5426\u6EE1\u8DB3 Windows build \u2265 19041 \u7684\u7248\u672C\u6761\u4EF6\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6B64\u7ED3\u679C\u53EA\u68C0\u67E5\u6784\u5EFA\u53F7\uFF1B\u7269\u7406 GPU \u9A71\u52A8\u662F\u5426\u652F\u6301\u786C\u4EF6\u8C03\u5EA6\u7531 Windows \u51B3\u5B9A\u3002\u003C/div\u003E",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EbuildNumber\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5F85\u5224\u65AD\u7684 Windows \u6784\u5EFA\u53F7\uFF1Bnull \u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u6784\u5EFA\u53F7\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6784\u5EFA\u53F7\u81F3\u5C11\u4E3A 19041 \u65F6\u4E3A true\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [
+              {
+                "name": "buildNumber",
+                "types": []
+              }
+            ],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5224\u65AD\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u5F00\u5173\u662F\u5426\u6EE1\u8DB3 Windows build \u2265 19041 \u7684\u7248\u672C\u6761\u4EF6\u3002",
+          "summaryText": "\u5224\u65AD\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u5F00\u5173\u662F\u5426\u6EE1\u8DB3 Windows build \u2265 19041 \u7684\u7248\u672C\u6761\u4EF6\u3002"
+        },
+        {
+          "id": "api-3d2ccfe035f06e9f",
+          "uid": "M:ExHyperV.Services.HostGpuService.IsMultiPlaneOverlayEnabled",
+          "toolGroup": "host",
+          "readOnly": true,
+          "name": "IsMultiPlaneOverlayEnabled",
+          "displayName": "\u8BFB\u53D6\u591A\u5E73\u9762\u53E0\u52A0\u72B6\u6001",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "GPU"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "GPU"
+            ]
+          ],
+          "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 68,
+          "signature": "public static ApiResponse\u003Cbool\u003E IsMultiPlaneOverlayEnabled();",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt; IsMultiPlaneOverlayEnabled();",
+          "presentation": {
+            "expression": "HostGpuService.IsMultiPlaneOverlayEnabled",
+            "valueType": "ApiResponse\u003Cbool\u003E",
+            "valueTypeHtml": "ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BFB\u53D6\u5BBF\u4E3B\u673A\u591A\u5E73\u9762\u53E0\u52A0\uFF08MPO\uFF09\u7684\u542F\u7528\u914D\u7F6E\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u901A\u8FC7 \u003Ccode\u003EHostGpuService.SetMultiPlaneOverlayEnabled(bool)\u003C/code\u003E \u4FEE\u6539\u914D\u7F6E\uFF0C\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002\u003C/div\u003E",
+            "parametersHtml": "",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6210\u529F\u65F6 OverlayTestMode \u4E3A DWORD 5 \u8FD4\u56DE false\uFF0C\u7F3A\u5931\u6216\u5176\u4ED6\u503C\u8FD4\u56DE true\uFF1B\u8BFB\u53D6\u5F02\u5E38\u8FD4\u56DE\u5931\u8D25\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [
+              "api-dd3269fca7449cd0"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u67E5\u8BE2",
+            "category": "GPU",
+            "label": "\u591A\u5E73\u9762\u53E0\u52A0",
+            "order": 61,
+            "valueType": "ApiResponse\u003Cbool\u003E",
+            "reader": null,
+            "related": {
+              "id": "api-f4e0fd08fc2cd071",
+              "expression": "HostGpuService.SetMultiPlaneOverlayEnabled"
+            }
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BFB\u53D6\u5BBF\u4E3B\u673A\u591A\u5E73\u9762\u53E0\u52A0\uFF08MPO\uFF09\u7684\u542F\u7528\u914D\u7F6E\u3002",
+          "summaryText": "\u8BFB\u53D6\u5BBF\u4E3B\u673A\u591A\u5E73\u9762\u53E0\u52A0\uFF08MPO\uFF09\u7684\u542F\u7528\u914D\u7F6E\u3002"
+        },
+        {
           "id": "api-b627bf14aaea7eda",
           "uid": "M:ExHyperV.Services.HostGpuService.SetAssignmentRestrictionsRelaxed(System.Boolean)",
           "toolGroup": "devices",
@@ -77348,7 +77841,7 @@
           "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 39,
+          "order": 47,
           "signature": "public static ApiResponse SetAssignmentRestrictionsRelaxed(bool relaxed);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse SetAssignmentRestrictionsRelaxed(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E relaxed);",
           "presentation": {
@@ -77397,6 +77890,156 @@
           "instanceEntry": null,
           "summaryHtml": "\u8BBE\u7F6E\u662F\u5426\u653E\u5BBD\u5BBF\u4E3B GPU \u5206\u914D\u9650\u5236\u3002",
           "summaryText": "\u8BBE\u7F6E\u662F\u5426\u653E\u5BBD\u5BBF\u4E3B GPU \u5206\u914D\u9650\u5236\u3002"
+        },
+        {
+          "id": "api-244bf0c4b6347bc7",
+          "uid": "M:ExHyperV.Services.HostGpuService.SetHardwareGpuSchedulingEnabled(System.Boolean)",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "SetHardwareGpuSchedulingEnabled",
+          "displayName": "\u8BBE\u7F6E\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\u72B6\u6001",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u4FEE\u6539",
+            "GPU"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u4FEE\u6539",
+              "GPU"
+            ]
+          ],
+          "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 146,
+          "signature": "public static ApiResponse SetHardwareGpuSchedulingEnabled(bool enabled);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse SetHardwareGpuSchedulingEnabled(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
+          "presentation": {
+            "expression": "HostGpuService.SetHardwareGpuSchedulingEnabled",
+            "valueType": "ApiResponse",
+            "valueTypeHtml": "ApiResponse",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u7F6E\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u5F00\u5173\uFF0C\u4F9B\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u53EF\u7528\u6761\u4EF6\u4E3A Windows build \u2265 19041\uFF1BCore \u5728\u8BBF\u95EE\u6CE8\u518C\u8868\u524D\u6267\u884C\u68C0\u67E5\u3002\u4E0D\u6EE1\u8DB3\u65F6\u629B\u51FA PlatformNotSupportedException\uFF1B\u6CE8\u518C\u8868\u64CD\u4F5C\u5931\u8D25\u901A\u8FC7\u54CD\u5E94\u8FD4\u56DE\u3002\u5173\u95ED\u540E\u53EF\u89C4\u907F GPU \u5206\u533A\u865A\u62DF\u673A\u5173\u673A\u6216\u91CD\u7F6E\u65F6\u7684\u8C03\u5EA6\u6B7B\u9501\uFF0C\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002\u003C/div\u003E",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Eenabled\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003Etrue \u5199\u5165 HwSchMode = 2 \u542F\u7528\u786C\u4EF6\u8C03\u5EA6\uFF1Bfalse \u5199\u5165 HwSchMode = 1 \u5173\u95ED\u786C\u4EF6\u8C03\u5EA6\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u914D\u7F6E\u5199\u5165\u7ED3\u679C\uFF1B\u4FEE\u6539\u540E\u9700\u91CD\u542F\u5BBF\u4E3B\u673A\u751F\u6548\u3002\u003C/div\u003E",
+            "exceptionsHtml": "\u003Cdl class=\u0022exceptions\u0022\u003E\u003Cdt\u003E\u003Ccode\u003EPlatformNotSupportedException\u003C/code\u003E\u003C/dt\u003E\u003Cdd\u003E\u5F53\u524D\u7CFB\u7EDF\u6784\u5EFA\u53F7\u4E0D\u6EE1\u8DB3\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\u7684\u7248\u672C\u95E8\u69DB\u3002\u003C/dd\u003E\u003C/dl\u003E",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [
+              {
+                "name": "enabled",
+                "types": []
+              }
+            ],
+            "returns": [
+              "api-422efc6c1478ebfe"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u4FEE\u6539",
+            "category": "GPU",
+            "label": "\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212",
+            "order": 64,
+            "valueType": "ApiResponse",
+            "reader": null,
+            "related": {
+              "id": "api-cab116fa238b5505",
+              "expression": "HostGpuService.IsHardwareGpuSchedulingEnabled"
+            }
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u7F6E\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u5F00\u5173\uFF0C\u4F9B\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002",
+          "summaryText": "\u8BBE\u7F6E\u5BBF\u4E3B\u673A\u786C\u4EF6\u52A0\u901F GPU \u8BA1\u5212\uFF08HAGS\uFF09\u5F00\u5173\uFF0C\u4F9B\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002"
+        },
+        {
+          "id": "api-f4e0fd08fc2cd071",
+          "uid": "M:ExHyperV.Services.HostGpuService.SetMultiPlaneOverlayEnabled(System.Boolean)",
+          "toolGroup": "host",
+          "readOnly": false,
+          "name": "SetMultiPlaneOverlayEnabled",
+          "displayName": "\u8BBE\u7F6E\u591A\u5E73\u9762\u53E0\u52A0\u72B6\u6001",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u4FEE\u6539",
+            "GPU"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u4FEE\u6539",
+              "GPU"
+            ]
+          ],
+          "source": "Management/Host/Gpu/HostGpuService.Policy.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 91,
+          "signature": "public static ApiResponse SetMultiPlaneOverlayEnabled(bool enabled);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse SetMultiPlaneOverlayEnabled(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
+          "presentation": {
+            "expression": "HostGpuService.SetMultiPlaneOverlayEnabled",
+            "valueType": "ApiResponse",
+            "valueTypeHtml": "ApiResponse",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u7F6E\u5BBF\u4E3B\u673A\u591A\u5E73\u9762\u53E0\u52A0\uFF08MPO\uFF09\u5F00\u5173\uFF0C\u4F9B\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8FD9\u662F\u5BBF\u4E3B\u673A\u5168\u5C40\u663E\u793A\u914D\u7F6E\u3002\u5173\u95ED\u540E\u53EF\u89C4\u907F\u4E0E\u5BBF\u4E3B\u673A\u663E\u793A\u5668\u5171\u7528\u540C\u4E00\u5F20 GPU \u5206\u533A\u65F6\u7684\u684C\u9762\u51BB\u7ED3\u95EE\u9898\uFF0C\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002\u003C/div\u003E",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Eenabled\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003Etrue \u5220\u9664 OverlayTestMode \u8986\u76D6\u503C\u4EE5\u6062\u590D\u7CFB\u7EDF\u9ED8\u8BA4\u542F\u7528\uFF1Bfalse \u5199\u5165 DWORD 5 \u4EE5\u5173\u95ED\u591A\u5E73\u9762\u53E0\u52A0\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u914D\u7F6E\u5199\u5165\u7ED3\u679C\uFF1B\u4FEE\u6539\u540E\u9700\u91CD\u542F\u5BBF\u4E3B\u673A\u751F\u6548\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [
+              {
+                "name": "enabled",
+                "types": []
+              }
+            ],
+            "returns": [
+              "api-422efc6c1478ebfe"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": {
+            "area": "\u4FEE\u6539",
+            "category": "GPU",
+            "label": "\u591A\u5E73\u9762\u53E0\u52A0",
+            "order": 62,
+            "valueType": "ApiResponse",
+            "reader": null,
+            "related": {
+              "id": "api-3d2ccfe035f06e9f",
+              "expression": "HostGpuService.IsMultiPlaneOverlayEnabled"
+            }
+          },
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u7F6E\u5BBF\u4E3B\u673A\u591A\u5E73\u9762\u53E0\u52A0\uFF08MPO\uFF09\u5F00\u5173\uFF0C\u4F9B\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002",
+          "summaryText": "\u8BBE\u7F6E\u5BBF\u4E3B\u673A\u591A\u5E73\u9762\u53E0\u52A0\uFF08MPO\uFF09\u5F00\u5173\uFF0C\u4F9B\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548\u3002"
         }
       ]
     },
@@ -78739,7 +79382,7 @@
             "area": "\u67E5\u8BE2",
             "category": "OpenHCL",
             "label": "\u5141\u8BB8\u4ECE\u6587\u4EF6\u52A0\u8F7D\u56FA\u4EF6",
-            "order": 90,
+            "order": 94,
             "valueType": "bool",
             "reader": null,
             "related": {
@@ -78812,7 +79455,7 @@
             "area": "\u4FEE\u6539",
             "category": "OpenHCL",
             "label": "\u5141\u8BB8\u4ECE\u6587\u4EF6\u52A0\u8F7D\u56FA\u4EF6",
-            "order": 91,
+            "order": 95,
             "valueType": "(bool Success, string Error)",
             "reader": null,
             "related": {
@@ -78892,7 +79535,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1087,
+          "order": 1045,
           "signature": "public static Task\u003CApiResponse\u003E ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress\u003Cstring\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecutePCIeOperationAsync(\u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target, \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E current, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E instanceId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -78947,7 +79590,7 @@
             "area": "\u4FEE\u6539",
             "category": "PCIe",
             "label": "\u8BBE\u5907\u5206\u914D\u4E0E\u5F52\u8FD8",
-            "order": 63,
+            "order": 67,
             "valueType": "Task\u003CApiResponse\u003E",
             "reader": null,
             "related": null
@@ -78984,7 +79627,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 262,
+          "order": 97,
           "signature": "public static async Task\u003CApiResponse\u003CList\u003CControllerDisk\u003E\u003E\u003E GetControllerDisksAsync(string controllerInstanceId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;List\u0026lt;\u003Ca href=\u0022#api-300a4de29fad713b\u0022\u003EControllerDisk\u003C/a\u003E\u0026gt;\u0026gt;\u0026gt; GetControllerDisksAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E controllerInstanceId);",
           "presentation": {
@@ -79020,7 +79663,7 @@
             "area": "\u67E5\u8BE2",
             "category": "PCIe",
             "label": "\u63A7\u5236\u5668\u5173\u8054\u78C1\u76D8",
-            "order": 62,
+            "order": 66,
             "valueType": "Task\u003CApiResponse\u003CList\u003CControllerDisk\u003E\u003E\u003E",
             "reader": null,
             "related": null
@@ -79057,7 +79700,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 480,
+          "order": 422,
           "signature": "public static Task\u003CApiResponse\u003CPcieHostInfo\u003E\u003E GetPCIeInfoAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-8c62d8d2a672175b\u0022\u003EPcieHostInfo\u003C/a\u003E\u0026gt;\u0026gt; GetPCIeInfoAsync();",
           "presentation": {
@@ -79088,7 +79731,7 @@
             "area": "\u67E5\u8BE2",
             "category": "PCIe",
             "label": "\u8BBE\u5907\u4E0E\u5F52\u5C5E",
-            "order": 61,
+            "order": 65,
             "valueType": "Task\u003CApiResponse\u003CPcieHostInfo\u003E\u003E",
             "reader": null,
             "related": null
@@ -80006,7 +80649,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u5207\u6362\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
-            "order": 99,
+            "order": 103,
             "valueType": "HostProductTypeSwitchResult",
             "reader": null,
             "related": null
@@ -80138,7 +80781,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u8BFB\u53D6 IOV \u914D\u7F6E\u72B6\u6001",
-            "order": 98,
+            "order": 102,
             "valueType": "ApiResponse\u003CHostIovState\u003E",
             "reader": null,
             "related": null
@@ -80206,7 +80849,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u5F85\u5904\u7406\u5207\u6362",
-            "order": 96,
+            "order": 100,
             "valueType": "ApiResponse\u003CHostProductTypePendingSwitch\u003E",
             "reader": null,
             "related": null
@@ -80271,7 +80914,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u662F\u5426\u4E3A\u539F\u751F\u670D\u52A1\u5668\u7CFB\u7EDF",
-            "order": 93,
+            "order": 97,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -80336,7 +80979,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u662F\u5426\u9002\u7528\u4EA7\u54C1\u7C7B\u578B\u5207\u6362",
-            "order": 94,
+            "order": 98,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -80401,7 +81044,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u662F\u5426\u4E3A\u670D\u52A1\u5668\u7C7B\u578B",
-            "order": 92,
+            "order": 96,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -80466,7 +81109,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u8BFB\u53D6\u7CFB\u7EDF\u7248\u672C\u6807\u8BC6",
-            "order": 95,
+            "order": 99,
             "valueType": "string",
             "reader": null,
             "related": null
@@ -80538,7 +81181,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u7CFB\u7EDF\u4EA7\u54C1\u7C7B\u578B",
             "label": "\u8BBE\u7F6E IOV \u542F\u52A8\u914D\u7F6E",
-            "order": 97,
+            "order": 101,
             "valueType": "ApiResponse",
             "reader": null,
             "related": null
@@ -81413,7 +82056,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u5185\u5B58\u89C4\u683C\u6458\u8981",
-            "order": 103,
+            "order": 107,
             "valueType": "Task\u003Cstring\u003E",
             "reader": null,
             "related": null
@@ -81610,7 +82253,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u67E5\u8BE2\u5BBF\u4E3B\u7269\u7406\u5185\u5B58",
-            "order": 102,
+            "order": 106,
             "valueType": "(long AvailableMiB, long TotalMiB)?",
             "reader": null,
             "related": null
@@ -81677,7 +82320,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u6309 NUMA \u8282\u70B9\u67E5\u8BE2\u5BBF\u4E3B\u7269\u7406\u5185\u5B58",
-            "order": 104,
+            "order": 108,
             "valueType": "IReadOnlyList\u003CHostMemoryNodeUsage\u003E",
             "reader": null,
             "related": null
@@ -81744,7 +82387,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5185\u5B58",
             "label": "\u67E5\u8BE2\u865A\u62DF\u673A NUMA \u5185\u5B58\u5206\u5E03",
-            "order": 105,
+            "order": 109,
             "valueType": "IReadOnlyDictionary\u003Cstring, VmMemoryNodePlacement\u003E",
             "reader": null,
             "related": null
@@ -85516,7 +86159,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "\u8FD0\u884C\u73AF\u5883\u8BCA\u65AD",
-            "order": 68,
+            "order": 72,
             "valueType": "Task\u003CHyperVEnvironmentStatus\u003E",
             "reader": null,
             "related": null
@@ -85581,7 +86224,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "\u72B6\u6001\u6458\u8981",
-            "order": 67,
+            "order": 71,
             "valueType": "Task\u003C(bool IsReady, bool IsInstalled, string StatusText)\u003E",
             "reader": null,
             "related": null
@@ -85646,7 +86289,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "VMMS \u670D\u52A1\u72B6\u6001",
-            "order": 69,
+            "order": 73,
             "valueType": "int",
             "reader": null,
             "related": null
@@ -85711,7 +86354,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "WMI \u7BA1\u7406\u63A5\u53E3\u53EF\u7528\u6027",
-            "order": 70,
+            "order": 74,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -85776,7 +86419,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "\u662F\u5426\u5B58\u5728\u865A\u62DF\u673A\u76D1\u63A7\u7A0B\u5E8F",
-            "order": 71,
+            "order": 75,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -85841,7 +86484,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "IOMMU \u53EF\u7528\u6027",
-            "order": 72,
+            "order": 76,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -85906,7 +86549,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "\u865A\u62DF\u5316\u6269\u5C55\u53EF\u7528\u6027",
-            "order": 73,
+            "order": 77,
             "valueType": "bool",
             "reader": null,
             "related": null
@@ -85978,7 +86621,7 @@
             "area": "\u4FEE\u6539",
             "category": "Hyper-V",
             "label": "\u542F\u7528 Hyper-V",
-            "order": 76,
+            "order": 80,
             "valueType": "Task\u003CApiResponse\u003E",
             "reader": null,
             "related": null
@@ -86241,7 +86884,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "\u9ED8\u8BA4\u865A\u62DF\u673A\u914D\u7F6E\u76EE\u5F55",
-            "order": 75,
+            "order": 79,
             "valueType": "string",
             "reader": {
               "id": "api-7dc3a7ae4ba02bcc",
@@ -86312,7 +86955,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u63A7\u5236\u53F0",
             "label": "\u5141\u8BB8\u589E\u5F3A\u4F1A\u8BDD",
-            "order": 78,
+            "order": 82,
             "valueType": "bool",
             "reader": {
               "id": "api-7dc3a7ae4ba02bcc",
@@ -86567,7 +87210,7 @@
             "area": "\u67E5\u8BE2",
             "category": "Hyper-V",
             "label": "Hyper-V \u5BBF\u4E3B\u914D\u7F6E",
-            "order": 74,
+            "order": 78,
             "valueType": "Task\u003CHyperVHostSettings?\u003E",
             "reader": null,
             "related": null
@@ -86639,7 +87282,7 @@
             "area": "\u4FEE\u6539",
             "category": "Hyper-V",
             "label": "\u9ED8\u8BA4\u865A\u62DF\u673A\u914D\u7F6E\u76EE\u5F55",
-            "order": 77,
+            "order": 81,
             "valueType": "Task\u003CApiResponse\u003E",
             "reader": null,
             "related": {
@@ -86934,7 +87577,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u8C03\u5EA6\u5668",
             "label": "\u542F\u52A8\u8C03\u5EA6\u5668\u914D\u7F6E",
-            "order": 65,
+            "order": 69,
             "valueType": "HyperVSchedulerType",
             "reader": null,
             "related": {
@@ -87004,7 +87647,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u8C03\u5EA6\u5668",
             "label": "\u5F53\u524D\u8C03\u5EA6\u5668",
-            "order": 64,
+            "order": 68,
             "valueType": "HyperVSchedulerType",
             "reader": null,
             "related": null
@@ -87078,7 +87721,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u8C03\u5EA6\u5668",
             "label": "\u542F\u52A8\u8C03\u5EA6\u5668\u914D\u7F6E",
-            "order": 66,
+            "order": 70,
             "valueType": "Task\u003CApiResponse\u003E",
             "reader": null,
             "related": {
@@ -91475,7 +92118,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 44,
+          "order": 46,
           "signature": "public PcieAssignmentDecision(Guid RequestId, bool Approve);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-c531bbc4afdd18f2\u0022\u003EPcieAssignmentDecision\u003C/a\u003E(Guid RequestId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Approve);",
           "presentation": {
@@ -91532,7 +92175,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 44,
+          "order": 46,
           "signature": "public bool Approve { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Approve { get; init; }",
           "presentation": {
@@ -91589,7 +92232,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 44,
+          "order": 46,
           "signature": "public Guid RequestId { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid RequestId { get; init; }",
           "presentation": {
@@ -91680,7 +92323,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 38,
+          "order": 40,
           "signature": "Execution = 4",
           "signatureHtml": "Execution = \u003Cspan class=\u0022literal\u0022\u003E4\u003C/span\u003E",
           "presentation": {
@@ -91739,7 +92382,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 32,
+          "order": 34,
           "signature": "MmioCheck = 1",
           "signatureHtml": "MmioCheck = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
           "presentation": {
@@ -91798,7 +92441,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 34,
+          "order": 36,
           "signature": "MmioUpdate = 2",
           "signatureHtml": "MmioUpdate = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
           "presentation": {
@@ -91857,7 +92500,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 30,
+          "order": 32,
           "signature": "None = 0",
           "signatureHtml": "None = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
           "presentation": {
@@ -91916,7 +92559,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 36,
+          "order": 38,
           "signature": "SystemDisk = 3",
           "signatureHtml": "SystemDisk = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
           "presentation": {
@@ -92009,7 +92652,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 98,
+          "order": 101,
           "signature": "public PcieAssignmentSession(PcieDeviceInfo device, IEnumerable\u003CPcieDeviceInfo\u003E devices, PcieAssignmentTarget target);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-0bba6ca7be99b19a\u0022\u003EPcieAssignmentSession\u003C/a\u003E(\u003Ca href=\u0022#api-f5ca6ddfa1385521\u0022\u003EPcieDeviceInfo\u003C/a\u003E device, IEnumerable\u0026lt;\u003Ca href=\u0022#api-f5ca6ddfa1385521\u0022\u003EPcieDeviceInfo\u003C/a\u003E\u0026gt; devices, \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target);",
           "presentation": {
@@ -92085,7 +92728,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 154,
+          "order": 158,
           "signature": "public async Task\u003CPcieAssignmentState\u003E AdvanceAsync(PcieAssignmentDecision? decision = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-56f294436caf98bb\u0022\u003EPcieAssignmentState\u003C/a\u003E\u0026gt; AdvanceAsync(\u003Ca href=\u0022#api-c531bbc4afdd18f2\u0022\u003EPcieAssignmentDecision\u003C/a\u003E? decision = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -92156,7 +92799,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 90,
+          "order": 93,
           "signature": "public PcieAssignmentState State { get; } = new(PcieAssignmentStep.Ready);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-56f294436caf98bb\u0022\u003EPcieAssignmentState\u003C/a\u003E State { get; } = \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E(\u003Ca href=\u0022#api-aeb7200a2284716c\u0022\u003EPcieAssignmentStep\u003C/a\u003E.Ready);",
           "presentation": {
@@ -92249,7 +92892,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 53,
+          "order": 55,
           "signature": "public PcieAssignmentState(PcieAssignmentStep Step, string Title = \u0022\u0022, string Message = \u0022\u0022, PcieAssignmentError Error = PcieAssignmentError.None, bool RefreshRequired = false, Guid? RequestId = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-56f294436caf98bb\u0022\u003EPcieAssignmentState\u003C/a\u003E(\u003Ca href=\u0022#api-aeb7200a2284716c\u0022\u003EPcieAssignmentStep\u003C/a\u003E Step, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Title = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u0026quot;\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u0026quot;\u003C/span\u003E, \u003Ca href=\u0022#api-d16e33c86a21492c\u0022\u003EPcieAssignmentError\u003C/a\u003E Error = \u003Ca href=\u0022#api-d16e33c86a21492c\u0022\u003EPcieAssignmentError\u003C/a\u003E.None, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RefreshRequired = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, Guid? RequestId = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -92306,7 +92949,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 55,
+          "order": 57,
           "signature": "public PcieAssignmentError Error { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-d16e33c86a21492c\u0022\u003EPcieAssignmentError\u003C/a\u003E Error { get; init; }",
           "presentation": {
@@ -92365,7 +93008,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 61,
+          "order": 63,
           "signature": "public ApiFailure? Failure { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-ed6980c68f413cc1\u0022\u003EApiFailure\u003C/a\u003E? Failure { get; init; }",
           "presentation": {
@@ -92424,7 +93067,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 68,
+          "order": 71,
           "signature": "public bool IsFinished { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsFinished { get; }",
           "presentation": {
@@ -92481,7 +93124,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 54,
+          "order": 56,
           "signature": "public string Message { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message { get; init; }",
           "presentation": {
@@ -92538,7 +93181,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 63,
+          "order": 65,
           "signature": "public bool OutcomeUnknown { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E OutcomeUnknown { get; }",
           "presentation": {
@@ -92595,7 +93238,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 55,
+          "order": 57,
           "signature": "public bool RefreshRequired { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RefreshRequired { get; init; }",
           "presentation": {
@@ -92652,7 +93295,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 55,
+          "order": 57,
           "signature": "public Guid? RequestId { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid? RequestId { get; init; }",
           "presentation": {
@@ -92709,7 +93352,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 65,
+          "order": 67,
           "signature": "public bool RequiresDecision { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RequiresDecision { get; }",
           "presentation": {
@@ -92766,7 +93409,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 54,
+          "order": 56,
           "signature": "public PcieAssignmentStep Step { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-aeb7200a2284716c\u0022\u003EPcieAssignmentStep\u003C/a\u003E Step { get; init; }",
           "presentation": {
@@ -92825,7 +93468,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 59,
+          "order": 61,
           "signature": "public IReadOnlyList\u003COperationStepResult\u003E Steps { get; init; } = Array.Empty\u003COperationStepResult\u003E();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-824369b51a27da0a\u0022\u003EOperationStepResult\u003C/a\u003E\u0026gt; Steps { get; init; } = Array.Empty\u0026lt;\u003Ca href=\u0022#api-824369b51a27da0a\u0022\u003EOperationStepResult\u003C/a\u003E\u0026gt;();",
           "presentation": {
@@ -92884,7 +93527,7 @@
           "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 54,
+          "order": 56,
           "signature": "public string Title { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Title { get; init; }",
           "presentation": {
@@ -93126,6 +93769,65 @@
           "instanceEntry": null,
           "summaryHtml": "\u7B49\u5F85\u9009\u62E9\u662F\u5426\u8FDE\u540C\u540C\u5361\u4F34\u968F\u8BBE\u5907\u4E00\u8D77\u5206\u914D\u3002",
           "summaryText": "\u7B49\u5F85\u9009\u62E9\u662F\u5426\u8FDE\u540C\u540C\u5361\u4F34\u968F\u8BBE\u5907\u4E00\u8D77\u5206\u914D\u3002"
+        },
+        {
+          "id": "api-1cd5e2a4a3ca4d62",
+          "uid": "F:ExHyperV.Services.PcieAssignmentStep.ConfirmInputDevices",
+          "toolGroup": "devices",
+          "readOnly": false,
+          "name": "ConfirmInputDevices",
+          "displayName": "ConfirmInputDevices",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u865A\u62DF\u673A",
+            "\u4FEE\u6539",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u865A\u62DF\u673A",
+              "\u4FEE\u6539",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/VirtualMachines/Pcie/PcieAssignmentSession.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 26,
+          "signature": "ConfirmInputDevices = 8",
+          "signatureHtml": "ConfirmInputDevices = \u003Cspan class=\u0022literal\u0022\u003E8\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieAssignmentStep.ConfirmInputDevices",
+            "valueType": "PcieAssignmentStep",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-aeb7200a2284716c\u0022\u003EPcieAssignmentStep\u003C/a\u003E",
+            "enumTypeId": "api-aeb7200a2284716c",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u7B49\u5F85\u786E\u8BA4\u662F\u5426\u76F4\u901A\u4E0B\u6302\u7740\u8F93\u5165\u8BBE\u5907\u7684\u63A7\u5236\u5668\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-aeb7200a2284716c"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u7B49\u5F85\u786E\u8BA4\u662F\u5426\u76F4\u901A\u4E0B\u6302\u7740\u8F93\u5165\u8BBE\u5907\u7684\u63A7\u5236\u5668\u3002",
+          "summaryText": "\u7B49\u5F85\u786E\u8BA4\u662F\u5426\u76F4\u901A\u4E0B\u6302\u7740\u8F93\u5165\u8BBE\u5907\u7684\u63A7\u5236\u5668\u3002"
         },
         {
           "id": "api-882b471bf27e70d5",
@@ -112279,7 +112981,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5206\u7EC4",
             "label": "\u865A\u62DF\u673A\u6240\u5C5E\u5206\u7EC4\u8EAB\u4EFD",
-            "order": 81,
+            "order": 85,
             "valueType": "Guid",
             "reader": {
               "id": "api-b2c9fe1c495ff468",
@@ -112371,7 +113073,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5206\u7EC4",
             "label": "\u865A\u62DF\u673A\u6240\u5C5E\u5206\u7EC4\u540D\u79F0",
-            "order": 82,
+            "order": 86,
             "valueType": "string",
             "reader": {
               "id": "api-b2c9fe1c495ff468",
@@ -112877,7 +113579,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u5206\u7EC4",
             "label": "\u521B\u5EFA\u5206\u7EC4",
-            "order": 83,
+            "order": 87,
             "valueType": "Task\u003CGuid\u003E",
             "reader": null,
             "related": null
@@ -112954,7 +113656,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u5206\u7EC4",
             "label": "\u5220\u9664\u5206\u7EC4",
-            "order": 86,
+            "order": 90,
             "valueType": "Task",
             "reader": null,
             "related": null
@@ -113039,7 +113741,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u5206\u7EC4",
             "label": "\u79FB\u52A8\u6210\u5458\u6216\u5206\u7EC4",
-            "order": 85,
+            "order": 89,
             "valueType": "Task\u003CVmGroupMoveResult\u003E",
             "reader": null,
             "related": null
@@ -113111,7 +113813,7 @@
             "area": "\u67E5\u8BE2",
             "category": "\u5206\u7EC4",
             "label": "\u5206\u7EC4\u53CA\u6210\u5458\u5173\u7CFB",
-            "order": 80,
+            "order": 84,
             "valueType": "Task\u003CVmGroupSnapshot\u003E",
             "reader": null,
             "related": null
@@ -113192,7 +113894,7 @@
             "area": "\u4FEE\u6539",
             "category": "\u5206\u7EC4",
             "label": "\u5206\u7EC4\u540D\u79F0",
-            "order": 84,
+            "order": 88,
             "valueType": "Task",
             "reader": null,
             "related": null

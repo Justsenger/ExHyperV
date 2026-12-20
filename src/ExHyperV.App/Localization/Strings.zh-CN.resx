@@ -2242,6 +2242,27 @@
   <data name="Host_Set_OpenHcl_Desc" xml:space="preserve">
     <value>允许 Hyper-V 从本地文件加载 OpenHCL 固件</value>
   </data>
+  <data name="Host_Set_Mpo_Title" xml:space="preserve">
+    <value>禁用多平面叠加（MPO）</value>
+  </data>
+  <data name="Host_Set_Mpo_Desc" xml:space="preserve">
+    <value>解决虚拟机分配 GPU 后画面冻结问题，重启后生效</value>
+  </data>
+  <data name="Host_Set_Mpo_Restart" xml:space="preserve">
+    <value>多平面叠加设置已更改，请重启宿主机生效</value>
+  </data>
+  <data name="Host_Set_Hags_Title" xml:space="preserve">
+    <value>禁用硬件加速 GPU 计划（HAGS）</value>
+  </data>
+  <data name="Host_Set_Hags_Desc" xml:space="preserve">
+    <value>解决虚拟机分配 GPU 后关机卡死问题，重启后生效</value>
+  </data>
+  <data name="Host_Set_Hags_Restart" xml:space="preserve">
+    <value>硬件加速 GPU 计划设置已更改，请重启宿主机生效</value>
+  </data>
+  <data name="Host_Set_Hags_Unsupported" xml:space="preserve">
+    <value>仅支持 Windows Build 19041 及以上系统</value>
+  </data>
   <data name="Host_Env_DisableConfirmTitle" xml:space="preserve">
     <value>禁用 Hyper-V 服务</value>
   </data>

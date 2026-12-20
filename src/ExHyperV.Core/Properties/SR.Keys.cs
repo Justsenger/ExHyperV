@@ -673,6 +673,10 @@ internal static partial class SR
     internal static string HostCpu_WaitingInitialKernelEvents => Get(nameof(HostCpu_WaitingInitialKernelEvents));
     /// <summary>无法打开 GPU 分配的主机策略项。</summary>
     internal static string HostGpu_AssignmentPolicyKeyOpenFailed => Get(nameof(HostGpu_AssignmentPolicyKeyOpenFailed));
+    /// <summary>无法打开宿主机多平面叠加策略项。</summary>
+    internal static string HostGpu_MultiPlaneOverlayKeyOpenFailed => Get(nameof(HostGpu_MultiPlaneOverlayKeyOpenFailed));
+    /// <summary>无法打开宿主机硬件加速 GPU 计划策略项。</summary>
+    internal static string HostGpu_HardwareGpuSchedulingKeyOpenFailed => Get(nameof(HostGpu_HardwareGpuSchedulingKeyOpenFailed));
     /// <summary>未找到宿主 NUMA 设置。</summary>
     internal static string HostMemory_NumaSettingsNotFound => Get(nameof(HostMemory_NumaSettingsNotFound));
     /// <summary>无法排除已有别名挂载：</summary>

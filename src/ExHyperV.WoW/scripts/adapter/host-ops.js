@@ -101,6 +101,9 @@ export function createHostOps(context) {
       nativeNvmeRaw,
       openHcl,
       pciePolicyRelaxed,
+      multiPlaneOverlayRaw,
+      hardwareGpuSchedulingSupportedRaw,
+      hardwareGpuSchedulingRaw,
       memSpec
     ] = await Promise.all([
       safeCall('M:ExHyperV.Services.HostSystemInfoService.GetSystemInfoAsync'),
@@ -131,6 +134,9 @@ export function createHostOps(context) {
       context.connection.hasToolset('devices')
         ? safeCall('M:ExHyperV.Services.HostGpuService.GetAssignmentRestrictionsRelaxed', {}, null)
         : Promise.resolve(null),
+      safeCall('M:ExHyperV.Services.HostGpuService.IsMultiPlaneOverlayEnabled', {}, null),
+      safeCall('M:ExHyperV.Services.HostGpuService.IsHardwareGpuSchedulingSupported(System.Nullable{System.Int32})', { buildNumber: null }, null),
+      safeCall('M:ExHyperV.Services.HostGpuService.IsHardwareGpuSchedulingEnabled', {}, null),
       safeCall('M:ExHyperV.Services.HostSystemInfoService.GetMemoryDisplaySpecAsync', {}, '')
     ]);
 
@@ -140,6 +146,9 @@ export function createHostOps(context) {
     const schedulerType = configuredScheduler ?? runningScheduler;
     const nativeNvmeSupported = toNullableBool(nativeNvmeSupportedRaw);
     const nativeNvme = nativeNvmeSupported === false ? null : toNullableBool(nativeNvmeRaw);
+    const multiPlaneOverlay = toNullableBool(multiPlaneOverlayRaw);
+    const hardwareGpuSchedulingSupported = toNullableBool(hardwareGpuSchedulingSupportedRaw);
+    const hardwareGpuScheduling = hardwareGpuSchedulingSupported === false ? null : toNullableBool(hardwareGpuSchedulingRaw);
     const gpuPvSupported = toNullableBool(gpuPvVerSupported);
 
     const totalMiB = toNullableNumber(pickField(memTuple, 'Item2', 'TotalMiB', 'item2')) ?? 0;
@@ -546,6 +555,9 @@ export function createHostOps(context) {
       nativeNvme,
       nativeNvmeSupported,
       openHclFirmware: toNullableBool(openHcl),
+      multiPlaneOverlay,
+      hardwareGpuScheduling,
+      hardwareGpuSchedulingSupported,
       iovState: iov.state,
       iovError: iov.error
     };
@@ -562,6 +574,7 @@ export function createHostOps(context) {
       runningScheduler,
       configuredScheduler,
       nativeNvmeSupported,
+      hardwareGpuSchedulingSupported,
       policy,
       saved: {
         scheduler: schedulerType || '',
@@ -580,6 +593,9 @@ export function createHostOps(context) {
         nativeNvme: policy.nativeNvme,
         nativeNvmeSupported: policy.nativeNvmeSupported,
         openHclFirmware: policy.openHclFirmware,
+        multiPlaneOverlay: policy.multiPlaneOverlay,
+        hardwareGpuScheduling: policy.hardwareGpuScheduling,
+        hardwareGpuSchedulingSupported: policy.hardwareGpuSchedulingSupported,
       },
       ...context.networkMappers.mapNetworkInventory(netInfoTuple),
       gpus: mappedGpus,
@@ -667,6 +683,16 @@ export function createHostOps(context) {
         break;
       case 'nativeNvme':
         await client.call('M:ExHyperV.Services.HostNvmeService.SetNativeNvmeEnabled(System.Boolean)', {
+          enabled: Boolean(payload.enabled)
+        });
+        break;
+      case 'multiPlaneOverlay':
+        await client.call('M:ExHyperV.Services.HostGpuService.SetMultiPlaneOverlayEnabled(System.Boolean)', {
+          enabled: Boolean(payload.enabled)
+        });
+        break;
+      case 'hardwareGpuScheduling':
+        await client.call('M:ExHyperV.Services.HostGpuService.SetHardwareGpuSchedulingEnabled(System.Boolean)', {
           enabled: Boolean(payload.enabled)
         });
         break;

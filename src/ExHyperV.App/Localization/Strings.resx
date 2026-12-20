@@ -2241,6 +2241,27 @@ Fixed tries to hold the target MHz.</value>
   <data name="Host_Set_OpenHcl_Desc" xml:space="preserve">
     <value>Allows Hyper-V to load OpenHCL firmware from a local file</value>
   </data>
+  <data name="Host_Set_Mpo_Title" xml:space="preserve">
+    <value>Disable Multi-Plane Overlay (MPO)</value>
+  </data>
+  <data name="Host_Set_Mpo_Desc" xml:space="preserve">
+    <value>Resolves display freezes after assigning a GPU to a VM, takes effect after restart</value>
+  </data>
+  <data name="Host_Set_Mpo_Restart" xml:space="preserve">
+    <value>Multi-Plane Overlay setting updated, restart the host to take effect</value>
+  </data>
+  <data name="Host_Set_Hags_Title" xml:space="preserve">
+    <value>Disable Hardware-Accelerated GPU Scheduling (HAGS)</value>
+  </data>
+  <data name="Host_Set_Hags_Desc" xml:space="preserve">
+    <value>Resolves shutdown hangs after assigning a GPU to a VM, takes effect after restart</value>
+  </data>
+  <data name="Host_Set_Hags_Restart" xml:space="preserve">
+    <value>Hardware-Accelerated GPU Scheduling setting updated, restart the host to take effect</value>
+  </data>
+  <data name="Host_Set_Hags_Unsupported" xml:space="preserve">
+    <value>Requires Windows Build 19041 or later</value>
+  </data>
   <data name="Host_Env_DisableConfirmTitle" xml:space="preserve">
     <value>Disable Hyper-V service</value>
   </data>

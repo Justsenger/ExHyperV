@@ -13,6 +13,7 @@ internal static class HostReadApiCases
     internal static bool Supports(string api) => api is "HyperVHostService.GetVmmsStatus()" or "HyperVHostService.IsHypervisorPresent()"
         or "HyperVHostService.IsHyperVWmiNamespaceAvailable()"
         or "HostNvmeService.IsNativeNvmeEnabled()" or "HostOpenHclService.IsFirmwareLoadFromFileEnabled()"
+        or "HostGpuService.IsMultiPlaneOverlayEnabled()" or "HostGpuService.IsHardwareGpuSchedulingEnabled()"
         or "HostProductTypeService.GetIovState()" or "HostProductTypeService.SetIovEnabled()"
         or "HostProductTypeService.IsServerSystem()" or "HostProductTypeService.ReadEditionId()"
         or "HostProductTypeService.IsGenuineServerSystem()" or "HostProductTypeService.IsServerSwitchApplicable()"
@@ -45,6 +46,22 @@ internal static class HostReadApiCases
                 var response = context.Call(HostNvmeService.IsNativeNvmeEnabled);
                 context.Require(response.HasData, "读取覆盖值成功：" + response.Error);
                 context.Equal(value, response.Data, "NVMe 配置与原始注册表值对照");
+                break;
+            }
+            case "HostGpuService.IsMultiPlaneOverlayEnabled()":
+            {
+                bool value = !(ReadRegistry(@"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode") is int number && number == 5);
+                var response = context.Call(HostGpuService.IsMultiPlaneOverlayEnabled);
+                context.Require(response.HasData, "读取多平面叠加配置成功：" + response.Error);
+                context.Equal(value, response.Data, "多平面叠加配置与原始注册表值对照");
+                break;
+            }
+            case "HostGpuService.IsHardwareGpuSchedulingEnabled()":
+            {
+                bool value = ReadRegistry(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode") is int number && number == 2;
+                var response = context.Call(HostGpuService.IsHardwareGpuSchedulingEnabled);
+                context.Require(response.HasData, "读取硬件加速 GPU 计划配置成功：" + response.Error);
+                context.Equal(value, response.Data, "硬件加速 GPU 计划配置与原始注册表值对照");
                 break;
             }
             case "HostOpenHclService.IsFirmwareLoadFromFileEnabled()":

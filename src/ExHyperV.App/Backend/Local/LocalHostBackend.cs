@@ -35,6 +35,21 @@ internal sealed class LocalHostBackend : IHostBackend
     public BackendResult SetAssignmentRestrictionsRelaxed(bool relaxed) =>
         BackendMapping.Map(() => HostGpuService.SetAssignmentRestrictionsRelaxed(relaxed));
 
+    public BackendResult<bool> IsMultiPlaneOverlayEnabled() =>
+        BackendMapping.Map(() => HostGpuService.IsMultiPlaneOverlayEnabled());
+
+    public BackendResult SetMultiPlaneOverlayEnabled(bool enabled) =>
+        BackendMapping.Map(() => HostGpuService.SetMultiPlaneOverlayEnabled(enabled));
+
+    public bool IsHardwareGpuSchedulingSupported(int? buildNumber = null) =>
+        BackendMapping.Run(() => HostGpuService.IsHardwareGpuSchedulingSupported(buildNumber));
+
+    public BackendResult<bool> IsHardwareGpuSchedulingEnabled() =>
+        BackendMapping.Map(() => HostGpuService.IsHardwareGpuSchedulingEnabled());
+
+    public BackendResult SetHardwareGpuSchedulingEnabled(bool enabled) =>
+        BackendMapping.Map(() => HostGpuService.SetHardwareGpuSchedulingEnabled(enabled));
+
     public Task<BackendResult> SetDynamicMacAddressRangeAsync(string minimum, string maximum) =>
         BackendMapping.MapAsync(() => HostNetworkService.SetDynamicMacAddressRangeAsync(minimum, maximum));
 

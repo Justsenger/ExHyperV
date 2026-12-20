@@ -1011,6 +1011,12 @@
   <data name="HostGpu_AssignmentPolicyKeyOpenFailed" xml:space="preserve">
     <value>Unable to open the host policy key for GPU assignment.</value>
   </data>
+  <data name="HostGpu_MultiPlaneOverlayKeyOpenFailed" xml:space="preserve">
+    <value>Unable to open the host display policy key for Multi-Plane Overlay.</value>
+  </data>
+  <data name="HostGpu_HardwareGpuSchedulingKeyOpenFailed" xml:space="preserve">
+    <value>Unable to open the host graphics policy key for Hardware-Accelerated GPU Scheduling.</value>
+  </data>
   <data name="HostMemory_NumaSettingsNotFound" xml:space="preserve">
     <value>Host NUMA settings were not found.</value>
   </data>

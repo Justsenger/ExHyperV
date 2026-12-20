@@ -7581,6 +7581,17 @@
     "operation": "按应用规则检查 Windows 构建号是否达到 GPU 分区功能的版本门槛"
   },
   {
+    "id": "T-c94f81a2e7b03101-1",
+    "api": "HostGpuService.IsHardwareGpuSchedulingSupported()",
+    "group": "管理层面 / 宿主 / 查询 / GPU",
+    "name": "分别传入 19040、19041、19042",
+    "expected": "依次返回 false、true、true，省略参数时与当前宿主构建号规则一致",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "按应用规则检查 Windows 构建号是否达到硬件加速 GPU 计划的版本门槛"
+  },
+  {
     "id": "T-8e4c9a12b7d30001-1",
     "api": "GpuEngineNames.GetDisplayName()",
     "group": "管理层面 / 宿主 / 查询 / GPU",
@@ -7601,6 +7612,32 @@
     "recovery": [],
     "order": 0,
     "operation": "读取物理 GPU 引擎名称与族"
+  },
+  {
+    "id": "T-c94f81a2e7b03102-1",
+    "api": "HostGpuService.IsMultiPlaneOverlayEnabled()",
+    "group": "管理层面 / 宿主 / 查询 / GPU",
+    "name": "读取并核对：多平面叠加配置值",
+    "expected": "与 64 位 Dwm\\OverlayTestMode 原始注册表值对照一致",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "读取宿主机多平面叠加是否启用"
+  },
+  {
+    "id": "T-c94f81a2e7b03103-1",
+    "api": "HostGpuService.IsHardwareGpuSchedulingEnabled()",
+    "group": "管理层面 / 宿主 / 查询 / GPU",
+    "name": "读取并核对：硬件加速 GPU 计划配置值",
+    "expected": "与 64 位 GraphicsDrivers\\HwSchMode 原始注册表值对照一致",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "读取宿主机硬件加速 GPU 计划是否启用"
   },
   {
     "id": "T-548bcf2d9254aac2-1",
@@ -8625,6 +8662,36 @@
     ],
     "order": 6,
     "operation": "修改 GPU 分配限制策略"
+  },
+  {
+    "id": "T-c94f81a2e7b03104-1",
+    "api": "HostGpuService.SetMultiPlaneOverlayEnabled()",
+    "group": "管理层面 / 宿主 / 修改 / GPU",
+    "name": "切换多平面叠加开关并核对原始注册表值",
+    "expected": "关闭时写入 DWORD 5，开启时删除覆盖值，原状态最终恢复",
+    "requirements": [
+      "hostwrite"
+    ],
+    "recovery": [
+      "宿主设置逐项串行：保存原值，写入核验，立即恢复，原先缺席的设置恢复为缺席。"
+    ],
+    "order": 6,
+    "operation": "修改宿主机多平面叠加开关"
+  },
+  {
+    "id": "T-c94f81a2e7b03105-1",
+    "api": "HostGpuService.SetHardwareGpuSchedulingEnabled()",
+    "group": "管理层面 / 宿主 / 修改 / GPU",
+    "name": "切换硬件加速 GPU 计划开关并核对原始注册表值",
+    "expected": "关闭时写入 DWORD 1，开启时写入 DWORD 2，原状态最终恢复",
+    "requirements": [
+      "hostwrite"
+    ],
+    "recovery": [
+      "宿主设置逐项串行：保存原值，写入核验，立即恢复，原先缺席的设置恢复为缺席。"
+    ],
+    "order": 6,
+    "operation": "修改宿主机硬件加速 GPU 计划开关"
   },
   {
     "id": "T-48b56efaf9a7073f-1",
