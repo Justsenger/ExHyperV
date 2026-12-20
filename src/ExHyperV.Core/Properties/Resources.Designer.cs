@@ -9492,5 +9492,15 @@ namespace ExHyperV.Properties {
         public static string Serial_Error_VmNotFound => ResourceManager.GetString("Serial_Error_VmNotFound", resourceCulture);
         public static string Serial_Error_PortNotFound => ResourceManager.GetString("Serial_Error_PortNotFound", resourceCulture);
         public static string Serial_Error_DebuggerModeUnsupported => ResourceManager.GetString("Serial_Error_DebuggerModeUnsupported", resourceCulture);
+        public static string PCIePage_Msg_PostPathGpuWarning => ResourceManager.GetString("PCIePage_Msg_PostPathGpuWarning", resourceCulture);
+        public static string PCIePage_Msg_StorageHasSpecialDisk => ResourceManager.GetString("PCIePage_Msg_StorageHasSpecialDisk", resourceCulture);
+        public static string PCIePage_Title_InputDeviceWarning => ResourceManager.GetString("PCIePage_Title_InputDeviceWarning", resourceCulture);
+        public static string PCIePage_Msg_InputDeviceWarning => ResourceManager.GetString("PCIePage_Msg_InputDeviceWarning", resourceCulture);
+        public static string PCIePage_Error_DeviceBusy => ResourceManager.GetString("PCIePage_Error_DeviceBusy", resourceCulture);
+        public static string PCIePage_Error_FailedRestoredToHost => ResourceManager.GetString("PCIePage_Error_FailedRestoredToHost", resourceCulture);
+        public static string PCIePage_Error_FailedEnableAfterReturn => ResourceManager.GetString("PCIePage_Error_FailedEnableAfterReturn", resourceCulture);
+        public static string PCIePage_Error_FailedReturnToHost => ResourceManager.GetString("PCIePage_Error_FailedReturnToHost", resourceCulture);
+        public static string PCIePage_Error_PcipLoadFailedWithReason => ResourceManager.GetString("PCIePage_Error_PcipLoadFailedWithReason", resourceCulture);
+        public static string PCIePage_Error_PcipLoadFailedRestart => ResourceManager.GetString("PCIePage_Error_PcipLoadFailedRestart", resourceCulture);
     }
 }

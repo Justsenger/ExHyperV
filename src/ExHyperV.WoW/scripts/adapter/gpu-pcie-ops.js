@@ -17,7 +17,8 @@ const PCIE_STEP_ENUM = [
   'Completed',
   'Cancelled',
   'Failed',
-  'ConfirmMmio'
+  'ConfirmMmio',
+  'ConfirmInputDevices'
 ];
 function mapPcieStep(raw) {
   if (typeof raw === 'number' && Number.isInteger(raw)) return PCIE_STEP_ENUM[raw] ?? 'Failed';
@@ -300,7 +301,8 @@ export function createGpuPcieOps(context) {
       'ConfirmLastGpu',
       'ConfirmOfflineDisks',
       'ConfirmCompanions',
-      'ConfirmMmio'
+      'ConfirmMmio',
+      'ConfirmInputDevices'
     ]);
     let lastPendingRequestId = null;
     const normalizePcieState = (res) => {

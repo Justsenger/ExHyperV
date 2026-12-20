@@ -8,7 +8,10 @@ using ExHyperV.Services;
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
 internal sealed record PcieInventory(PcieHostInfo Host, IReadOnlyDictionary<Guid, VmState> Owners,
-    IReadOnlyDictionary<string, string?> BlockedControllers);
+    IReadOnlyDictionary<string, string?> BlockedControllers)
+{
+    internal const string SpecialDiskMarker = "\u200BSpecialDisk";
+}
 
 internal sealed class HostInventoryCache
 {
@@ -111,6 +114,7 @@ internal sealed class HostInventoryCache
         {
             if (!result.HasData) blocked[id] = CoreMessageResolver.PresentError(result).Summary;
             else if (result.Data.Any(d => d.IsBoot || d.IsSystem)) blocked[id] = null;
+            else if (result.Data.Any(d => d.HasSpecialFiles)) blocked[id] = PcieInventory.SpecialDiskMarker;
         }
         return new(host, owners, blocked);
     }

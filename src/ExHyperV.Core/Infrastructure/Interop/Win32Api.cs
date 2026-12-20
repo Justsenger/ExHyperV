@@ -190,16 +190,65 @@ internal static class Win32Api
             : NativeMethods.CM_Disable_DevNode(devInst, NativeMethods.CM_DISABLE_UI_NOT_OK);
 
         if (cr == NativeMethods.CR_SUCCESS)
+        {
+            if (!enable
+                && NativeMethods.CM_Get_DevNode_Status(out uint postStatus, out _, devInst, 0) == NativeMethods.CR_SUCCESS
+                && (postStatus & NativeMethods.DN_NEED_RESTART) != 0)
+            {
+                return ApiResponse.Fail(
+                    $"CM_Disable_DevNode requires restart for '{instanceId}'",
+                    NativeMethods.CR_NEED_RESTART, ApiErrorSource.Win32, kind: ApiErrorKind.Conflict);
+            }
             return ApiResponse.Ok();
+        }
 
         // 设备本身不可禁用（USB4 主机路由器、板载老式 PCI 设备等）→ 无法从主机分离直通。
         // 给出「不支持」提示，而非裸 CM_Disable_DevNode 失败名。
         if (!enable && cr == NativeMethods.CR_NOT_DISABLEABLE)
             return ApiResponse.Fail(Properties.Resources.Error_DeviceNotAssignable, cr, ApiErrorSource.Win32);
 
+        if (!enable && cr is NativeMethods.CR_REMOVE_VETOED or NativeMethods.CR_NEED_RESTART)
+            return ApiResponse.Fail(
+                $"CM_Disable_DevNode busy for '{instanceId}'",
+                cr, ApiErrorSource.Win32, kind: ApiErrorKind.Conflict);
+
         return ApiResponse.Fail(
             $"{(enable ? "CM_Enable_DevNode" : "CM_Disable_DevNode")} failed for '{instanceId}'",
             cr, ApiErrorSource.Win32);
+    }
+
+    /// <summary>清理已断开连接（非在位）的残留 PCIP 虚拟化设备节点。</summary>
+    /// <param name="targetInstanceId">可选的目标 PCI/PCIP 实例 ID，用于优先匹配同硬件 ID 段的残留节点。</param>
+    /// <returns>成功清理的残留节点数量。</returns>
+    public static int CleanupDisconnectedPcipNodes(string? targetInstanceId = null)
+    {
+        string? hardwareSegment = null;
+        if (!string.IsNullOrWhiteSpace(targetInstanceId))
+        {
+            var parts = targetInstanceId.Split('\\');
+            if (parts.Length >= 2 && !string.IsNullOrWhiteSpace(parts[1]))
+                hardwareSegment = parts[1];
+        }
+
+        var allPcipIds = GetDeviceIdList(NativeMethods.CM_GETIDLIST_FILTER_ENUMERATOR, "PCIP");
+        if (allPcipIds.Count == 0) return 0;
+
+        int removed = 0;
+        foreach (string id in allPcipIds)
+        {
+            if (string.IsNullOrWhiteSpace(id)) continue;
+            // 仅清理非在位幽灵节点，绝不动任何正在运行的 PCIP 设备。
+            if (NativeMethods.CM_Locate_DevNode(out _, id, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) == NativeMethods.CR_SUCCESS)
+                continue;
+            if (!string.IsNullOrEmpty(hardwareSegment)
+                && !id.Contains(hardwareSegment, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (NativeMethods.CM_Locate_DevNode(out uint phantomInst, id, NativeMethods.CM_LOCATE_DEVNODE_PHANTOM) != NativeMethods.CR_SUCCESS)
+                continue;
+            if (NativeMethods.CM_Uninstall_DevNode(phantomInst, 0) == NativeMethods.CR_SUCCESS)
+                removed++;
+        }
+        return removed;
     }
 
     /// <summary>读取 PnP 设备的父设备实例 ID。</summary>
@@ -280,13 +329,15 @@ internal static class Win32Api
 
             // Status
             string status;
+            bool? isDisableable = null;
             lcr = NativeMethods.CM_Get_DevNode_Status(out uint dnStatus, out _, devInst, 0);
             if (lcr != NativeMethods.CR_SUCCESS)
                 status = "Unknown";
-            else if ((dnStatus & NativeMethods.DN_HAS_PROBLEM) != 0)
-                status = "Error";
             else
-                status = "OK";
+            {
+                isDisableable = (dnStatus & NativeMethods.DN_DISABLEABLE) != 0;
+                status = (dnStatus & NativeMethods.DN_HAS_PROBLEM) != 0 ? "Error" : "OK";
+            }
 
             // Name/Class/Service：优先 cfgmgr32 DEVPKEY（支持 Unknown 状态设备）
             // Win32_PnPEntity 仅作为 fallback，Unknown 状态时该条目不存在
@@ -329,11 +380,12 @@ internal static class Win32Api
                 nativePciExpressControl = nativeControl;
             }
 
-            // DEVPKEY_PciDevice_*（RMRR / DeviceType / BaseClass / InterruptSupport，挂在 PCI/PCIP 设备节点自身）
+            // DEVPKEY_PciDevice_*（RMRR / DeviceType / BaseClass / InterruptSupport / OnPostPath，挂在 PCI/PCIP 设备节点自身）
             bool? requiresReservedMemoryRegion = null;
             uint? pciDeviceType = null;
             uint? pciBaseClass = null;
             uint? pciInterruptSupport = null;
+            bool? onPostPath = null;
             if (instanceId.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase)
                 || instanceId.StartsWith(@"PCIP\", StringComparison.OrdinalIgnoreCase))
             {
@@ -346,6 +398,8 @@ internal static class Win32Api
                     pciBaseClass = baseClass;
                 if (TryGetDevNodeUInt32Property(devInst, pciDeviceGuid, 14, out uint interruptSupport))
                     pciInterruptSupport = interruptSupport;
+                if (TryGetDevNodeBooleanProperty(devInst, pciDeviceGuid, 37, out bool postPath))
+                    onPostPath = postPath;
             }
 
             return new PciDeviceInfo
@@ -367,7 +421,9 @@ internal static class Win32Api
                 RequiresReservedMemoryRegion = requiresReservedMemoryRegion,
                 PciDeviceType = pciDeviceType,
                 PciBaseClass = pciBaseClass,
-                PciInterruptSupport = pciInterruptSupport
+                PciInterruptSupport = pciInterruptSupport,
+                IsDisableable = isDisableable,
+                OnPostPath = onPostPath
             };
         }).Where(x => x != null).Cast<PciDeviceInfo>().ToList();
 
@@ -463,14 +519,14 @@ internal static class Win32Api
 
     // CM_Get_Device_ID_List 两步式枚举在"取大小"与"取列表"之间存在竞态：空隙中设备树膨胀会返回
     // CR_BUFFER_SMALL——本应用的 DDA 操作本身就触发设备重枚举，故按微软推荐循环重试而非放弃返回空。
-    private static List<string> GetDeviceIdList(uint filterFlags)
+    private static List<string> GetDeviceIdList(uint filterFlags, string? filter = null)
     {
         for (int attempt = 0; attempt < 4; attempt++)
         {
-            int cr = NativeMethods.CM_Get_Device_ID_List_Size(out uint bufferLen, null, filterFlags);
+            int cr = NativeMethods.CM_Get_Device_ID_List_Size(out uint bufferLen, filter, filterFlags);
             if (cr != NativeMethods.CR_SUCCESS || bufferLen == 0) return new List<string>();
             char[] buf = new char[bufferLen];
-            cr = NativeMethods.CM_Get_Device_ID_List(null, buf, bufferLen, filterFlags);
+            cr = NativeMethods.CM_Get_Device_ID_List(filter, buf, bufferLen, filterFlags);
             if (cr == NativeMethods.CR_SUCCESS) return ParseMultiString(buf);
             if (cr != NativeMethods.CR_BUFFER_SMALL) return new List<string>();
         }
@@ -983,6 +1039,10 @@ internal class PciDeviceInfo
     public uint? PciBaseClass { get; set; }
     /// <summary>DEVPKEY_PciDevice_InterruptSupport 位掩码（1=INTx，2=MSI，4=MSI-X）；未声明时为 null。</summary>
     public uint? PciInterruptSupport { get; set; }
+    /// <summary>PnP 节点是否允许停用（DN_DISABLEABLE）；非在位或无法读取时为 null。</summary>
+    public bool? IsDisableable { get; set; }
+    /// <summary>DEVPKEY_PciDevice_OnPostPath，标识显示设备是否位于宿主机主显示输出引导路径；未声明时为 null。</summary>
+    public bool? OnPostPath { get; set; }
 
     /// <summary>位置路径集合中的首项，没有路径时为 null。</summary>
     public string? FirstLocationPath =>
@@ -1036,16 +1096,20 @@ internal static class NativeMethods
     #region cfgmgr32
     public const int CR_SUCCESS = 0x00000000;
     public const int CR_NO_SUCH_DEVNODE = 0x0000000D;
+    public const int CR_REMOVE_VETOED = 0x00000017;
     public const int CR_BUFFER_SMALL = 0x0000001A;
     public const int CR_NO_SUCH_VALUE = 0x00000025;
-    public const int CR_NOT_DISABLEABLE = 0x00000028; // 设备不可禁用 
+    public const int CR_NOT_DISABLEABLE = 0x00000028; // 设备不可禁用
+    public const int CR_NEED_RESTART = 0x00000038;
     public const uint CM_LOCATE_DEVNODE_NORMAL = 0x00000000;
     public const uint CM_LOCATE_DEVNODE_PHANTOM = 0x00000001;
     public const uint CM_DISABLE_UI_NOT_OK = 0x00000004;
     public const uint CM_GETIDLIST_FILTER_NONE = 0x00000000;
     public const uint CM_GETIDLIST_FILTER_PRESENT = 0x00000100;
     public const uint CM_GETIDLIST_FILTER_ENUMERATOR = 0x00000002;
+    public const uint DN_NEED_RESTART = 0x00000100;
     public const uint DN_HAS_PROBLEM = 0x00000400;
+    public const uint DN_DISABLEABLE = 0x00002000;
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     public static extern int CM_Locate_DevNode(out uint pdnDevInst, string pDeviceID, uint ulFlags);
@@ -1053,6 +1117,8 @@ internal static class NativeMethods
     public static extern int CM_Enable_DevNode(uint dnDevInst, uint ulFlags);
     [DllImport("cfgmgr32.dll")]
     public static extern int CM_Disable_DevNode(uint dnDevInst, uint ulFlags);
+    [DllImport("cfgmgr32.dll")]
+    public static extern int CM_Uninstall_DevNode(uint dnDevInst, uint ulFlags);
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     public static extern int CM_Get_Device_ID_List_Size(out uint pulLen, string? pszFilter, uint ulFlags);
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]

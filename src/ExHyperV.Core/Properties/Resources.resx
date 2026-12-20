@@ -4287,4 +4287,46 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
   <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
     <value>This host does not support modifying serial port DebuggerMode.</value>
   </data>
+  <data name="PCIePage_Msg_PostPathGpuWarning" xml:space="preserve">
+    <value>"{0}" is currently the host's primary display output GPU.
+Physical monitors connected to this GPU may go black after passthrough.
+Continue?</value>
+  </data>
+  <data name="PCIePage_Msg_StorageHasSpecialDisk" xml:space="preserve">
+    <value>This storage controller hosts disks with paging, hibernation, or crash dump files:
+
+{0}
+
+It cannot be dismounted from the host.</value>
+  </data>
+  <data name="PCIePage_Title_InputDeviceWarning" xml:space="preserve">
+    <value>Warning: Host may lose input control!</value>
+  </data>
+  <data name="PCIePage_Msg_InputDeviceWarning" xml:space="preserve">
+    <value>"{0}" is also connected to the following devices:
+
+{1}
+
+The host will lose access to these devices after passthrough. Continue?</value>
+  </data>
+  <data name="PCIePage_Error_DeviceBusy" xml:space="preserve">
+    <value>{0} is currently in use and cannot be disabled. Close programs using it or restart the host and try again.</value>
+  </data>
+  <data name="PCIePage_Error_FailedRestoredToHost" xml:space="preserve">
+    <value>{0} passthrough failed: {1}. Returned to host.</value>
+  </data>
+  <data name="PCIePage_Error_FailedEnableAfterReturn" xml:space="preserve">
+    <value>{0} passthrough failed: {1}. Returned to host.
+Automatic re-enable failed; enable it in Device Manager or restart the host.</value>
+  </data>
+  <data name="PCIePage_Error_FailedReturnToHost" xml:space="preserve">
+    <value>{0} passthrough failed: {1}.
+Failed to return to host. The device remains dismounted; mount it back manually or restart the host.</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedWithReason" xml:space="preserve">
+    <value>pcip.sys failed to load ({0})</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedRestart" xml:space="preserve">
+    <value>pcip.sys failed to load; restart the host and try again</value>
+  </data>
 </root>

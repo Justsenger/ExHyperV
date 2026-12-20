@@ -341,6 +341,39 @@ export function createHostOps(context) {
         .filter((item) => item.name.length > 0);
     };
 
+    const resolvePcieHardwareRestrictionText = (restrictions) => {
+      if (!Array.isArray(restrictions) || restrictions.length === 0) return '';
+      const mapReason = (raw) => {
+        const key = String(raw ?? '').trim();
+        switch (key) {
+          case '1':
+          case 'NoNativePciExpressControl':
+            return t('主板 BIOS 未向操作系统移交 PCIe 原生控制权。请在 BIOS 中开启 PCI Express Native Power Management 或 Native PCIe Enable。若 BIOS 中无相关选项，则该设备不支持直通。');
+          case '2':
+          case 'RequiresReservedMemoryRegion':
+            return t('该设备依赖主板固件划定的保留内存（RMRR），无法与宿主机安全隔离。');
+          case '3':
+          case 'NotPciExpress':
+            return t('该设备未提供标准 PCIe 能力接口');
+          case '4':
+          case 'NoMessageSignaledInterrupt':
+            return t('该设备不支持消息中断（MSI / MSI-X）');
+          case '5':
+          case 'HostIovUnsupported':
+            return t('宿主机未开启 IOMMU（Intel VT-d / AMD-Vi），请在 BIOS 中开启后重试。');
+          case '6':
+          case 'PcipDriverMissing':
+            return t('系统缺少直通驱动 pcip.sys，请修复或重新启用 Hyper-V 平台功能。');
+          case '7':
+          case 'NotDisableable':
+            return t('此设备不能从宿主机卸下');
+          default:
+            return t('当前不可作为直通设备');
+        }
+      };
+      return [...new Set(restrictions.map(mapReason).filter(Boolean))].join('\n');
+    };
+
     const pcieRawDevs = Array.isArray(pickField(pcieInfoRes, 'Devices', 'devices'))
       ? pickField(pcieInfoRes, 'Devices', 'devices')
       : [];
@@ -356,6 +389,10 @@ export function createHostOps(context) {
       const instId = String(pickField(pd, 'InstanceId', 'instanceId') || `host-pcie-${idx}`);
       const cls = String(pickField(pd, 'ClassType', 'classType') || '');
       const pathVal = String(pickField(pd, 'Path', 'path') || '');
+      const restrictions = pickField(pd, 'HardwareRestrictions', 'hardwareRestrictions');
+      const restrictionReason = resolvePcieHardwareRestrictionText(restrictions);
+      const rawCanPassthrough = Boolean(pickField(pd, 'CanPassthrough', 'canPassthrough') ?? true);
+      const canPassthrough = rawCanPassthrough && !restrictionReason;
       return {
         id: instId,
         name: String(pickField(pd, 'FriendlyName', 'friendlyName') || t('PCIe 设备')),
@@ -373,8 +410,9 @@ export function createHostOps(context) {
         ownerVmName,
         ownerVmState: ownerVmObj?.stateRaw || (ownerKind === 'vm' ? 'Unknown' : ''),
         ownerName: ownerKind === 'vm' ? ownerVmName : ownerKind === 'host' ? t('宿主') : t('已从宿主卸下（待分配）'),
-        canPassthrough: Boolean(pickField(pd, 'CanPassthrough', 'canPassthrough') ?? true),
-        unavailabilityReason: '',
+        canPassthrough,
+        unavailabilityReason: restrictionReason || (canPassthrough ? '' : String(pickField(pd, 'UnavailabilityReason', 'unavailabilityReason') || '')),
+        onPostPath: Boolean(pickField(pd, 'OnPostPath', 'onPostPath')),
         expanded: false,
         _raw: pd
       };

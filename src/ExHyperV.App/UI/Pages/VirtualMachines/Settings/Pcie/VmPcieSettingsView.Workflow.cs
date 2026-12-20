@@ -179,6 +179,7 @@ public sealed partial class VmPcieSettingsView
                     {
                         case PcieAssignmentStep.ConfirmLastGpu:
                         case PcieAssignmentStep.ConfirmOfflineDisks:
+                        case PcieAssignmentStep.ConfirmInputDevices:
                         case PcieAssignmentStep.ConfirmMmio:
                             void Continue(bool approve) => _ = RunFlowSegmentAsync(() => DrainQueueAsync(session, new(request, approve)));
                             var panel = new StackPanel { Padding = new(16, 12, 16, 12), Spacing = 8 };
@@ -202,7 +203,13 @@ public sealed partial class VmPcieSettingsView
                         foreach (var related in confirmedRelated[d]) queue.Enqueue(related);
                 }
                 else if (session.State.Step == PcieAssignmentStep.Cancelled) skipped++;
-                else failures.Add(F("DeviceError", d.FriendlyName, CoreMessageResolver.PresentRaw(session.State.Message).Summary));
+                else
+                {
+                    string summary = CoreMessageResolver.PresentRaw(session.State.Message).Summary;
+                    failures.Add(summary.StartsWith(d.FriendlyName, StringComparison.OrdinalIgnoreCase)
+                        ? summary
+                        : F("DeviceError", d.FriendlyName, summary));
+                }
             }
             catch (OperationCanceledException) when (IsStopped) { break; }
             catch (Exception ex) { failures.Add(F("DeviceError", d.FriendlyName, CoreMessageResolver.ResolveException(ex))); }

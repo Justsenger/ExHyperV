@@ -828,6 +828,9 @@
   <data name="Pcie_SystemDisk" xml:space="preserve">
     <value>关联宿主机系统盘或启动盘，不能从宿主机卸下</value>
   </data>
+  <data name="Pcie_SpecialDisk" xml:space="preserve">
+    <value>包含分页文件、休眠文件或转储磁盘，不能从宿主机卸下</value>
+  </data>
   <data name="Pcie_HardwareRestriction_NoNativePciExpressControl" xml:space="preserve">
     <value>主板 BIOS 未向操作系统移交 PCIe 原生控制权。
 请在 BIOS 中开启 PCI Express Native Power Management 或 Native PCIe Enable。
@@ -841,6 +844,15 @@
   </data>
   <data name="Pcie_HardwareRestriction_NoMessageSignaledInterrupt" xml:space="preserve">
     <value>该设备不支持消息中断（MSI / MSI-X）</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_HostIovUnsupported" xml:space="preserve">
+    <value>宿主机未开启 IOMMU（Intel VT-d / AMD-Vi），请在 BIOS 中开启后重试。</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_PcipDriverMissing" xml:space="preserve">
+    <value>系统缺少直通驱动 pcip.sys，请修复或重新启用 Hyper-V 平台功能。</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_NotDisableable" xml:space="preserve">
+    <value>此设备不能从宿主机卸下</value>
   </data>
   <data name="Pcie_DiskQueryFailed" xml:space="preserve">
     <value>无法确认关联磁盘状态。{0}</value>

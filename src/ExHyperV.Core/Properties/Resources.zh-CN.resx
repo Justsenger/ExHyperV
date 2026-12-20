@@ -4287,4 +4287,46 @@
   <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
     <value>当前宿主不支持修改串口 DebuggerMode。</value>
   </data>
+  <data name="PCIePage_Msg_PostPathGpuWarning" xml:space="preserve">
+    <value>“{0}”是宿主机当前的主显示输出 GPU。
+直通后接在该卡上的物理屏幕可能黑屏。
+是否继续？</value>
+  </data>
+  <data name="PCIePage_Msg_StorageHasSpecialDisk" xml:space="preserve">
+    <value>该存储控制器包含分页文件、休眠文件或转储磁盘：
+
+{0}
+
+不能从宿主机卸下。</value>
+  </data>
+  <data name="PCIePage_Title_InputDeviceWarning" xml:space="preserve">
+    <value>警告：主机可能会失去输入控制！</value>
+  </data>
+  <data name="PCIePage_Msg_InputDeviceWarning" xml:space="preserve">
+    <value>“{0}”还连接着以下设备：
+
+{1}
+
+直通后宿主机将无法使用这些设备。是否继续？</value>
+  </data>
+  <data name="PCIePage_Error_DeviceBusy" xml:space="preserve">
+    <value>{0} 正被占用，无法停用，请关闭占用程序或重启后重试。</value>
+  </data>
+  <data name="PCIePage_Error_FailedRestoredToHost" xml:space="preserve">
+    <value>{0} 直通失败：{1}，已还给宿主机。</value>
+  </data>
+  <data name="PCIePage_Error_FailedEnableAfterReturn" xml:space="preserve">
+    <value>{0} 直通失败：{1}，已还给宿主机。
+自动启用失败，请在设备管理器中启用或重启。</value>
+  </data>
+  <data name="PCIePage_Error_FailedReturnToHost" xml:space="preserve">
+    <value>{0} 直通失败：{1}。
+还给宿主机失败，设备当前处于已卸除状态，请手动归还或重启。</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedWithReason" xml:space="preserve">
+    <value>pcip.sys 加载失败（{0}）</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedRestart" xml:space="preserve">
+    <value>pcip.sys 加载失败，请重启宿主机后重试</value>
+  </data>
 </root>

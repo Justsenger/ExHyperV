@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using ExHyperV.Tools;
 using ExHyperV.Models;
+using Microsoft.Win32;
 
 namespace ExHyperV.Services
 {
@@ -14,6 +16,8 @@ namespace ExHyperV.Services
     /// <param name="IsOffline">是否已经脱机。</param>
     public readonly record struct ControllerDisk(int Number, string FriendlyName, bool IsSystem, bool IsBoot, bool IsOffline)
     {
+        /// <summary>是否承载宿主机分页文件、休眠文件或崩溃转储文件。</summary>
+        public bool HasSpecialFiles { get; init; }
         // 磁盘号会复用；执行时用内部身份记录验证预览中的同一块盘。
         internal HostDiskSnapshot? Snapshot { get; init; }
     }
@@ -156,7 +160,7 @@ namespace ExHyperV.Services
             catch (Exception error) { return HostDiskService.LockFailure(error); }
         }
 
-        private static bool IsCritical(ControllerDisk disk) => disk.IsSystem || disk.IsBoot ||
+        private static bool IsCritical(ControllerDisk disk) => disk.IsSystem || disk.IsBoot || disk.HasSpecialFiles ||
             disk.Snapshot is { IsSystem: true } or { IsBoot: true };
 
         private static bool SameDisks(IReadOnlyList<ControllerDisk> expected, IReadOnlyList<ControllerDisk> actual) =>
@@ -445,20 +449,26 @@ namespace ExHyperV.Services
             }
             if (numbers.Count == 0) return result;
 
+            var specialDiskNumbers = await ReadSpecialFileDiskNumbersAsync().ConfigureAwait(false);
             var mdResp = await WmiApi.QueryCimAsync(
                 "SELECT Number, FriendlyName, UniqueId, SerialNumber, Size, IsSystem, IsBoot, IsOffline, IsReadOnly FROM MSFT_Disk",
-                obj => new ControllerDisk(
-                    Convert.ToInt32(obj["Number"] ?? -1),
-                    obj["FriendlyName"]?.ToString() ?? string.Empty,
-                    Convert.ToBoolean(obj["IsSystem"] ?? false),
-                    Convert.ToBoolean(obj["IsBoot"] ?? false),
-                    Convert.ToBoolean(obj["IsOffline"] ?? false))
+                obj =>
                 {
-                    Snapshot = new HostDiskSnapshot(Convert.ToInt32(obj["Number"]),
-                        obj["UniqueId"]?.ToString() ?? "", obj["SerialNumber"]?.ToString()?.Trim() ?? "",
-                        Convert.ToInt64(obj["Size"]), Convert.ToBoolean(obj["IsOffline"]),
-                        Convert.ToBoolean(obj["IsReadOnly"]), Convert.ToBoolean(obj["IsSystem"]),
-                        Convert.ToBoolean(obj["IsBoot"]))
+                    int number = Convert.ToInt32(obj["Number"] ?? -1);
+                    return new ControllerDisk(
+                        number,
+                        obj["FriendlyName"]?.ToString() ?? string.Empty,
+                        Convert.ToBoolean(obj["IsSystem"] ?? false),
+                        Convert.ToBoolean(obj["IsBoot"] ?? false),
+                        Convert.ToBoolean(obj["IsOffline"] ?? false))
+                    {
+                        HasSpecialFiles = specialDiskNumbers.Contains(number),
+                        Snapshot = new HostDiskSnapshot(number,
+                            obj["UniqueId"]?.ToString() ?? "", obj["SerialNumber"]?.ToString()?.Trim() ?? "",
+                            Convert.ToInt64(obj["Size"]), Convert.ToBoolean(obj["IsOffline"]),
+                            Convert.ToBoolean(obj["IsReadOnly"]), Convert.ToBoolean(obj["IsSystem"]),
+                            Convert.ToBoolean(obj["IsBoot"]))
+                    };
                 },
                 WmiScope.Storage);
             foreach (var (id, attached) in numbers)
@@ -473,6 +483,107 @@ namespace ExHyperV.Services
                     : ApiResponse<List<ControllerDisk>>.Fail(SR.Pcie_ControllerDisksEnumerationPending, kind: ApiErrorKind.Conflict);
             }
             return result;
+        }
+
+        private static async Task<HashSet<int>> ReadSpecialFileDiskNumbersAsync()
+        {
+            var driveLetters = new HashSet<char>();
+            try
+            {
+                var pageFiles = await WmiApi.QueryAsync(
+                    "SELECT Name FROM Win32_PageFileUsage",
+                    obj => obj["Name"]?.ToString() ?? string.Empty,
+                    WmiScope.CimV2).ConfigureAwait(false);
+                if (pageFiles.HasData)
+                {
+                    foreach (string name in pageFiles.Data!)
+                        TryAddDriveLetter(name, driveLetters);
+                }
+            }
+            catch { }
+
+            try
+            {
+                using var crashKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\CrashControl");
+                if (crashKey?.GetValue("CrashDumpEnabled") is int dumpEnabled && dumpEnabled != 0)
+                {
+                    string dumpFile = Environment.ExpandEnvironmentVariables(crashKey.GetValue("DumpFile")?.ToString() ?? string.Empty);
+                    TryAddDriveLetter(dumpFile, driveLetters);
+                }
+            }
+            catch { }
+
+            try
+            {
+                using var powerKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Power");
+                if (powerKey?.GetValue("HibernateEnabled") is int hiberEnabled && hiberEnabled != 0)
+                    TryAddDriveLetter(Environment.SystemDirectory, driveLetters);
+            }
+            catch { }
+
+            var diskNumbers = new HashSet<int>();
+            if (driveLetters.Count == 0) return diskNumbers;
+
+            try
+            {
+                var parts = await WmiApi.QueryCimAsync(
+                    "SELECT DiskNumber, DriveLetter FROM MSFT_Partition",
+                    obj => (Disk: Convert.ToInt32(obj["DiskNumber"] ?? -1), Letter: obj["DriveLetter"]?.ToString() ?? string.Empty),
+                    WmiScope.Storage).ConfigureAwait(false);
+                if (parts.HasData)
+                {
+                    foreach (var (disk, letter) in parts.Data!)
+                    {
+                        if (disk >= 0 && letter.Length > 0 && driveLetters.Contains(char.ToUpperInvariant(letter[0])))
+                            diskNumbers.Add(disk);
+                    }
+                }
+            }
+            catch { }
+
+            return diskNumbers;
+        }
+
+        private static void TryAddDriveLetter(string? path, HashSet<char> letters)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            string trimmed = path.Trim();
+            if (trimmed.Length >= 2 && char.IsLetter(trimmed[0]) && trimmed[1] == ':')
+                letters.Add(char.ToUpperInvariant(trimmed[0]));
+        }
+
+        private static async Task<bool> IsHostIovUnsupportedAsync()
+        {
+            try
+            {
+                var caps = await WmiApi.QueryAsync(
+                    "SELECT IovSupport FROM Msvm_VirtualEthernetSwitchManagementCapabilities",
+                    obj => obj["IovSupport"] is bool supported ? supported : (bool?)null,
+                    WmiScope.HyperV).ConfigureAwait(false);
+                if (caps.HasData)
+                {
+                    var flags = caps.Data!.Where(x => x.HasValue).Select(x => x!.Value).ToArray();
+                    if (flags.Length > 0 && flags.All(supported => !supported))
+                        return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool IsPcipDriverMissing()
+        {
+            try
+            {
+                string driverPath = Path.Combine(Environment.SystemDirectory, "drivers", "pcip.sys");
+                if (!File.Exists(driverPath)) return true;
+                using var svcKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\pcip");
+                return svcKey is null;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>读取宿主 PCIe 设备、当前归属与可选虚拟机目标。</summary>
@@ -573,7 +684,10 @@ namespace ExHyperV.Services
                     }
 
                     // ── 2. 枚举所有 PCI 设备（Win32Api，替换 Get-PnpDevice）──────────
+                    var iovUnsupportedTask = IsHostIovUnsupportedAsync();
                     var allPciDevices = await enumeration;
+                    bool hostIovUnsupported = await iovUnsupportedTask;
+                    bool pcipDriverMissing = IsPcipDriverMissing();
                     var childrenByParent = allPciDevices
                         .Where(d => !string.IsNullOrWhiteSpace(d.ParentInstanceId))
                         .GroupBy(d => d.ParentInstanceId, StringComparer.OrdinalIgnoreCase)
@@ -607,7 +721,10 @@ namespace ExHyperV.Services
                             childrenByParent);
                         IReadOnlyList<PcieHardwareRestriction> hardwareRestrictions = ResolveHardwareRestrictions(
                             pciDev.InstanceId,
-                            devicesById);
+                            devicesById,
+                            isOnHost: string.Equals(entry.Status, HostKey, StringComparison.OrdinalIgnoreCase),
+                            hostIovUnsupported: hostIovUnsupported,
+                            pcipDriverMissing: pcipDriverMissing);
 
                         deviceList.Add(new PcieDeviceInfo
                         {
@@ -622,7 +739,8 @@ namespace ExHyperV.Services
                             InstanceId = entry.InstanceId,
                             Path = entry.Path,
                             Vendor = vendor,
-                            HardwareRestrictions = hardwareRestrictions
+                            HardwareRestrictions = hardwareRestrictions,
+                            OnPostPath = pciDev.OnPostPath == true
                         });
                     }
 
@@ -806,13 +924,20 @@ namespace ExHyperV.Services
         /// </summary>
         internal static IReadOnlyList<PcieHardwareRestriction> ResolveHardwareRestrictions(
             string instanceId,
-            IReadOnlyDictionary<string, PciDeviceInfo> devicesById)
+            IReadOnlyDictionary<string, PciDeviceInfo> devicesById,
+            bool isOnHost = true,
+            bool hostIovUnsupported = false,
+            bool pcipDriverMissing = false)
         {
             if (string.IsNullOrWhiteSpace(instanceId)
                 || !devicesById.TryGetValue(instanceId, out var device))
                 return [];
 
             List<PcieHardwareRestriction>? restrictions = null;
+            if (hostIovUnsupported)
+                (restrictions ??= []).Add(PcieHardwareRestriction.HostIovUnsupported);
+            if (pcipDriverMissing)
+                (restrictions ??= []).Add(PcieHardwareRestriction.PcipDriverMissing);
             if (IsMissingNativePciExpressControl(device, devicesById))
                 (restrictions ??= []).Add(PcieHardwareRestriction.NoNativePciExpressControl);
             if (device.RequiresReservedMemoryRegion == true)
@@ -823,6 +948,8 @@ namespace ExHyperV.Services
             // 规则 5：声明了中断但仅支持传统 INTx（bit 0），不支持 MSI（bit 1）或 MSI-X（bit 2）。
             if (device.PciInterruptSupport is uint intMask && intMask != 0 && (intMask & 0x6u) == 0)
                 (restrictions ??= []).Add(PcieHardwareRestriction.NoMessageSignaledInterrupt);
+            if (isOnHost && device.IsDisableable == false)
+                (restrictions ??= []).Add(PcieHardwareRestriction.NotDisableable);
 
             return restrictions is null ? [] : restrictions.AsReadOnly();
         }
@@ -1184,6 +1311,7 @@ namespace ExHyperV.Services
             {
                 var identity = await ValidateAssignmentAsync(currentKey, instanceId, path).ConfigureAwait(false);
                 if (!identity.Success) return identity;
+                string deviceName = await ResolveDeviceDisplayNameAsync(instanceId).ConfigureAwait(false);
                 foreach (string key in new[] { targetKey, currentKey }.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     if (!Guid.TryParse(key, out var vmId)) continue;
@@ -1204,15 +1332,19 @@ namespace ExHyperV.Services
                 foreach (var operation in operations)
                 {
                     progress?.Report(operation.Message);
-                    deviceOperationStarted = true;
+                    if (operation.TouchesDeviceState) deviceOperationStarted = true;
                     var outcome = await ExecuteOperationAsync(operation, instanceId);
                     if (!outcome.Success)
                     {
                         if (outcome.ErrorKind == ApiErrorKind.OutcomeUnknown) return outcome;
-                        var restored = await RollbackToHostIfNeededAsync(targetKey, currentKey, instanceId, path);
-                        return restored.Success ? outcome : ApiResponse.Fail(outcome.Error + SR.Pcie_DeviceRestoreFailedPrefix + restored.Error,
-                            restored.Code, restored.ErrorSource, restored.Exception,
-                            restored.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
+                        if (IsBusyDisableFailure(operation, outcome))
+                        {
+                            string busyMsg = string.Format(Properties.Resources.PCIePage_Error_DeviceBusy, deviceName);
+                            outcome = ApiResponse.Fail(busyMsg, outcome.Code, outcome.ErrorSource, outcome.Exception, outcome.ErrorKind);
+                        }
+                        if (!deviceOperationStarted) return outcome;
+                        var rollback = await RollbackToHostDetailedAsync(targetKey, currentKey, instanceId, path).ConfigureAwait(false);
+                        return FormatRollbackFailure(deviceName, targetKey, currentKey, outcome, rollback);
                     }
                 }
                 return ApiResponse.Ok();
@@ -1227,11 +1359,10 @@ namespace ExHyperV.Services
                 {
                     try
                     {
-                        var restored = await RollbackToHostIfNeededAsync(targetKey, currentKey, instanceId, path);
-                        if (!restored.Success)
-                            return ApiResponse.Fail(SR.Pcie_ErrorWithDeviceRestoreFailed(ex.Message,restored.Error), restored.Code,
-                                restored.ErrorSource, ex,
-                                restored.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
+                        string deviceName = await ResolveDeviceDisplayNameAsync(instanceId).ConfigureAwait(false);
+                        var failure = ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+                        var rollback = await RollbackToHostDetailedAsync(targetKey, currentKey, instanceId, path).ConfigureAwait(false);
+                        return FormatRollbackFailure(deviceName, targetKey, currentKey, failure, rollback);
                     }
                     catch (Exception cleanup)
                     {
@@ -1243,19 +1374,215 @@ namespace ExHyperV.Services
             }
         }
 
-        // 失败回滚：仅当操作前设备在主机（主机→VM，即 currentVmName==HostKey），或目标就是主机（→主机方向）时，
-        // 把设备挂载并启用回主机，避免中途失败（尤其 Dismount 之后 AddDevice 失败）把设备卡在“已卸除”、
-        // 主机和虚拟机都访问不到。只有确认挂回成功才启用；挂回失败或结果不明必须报告。
-        // VM→VM、卸除→VM 原始态非主机，保持“已卸除”（可手动再分配恢复），不强行拉回。
-        private static async Task<ApiResponse> RollbackToHostIfNeededAsync(string targetVmName, string currentVmName, string instanceId, string path)
+        private static async Task<string> ResolveDeviceDisplayNameAsync(string instanceId)
         {
-            if (currentVmName != HostKey && targetVmName != HostKey) return ApiResponse.Ok();
-            var mounted = await WmiApi.InvokeAsync(
-                "SELECT * FROM Msvm_AssignableDeviceService",
-                "MountAssignableDevice",
-                p => p["DeviceLocationPath"] = path,
-                WmiScope.HyperV);
-            return mounted.Success ? Win32Api.EnablePnpDevice(instanceId) : mounted;
+            try
+            {
+                var snapshot = await ReadPcieInfoAsync(false).ConfigureAwait(false);
+                var match = snapshot.Data?.Devices.FirstOrDefault(d =>
+                    string.Equals(d.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrWhiteSpace(match?.FriendlyName))
+                    return match.FriendlyName;
+            }
+            catch { }
+            return instanceId;
+        }
+
+        private static bool IsBusyDisableFailure(PCIeOperation operation, ApiResponse outcome)
+        {
+            if (operation.Type == PCIeOpType.PnpDisable
+                && outcome.ErrorSource == ApiErrorSource.Win32
+                && outcome.Code is NativeMethods.CR_REMOVE_VETOED or NativeMethods.CR_NEED_RESTART)
+            {
+                return true;
+            }
+            string err = outcome.Error ?? string.Empty;
+            return operation.Type == PCIeOpType.Wmi
+                && (err.Contains("0xC0000184", StringComparison.OrdinalIgnoreCase)
+                    || err.Contains("禁用设备后", StringComparison.Ordinal)
+                    || err.Contains("must be disabled", StringComparison.OrdinalIgnoreCase));
+        }
+
+        internal readonly record struct RollbackResult(bool Attempted, bool Restored, bool ReturnedToHost, ApiResponse Response);
+
+        internal static ApiResponse FormatRollbackFailure(
+            string deviceName,
+            string targetKey,
+            string currentKey,
+            ApiResponse originalFailure,
+            RollbackResult rollback)
+        {
+            if (!rollback.Attempted)
+                return originalFailure;
+
+            bool isHostToVm = currentKey == HostKey && targetKey != HostKey;
+            string reason = (originalFailure.Error ?? string.Empty).Trim();
+            if (!isHostToVm)
+            {
+                return rollback.Restored
+                    ? originalFailure
+                    : ApiResponse.Fail(
+                        reason + SR.Pcie_DeviceRestoreFailedPrefix + rollback.Response.Error,
+                        rollback.Response.Code,
+                        rollback.Response.ErrorSource,
+                        rollback.Response.Exception ?? originalFailure.Exception,
+                        rollback.Response.ErrorKind == ApiErrorKind.OutcomeUnknown
+                            ? ApiErrorKind.OutcomeUnknown
+                            : ApiErrorKind.CleanupRequired);
+            }
+
+            // 已是面向用户的“正被占用”完整提示且已恢复时，直接返回避免重复套壳。
+            if (rollback.Restored && reason.StartsWith(deviceName, StringComparison.OrdinalIgnoreCase))
+                return ApiResponse.Fail(reason, originalFailure.Code, originalFailure.ErrorSource, originalFailure.Exception, originalFailure.ErrorKind);
+
+            string cleanReason = reason.TrimEnd('。', '.');
+            if (rollback.Restored)
+            {
+                string msg = string.Format(Properties.Resources.PCIePage_Error_FailedRestoredToHost, deviceName, cleanReason);
+                return ApiResponse.Fail(msg, originalFailure.Code, originalFailure.ErrorSource, originalFailure.Exception, originalFailure.ErrorKind);
+            }
+
+            string failedMsg = rollback.ReturnedToHost
+                ? string.Format(Properties.Resources.PCIePage_Error_FailedEnableAfterReturn, deviceName, cleanReason)
+                : string.Format(Properties.Resources.PCIePage_Error_FailedReturnToHost, deviceName, cleanReason);
+
+            return ApiResponse.Fail(
+                failedMsg,
+                rollback.Response.Code,
+                rollback.Response.ErrorSource,
+                rollback.Response.Exception ?? originalFailure.Exception,
+                rollback.Response.ErrorKind == ApiErrorKind.OutcomeUnknown
+                    ? ApiErrorKind.OutcomeUnknown
+                    : ApiErrorKind.CleanupRequired);
+        }
+
+        // 失败回滚：仅当操作前设备在主机（主机→VM，即 currentVmName==HostKey），或目标就是主机（→主机方向）时，
+        // 把设备恢复回主机。若设备已在宿主 PCI 枚举下（例如 PnpDisable 后 Dismount 失败、或 vmms 已自行回滚 VmProxy），
+        // 直接重新启用，避免无条件调用 MountAssignableDevice 报“未卸除”而跳过启用、把设备卡死在 Code 22。
+        // 若设备仍处于已卸除态（或无法确认卸除态），必须先确认 Mount 成功再启用；挂回失败或结果不明必须报告。
+        // VM→VM、卸除→VM 原始态非主机，保持“已卸除”（可手动再分配恢复），不强行拉回。
+        private static Task<RollbackResult> RollbackToHostDetailedAsync(string targetVmName, string currentVmName, string instanceId, string path) =>
+            RollbackToHostDetailedAsync(
+                targetVmName,
+                currentVmName,
+                () => IsDeviceDismountedAsync(path),
+                () => WmiApi.InvokeAsync(
+                    "SELECT * FROM Msvm_AssignableDeviceService",
+                    "MountAssignableDevice",
+                    p => p["DeviceLocationPath"] = path,
+                    WmiScope.HyperV),
+                () => Win32Api.EnablePnpDevice(instanceId));
+
+        internal static async Task<RollbackResult> RollbackToHostDetailedAsync(
+            string targetVmName,
+            string currentVmName,
+            Func<Task<ApiResponse<bool>>> isDismountedAsync,
+            Func<Task<ApiResponse>> mountAsync,
+            Func<ApiResponse> enableAsync)
+        {
+            if (currentVmName != HostKey && targetVmName != HostKey)
+                return new(false, true, false, ApiResponse.Ok());
+            var dismounted = await isDismountedAsync().ConfigureAwait(false);
+            if (dismounted.Success && !dismounted.Data)
+            {
+                var enabled = enableAsync();
+                return new(true, enabled.Success, true, enabled);
+            }
+            var mounted = await mountAsync().ConfigureAwait(false);
+            if (!mounted.Success)
+                return new(true, false, false, mounted);
+            var reenabled = enableAsync();
+            return new(true, reenabled.Success, true, reenabled);
+        }
+
+        internal static async Task<ApiResponse> RollbackToHostIfNeededAsync(
+            string targetVmName,
+            string currentVmName,
+            Func<Task<ApiResponse<bool>>> isDismountedAsync,
+            Func<Task<ApiResponse>> mountAsync,
+            Func<ApiResponse> enableAsync) =>
+            (await RollbackToHostDetailedAsync(targetVmName, currentVmName, isDismountedAsync, mountAsync, enableAsync).ConfigureAwait(false)).Response;
+
+        private static async Task<ApiResponse<bool>> IsDeviceDismountedAsync(string path)
+        {
+            string escapedPath = WmiApi.Escape(path);
+            var resp = await WmiApi.QueryAsync(
+                $"SELECT LocationPath FROM Msvm_PciExpress WHERE LocationPath='{escapedPath}'",
+                obj => obj["LocationPath"]?.ToString() ?? string.Empty,
+                WmiScope.HyperV).ConfigureAwait(false);
+            if (!resp.Success)
+                return ApiResponse<bool>.Fail(resp.Error, resp.Code, resp.ErrorSource, resp.Exception, resp.ErrorKind);
+            return ApiResponse<bool>.Ok((resp.Data?.Count ?? 0) > 0);
+        }
+
+        internal static bool IsPcipLoadFailure(ApiResponse response)
+        {
+            if (response.Success) return false;
+            string err = response.Error ?? string.Empty;
+            return err.Contains("pcip.sys", StringComparison.OrdinalIgnoreCase)
+                || err.Contains("virtualization driver", StringComparison.OrdinalIgnoreCase)
+                || err.Contains("虚拟化驱动程序", StringComparison.Ordinal);
+        }
+
+        internal static async Task<ApiResponse> DismountAssignableDeviceWithPcipRecoveryAsync(
+            string devInstanceId,
+            Func<Task<ApiResponse>> dismountAsync,
+            Func<int> cleanupStalePcipNodes,
+            Func<string?> readVmmsReason)
+        {
+            var first = await dismountAsync().ConfigureAwait(false);
+            if (first.Success || !IsPcipLoadFailure(first))
+                return first;
+
+            int cleaned = 0;
+            try { cleaned = cleanupStalePcipNodes(); }
+            catch { }
+
+            var finalResult = first;
+            if (cleaned > 0)
+            {
+                var retried = await dismountAsync().ConfigureAwait(false);
+                if (retried.Success) return retried;
+                finalResult = retried;
+                if (!IsPcipLoadFailure(retried)) return retried;
+            }
+
+            string? vmmsReason = null;
+            try { vmmsReason = readVmmsReason(); }
+            catch { }
+
+            string message = !string.IsNullOrWhiteSpace(vmmsReason)
+                ? string.Format(Properties.Resources.PCIePage_Error_PcipLoadFailedWithReason, vmmsReason.Trim())
+                : Properties.Resources.PCIePage_Error_PcipLoadFailedRestart;
+
+            return ApiResponse.Fail(message, finalResult.Code, finalResult.ErrorSource, finalResult.Exception, finalResult.ErrorKind);
+        }
+
+        private static string? ReadRecentVmmsPcipErrorReason()
+        {
+            try
+            {
+                const string channel = "Microsoft-Windows-Hyper-V-VMMS-Admin";
+                const string queryText = "*[System[(Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= 15000]]]";
+                var query = new EventLogQuery(channel, PathType.LogName, queryText) { ReverseDirection = true };
+                using var reader = new EventLogReader(query);
+                for (int i = 0; i < 6; i++)
+                {
+                    using var record = reader.ReadEvent();
+                    if (record is null) break;
+                    string? desc = record.FormatDescription();
+                    if (string.IsNullOrWhiteSpace(desc)) continue;
+                    string firstLine = desc.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)[0].Trim();
+                    if (firstLine.Length > 0
+                        && !firstLine.Contains("pcip.sys", StringComparison.OrdinalIgnoreCase)
+                        && !firstLine.Contains("虚拟化驱动程序", StringComparison.Ordinal))
+                    {
+                        return firstLine.Length > 140 ? firstLine[..140] + "…" : firstLine;
+                    }
+                }
+            }
+            catch { }
+            return null;
         }
 
 
@@ -1266,7 +1593,8 @@ namespace ExHyperV.Services
             string Message,
             PCIeOpType Type,
             Func<Task<ApiResponse>>? WmiAction = null,
-            bool RequiresVmOff = false);
+            bool RequiresVmOff = false,
+            bool TouchesDeviceState = true);
 
         private static async Task<ApiResponse> ExecuteOperationAsync(PCIeOperation operation, string instanceId)
         {
@@ -1443,20 +1771,24 @@ namespace ExHyperV.Services
 
             PCIeOperation DismountDevice(string devInstanceId, string locationPath) => new(
                 Properties.Resources.Dismountdevice, PCIeOpType.Wmi,
-                WmiAction: () => WmiApi.InvokeAsync(
-                    "SELECT * FROM Msvm_AssignableDeviceService",
-                    "DismountAssignableDevice",
-                    p => {
-                        var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
-                        using var cls = new System.Management.ManagementClass(ms, new System.Management.ManagementPath("Msvm_AssignableDeviceDismountSettingData"), null);
-                        using var inst = cls.CreateInstance();
-                        inst["DeviceInstancePath"] = devInstanceId;
-                        inst["DeviceLocationPath"] = locationPath;
-                        inst["RequireAcsSupport"] = false;
-                        inst["RequireDeviceMitigations"] = false;
-                        p["DismountSettingData"] = inst.GetText(System.Management.TextFormat.CimDtd20);
-                    },
-                    WmiScope.HyperV));
+                WmiAction: () => DismountAssignableDeviceWithPcipRecoveryAsync(
+                    devInstanceId,
+                    () => WmiApi.InvokeAsync(
+                        "SELECT * FROM Msvm_AssignableDeviceService",
+                        "DismountAssignableDevice",
+                        p => {
+                            var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
+                            using var cls = new System.Management.ManagementClass(ms, new System.Management.ManagementPath("Msvm_AssignableDeviceDismountSettingData"), null);
+                            using var inst = cls.CreateInstance();
+                            inst["DeviceInstancePath"] = devInstanceId;
+                            inst["DeviceLocationPath"] = locationPath;
+                            inst["RequireAcsSupport"] = false;
+                            inst["RequireDeviceMitigations"] = false;
+                            p["DismountSettingData"] = inst.GetText(System.Management.TextFormat.CimDtd20);
+                        },
+                        WmiScope.HyperV),
+                    () => Win32Api.CleanupDisconnectedPcipNodes(devInstanceId),
+                    ReadRecentVmmsPcipErrorReason));
 
             PCIeOperation RemoveDevice(string devInstanceId, string locationPath, Guid vmId) => new(
                 Properties.Resources.Dismountdevice, PCIeOpType.Wmi,
@@ -1516,7 +1848,8 @@ namespace ExHyperV.Services
                     submitParamName: "SystemSettings",
                     wrapInArray: false,
                     scope: WmiScope.HyperV,
-                    serviceWql: "SELECT * FROM Msvm_VirtualSystemManagementService"));
+                    serviceWql: "SELECT * FROM Msvm_VirtualSystemManagementService"),
+                TouchesDeviceState: false);
 
             // 此字段仅能在虚拟机关闭时修改。
             PCIeOperation SetGuestCache(Guid vmId) => new(
@@ -1529,7 +1862,8 @@ namespace ExHyperV.Services
                     wrapInArray: false,
                     scope: WmiScope.HyperV,
                     serviceWql: "SELECT * FROM Msvm_VirtualSystemManagementService"),
-                RequiresVmOff: true);
+                RequiresVmOff: true,
+                TouchesDeviceState: false);
 
             // 已启用 GuestControlledCacheTypes 时无需关机或重复设置。
             bool guestCacheAlreadySet = false;

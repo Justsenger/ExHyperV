@@ -21,7 +21,9 @@ public enum PcieAssignmentStep
     /// <summary>检查或执行失败，可能已经产生部分变更。</summary>
     Failed,
     /// <summary>等待确认关闭目标虚拟机、按需启停探测并修改 MMIO 配置。</summary>
-    ConfirmMmio
+    ConfirmMmio,
+    /// <summary>等待确认是否直通下挂着输入设备的控制器。</summary>
+    ConfirmInputDevices
 }
 /// <summary>PCIe 分配流程失败所在的阶段；具体细节见状态消息。</summary>
 public enum PcieAssignmentError
@@ -63,7 +65,8 @@ public sealed record PcieAssignmentState(
     public bool OutcomeUnknown => Failure?.Kind == ApiErrorKind.OutcomeUnknown || Steps.Any(s => s.State == OperationStepState.OutcomeUnknown);
     /// <summary>当前是否正在等待调用方提交用户决定。</summary>
     public bool RequiresDecision => Step is PcieAssignmentStep.ConfirmLastGpu or
-        PcieAssignmentStep.ConfirmOfflineDisks or PcieAssignmentStep.ConfirmCompanions or PcieAssignmentStep.ConfirmMmio;
+        PcieAssignmentStep.ConfirmOfflineDisks or PcieAssignmentStep.ConfirmCompanions or PcieAssignmentStep.ConfirmMmio or
+        PcieAssignmentStep.ConfirmInputDevices;
     /// <summary>当前是否已完成、取消或失败，不能再推进业务步骤。</summary>
     public bool IsFinished => Step is PcieAssignmentStep.Completed or PcieAssignmentStep.Cancelled or PcieAssignmentStep.Failed;
 }
@@ -113,7 +116,8 @@ public sealed class PcieAssignmentSession
     {
         FriendlyName = device.FriendlyName, ClassType = device.ClassType,
         InstanceId = device.InstanceId, Path = device.Path,
-        Assignment = device.Assignment, HardwareRestrictions = device.HardwareRestrictions
+        Assignment = device.Assignment, HardwareRestrictions = device.HardwareRestrictions,
+        IncludedDevices = device.IncludedDevices, OnPostPath = device.OnPostPath
     };
 
     /// <summary>推进到下一次需要确认或结束的位置，必要时执行已获决定的操作。</summary>
@@ -203,10 +207,18 @@ public sealed class PcieAssignmentSession
                             }
                             break;
                         case 1:
-                            if (LeavingHost && IsDisplay(_device) && _devices.Count(d => IsDisplay(d) && HostPcieService.ToInternalStatus(d.Assignment) == HostPcieService.HostKey) <= 1)
-                                return Ask(PcieAssignmentStep.ConfirmLastGpu,
-                                    Properties.Resources.PCIePage_Title_LastGpuWarning,
-                                    string.Format(Properties.Resources.PCIePage_Msg_LastGpuWarning, _device.FriendlyName));
+                            if (LeavingHost && IsDisplay(_device))
+                            {
+                                int hostGpuCount = _devices.Count(d => IsDisplay(d) && HostPcieService.ToInternalStatus(d.Assignment) == HostPcieService.HostKey);
+                                if (hostGpuCount <= 1)
+                                    return Ask(PcieAssignmentStep.ConfirmLastGpu,
+                                        Properties.Resources.PCIePage_Title_LastGpuWarning,
+                                        string.Format(Properties.Resources.PCIePage_Msg_LastGpuWarning, _device.FriendlyName));
+                                if (_device.OnPostPath)
+                                    return Ask(PcieAssignmentStep.ConfirmLastGpu,
+                                        Properties.Resources.PCIePage_Title_LastGpuWarning,
+                                        string.Format(Properties.Resources.PCIePage_Msg_PostPathGpuWarning, _device.FriendlyName));
+                            }
                             break;
                         case 2:
                             // A vendor-specific PCI function can also be the PnP parent of a disk.
@@ -215,10 +227,14 @@ public sealed class PcieAssignmentSession
                                 var disks = await _backend.GetDisks(_device.InstanceId);
                                 Record("ReadControllerDisks", _device.InstanceId, QueryResult(disks));
                                 if (!disks.HasData) return Fail(PcieAssignmentError.Execution, disks.Error);
-                                var critical = disks.Data.Where(d => d.IsSystem || d.IsBoot).ToList();
-                                if (critical.Count > 0)
+                                var systemDisks = disks.Data.Where(d => d.IsSystem || d.IsBoot).ToList();
+                                if (systemDisks.Count > 0)
                                     return Fail(PcieAssignmentError.SystemDisk,
-                                        string.Format(Properties.Resources.PCIePage_Msg_StorageHasSystemDisk, DiskList(critical)));
+                                        string.Format(Properties.Resources.PCIePage_Msg_StorageHasSystemDisk, DiskList(systemDisks)));
+                                var specialDisks = disks.Data.Where(d => d.HasSpecialFiles).ToList();
+                                if (specialDisks.Count > 0)
+                                    return Fail(PcieAssignmentError.SystemDisk,
+                                        string.Format(Properties.Resources.PCIePage_Msg_StorageHasSpecialDisk, DiskList(specialDisks)));
                                 _controllerDisks = disks.Data.ToList();
                                 _onlineDisks = _controllerDisks.Where(d => !d.IsOffline).ToList();
                                 if (_onlineDisks.Count > 0)
@@ -228,6 +244,18 @@ public sealed class PcieAssignmentSession
                             }
                             break;
                         case 3:
+                            if (LeavingHost)
+                            {
+                                var inputDevices = _device.IncludedDevices.Where(IsInputDevice).ToList();
+                                if (inputDevices.Count > 0)
+                                    return Ask(PcieAssignmentStep.ConfirmInputDevices,
+                                        Properties.Resources.PCIePage_Title_InputDeviceWarning,
+                                        string.Format(Properties.Resources.PCIePage_Msg_InputDeviceWarning,
+                                            _device.FriendlyName,
+                                            string.Join("\n", inputDevices.Select(d => $"• {d.Name}"))));
+                            }
+                            break;
+                        case 4:
                             if (IsDisplay(_device))
                             {
                                 string cardKey = HostPcieService.CardKey(_device.Path);
@@ -354,6 +382,7 @@ public sealed class PcieAssignmentSession
     }
     private bool LeavingHost => _target != HostPcieService.HostKey && HostPcieService.ToInternalStatus(_device.Assignment) == HostPcieService.HostKey;
     private static bool IsDisplay(PcieDeviceInfo d) => string.Equals(d.ClassType, "Display", StringComparison.OrdinalIgnoreCase);
+    private static bool IsInputDevice(PcieIncludedDevice d) => d.ClassType.Trim().ToUpperInvariant() is "KEYBOARD" or "MOUSE" or "HIDCLASS";
     private static bool IsStorage(PcieDeviceInfo d) => string.Equals(d.ClassType, "DiskDrive", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(d.ClassType, "SCSIAdapter", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(d.ClassType, "HDC", StringComparison.OrdinalIgnoreCase);

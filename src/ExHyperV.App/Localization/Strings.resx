@@ -828,6 +828,9 @@ View kept open so you can review before leaving.</value>
   <data name="Pcie_SystemDisk" xml:space="preserve">
     <value>This controller connects a host system or boot disk and cannot be dismounted</value>
   </data>
+  <data name="Pcie_SpecialDisk" xml:space="preserve">
+    <value>Contains paging file, hibernation file, or crash dump disk and cannot be dismounted from the host</value>
+  </data>
   <data name="Pcie_HardwareRestriction_NoNativePciExpressControl" xml:space="preserve">
     <value>The motherboard BIOS has not granted native PCIe control to the operating system.
 Enable PCI Express Native Power Management or Native PCIe Enable in BIOS.
@@ -841,6 +844,15 @@ If no such option exists in BIOS, this device does not support passthrough.</val
   </data>
   <data name="Pcie_HardwareRestriction_NoMessageSignaledInterrupt" xml:space="preserve">
     <value>This device does not support message-signaled interrupts (MSI / MSI-X)</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_HostIovUnsupported" xml:space="preserve">
+    <value>IOMMU (Intel VT-d / AMD-Vi) is not enabled on the host. Enable it in BIOS and try again.</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_PcipDriverMissing" xml:space="preserve">
+    <value>The passthrough driver pcip.sys is missing. Repair or re-enable the Hyper-V platform feature.</value>
+  </data>
+  <data name="Pcie_HardwareRestriction_NotDisableable" xml:space="preserve">
+    <value>This device cannot be dismounted from the host</value>
   </data>
   <data name="Pcie_DiskQueryFailed" xml:space="preserve">
     <value>Could not verify the attached disks. {0}</value>

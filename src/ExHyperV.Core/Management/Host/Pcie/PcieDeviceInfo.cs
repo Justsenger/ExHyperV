@@ -11,6 +11,12 @@ namespace ExHyperV.Models
         NotPciExpress = 3,
         /// <summary>设备仅支持传统线中断（INTx），不支持 MSI 或 MSI-X 消息中断。</summary>
         NoMessageSignaledInterrupt = 4,
+        /// <summary>宿主机未开启硬件 IOMMU（Intel VT-d / AMD-Vi）。</summary>
+        HostIovUnsupported = 5,
+        /// <summary>宿主机缺少直通驱动 pcip.sys 或服务注册。</summary>
+        PcipDriverMissing = 6,
+        /// <summary>宿主机系统不允许停用该设备，不能从宿主机卸下。</summary>
+        NotDisableable = 7,
     }
 
     /// <summary>宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。</summary>
@@ -87,5 +93,11 @@ namespace ExHyperV.Models
         /// <meaning>设备不满足的 Hyper-V PCIe 直通硬性硬件限制集合；为空表示当前已检测项全部通过。</meaning>
         /// </fielddoc>
         public IReadOnlyList<PcieHardwareRestriction> HardwareRestrictions { get; init; } = [];
+
+        /// <summary>显示设备是否位于宿主机主显示输出引导路径（DEVPKEY_PciDevice_OnPostPath）。</summary>
+        /// <fielddoc>
+        /// <meaning>显示设备是否位于宿主机主显示输出引导路径。</meaning>
+        /// </fielddoc>
+        public bool OnPostPath { get; init; }
     }
 }
