@@ -27036,6 +27036,19 @@
       "group": "vm",
       "readOnly": false
     },
+    "P:ExHyperV.Models.VmMemorySettings.HasAssignedDeviceOrGpu": {
+      "title": "已分配直通设备或 GPU 分区",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "内存"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.VmMemorySettings.Weight": {
       "title": "内存权重",
       "paths": [

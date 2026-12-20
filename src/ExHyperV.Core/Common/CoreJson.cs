@@ -34,6 +34,7 @@ namespace ExHyperV;
 [JsonSerializable(typeof(double[]))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(GpuDriverStoreUpdate.Package[]))]
+[JsonSerializable(typeof(VmGpuPartitionHotSwap.SavedGpuPartitionRecord[]))]
 internal sealed partial class CoreJson : JsonSerializerContext;
 
 // Incoming HCS responses historically accept mixed case.

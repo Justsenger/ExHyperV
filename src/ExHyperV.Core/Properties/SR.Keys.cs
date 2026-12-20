@@ -1234,6 +1234,16 @@ internal static partial class SR
     internal static string Power_GpuSelectionNotApplicable => Get(nameof(Power_GpuSelectionNotApplicable));
     /// <summary>（原启动错误：{0}）</summary>
     internal static string Power_OriginalStartErrorSuffix(object? arg0) => Format(nameof(Power_OriginalStartErrorSuffix), arg0);
+
+    internal static string Power_RestartRemountGpuFailed => Get(nameof(Power_RestartRemountGpuFailed));
+
+    internal static string Power_ResumedRemountGpuFailed => Get(nameof(Power_ResumedRemountGpuFailed));
+
+    internal static string Power_SaveAndRemountGpuFailed(object? arg0, object? arg1) => Format(nameof(Power_SaveAndRemountGpuFailed), arg0, arg1);
+
+    internal static string Power_SavePersistGpuFailed => Get(nameof(Power_SavePersistGpuFailed));
+
+    internal static string Power_TurnOffRemountGpuFailed => Get(nameof(Power_TurnOffRemountGpuFailed));
     /// <summary>未能在限定时间内确认虚拟机已完全关机。</summary>
     internal static string Power_ShutdownConfirmationTimedOut => Get(nameof(Power_ShutdownConfirmationTimedOut));
     /// <summary>已发送关机请求，但虚拟机未响应。</summary>

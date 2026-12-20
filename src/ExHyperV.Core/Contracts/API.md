@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 4f7e665492427d0ffd7f8b031c78cb7a386ae134c07d4811872f726f2e9b4fff -->
+<!-- source-sha256: 6b8706150fc6b1e6df41abac7b418e0412ddad90f3c9de41c9bcc45c36cf6928 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -1125,6 +1125,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | [` PcieDeviceInfo `](#api-f5ca6ddfa1385521) | ` ExHyperV.Models ` | 具有 DDA 位置路径的 PCIe 设备及其当前归属。 |
 | [` PcieHardwareRestriction `](#api-834ec9516f3d0ca1) | ` ExHyperV.Models ` | PCIe 设备无法通过 Hyper-V 硬件直通门禁的硬性限制原因。 |
 | [` PcieIncludedDevice `](#api-0a8f2281664b8d74) | ` ExHyperV.Models ` | 宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。 |
+| [` PcieResetQuirk `](#api-d096451d33b48a57) | ` ExHyperV.Models ` | PCIe 设备的已知硬件复位缺陷类别，仅用于非拦截提示。 |
 | [` ControllerDisk `](#api-300a4de29fad713b) | ` ExHyperV.Services ` | PCIe 存储控制器名下的物理磁盘，用于直通前确认能否脱机。 |
 | [` HostPcieService `](#api-35590b81f811c4b0) | ` ExHyperV.Services ` | 读取宿主 PCIe/DDA 分配状态并执行设备转移。 |
 | [` PcieHostInfo `](#api-8c62d8d2a672175b) | ` ExHyperV.Services ` | 宿主 PCIe 设备归属和可分配虚拟机的同次查询结果。 |
@@ -6267,6 +6268,7 @@ public override int GetHashCode();
 | [` public string InstanceId { get; init; } = string.Empty `](#api-2996d719dac0c695) | PCIe 设备的 PnP 实例标识，用于核对设备身份。 |
 | [` public bool OnPostPath { get; init; } `](#api-0155dc4e08f35ead) | 显示设备是否位于宿主机主显示输出引导路径（DEVPKEY\_PciDevice\_OnPostPath）。 |
 | [` public string Path { get; init; } = string.Empty `](#api-5777150ec481d057) | DDA 分配使用的 PCIe 位置路径。 |
+| [` public PcieResetQuirk ResetQuirk { get; init; } `](#api-783d901e73f85906) | 设备命中的已知硬件复位缺陷类别，用于选择器非拦截提示。 |
 | [` public string Vendor { get; init; } = string.Empty `](#api-5d9fa510299579b6) | PCIe 设备制造商名称。 |
 
 #### 详细说明
@@ -6415,6 +6417,22 @@ DDA 分配使用的 PCIe 位置路径。操作时与同次查询的 InstanceId �
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | DDA 分配使用的 PCIe 位置路径。操作时与同次查询的 InstanceId 一起传入，以匹配位置上的设备。 |
+
+<a id="api-783d901e73f85906"></a>
+
+##### 已知硬件复位缺陷（属性）
+
+```csharp
+public PcieResetQuirk ResetQuirk { get; init; }
+```
+
+设备命中的已知硬件复位缺陷类别，用于选择器非拦截提示。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 设备命中的已知硬件复位缺陷类别。 |
 
 <a id="api-5d9fa510299579b6"></a>
 
@@ -6601,6 +6619,68 @@ public string Name { get; init; } = string.Empty;
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 子设备的显示名称。 |
+
+<a id="api-d096451d33b48a57"></a>
+
+### `PcieResetQuirk` 枚举
+
+PCIe 设备的已知硬件复位缺陷类别，仅用于非拦截提示。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / PCIe |
+| 源文件 | ` Management/Host/Pcie/PcieDeviceInfo.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` AmdResetBug = 1 `](#api-cdb7ffe16dcab3ce) | AMD Polaris / Vega / Navi 1x 已知 Reset Bug。 |
+| [` BrokenReset = 2 `](#api-a085faea0fcb4a62) | 已知假 FLR 或 SBR 后掉线缺陷。 |
+| [` None = 0 `](#api-cc2f752c146b51b0) | 无已知硬件复位缺陷。 |
+
+#### 详细说明
+
+```csharp
+public enum PcieResetQuirk
+```
+
+#### 枚举值说明
+
+<a id="api-cdb7ffe16dcab3ce"></a>
+
+##### AmdResetBug（枚举值）
+
+```csharp
+AmdResetBug = 1
+```
+
+AMD Polaris / Vega / Navi 1x 已知 Reset Bug。
+
+<a id="api-a085faea0fcb4a62"></a>
+
+##### BrokenReset（枚举值）
+
+```csharp
+BrokenReset = 2
+```
+
+已知假 FLR 或 SBR 后掉线缺陷。
+
+<a id="api-cc2f752c146b51b0"></a>
+
+##### None（枚举值）
+
+```csharp
+None = 0
+```
+
+无已知硬件复位缺陷。
 
 <a id="api-9943890d17e165f0"></a>
 
@@ -11371,6 +11451,7 @@ Hyper-V 配置版本字符串，未填充时为 0.0。
 | [` public bool? EnableGpaPinning { get; set; } `](#api-18088a3375d5a0fc) | 实验性。 |
 | [` public bool? EnableHotHint { get; set; } `](#api-d4750de9d4893c87) | 实验性。 |
 | [` public bool? EnablePrivateCompressionStore { get; set; } `](#api-01c5aefe50932ed4) | 实验性。 |
+| [` public bool HasAssignedDeviceOrGpu { get; } `](#api-0d2796bd60e3ce95) | 虚拟机当前是否已分配 PCIe 直通设备或 GPU 分区；为 true 且启用动态内存时，最小内存须等于启动内存。 |
 | [` public ulong? MaxMemoryBlocksPerNumaNode { get; set; } `](#api-5bad0bbc763db8ab) | 实验性。 |
 | [` public long Maximum { get; set; } `](#api-c4e18b2e657d1418) | 动态内存最大值，单位为 MiB。 |
 | [` public byte? MemoryAccessTrackingPolicy { get; set; } `](#api-296adc74f1e302b9) | 实验性。 |
@@ -11609,6 +11690,16 @@ public bool? EnablePrivateCompressionStore { get; set; }
 | 适用条件 | 实验性。使用条件见 `ExHyperV.Services.VmMemoryFields.EnablePrivateCompressionStore`。 |
 | 缺测与错误 | 读取为 null 表示未取得；写入 null 保留原值。 |
 | 修改对应 | 读写，输入：newSettings.EnablePrivateCompressionStore，提交方式：明确选择字段。将 nameof(VmMemorySettings.EnablePrivateCompressionStore) 加入 changedProperties。具体规范化和必要联动见 `ExHyperV.Services.VmMemoryFields.EnablePrivateCompressionStore`。 |
+
+<a id="api-0d2796bd60e3ce95"></a>
+
+##### 已分配直通设备或 GPU 分区（属性）
+
+```csharp
+public bool HasAssignedDeviceOrGpu { get; }
+```
+
+虚拟机当前是否已分配 PCIe 直通设备或 GPU 分区；为 true 且启用动态内存时，最小内存须等于启动内存。
 
 <a id="api-5bad0bbc763db8ab"></a>
 
@@ -40791,7 +40882,7 @@ public static Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerActi
 
 返回：参数校验或电源请求的结果；亲和性恢复在启动后由后台继续执行。
 
-调用约定：Stop 和 Restart 返回来宾请求结果。TurnOff 优先请求下电；超时、受阻或未能在预期时间内关机时，在核验目标虚拟机工作进程身份后直接终止工作进程完成断电。
+调用约定：Stop 和 Restart 返回来宾请求结果。TurnOff 必要时会终止目标虚拟机工作进程。Save 遇到 GPU-PV 限制时自动热摘除并在 .vmcx 中记录分区与配额，后续 Start、TurnOff 或 Restart 成功后自动热挂回。
 
 <a id="api-fcc28063736ec953"></a>
 

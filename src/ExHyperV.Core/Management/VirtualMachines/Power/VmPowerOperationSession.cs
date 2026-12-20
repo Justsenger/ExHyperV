@@ -222,7 +222,8 @@ public sealed class VmPowerOperationSession
 
     private async Task PrepareRepairAsync()
     {
-        if (Failure?.DiagnosticCode is CoreErrorCode.InsufficientMemory
+        if (Failure?.ErrorKind is ApiErrorKind.CleanupRequired or ApiErrorKind.OutcomeUnknown
+            || Failure?.DiagnosticCode is CoreErrorCode.InsufficientMemory
             or CoreErrorCode.DiskFull
             or CoreErrorCode.FileInUse
             or CoreErrorCode.FileNotFound

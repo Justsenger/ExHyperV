@@ -119,13 +119,20 @@ internal static class HostResourceLock
     internal static string GetMutexName(string resource) =>
         "Global\\ExHyperV.Core.Resource.v1." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(resource)));
 
-    /// <summary>供锁内实现检查当前逻辑操作仍持有指定资源；不会创建或重入任何锁。</summary>
-    internal static void AssertHeld(string resource)
+    /// <summary>检查当前逻辑操作是否已持有指定资源。</summary>
+    internal static bool IsHeld(string resource)
     {
         for (HeldScope? scope = CurrentScope.Value; scope != null; scope = scope.Parent)
             if (Volatile.Read(ref scope.Active) && Array.BinarySearch(scope.Keys, resource, StringComparer.Ordinal) >= 0)
-                return;
-        throw new InvalidOperationException(SR.Common_HostResourceLockRequired);
+                return true;
+        return false;
+    }
+
+    /// <summary>供锁内实现检查当前逻辑操作仍持有指定资源；不会创建或重入任何锁。</summary>
+    internal static void AssertHeld(string resource)
+    {
+        if (!IsHeld(resource))
+            throw new InvalidOperationException(SR.Common_HostResourceLockRequired);
     }
 
     internal static string BuildMutexSddl(string userSid, bool elevated) =>

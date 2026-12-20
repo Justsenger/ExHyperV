@@ -855,10 +855,10 @@ If no such option exists in BIOS, this device does not support passthrough.</val
     <value>This device cannot be dismounted from the host</value>
   </data>
   <data name="Pcie_ResetQuirk_AmdResetBug" xml:space="preserve">
-    <value>This GPU has a known hardware reset defect; restarting the VM may cause it to drop offline or fail until the host is restarted.</value>
+    <value>This GPU has a known hardware reset defect. Restarting the VM may cause it to drop offline or fail until the host is restarted.</value>
   </data>
   <data name="Pcie_ResetQuirk_BrokenReset" xml:space="preserve">
-    <value>This device has a known hardware reset defect; restarting the VM may cause it to drop offline until the VM is powered off or the host is restarted.</value>
+    <value>This device has a known hardware reset defect. Restarting the VM may cause it to drop offline until the VM is powered off or the host is restarted.</value>
   </data>
   <data name="Mem_Cond_MinLockedByAssignedDevice" xml:space="preserve">
     <value>Minimum memory must equal startup memory when a passthrough device or GPU partition is assigned</value>

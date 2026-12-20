@@ -23,6 +23,41 @@ namespace ExHyperV.Services
             ulong? MaxPartitionCompute,
             ulong? OptimalPartitionCompute);
 
+        internal sealed record SavedGpuPartitionRecord(
+            string[] HostResource,
+            string[] VirtualSystemIdentifiers,
+            ulong? MinPartitionVRAM,
+            ulong? MaxPartitionVRAM,
+            ulong? OptimalPartitionVRAM,
+            ulong? MinPartitionEncode,
+            ulong? MaxPartitionEncode,
+            ulong? OptimalPartitionEncode,
+            ulong? MinPartitionDecode,
+            ulong? MaxPartitionDecode,
+            ulong? OptimalPartitionDecode,
+            ulong? MinPartitionCompute,
+            ulong? MaxPartitionCompute,
+            ulong? OptimalPartitionCompute);
+
+        internal static SavedGpuPartitionRecord[] ToSavedRecords(IReadOnlyList<CapturedGpuPartition> partitions)
+            => partitions.Select(p => new SavedGpuPartitionRecord(
+                p.HostResource ?? [],
+                p.VirtualSystemIdentifiers ?? [],
+                p.MinPartitionVRAM, p.MaxPartitionVRAM, p.OptimalPartitionVRAM,
+                p.MinPartitionEncode, p.MaxPartitionEncode, p.OptimalPartitionEncode,
+                p.MinPartitionDecode, p.MaxPartitionDecode, p.OptimalPartitionDecode,
+                p.MinPartitionCompute, p.MaxPartitionCompute, p.OptimalPartitionCompute)).ToArray();
+
+        internal static CapturedGpuPartition[] FromSavedRecords(IReadOnlyList<SavedGpuPartitionRecord> records)
+            => records.Select(r => new CapturedGpuPartition(
+                string.Empty,
+                r.HostResource ?? [],
+                r.VirtualSystemIdentifiers ?? [],
+                r.MinPartitionVRAM, r.MaxPartitionVRAM, r.OptimalPartitionVRAM,
+                r.MinPartitionEncode, r.MaxPartitionEncode, r.OptimalPartitionEncode,
+                r.MinPartitionDecode, r.MaxPartitionDecode, r.OptimalPartitionDecode,
+                r.MinPartitionCompute, r.MaxPartitionCompute, r.OptimalPartitionCompute)).ToArray();
+
         private static readonly string[] QuotaProperties =
         [
             "MinPartitionVRAM", "MaxPartitionVRAM", "OptimalPartitionVRAM",
@@ -31,10 +66,30 @@ namespace ExHyperV.Services
             "MinPartitionCompute", "MaxPartitionCompute", "OptimalPartitionCompute"
         ];
 
+        /// <summary>读取目标虚拟机当前所有 GPU-P 分区配置，不执行移除。</summary>
+        internal static Task<ApiResponse<IReadOnlyList<CapturedGpuPartition>>> CaptureAllAsync(Guid vmId)
+            => Task.Run(() => CapturePartitions(vmId));
+
+        /// <summary>按已采集的 WMI 路径列表热移除 GPU-P 分区。</summary>
+        internal static async Task<ApiResponse> DetachCapturedAsync(IReadOnlyList<CapturedGpuPartition> partitions)
+        {
+            if (partitions == null || partitions.Count == 0)
+                return ApiResponse.Ok();
+
+            string[] paths = partitions.Select(item => item.WmiPath).Where(p => !string.IsNullOrWhiteSpace(p)).ToArray();
+            if (paths.Length == 0)
+                return ApiResponse.Ok();
+
+            return await WmiApi.InvokeAsync(
+                "SELECT * FROM Msvm_VirtualSystemManagementService",
+                "RemoveResourceSettings",
+                p => p["ResourceSettings"] = paths).ConfigureAwait(false);
+        }
+
         /// <summary>读取目标虚拟机当前所有 GPU-P 分区配置并执行热移除。</summary>
         internal static async Task<(ApiResponse Result, IReadOnlyList<CapturedGpuPartition> Detached)> DetachAllAsync(Guid vmId)
         {
-            var captured = await Task.Run(() => CapturePartitions(vmId)).ConfigureAwait(false);
+            var captured = await CaptureAllAsync(vmId).ConfigureAwait(false);
             if (!captured.Success)
                 return (ApiResponse.Fail(captured.Error, captured.Code, captured.ErrorSource, captured.Exception, captured.ErrorKind), Array.Empty<CapturedGpuPartition>());
 
@@ -42,12 +97,7 @@ namespace ExHyperV.Services
             if (items.Count == 0)
                 return (ApiResponse.Ok(), Array.Empty<CapturedGpuPartition>());
 
-            string[] paths = items.Select(item => item.WmiPath).ToArray();
-            var removeResult = await WmiApi.InvokeAsync(
-                "SELECT * FROM Msvm_VirtualSystemManagementService",
-                "RemoveResourceSettings",
-                p => p["ResourceSettings"] = paths).ConfigureAwait(false);
-
+            var removeResult = await DetachCapturedAsync(items).ConfigureAwait(false);
             return removeResult.Success
                 ? (ApiResponse.Ok(), items)
                 : (removeResult, Array.Empty<CapturedGpuPartition>());

@@ -1854,6 +1854,21 @@
   <data name="Power_OriginalStartErrorSuffix" xml:space="preserve">
     <value>（原启动错误：{0}）</value>
   </data>
+  <data name="Power_RestartRemountGpuFailed" xml:space="preserve">
+    <value>虚拟机已重启，但重新挂载保存前的 GPU 分区失败：</value>
+  </data>
+  <data name="Power_ResumedRemountGpuFailed" xml:space="preserve">
+    <value>虚拟机已恢复运行，但重新挂载保存前的 GPU 分区失败：</value>
+  </data>
+  <data name="Power_SaveAndRemountGpuFailed" xml:space="preserve">
+    <value>保存虚拟机状态失败，且重新挂载 GPU 分区失败。保存错误：{0}，重挂错误：{1}</value>
+  </data>
+  <data name="Power_SavePersistGpuFailed" xml:space="preserve">
+    <value>保存前记录 GPU 分区配置失败：</value>
+  </data>
+  <data name="Power_TurnOffRemountGpuFailed" xml:space="preserve">
+    <value>虚拟机已关闭，但重新挂载保存前的 GPU 分区失败：</value>
+  </data>
   <data name="Power_ShutdownConfirmationTimedOut" xml:space="preserve">
     <value>未能在限定时间内确认虚拟机已完全关机。</value>
   </data>

@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "4f7e665492427d0ffd7f8b031c78cb7a386ae134c07d4811872f726f2e9b4fff"
+    "contentSha256": "6b8706150fc6b1e6df41abac7b418e0412ddad90f3c9de41c9bcc45c36cf6928"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -16615,7 +16615,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 89,
+          "order": 100,
           "signature": "public PcieAssignmentTarget Assignment { get; set; } = PcieAssignmentTarget.Unassigned;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E Assignment { get; set; } = \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E.Unassigned;",
           "presentation": {
@@ -16674,7 +16674,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 61,
+          "order": 72,
           "signature": "public string ClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16731,7 +16731,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 66,
+          "order": 77,
           "signature": "public string DisplayClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DisplayClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16788,7 +16788,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 55,
+          "order": 66,
           "signature": "public string FriendlyName { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FriendlyName { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -16845,7 +16845,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 95,
+          "order": 106,
           "signature": "public IReadOnlyList\u003CPcieHardwareRestriction\u003E HardwareRestrictions { get; init; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-834ec9516f3d0ca1\u0022\u003EPcieHardwareRestriction\u003C/a\u003E\u0026gt; HardwareRestrictions { get; init; } = [];",
           "presentation": {
@@ -16904,7 +16904,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 71,
+          "order": 82,
           "signature": "public IReadOnlyList\u003CPcieIncludedDevice\u003E IncludedDevices { get; init; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-0a8f2281664b8d74\u0022\u003EPcieIncludedDevice\u003C/a\u003E\u0026gt; IncludedDevices { get; init; } = [];",
           "presentation": {
@@ -16963,7 +16963,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 76,
+          "order": 87,
           "signature": "public string InstanceId { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E InstanceId { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17020,7 +17020,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 101,
+          "order": 112,
           "signature": "public bool OnPostPath { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E OnPostPath { get; init; }",
           "presentation": {
@@ -17077,7 +17077,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 81,
+          "order": 92,
           "signature": "public string Path { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Path { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17110,6 +17110,65 @@
           "summaryText": "DDA \u5206\u914D\u4F7F\u7528\u7684 PCIe \u4F4D\u7F6E\u8DEF\u5F84\u3002\u64CD\u4F5C\u65F6\u4E0E\u540C\u6B21\u67E5\u8BE2\u7684 InstanceId \u4E00\u8D77\u4F20\u5165\uFF0C\u4EE5\u5339\u914D\u4F4D\u7F6E\u4E0A\u7684\u8BBE\u5907\u3002"
         },
         {
+          "id": "api-783d901e73f85906",
+          "uid": "P:ExHyperV.Models.PcieDeviceInfo.ResetQuirk",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "ResetQuirk",
+          "displayName": "\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 118,
+          "signature": "public PcieResetQuirk ResetQuirk { get; init; }",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-d096451d33b48a57\u0022\u003EPcieResetQuirk\u003C/a\u003E ResetQuirk { get; init; }",
+          "presentation": {
+            "expression": "PcieDeviceInfo.ResetQuirk",
+            "valueType": "PcieResetQuirk",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-d096451d33b48a57\u0022\u003EPcieResetQuirk\u003C/a\u003E",
+            "enumTypeId": "api-d096451d33b48a57",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BBE\u5907\u547D\u4E2D\u7684\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u7C7B\u522B\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-d096451d33b48a57"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BBE\u5907\u547D\u4E2D\u7684\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u7C7B\u522B\uFF0C\u7528\u4E8E\u9009\u62E9\u5668\u975E\u62E6\u622A\u63D0\u793A\u3002",
+          "summaryText": "\u8BBE\u5907\u547D\u4E2D\u7684\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u7C7B\u522B\uFF0C\u7528\u4E8E\u9009\u62E9\u5668\u975E\u62E6\u622A\u63D0\u793A\u3002"
+        },
+        {
           "id": "api-5d9fa510299579b6",
           "uid": "P:ExHyperV.Models.PcieDeviceInfo.Vendor",
           "toolGroup": "devices",
@@ -17134,7 +17193,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 86,
+          "order": 97,
           "signature": "public string Vendor { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Vendor { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17672,7 +17731,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 36,
+          "order": 47,
           "signature": "public string ClassType { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ClassType { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17729,7 +17788,7 @@
           "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 29,
+          "order": 40,
           "signature": "public string Name { get; init; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Name { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -17760,6 +17819,217 @@
           "instanceEntry": null,
           "summaryHtml": "\u5B50\u8BBE\u5907\u7684\u663E\u793A\u540D\u79F0\u3002",
           "summaryText": "\u5B50\u8BBE\u5907\u7684\u663E\u793A\u540D\u79F0\u3002"
+        }
+      ]
+    },
+    {
+      "id": "api-d096451d33b48a57",
+      "uid": "T:ExHyperV.Models.PcieResetQuirk",
+      "name": "ExHyperV.Models.PcieResetQuirk",
+      "toolGroup": "devices",
+      "displayName": "PCIe \u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677",
+      "role": "contract",
+      "shortName": "PcieResetQuirk",
+      "namespace": "ExHyperV.Models",
+      "kind": "\u679A\u4E3E",
+      "area": "\u7BA1\u7406\u5C42\u9762 / \u5BBF\u4E3B / \u67E5\u8BE2 / PCIe",
+      "navigationPaths": [
+        [
+          "\u7BA1\u7406\u5C42\u9762",
+          "\u5BBF\u4E3B",
+          "\u67E5\u8BE2",
+          "PCIe"
+        ]
+      ],
+      "signature": "public enum PcieResetQuirk",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eenum\u003C/span\u003E \u003Ca href=\u0022#api-d096451d33b48a57\u0022\u003EPcieResetQuirk\u003C/a\u003E",
+      "baseTypeHtml": "",
+      "interfacesHtml": "",
+      "derivedTypesHtml": "",
+      "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+      "sources": [
+        "Management/Host/Pcie/PcieDeviceInfo.cs"
+      ],
+      "summaryHtml": "PCIe \u8BBE\u5907\u7684\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u7C7B\u522B\uFF0C\u4EC5\u7528\u4E8E\u975E\u62E6\u622A\u63D0\u793A\u3002",
+      "descriptionHtml": "",
+      "examplesHtml": "",
+      "members": [
+        {
+          "id": "api-cdb7ffe16dcab3ce",
+          "uid": "F:ExHyperV.Models.PcieResetQuirk.AmdResetBug",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "AmdResetBug",
+          "displayName": "AmdResetBug",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 28,
+          "signature": "AmdResetBug = 1",
+          "signatureHtml": "AmdResetBug = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieResetQuirk.AmdResetBug",
+            "valueType": "PcieResetQuirk",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-d096451d33b48a57\u0022\u003EPcieResetQuirk\u003C/a\u003E",
+            "enumTypeId": "api-d096451d33b48a57",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EAMD Polaris / Vega / Navi 1x \u5DF2\u77E5 Reset Bug\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-d096451d33b48a57"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "AMD Polaris / Vega / Navi 1x \u5DF2\u77E5 Reset Bug\u3002",
+          "summaryText": "AMD Polaris / Vega / Navi 1x \u5DF2\u77E5 Reset Bug\u3002"
+        },
+        {
+          "id": "api-a085faea0fcb4a62",
+          "uid": "F:ExHyperV.Models.PcieResetQuirk.BrokenReset",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "BrokenReset",
+          "displayName": "BrokenReset",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 30,
+          "signature": "BrokenReset = 2",
+          "signatureHtml": "BrokenReset = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieResetQuirk.BrokenReset",
+            "valueType": "PcieResetQuirk",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-d096451d33b48a57\u0022\u003EPcieResetQuirk\u003C/a\u003E",
+            "enumTypeId": "api-d096451d33b48a57",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5DF2\u77E5\u5047 FLR \u6216 SBR \u540E\u6389\u7EBF\u7F3A\u9677\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-d096451d33b48a57"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5DF2\u77E5\u5047 FLR \u6216 SBR \u540E\u6389\u7EBF\u7F3A\u9677\u3002",
+          "summaryText": "\u5DF2\u77E5\u5047 FLR \u6216 SBR \u540E\u6389\u7EBF\u7F3A\u9677\u3002"
+        },
+        {
+          "id": "api-cc2f752c146b51b0",
+          "uid": "F:ExHyperV.Models.PcieResetQuirk.None",
+          "toolGroup": "devices",
+          "readOnly": true,
+          "name": "None",
+          "displayName": "None",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5BBF\u4E3B",
+            "\u67E5\u8BE2",
+            "PCIe"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5BBF\u4E3B",
+              "\u67E5\u8BE2",
+              "PCIe"
+            ]
+          ],
+          "source": "Management/Host/Pcie/PcieDeviceInfo.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 26,
+          "signature": "None = 0",
+          "signatureHtml": "None = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
+          "presentation": {
+            "expression": "PcieResetQuirk.None",
+            "valueType": "PcieResetQuirk",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-d096451d33b48a57\u0022\u003EPcieResetQuirk\u003C/a\u003E",
+            "enumTypeId": "api-d096451d33b48a57",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u65E0\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-d096451d33b48a57"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u65E0\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u3002",
+          "summaryText": "\u65E0\u5DF2\u77E5\u786C\u4EF6\u590D\u4F4D\u7F3A\u9677\u3002"
         }
       ]
     },
@@ -36050,7 +36320,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 52,
+          "order": 55,
           "signature": "public VmMemorySettings();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E();",
           "presentation": {
@@ -36107,7 +36377,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 263,
+          "order": 269,
           "signature": "public VmMemorySettings Clone();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E Clone();",
           "presentation": {
@@ -36166,7 +36436,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 294,
+          "order": 301,
           "signature": "public void Restore(VmMemorySettings other);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E Restore(\u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E other);",
           "presentation": {
@@ -36287,7 +36557,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 69,
+          "order": 75,
           "signature": "public byte? BackingType { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E? BackingType { get; set; }",
           "presentation": {
@@ -36411,7 +36681,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 170,
+          "order": 176,
           "signature": "public bool? CxlEnabled { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? CxlEnabled { get; set; }",
           "presentation": {
@@ -36478,7 +36748,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 82,
+          "order": 88,
           "signature": "public uint? DynMemOperationAlignment { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E? DynMemOperationAlignment { get; set; }",
           "presentation": {
@@ -36602,7 +36872,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 182,
+          "order": 188,
           "signature": "public bool? EnableColdHint { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? EnableColdHint { get; set; }",
           "presentation": {
@@ -36669,7 +36939,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 206,
+          "order": 212,
           "signature": "public bool? EnableEpf { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? EnableEpf { get; set; }",
           "presentation": {
@@ -36736,7 +37006,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 158,
+          "order": 164,
           "signature": "public bool? EnableGpaPinning { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? EnableGpaPinning { get; set; }",
           "presentation": {
@@ -36803,7 +37073,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 194,
+          "order": 200,
           "signature": "public bool? EnableHotHint { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? EnableHotHint { get; set; }",
           "presentation": {
@@ -36870,7 +37140,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 218,
+          "order": 224,
           "signature": "public bool? EnablePrivateCompressionStore { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? EnablePrivateCompressionStore { get; set; }",
           "presentation": {
@@ -36913,6 +37183,63 @@
           "summaryText": "\u5B9E\u9A8C\u6027\u3002\u5185\u5B58\u914D\u7F6E\u4E2D\u7684\u4E13\u7528\u538B\u7F29\u5B58\u50A8\u5F00\u5173\u3002"
         },
         {
+          "id": "api-0d2796bd60e3ce95",
+          "uid": "P:ExHyperV.Models.VmMemorySettings.HasAssignedDeviceOrGpu",
+          "toolGroup": "vm",
+          "readOnly": true,
+          "name": "HasAssignedDeviceOrGpu",
+          "displayName": "\u5DF2\u5206\u914D\u76F4\u901A\u8BBE\u5907\u6216 GPU \u5206\u533A",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u865A\u62DF\u673A",
+            "\u4FEE\u6539",
+            "\u5185\u5B58"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u865A\u62DF\u673A",
+              "\u4FEE\u6539",
+              "\u5185\u5B58"
+            ]
+          ],
+          "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 52,
+          "signature": "public bool HasAssignedDeviceOrGpu { get; }",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasAssignedDeviceOrGpu { get; }",
+          "presentation": {
+            "expression": "VmMemorySettings.HasAssignedDeviceOrGpu",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u865A\u62DF\u673A\u5F53\u524D\u662F\u5426\u5DF2\u5206\u914D PCIe \u76F4\u901A\u8BBE\u5907\u6216 GPU \u5206\u533A\uFF1B\u4E3A true \u4E14\u542F\u7528\u52A8\u6001\u5185\u5B58\u65F6\uFF0C\u6700\u5C0F\u5185\u5B58\u987B\u7B49\u4E8E\u542F\u52A8\u5185\u5B58\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u865A\u62DF\u673A\u5F53\u524D\u662F\u5426\u5DF2\u5206\u914D PCIe \u76F4\u901A\u8BBE\u5907\u6216 GPU \u5206\u533A\uFF1B\u4E3A true \u4E14\u542F\u7528\u52A8\u6001\u5185\u5B58\u65F6\uFF0C\u6700\u5C0F\u5185\u5B58\u987B\u7B49\u4E8E\u542F\u52A8\u5185\u5B58\u3002",
+          "summaryText": "\u865A\u62DF\u673A\u5F53\u524D\u662F\u5426\u5DF2\u5206\u914D PCIe \u76F4\u901A\u8BBE\u5907\u6216 GPU \u5206\u533A\uFF1B\u4E3A true \u4E14\u542F\u7528\u52A8\u6001\u5185\u5B58\u65F6\uFF0C\u6700\u5C0F\u5185\u5B58\u987B\u7B49\u4E8E\u542F\u52A8\u5185\u5B58\u3002"
+        },
+        {
           "id": "api-5bad0bbc763db8ab",
           "uid": "P:ExHyperV.Models.VmMemorySettings.MaxMemoryBlocksPerNumaNode",
           "toolGroup": "vm",
@@ -36937,7 +37264,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 231,
+          "order": 237,
           "signature": "public ulong? MaxMemoryBlocksPerNumaNode { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E? MaxMemoryBlocksPerNumaNode { get; set; }",
           "presentation": {
@@ -37061,7 +37388,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 95,
+          "order": 101,
           "signature": "public byte? MemoryAccessTrackingPolicy { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E? MemoryAccessTrackingPolicy { get; set; }",
           "presentation": {
@@ -37128,7 +37455,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 108,
+          "order": 114,
           "signature": "public byte? MemoryAccessTrackingState { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E? MemoryAccessTrackingState { get; set; }",
           "presentation": {
@@ -37195,7 +37522,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 258,
+          "order": 264,
           "signature": "public byte? MemoryEncryptionPolicy { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E? MemoryEncryptionPolicy { get; set; }",
           "presentation": {
@@ -37319,7 +37646,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 120,
+          "order": 126,
           "signature": "public bool? SgxEnabled { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? SgxEnabled { get; set; }",
           "presentation": {
@@ -37386,7 +37713,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 244,
+          "order": 250,
           "signature": "public string? SgxLaunchControlDefault { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? SgxLaunchControlDefault { get; set; }",
           "presentation": {
@@ -37453,7 +37780,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 146,
+          "order": 152,
           "signature": "public uint? SgxLaunchControlMode { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E? SgxLaunchControlMode { get; set; }",
           "presentation": {
@@ -37520,7 +37847,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemorySettings.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 133,
+          "order": 139,
           "signature": "public double? SgxSize { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Edouble\u003C/span\u003E? SgxSize { get; set; }",
           "presentation": {
@@ -79535,7 +79862,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1045,
+          "order": 1046,
           "signature": "public static Task\u003CApiResponse\u003E ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress\u003Cstring\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecutePCIeOperationAsync(\u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target, \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E current, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E instanceId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -112670,7 +112997,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 749,
+          "order": 752,
           "signature": "public Task\u003CApiResponse\u003E RemoveGpuPartitionAsync(Guid vmId, VmGpuAssignment assignment);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E assignment);",
           "presentation": {
@@ -123603,7 +123930,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemoryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 153,
+          "order": 213,
           "signature": "public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetModificationCondition(\u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E settings, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E propertyName, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -123679,7 +124006,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemoryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 164,
+          "order": 224,
           "signature": "public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion, int generation = 2, bool? isIntelHost = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetModificationCondition(\u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E settings, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E propertyName, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? vmVersion, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E generation = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? isIntelHost = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -123833,7 +124160,7 @@
           "source": "Management/VirtualMachines/Memory/VmMemoryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 398,
+          "order": 458,
           "signature": "public static async Task\u003CApiResponse\u003E SetVmMemorySettingsAsync(Guid vmId, VmMemorySettings newSettings, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetVmMemorySettingsAsync(Guid vmId, \u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E newSettings, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -124544,7 +124871,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 63,
+          "order": 65,
           "signature": "public static async Task\u003CApiResponse\u003CIReadOnlyDictionary\u003Cstring, string\u003E\u003E\u003E ReadAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;\u0026gt;\u0026gt; ReadAsync(Guid vmId);",
           "presentation": {
@@ -124613,7 +124940,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 117,
+          "order": 119,
           "signature": "public static Task\u003CApiResponse\u003E RemoveAsync(Guid vmId, string key);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key);",
           "presentation": {
@@ -124686,7 +125013,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 108,
+          "order": 110,
           "signature": "public static Task\u003CApiResponse\u003E SetAsync(Guid vmId, string key, string value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E value);",
           "presentation": {
@@ -135956,7 +136283,7 @@
             "callable": true,
             "valuesHtml": "",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4F7F\u7528\u865A\u62DF\u673A GUID \u548C\u7535\u6E90\u52A8\u4F5C\u679A\u4E3E\u6267\u884C\u7535\u6E90\u64CD\u4F5C\u3002\u003C/div\u003E",
-            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EStop \u548C Restart \u8FD4\u56DE\u6765\u5BBE\u8BF7\u6C42\u7ED3\u679C\u3002TurnOff \u4F18\u5148\u8BF7\u6C42\u4E0B\u7535\uFF1B\u8D85\u65F6\u3001\u53D7\u963B\u6216\u672A\u80FD\u5728\u9884\u671F\u65F6\u95F4\u5185\u5173\u673A\u65F6\uFF0C\u5728\u6838\u9A8C\u76EE\u6807\u865A\u62DF\u673A\u5DE5\u4F5C\u8FDB\u7A0B\u8EAB\u4EFD\u540E\u76F4\u63A5\u7EC8\u6B62\u5DE5\u4F5C\u8FDB\u7A0B\u5B8C\u6210\u65AD\u7535\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EStop \u548C Restart \u8FD4\u56DE\u6765\u5BBE\u8BF7\u6C42\u7ED3\u679C\u3002TurnOff \u5FC5\u8981\u65F6\u4F1A\u7EC8\u6B62\u76EE\u6807\u865A\u62DF\u673A\u5DE5\u4F5C\u8FDB\u7A0B\u3002Save \u9047\u5230 GPU-PV \u9650\u5236\u65F6\u81EA\u52A8\u70ED\u6458\u9664\u5E76\u5728 .vmcx \u4E2D\u8BB0\u5F55\u5206\u533A\u4E0E\u914D\u989D\uFF0C\u540E\u7EED Start\u3001TurnOff \u6216 Restart \u6210\u529F\u540E\u81EA\u52A8\u70ED\u6302\u56DE\u3002\u003C/div\u003E",
             "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EvmId\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u76EE\u6807\u865A\u62DF\u673A\u7684\u975E\u7A7A GUID\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Eaction\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u8981\u6267\u884C\u7684\u52A8\u4F5C\uFF1B\u672A\u5B9A\u4E49\u7684\u679A\u4E3E\u503C\u8FD4\u56DE\u5931\u8D25\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
             "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u53C2\u6570\u6821\u9A8C\u6216\u7535\u6E90\u8BF7\u6C42\u7684\u7ED3\u679C\uFF1B\u4EB2\u548C\u6027\u6062\u590D\u5728\u542F\u52A8\u540E\u7531\u540E\u53F0\u7EE7\u7EED\u6267\u884C\u3002\u003C/div\u003E",
             "exceptionsHtml": "",

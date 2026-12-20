@@ -52,6 +52,8 @@ public static partial class VmMetadataService
     /// <metadatakey purpose="桌面极致会话键鼠输入">旧版偏好键，保留用于识别已有配置。当前桌面控制台根据实时键鼠授权和控制权决定能否输入。</metadatakey>
     public const string ExternalKeyboardMouseKey = "ExHyperV.External.KeyboardMouse";
 
+    internal const string SavedGpuPartitionsKey = "ExHyperV.SavedGpuPartitions";
+
     internal const string ComponentId = "2A34B1C2-FD73-4043-8A5B-DD2159BC743F";
     private const string ComponentClass = "Msvm_KvpExchangeComponentSettingData";
     private const string ItemClass = "Msvm_KvpExchangeDataItem";
@@ -106,7 +108,7 @@ public static partial class VmMetadataService
     /// <remarks>按键新增或覆盖。同一键的并发修改以系统接受的写入为准；失败后重新读取。容量上限由 VMMS 校验。</remarks>
     /// <editentry label="写入自定义数据" category="自定义数据"/>
     public static Task<ApiResponse> SetAsync(Guid vmId, string key, string value)
-        => key == GpuDriversKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, value, false))
+        => key is GpuDriversKey or SavedGpuPartitionsKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, value, false))
             : WriteAsync(vmId, key, value, false);
 
     /// <summary>删除指定 HostOnlyItems 键；键已不存在时直接成功。</summary>
@@ -115,7 +117,7 @@ public static partial class VmMetadataService
     /// <returns>指定键不存在时成功；查询或删除失败返回失败，不清理其他键。</returns>
     /// <editentry label="删除自定义数据" category="自定义数据"/>
     public static Task<ApiResponse> RemoveAsync(Guid vmId, string key)
-        => key == GpuDriversKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, string.Empty, true))
+        => key is GpuDriversKey or SavedGpuPartitionsKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, string.Empty, true))
             : WriteAsync(vmId, key, string.Empty, true);
 
     internal static Task<ApiResponse> WriteConsoleFeaturesAsync(Guid vmId, bool clipboard, bool audioOutput, bool audioInput) =>
@@ -262,6 +264,44 @@ public static partial class VmMetadataService
         return map.Count == 0
             ? await WriteAsync(vmId, GpuDriversKey, string.Empty, true).ConfigureAwait(false)
             : await WriteAsync(vmId, GpuDriversKey, JsonSerializer.Serialize(map, CoreJson.Default.DictionaryStringString), false).ConfigureAwait(false);
+    }
+
+    internal static async Task<ApiResponse<IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>>> ReadSavedGpuPartitionsAsync(Guid vmId)
+    {
+        var current = await ReadAsync(vmId).ConfigureAwait(false);
+        if (!current.HasData)
+            return ApiResponse<IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>>.Fail(
+                current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        if (!current.Data.TryGetValue(SavedGpuPartitionsKey, out string? raw) || string.IsNullOrWhiteSpace(raw))
+            return ApiResponse<IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>>.Ok(
+                Array.Empty<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>());
+        try
+        {
+            var parsed = JsonSerializer.Deserialize(raw, CoreJson.Default.SavedGpuPartitionRecordArray)
+                ?? Array.Empty<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>();
+            return ApiResponse<IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>>.Ok(parsed);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return ApiResponse<IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>>.Fail(
+                ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired);
+        }
+    }
+
+    internal static Task<ApiResponse> WriteSavedGpuPartitionsUnderLockAsync(
+        Guid vmId,
+        IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord> partitions)
+    {
+        HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
+        var payload = partitions as VmGpuPartitionHotSwap.SavedGpuPartitionRecord[] ?? partitions.ToArray();
+        string json = JsonSerializer.Serialize(payload, CoreJson.Default.SavedGpuPartitionRecordArray);
+        return WriteAsync(vmId, SavedGpuPartitionsKey, json, remove: false);
+    }
+
+    internal static Task<ApiResponse> ClearSavedGpuPartitionsUnderLockAsync(Guid vmId)
+    {
+        HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
+        return WriteAsync(vmId, SavedGpuPartitionsKey, string.Empty, remove: true);
     }
 
     private static async Task<ApiResponse> WriteAsync(Guid vmId, string key, string value, bool remove)

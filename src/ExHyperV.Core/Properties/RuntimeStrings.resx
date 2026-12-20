@@ -1854,6 +1854,21 @@ Device restore failed: {1}</value>
   <data name="Power_OriginalStartErrorSuffix" xml:space="preserve">
     <value> (original start error: {0})</value>
   </data>
+  <data name="Power_RestartRemountGpuFailed" xml:space="preserve">
+    <value>The VM restarted, but reattaching the saved GPU partitions failed: </value>
+  </data>
+  <data name="Power_ResumedRemountGpuFailed" xml:space="preserve">
+    <value>The VM resumed, but reattaching the saved GPU partitions failed: </value>
+  </data>
+  <data name="Power_SaveAndRemountGpuFailed" xml:space="preserve">
+    <value>Failed to save VM state and failed to reattach GPU partitions. Save error: {0}, reattach error: {1}</value>
+  </data>
+  <data name="Power_SavePersistGpuFailed" xml:space="preserve">
+    <value>Failed to record GPU partition configuration before saving: </value>
+  </data>
+  <data name="Power_TurnOffRemountGpuFailed" xml:space="preserve">
+    <value>The VM turned off, but reattaching the saved GPU partitions failed: </value>
+  </data>
   <data name="Power_ShutdownConfirmationTimedOut" xml:space="preserve">
     <value>Could not confirm that the VM was completely shut down within the time limit.</value>
   </data>
