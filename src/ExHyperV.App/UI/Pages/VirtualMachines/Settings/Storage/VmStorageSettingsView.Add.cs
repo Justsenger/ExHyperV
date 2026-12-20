@@ -445,7 +445,7 @@ public sealed partial class VmStorageSettingsView
         slider.Value = safeIdx;
         slider.ValueChanged += i => { readout.Text = labels[i]; change(i); };
         AutomationProperties.SetName(slider, title);
-        return new StackPanel { Spacing = 10, Children = { Split(label, readout), slider } };
+        return new StackPanel { Spacing = 8, Children = { Split(label, readout), slider } };
     }
 
     private FrameworkElement CandidateCard(VmPassthroughCandidate c, bool selected, Action select)
@@ -523,7 +523,7 @@ public sealed partial class VmStorageSettingsView
         });
         var iconBadge = new Border
         {
-            Width = 38, Height = 38, CornerRadius = new(7),
+            Width = 36, Height = 36, CornerRadius = new(4),
             Opacity = available ? 1.0 : 0.55,
             Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
@@ -544,7 +544,7 @@ public sealed partial class VmStorageSettingsView
             return new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                CornerRadius = new(6),
+                CornerRadius = new(4),
                 BorderThickness = new(1),
                 Padding = new(12, 10, 12, 10),
                 Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorTertiaryBrush"),
@@ -571,7 +571,7 @@ public sealed partial class VmStorageSettingsView
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            CornerRadius = new(6),
+            CornerRadius = new(4),
             BorderThickness = new(1),
             Padding = new(12, 10, 12, 10),
             Background = ThemeHelper.ThemeBrush(this, selected ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),

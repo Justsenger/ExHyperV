@@ -20,7 +20,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         return $@"\\.\pipe\{prefix}-com{portNumber}";
     }
 
-    private readonly StackPanel panel = new() { Margin = new(0, 0, 0, 20), Spacing = 12 };
+    private readonly StackPanel panel = new() { Margin = new(0, 0, 0, 16), Spacing = 8 };
     private IReadOnlyList<VmSerialPort> ports = [];
     private string? vmName;
     private VmState powerState = VmState.Unknown;
@@ -67,7 +67,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
 
         editing = null;
         SetHeaderTrailingAction(null);
-        var cards = new StackPanel { Spacing = 10 };
+        var cards = new StackPanel { Spacing = 8 };
         foreach (var device in ports) cards.Children.Add(BuildCard(device));
         if (ports.Count == 0)
             cards.Children.Add(new TextBlock

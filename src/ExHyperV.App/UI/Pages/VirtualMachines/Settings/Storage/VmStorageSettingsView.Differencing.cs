@@ -260,7 +260,7 @@ public sealed partial class VmStorageSettingsView
                 card = new Border
                 {
                     Padding = new(12, 8, 12, 8), Margin = new(0, 2, 0, 2),
-                    CornerRadius = new(6), BorderThickness = new(1),
+                    CornerRadius = new(4), BorderThickness = new(1),
                     BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
                     Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
                     Child = line
@@ -274,7 +274,7 @@ public sealed partial class VmStorageSettingsView
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     Padding = new(12, 8, 12, 8),
                     Margin = new(0, 2, 0, 2),
-                    CornerRadius = new(6),
+                    CornerRadius = new(4),
                     BorderThickness = new(1),
                     Background = isTarget ? ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                     BorderBrush = ThemeHelper.ThemeBrush(this, isTarget ? "VmAccentBrush" : "CardStrokeColorDefaultBrush"),

@@ -62,7 +62,7 @@ public sealed partial class VmNetworkSettingsView
         ], BackToList, apply, actionBottomMargin: 2);
         header.Padding = new Thickness(0, 0, 0, 1);
         page.Children.Add(header);
-        var cards = new StackPanel { Spacing = 12 };
+        var cards = new StackPanel { Spacing = 8 };
         var group = new StackPanel { Spacing = 8, Children = { cards } };
         page.Children.Add(group);
         switch (tab)
@@ -359,7 +359,7 @@ public sealed partial class VmNetworkSettingsView
                 else
                 {
                     var secondary = VlanIdCard(draft, nameof(a.PvlanSecondaryId), L10n.Get("Net_SecondaryVlanId"), L10n.Get("Net_SecondaryVlanHelp"), a.PvlanSecondaryId, id => a.PvlanSecondaryId = id, vlanLock);
-                    cards.Children.Add(new SettingsFieldPanel { Spacing = 12, Children = { primary, secondary } });
+                    cards.Children.Add(new SettingsFieldPanel { Children = { primary, secondary } });
                 }
                 break;
             default:
@@ -449,7 +449,6 @@ public sealed partial class VmNetworkSettingsView
         }
         cards.Children.Add(new SettingsFieldPanel
         {
-            Spacing = 12,
             Children =
             {
                 ToggleCard(L10n.Get("Net_AllowMacSpoofing"), L10n.Get("Net_MacSpoofingHelp"), a.MacSpoofingAllowed, value => a.MacSpoofingAllowed = value,

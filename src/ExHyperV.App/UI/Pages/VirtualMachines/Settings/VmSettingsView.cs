@@ -708,8 +708,8 @@ public abstract partial class VmSettingsView : UserControl
         row.Background = Brush("CardBackgroundFillColorDefaultBrush");
         row.BorderBrush = Brush("CardStrokeColorDefaultBrush");
         row.BorderThickness = new Thickness(1);
-        row.CornerRadius = new CornerRadius(8);
-        row.Padding = padding ?? new Thickness(17);
+        row.CornerRadius = new CornerRadius(4);
+        row.Padding = padding ?? new Thickness(16, 12, 16, 12);
         row.MinHeight = minHeight;
         row.RowSpacing = rowSpacing;
     }
@@ -744,7 +744,7 @@ public abstract partial class VmSettingsView : UserControl
 
     protected static Border FieldCard(string title, IEnumerable<Grid> editors, UIElement? footer = null)
     {
-        var content = new StackPanel { Spacing = 12 };
+        var content = new StackPanel { Spacing = 8 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(content, title);
         var grid = new SettingsFieldPanel();
         foreach (var editor in editors) grid.Children.Add(editor);
@@ -754,7 +754,7 @@ public abstract partial class VmSettingsView : UserControl
         {
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = content
+            CornerRadius = new CornerRadius(4), Padding = new Thickness(16, 16, 16, 16), Margin = new Thickness(0, 0, 0, 16), Child = content
         };
     }
 
@@ -771,7 +771,7 @@ public abstract partial class VmSettingsView : UserControl
         {
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 24), Child = content
+            CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 0, 16), Child = content
         };
     }
 
@@ -799,9 +799,9 @@ public abstract partial class VmSettingsView : UserControl
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(17, 14, 17, 14),
-            MinHeight = 68,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 64,
             Child = row
         };
         SettingsFieldPanel.SetSpan2(card, span2);

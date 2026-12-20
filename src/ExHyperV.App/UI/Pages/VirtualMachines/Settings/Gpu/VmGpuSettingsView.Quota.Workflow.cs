@@ -207,7 +207,7 @@ public sealed partial class VmGpuSettingsView
                     Background = isActive ? activeBg : defaultBg,
                     BorderBrush = isActive ? AccentBorderBrush(0.35) : defaultStroke,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = new CornerRadius(4),
                     Opacity = isPending ? 0.62 : 1.0,
                     Child = mainRow
                 });
@@ -624,8 +624,8 @@ public sealed partial class VmGpuSettingsView
                     Background = defaultBg,
                     BorderBrush = defaultStroke,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(14, 10, 14, 10),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(12, 8, 12, 8),
                     Child = rowGrid
                 };
 
@@ -656,7 +656,7 @@ public sealed partial class VmGpuSettingsView
             Background = ThemeHelper.TryBrush("LayerOnMicaBaseAltFillColorDefaultBrush", Color.FromArgb(10, 255, 255, 255)),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(12),
             Child = list
         };

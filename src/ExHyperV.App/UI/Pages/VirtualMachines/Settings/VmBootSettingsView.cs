@@ -16,7 +16,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 public sealed partial class VmBootSettingsView : VmSettingsView
 {
     private readonly Border rowsHost = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-    private readonly StackPanel rowsPanel = new() { Spacing = 10, Margin = new Thickness(0, 4, 0, 24) };
+    private readonly StackPanel rowsPanel = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
     private readonly List<BootEntry> entries = [];
     private readonly List<Border> cards = [];
     private bool canEdit;
@@ -60,8 +60,8 @@ public sealed partial class VmBootSettingsView : VmSettingsView
 
             var innerGrid = new Grid
             {
-                Padding = new Thickness(18, 15, 18, 15),
-                ColumnSpacing = 14
+                Padding = new Thickness(16, 12, 16, 12),
+                ColumnSpacing = 12
             };
             innerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             innerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -132,7 +132,7 @@ public sealed partial class VmBootSettingsView : VmSettingsView
                 Background = isPrimary ? primaryBg : defaultBg,
                 BorderBrush = borderDefault,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(4),
                 RenderTransform = new CompositeTransform(),
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 Child = rootGrid

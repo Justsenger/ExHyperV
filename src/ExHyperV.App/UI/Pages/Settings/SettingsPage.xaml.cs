@@ -107,7 +107,7 @@ public sealed partial class SettingsPage : Page
             MinHeight = 44,
             Margin = new(0, 1, 0, 1),
             CornerRadius = new(4),
-            Padding = new(18, 6, 4, 6)
+            Padding = new(14, 6, 8, 6)
         };
         AutomationProperties.SetName(item, title);
         AutomationProperties.SetAutomationId(item, "settings-nav-" + key);
@@ -128,7 +128,7 @@ public sealed partial class SettingsPage : Page
 
     private static StackPanel IconLabel(string glyph, string text)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 16, Width = 18 });
         panel.Children.Add(new TextBlock { Text = text, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
         return panel;
@@ -169,7 +169,7 @@ public sealed partial class SettingsPage : Page
             Grid.SetRow(editor, stacked ? 1 : 0);
             Grid.SetColumnSpan(label, stacked ? 2 : 1);
             Grid.SetColumnSpan(editor, stacked ? 2 : 1);
-            grid.RowSpacing = stacked ? 10 : 0;
+            grid.RowSpacing = stacked ? 8 : 0;
             editor.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         }
         grid.Loaded += (_, _) =>
@@ -189,8 +189,8 @@ public sealed partial class SettingsPage : Page
 
     private static Border Card(string key, string help, FrameworkElement editor, out SettingInfoButton info) => new()
     {
-        Style = (Style)Application.Current.Resources["SectionBorderStyle"], Padding = new(17, 14, 17, 14),
-        MinHeight = 68, VerticalAlignment = VerticalAlignment.Center, Child = Row(key, help, editor, out info)
+        Style = (Style)Application.Current.Resources["SectionBorderStyle"], Padding = new(16, 12, 16, 12),
+        MinHeight = 64, VerticalAlignment = VerticalAlignment.Center, Child = Row(key, help, editor, out info)
     };
 
     private async void CheckStartup()

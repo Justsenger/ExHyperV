@@ -332,7 +332,7 @@ public sealed partial class VmGpuSettingsView
                 Background = defaultBg,
                 BorderBrush = defaultStroke,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(16, 12, 16, 12),
                 Child = container
             };
@@ -390,7 +390,7 @@ public sealed partial class VmGpuSettingsView
             Background = ThemeHelper.SubtleHighlightBrush(ActualTheme, 6, 5),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(14, 12, 14, 12),
             Margin = new Thickness(0, 2, 0, 4),
             Child = list

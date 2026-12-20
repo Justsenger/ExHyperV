@@ -39,7 +39,7 @@ public sealed partial class VmProcessorSettingsView
         sectionTrailingActions.Add(actions);
         var grid = new SettingsFieldPanel();
         foreach (var row in rows) grid.Children.Add(row);
-        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 16) };
         content.Children.Add(grid);
         sections.Add((title, new Border { Child = content }));
     }
@@ -80,7 +80,7 @@ public sealed partial class VmProcessorSettingsView
         field.Width = 310;
         field.HorizontalAlignment = HorizontalAlignment.Right;
         SettingsFieldPanel.SetSpan2(row, true);
-        StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+        StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         row.Tag = field;
         return row;
     }
@@ -101,7 +101,7 @@ public sealed partial class VmProcessorSettingsView
 
         string? help = !string.IsNullOrWhiteSpace(description) ? description : ApiFieldHelp.For(field.Property);
         var row = EnergyFieldRow(title, help, field);
-        StyleCardBorder(row, minHeight: 116, rowSpacing: 12, padding: new Thickness(18, 16, 18, 16));
+        StyleCardBorder(row, minHeight: 112, rowSpacing: 12, padding: new Thickness(16, 16, 16, 16));
         row.Tag = field;
         return row;
     }
@@ -119,7 +119,7 @@ public sealed partial class VmProcessorSettingsView
         Grid.SetColumn(rightControl, 1);
         row.Children.Add(rightControl);
         if (span2) SettingsFieldPanel.SetSpan2(row, true);
-        StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+        StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         return row;
     }
 
@@ -138,7 +138,7 @@ public sealed partial class VmProcessorSettingsView
         if (kind == SettingEditorKind.Energy)
         {
             row = EnergyFieldRow(title, help, field);
-            StyleCardBorder(row, minHeight: 116, rowSpacing: 12, padding: new Thickness(18, 16, 18, 16));
+            StyleCardBorder(row, minHeight: 112, rowSpacing: 12, padding: new Thickness(16, 16, 16, 16));
         }
         else if (kind == SettingEditorKind.Choice)
         {
@@ -146,13 +146,13 @@ public sealed partial class VmProcessorSettingsView
             field.HorizontalAlignment = HorizontalAlignment.Right;
             field.Width = (options?.Length ?? 0) >= 4 ? 388 : 310;
             SettingsFieldPanel.SetSpan2(row, true);
-            StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+            StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         }
         else if (kind == SettingEditorKind.Toggle)
         {
             row = FieldRow(title, help, field, SettingEditorKind.Toggle);
             if (span2) SettingsFieldPanel.SetSpan2(row, true);
-            StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+            StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         }
         else if (field.Property.PropertyType == typeof(string))
         {
@@ -160,13 +160,13 @@ public sealed partial class VmProcessorSettingsView
             field.Width = 310;
             field.HorizontalAlignment = HorizontalAlignment.Right;
             SettingsFieldPanel.SetSpan2(row, true);
-            StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+            StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         }
         else
         {
             row = FieldRow(title, help, field, SettingEditorKind.Toggle);
             field.HorizontalAlignment = HorizontalAlignment.Right;
-            StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+            StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         }
 
         row.Tag = field;

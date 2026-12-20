@@ -16,9 +16,9 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
 {
     private readonly Border card = new()
     {
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(4),
         BorderThickness = new Thickness(1),
-        Padding = new Thickness(12, 10, 12, 10)
+        Padding = new Thickness(12, 8, 12, 8)
     };
     private readonly TextBlock titleText = new()
     {
@@ -299,7 +299,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
                         Background = numaBg,
                         BorderBrush = numaAccentBorder,
                         BorderThickness = new Thickness(2, 0, 0, 0),
-                        CornerRadius = new CornerRadius(5),
+                        CornerRadius = new CornerRadius(4),
                         Padding = new Thickness(8, 6, 8, 6),
                         Child = nInner
                     };
@@ -313,7 +313,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
             var socketBox = new Border
             {
                 Background = socketBg,
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(1),
                 BorderBrush = socketBorder,
                 Padding = new Thickness(10, 8, 10, 8),
@@ -352,7 +352,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
         row.Children.Add(new Border
         {
             Background = tagBg,
-            CornerRadius = new CornerRadius(3),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(4, 1, 4, 1),
             Child = new TextBlock { Text = t0.ToString(), FontSize = 10, FontFamily = font, Foreground = accentFg }
         });
@@ -361,7 +361,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
             row.Children.Add(new Border
             {
                 Background = tagBg,
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(4, 1, 4, 1),
                 Child = new TextBlock { Text = t1.Value.ToString(), FontSize = 10, FontFamily = font, Foreground = accentFg }
             });

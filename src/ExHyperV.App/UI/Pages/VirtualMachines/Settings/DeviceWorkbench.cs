@@ -29,7 +29,7 @@ internal static class DeviceWorkbench
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = ThemeHelper.ThemeBrush(scope, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"), BorderThickness = new(1),
-            Padding = new(16, 12, 16, 12), CornerRadius = new(8), MinHeight = 64
+            Padding = new(16, 12, 16, 12), CornerRadius = new(4), MinHeight = 64
         };
         AutomationProperties.SetName(button, label);
         return button;
@@ -42,7 +42,7 @@ internal static class DeviceWorkbench
     {
         var badge = new Border
         {
-            Width = 38, Height = 38, CornerRadius = new(7), BorderThickness = new(1),
+            Width = 36, Height = 36, CornerRadius = new(4), BorderThickness = new(1),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(scope, "SubtleFillColorSecondaryBrush"),
             Child = icon
         };
@@ -115,7 +115,7 @@ internal static class DeviceWorkbench
         }
         var row = Split(title, actions);
         row.Padding = new(16, 12, 16, 12);
-        row.MinHeight = 62;
+        row.MinHeight = 64;
         return row;
     }
 
@@ -140,7 +140,7 @@ internal static class DeviceWorkbench
         Grid.SetColumn(actions, 2);
         row.Children.Add(check);
         row.Padding = new(16, 12, 16, 12);
-        row.MinHeight = 62;
+        row.MinHeight = 64;
         return row;
     }
 
@@ -220,7 +220,7 @@ internal static class DeviceWorkbench
         BorderBrush = ThemeHelper.ThemeBrush(scope, "VmKvWellBorderBrush"),
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(4),
-        Padding = new Thickness(7, 1, 7, 1),
+        Padding = new Thickness(8, 2, 8, 2),
         VerticalAlignment = VerticalAlignment.Center,
         Child = new TextBlock
         {
@@ -245,9 +245,9 @@ internal static class DeviceWorkbench
     {
         var iconBox = new Border
         {
-            Width = 38,
-            Height = 38,
-            CornerRadius = new CornerRadius(7),
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(4),
             Opacity = active ? 1.0 : 0.62,
             Background = ThemeHelper.ThemeBrush(scope, "SubtleFillColorSecondaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush"),
@@ -315,11 +315,11 @@ internal static class DeviceWorkbench
             ToolTipService.SetToolTip(toggleHost, toggleTip);
             toggleControl = toggleHost;
         }
-        var actions = Actions(spacing: 6, IconButton(scope, "\uE713", configureTooltip, configure), toggleControl);
+        var actions = Actions(spacing: 8, IconButton(scope, "\uE713", configureTooltip, configure), toggleControl);
         var header = new Grid
         {
             Padding = new Thickness(16, 12, 16, 12),
-            MinHeight = 62,
+            MinHeight = 64,
             ColumnSpacing = 12
         };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -439,7 +439,7 @@ internal static class DeviceWorkbench
 
     private static Border CardDetails(UIElement body) => new()
     {
-        Padding = new Thickness(16, 12, 16, 14),
+        Padding = new Thickness(16, 12, 16, 12),
         Child = body
     };
 
@@ -472,7 +472,7 @@ internal static class DeviceWorkbench
             Background = ThemeHelper.ThemeBrush(scope, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(4),
             Child = stack
         };
 
@@ -530,8 +530,8 @@ internal static class DeviceWorkbench
             Background = ThemeHelper.ThemeBrush(scope, "VmKvWellBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "VmKvWellBorderBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(14, 10, 14, 10),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12, 8, 12, 8),
             Child = new StackPanel
             {
                 Spacing = 2,
@@ -696,7 +696,7 @@ internal static class DeviceWorkbench
         UIElement content = topRow;
         if (below != null)
         {
-            var stack = new StackPanel { Spacing = 10 };
+            var stack = new StackPanel { Spacing = 8 };
             stack.Children.Add(topRow);
             stack.Children.Add(below);
             content = stack;
@@ -707,9 +707,9 @@ internal static class DeviceWorkbench
             Background = ThemeHelper.ThemeBrush(scope, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(17, 14, 17, 14),
-            MinHeight = 68,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 64,
             Child = content
         };
         if (!enabled && !string.IsNullOrWhiteSpace(disabledTooltip))
@@ -766,7 +766,7 @@ internal static class DeviceWorkbench
                 Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
                 Height = 40,
                 Padding = new Thickness(12, 0, 12, 2),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(4),
                 IsEnabled = tab.Enabled,
                 Opacity = tab.Enabled ? 1.0 : 0.45,
                 Content = new StackPanel
@@ -874,8 +874,8 @@ internal static class DeviceWorkbench
         {
             MinHeight = 36,
             Margin = new Thickness(0, 2, 0, 0),
-            Padding = new Thickness(12, 7, 12, 7),
-            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12, 8, 12, 8),
+            CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"),
             Background = ThemeHelper.ThemeBrush(scope, background),

@@ -27,7 +27,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private readonly GpuDeviceKind deviceKind;
     private bool IsNpu => deviceKind == GpuDeviceKind.Npu;
     private readonly ContentControl overview = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly StackPanel assignedList = new() { Spacing = 10 };
+    private readonly StackPanel assignedList = new() { Spacing = 8 };
     private readonly ContentControl selection = new()
     {
         Visibility = Visibility.Collapsed,
@@ -164,7 +164,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         pickerScroll = Scrollable(hostGpuList);
 
         overview.Content = assignedList;
-        var panel = new StackPanel { Spacing = 12 };
+        var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(overview);
         panel.Children.Add(BuildDeploymentPanel());
 
@@ -290,9 +290,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         var banner = new Border
         {
             MinHeight = 36,
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 7, 12, 7),
+            Padding = new Thickness(12, 8, 12, 8),
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
             Background = ThemeHelper.ThemeBrush(this, background),
             Child = DeviceWorkbench.Split(lead, refreshBtn)
@@ -494,9 +494,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         var headerHost = new Border
         {
             Padding = new Thickness(16, 12, 16, 12),
-            MinHeight = 62,
+            MinHeight = 64,
             Background = transparent,
-            CornerRadius = new CornerRadius(7),
+            CornerRadius = new CornerRadius(4),
             Child = headerGrid
         };
         var divider = new Border
@@ -507,7 +507,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         };
         var bodyHost = new Border
         {
-            Padding = new Thickness(16, 12, 16, 14),
+            Padding = new Thickness(16, 12, 16, 12),
             Visibility = Visibility.Collapsed,
             Child = detailsGrid
         };
@@ -516,7 +516,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         {
             if (expanded == (bodyHost.Visibility == Visibility.Visible)) return;
             chevronIcon.Glyph = expanded ? "\uE70E" : "\uE70D";
-            headerHost.CornerRadius = expanded ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7);
+            headerHost.CornerRadius = expanded ? new CornerRadius(4, 4, 0, 0) : new CornerRadius(4);
             divider.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
             bodyHost.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -547,7 +547,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Background = ThemeHelper.TryBrush("CardBackgroundFillColorDefaultBrush", Color.FromArgb(13, 255, 255, 255)),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(4),
             Child = cardStack
         };
     }
@@ -651,8 +651,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Background = Brush("VmKvWellBrush"),
             BorderBrush = Brush("VmKvWellBorderBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(14, 10, 14, 10),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12, 8, 12, 8),
             Child = stack
         };
     }
@@ -665,9 +665,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         var badge = new Border
         {
-            Width = 38,
-            Height = 38,
-            CornerRadius = new CornerRadius(7),
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(4),
             Background = ThemeHelper.TryBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(16, 255, 255, 255)),
             BorderBrush = ThemeHelper.TryBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
@@ -704,7 +704,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Background = ThemeHelper.TryBrush(isEmpty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush", Color.FromArgb(10, 255, 255, 255)),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(16, 12, 16, 12),
             MinHeight = 64,
             IsEnabled = canMutate
@@ -929,7 +929,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Background = defaultBg,
             BorderBrush = defaultStroke,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(16, 12, 16, 12),
             Opacity = canSelect ? 1.0 : 0.48,
             Child = containerGrid
@@ -1185,7 +1185,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(4),
             Background = new SolidColorBrush(visual.Background)
         });
 
@@ -1208,14 +1208,14 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             VerticalAlignment = VerticalAlignment.Center
         };
         clipHost.Children.Add(img);
-        AttachRoundedClip(clipHost, (float)size, 6f);
+        AttachRoundedClip(clipHost, (float)size, 4f);
         host.Children.Add(clipHost);
 
         host.Children.Add(new Border
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(4),
             BorderBrush = new SolidColorBrush(visual.BorderColor),
             BorderThickness = new Thickness(1),
             IsHitTestVisible = false

@@ -189,7 +189,7 @@ public sealed partial class VmStorageSettingsView
                 Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
                 BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
                 BorderThickness = new(1),
-                CornerRadius = new(6),
+                CornerRadius = new(4),
                 Child = cardGrid
             };
             taskRows.Add((card, icon, bar, pct));

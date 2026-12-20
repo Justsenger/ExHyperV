@@ -562,13 +562,13 @@ public sealed partial class VmGpuSettingsView
         headerActionItems.Add(applyBtn);
         UpdateHeaderState();
 
-        var rootStack = new StackPanel { Spacing = 12 };
+        var rootStack = new StackPanel { Spacing = 8 };
 
         // Clean GPU header card: icon + title only (no VRAM/driver subtitle, no status pill)
         var headGrid = new Grid { ColumnSpacing = 12 };
         headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = BuildGpuIconBadge(gpu.Manu, gpu.Name, 38);
+        var icon = BuildGpuIconBadge(gpu.Manu, gpu.Name, 36);
         headGrid.Children.Add(icon);
         var titleBlock = new TextBlock
         {
@@ -587,9 +587,9 @@ public sealed partial class VmGpuSettingsView
             Background = ThemeHelper.TryBrush("CardBackgroundFillColorDefaultBrush", Color.FromArgb(13, 255, 255, 255)),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(16, 12, 16, 12),
-            MinHeight = 62,
+            MinHeight = 64,
             Child = headGrid
         });
 
@@ -622,7 +622,7 @@ public sealed partial class VmGpuSettingsView
         quotaSubpage.Content = new ScrollViewer
         {
             Content = rootStack,
-            Padding = new Thickness(0, 0, 16, 20),
+            Padding = new Thickness(0, 0, 16, 16),
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
 
@@ -638,7 +638,7 @@ public sealed partial class VmGpuSettingsView
         bool codecSupported,
         Action onChanged)
     {
-        var panel = new SettingsFieldPanel { Spacing = 16 };
+        var panel = new SettingsFieldPanel();
         panel.Children.Add(BuildMemoryLimitCard(draft, bounds, slot, onChanged));
         panel.Children.Add(BuildPerformanceLimitCard(draft, slot, onChanged));
         panel.Children.Add(BuildSessionStepperCard(
@@ -969,7 +969,7 @@ public sealed partial class VmGpuSettingsView
         Grid.SetColumn(headerValue, 1);
         header.Children.Add(headerValue);
 
-        var grid = new Grid { RowSpacing = 12 };
+        var grid = new Grid { RowSpacing = 8 };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(header, 0);
@@ -982,9 +982,9 @@ public sealed partial class VmGpuSettingsView
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(18, 16, 18, 16),
-            MinHeight = 116,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(16, 16, 16, 16),
+            MinHeight = 112,
             Child = grid
         };
     }
@@ -1066,7 +1066,7 @@ public sealed partial class VmGpuSettingsView
                 Padding = new Thickness(0),
                 BorderThickness = new Thickness(0),
                 Background = transparent,
-                CornerRadius = new CornerRadius(5),
+                CornerRadius = new CornerRadius(4),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Content = new FontIcon { Glyph = glyph, FontSize = 11 }
@@ -1165,7 +1165,7 @@ public sealed partial class VmGpuSettingsView
         var stepperBox = new Border
         {
             Height = 36,
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
             Opacity = enabled ? 1.0 : 0.45,
@@ -1196,9 +1196,9 @@ public sealed partial class VmGpuSettingsView
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(18, 14, 16, 14),
-            MinHeight = 68,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 64,
             Child = row
         };
     }
@@ -1260,8 +1260,8 @@ public sealed partial class VmGpuSettingsView
             Content = content,
             Height = 30,
             MinHeight = 30,
-            Padding = new Thickness(9, 0, 9, 0),
-            CornerRadius = new CornerRadius(5)
+            Padding = new Thickness(8, 0, 8, 0),
+            CornerRadius = new CornerRadius(4)
         };
 
         var drawerHost = new Border

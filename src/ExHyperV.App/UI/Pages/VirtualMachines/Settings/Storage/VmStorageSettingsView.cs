@@ -20,7 +20,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Storage;
 public sealed partial class VmStorageSettingsView : VmSettingsView
 {
     private static readonly ConcurrentDictionary<Guid, string> unresolvedChanges = new();
-    private readonly StackPanel page = new() { Spacing = 10 };
+    private readonly StackPanel page = new() { Spacing = 8 };
     private readonly ContentControl pivot = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 16, 12), Visibility = Visibility.Collapsed };
     private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly HashSet<string> expanded = [];
@@ -57,7 +57,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         layout.RowDefinitions.Add(new());
         layout.Children.Add(pivot);
         scroll.Content = page;
-        scroll.Padding = new Thickness(0, 0, 16, 20);
+        scroll.Padding = new Thickness(0, 0, 16, 16);
         Grid.SetRow(scroll, 1);
         layout.Children.Add(scroll);
         SetBody(layout, handlesScrolling: true);
@@ -289,7 +289,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         bool empty = attachments.Count == 0;
         var addBadge = new Border
         {
-            Width = 38, Height = 38, CornerRadius = new(7),
+            Width = 36, Height = 36, CornerRadius = new(4),
             Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
             BorderThickness = new(1),
@@ -326,7 +326,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             Background = ThemeHelper.ThemeBrush(this, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
             BorderThickness = new(1),
-            CornerRadius = new(8),
+            CornerRadius = new(4),
             Padding = new(16, 12, 16, 12),
             MinHeight = 64,
             IsEnabled = CanWrite
@@ -353,7 +353,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             bool emptyOptical = IsDvd(item) && !Physical(item) && !item.HasIsoMedia;
             var icon = new Border
             {
-                Width = 38, Height = 38, CornerRadius = new(7),
+                Width = 36, Height = 36, CornerRadius = new(4),
                 Opacity = emptyOptical ? 0.62 : 1,
                 Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
                 BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
@@ -447,9 +447,9 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             var headerHost = new Border
             {
                 Padding = new(16, 12, 16, 12),
-                MinHeight = 62,
+                MinHeight = 64,
                 Background = transparent,
-                CornerRadius = open ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7),
+                CornerRadius = open ? new CornerRadius(4, 4, 0, 0) : new CornerRadius(4),
                 Child = headerGrid
             };
             headerHost.PointerEntered += (_, _) => headerHost.Background = hoverBrush;

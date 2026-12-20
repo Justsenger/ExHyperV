@@ -17,7 +17,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 /// <summary>虚拟 TPM 概览、解锁密钥管理与即时策略设置。</summary>
 public sealed partial class VmVtpmSettingsView : VmSettingsView
 {
-    private readonly StackPanel panel = new() { Margin = new(0, 0, 0, 20), Spacing = 12 };
+    private readonly StackPanel panel = new() { Margin = new(0, 0, 0, 16), Spacing = 8 };
     private VmVtpmInfo? info;
     private int generation;
     private VmState power;
@@ -388,8 +388,8 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         return new Border
         {
             Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorTertiaryBrush"),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(10, 7, 10, 7),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12, 8, 12, 8),
             Child = Split(left, Actions(spacing: 8, rightItems.ToArray()))
         };
     }
@@ -445,7 +445,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
 
     private void BuildPolicy()
     {
-        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 

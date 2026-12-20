@@ -762,7 +762,7 @@ public sealed partial class VmDashboardView
                 UIElement contentElement;
                 if (hasGlyph || entry.IsNpuIcon)
                 {
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
                     if (entry.IsNpuIcon)
                     {
                         var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
