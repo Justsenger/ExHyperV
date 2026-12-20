@@ -143,7 +143,7 @@ public sealed partial class SettingsPage : Page
         label.Children.Add(info);
         AutomationProperties.SetName(editor, title);
 
-        var grid = new Grid { ColumnSpacing = 12, MinHeight = 32 };
+        var grid = new Grid { ColumnSpacing = 12, MinHeight = 32, VerticalAlignment = VerticalAlignment.Center };
         grid.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         grid.RowDefinitions.Add(new() { Height = GridLength.Auto });

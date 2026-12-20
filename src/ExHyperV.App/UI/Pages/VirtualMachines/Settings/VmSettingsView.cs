@@ -717,8 +717,9 @@ public abstract partial class VmSettingsView : UserControl
     internal static Grid EnergyFieldRow(string title, string? help, SettingFieldEditor field)
     {
         var row = new Grid();
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var content = new Grid { RowSpacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var header = new Grid { ColumnSpacing = 8 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -736,8 +737,9 @@ public abstract partial class VmSettingsView : UserControl
         }
         Grid.SetRow(header, 0);
         Grid.SetRow(field, 1);
-        row.Children.Add(header);
-        row.Children.Add(field);
+        content.Children.Add(header);
+        content.Children.Add(field);
+        row.Children.Add(content);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, title);
         return row;
     }

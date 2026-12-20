@@ -969,7 +969,7 @@ public sealed partial class VmGpuSettingsView
         Grid.SetColumn(headerValue, 1);
         header.Children.Add(headerValue);
 
-        var grid = new Grid { RowSpacing = 8 };
+        var grid = new Grid { RowSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(header, 0);
