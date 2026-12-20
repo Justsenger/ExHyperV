@@ -687,8 +687,6 @@ public sealed partial class VmDashboardView
         settingsImmersive = immersive;
         SummaryCard.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
         PageTabsRow.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        OuterFrame.BorderThickness = new Thickness(immersive ? 0 : 1);
-        OuterFrame.CornerRadius = new CornerRadius(immersive ? 0 : 8);
         UpdateSettingsAreaLayout();
         ImmersiveRequested?.Invoke(immersive);
     }
