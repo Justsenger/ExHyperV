@@ -64,6 +64,8 @@ internal static class BackendMapping
     private static BackendFailure? FromCore(ApiFailure? failure) => failure is null
         ? null : new((BackendErrorKind)failure.Kind, failure.Code, (BackendErrorSource)failure.Source, failure.Message);
 
+    internal static bool IsUnsupported(HyperVCheckResult? issue) => issue?.Failure?.Kind == ApiErrorKind.Unsupported;
+
     private static string? DiagnosticName(CoreErrorCode code) => code == CoreErrorCode.None ? null : code.ToString();
 
     internal static CoreErrorCode DiagnosticCode(string? code) =>

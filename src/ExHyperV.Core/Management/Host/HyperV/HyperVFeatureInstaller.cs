@@ -10,6 +10,19 @@ internal static class HyperVFeatureInstaller
 {
     internal static Task<ApiResponse> EnableAsync() => EnableAsync(new WindowsBackend());
 
+    // 只在系统明确不认识功能且没有本地注册路径时阻止启用。读取失败不等同于组件缺失。
+    internal static async Task<string?> GetEnableBlockReasonAsync()
+    {
+        var backend = new WindowsBackend();
+        var edition = backend.ReadEdition();
+        var query = await backend.GetFeatureStateAsync(FeatureName(edition.Server)).ConfigureAwait(false);
+        if (!query.Success || !query.IsEmpty) return null;
+        if (!edition.Home || edition.Server) return SR.HyperV_FeatureUnrecognizedNoLocalPath;
+        return backend.FindPackages().Length == 0 ? SR.HyperV_InstallManifestMumNotFound : null;
+    }
+
+    private static string FeatureName(bool server) => server ? "Microsoft-Hyper-V" : "Microsoft-Hyper-V-All";
+
     internal interface IBackend
     {
         (bool Server, bool Home) ReadEdition();
@@ -28,7 +41,7 @@ internal static class HyperVFeatureInstaller
         try
         {
             var edition = backend.ReadEdition();
-            string feature = edition.Server ? "Microsoft-Hyper-V" : "Microsoft-Hyper-V-All";
+            string feature = FeatureName(edition.Server);
             var query = await backend.GetFeatureStateAsync(feature).ConfigureAwait(false);
             if (!query.Success) return Finish(QueryFailure(feature, query));
             if (query.IsEmpty)
