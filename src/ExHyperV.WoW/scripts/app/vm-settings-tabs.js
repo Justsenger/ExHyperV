@@ -9,7 +9,7 @@ export function createVmSettingsTabs(appCtx) {
 
   const { renderMemorySection } = createVmSettingsMemory({ appCtx });
 
-  // 高级 -> 引导顺序 (纯启动设备排序，单击设为首选 + 按住拖拽微调)
+  // 高级 -> 引导顺序 (进入默认选中首项，单击切换选中，按住拖拽调整顺序且标记跟随)
   function renderBootTab(host) {
     const flipReorder = (mutateFn) => {
       const before = new Map();
@@ -75,8 +75,20 @@ export function createVmSettingsTabs(appCtx) {
     };
 
     if (!Array.isArray(appCtx.state.bootEntries) || appCtx.state.bootEntries.length === 0) {
+      appCtx.state.selectedBootId = null;
+      appCtx.state._selectedBootVmId = targetVmId;
       host.innerHTML = '<div class="boot-cascade-list"></div>';
       return;
+    }
+
+    if (appCtx.state._selectedBootVmId !== targetVmId) {
+      appCtx.state._selectedBootVmId = targetVmId;
+      appCtx.state.selectedBootId = null;
+    }
+    let selectedBootId = appCtx.state.selectedBootId;
+    if (!selectedBootId || !appCtx.state.bootEntries.some((b) => b.id === selectedBootId)) {
+      selectedBootId = appCtx.state.bootEntries[0].id;
+      appCtx.state.selectedBootId = selectedBootId;
     }
 
     const isGen1Boot = vm?.generation === 1 || vm?.gen === 1;
@@ -89,11 +101,11 @@ export function createVmSettingsTabs(appCtx) {
     const bootLockTitle = (bootCond.source === 'server' && bootCond.reason) ? bootCond.reason : (bootCond.reason || (isGen1Boot ? t('请先关闭虚拟机') : t('虚拟机处于关机或运行状态时才能修改此项')));
     const itemsHtml = appCtx.state.bootEntries
       .map((b, idx) => {
-        const isFirst = idx === 0;
+        const isSelected = b.id === selectedBootId;
 
         return `
           <div class="boot-cascade-row" data-boot-row="${idx}">
-            <div class="boot-order-item${isFirst ? ' is-primary' : ''}${bootLocked ? ' is-locked' : ''}" data-boot-id="${appCtx.escapeHtmlText(b.id)}" data-boot-idx="${idx}" ${bootLocked ? `title="${appCtx.escapeHtmlText(bootLockTitle)}"` : ''}>
+            <div class="boot-order-item${isSelected ? ' is-selected' : ''}${bootLocked ? ' is-locked' : ''}" data-boot-id="${appCtx.escapeHtmlText(b.id)}" data-boot-idx="${idx}" ${bootLocked ? `title="${appCtx.escapeHtmlText(bootLockTitle)}"` : ''}>
               <span class="fi boot-order-icon">${b.glyph}</span>
               <div class="boot-order-text">
                 <span class="boot-order-name">${appCtx.escapeHtmlText(t(b.name))}</span>
@@ -114,10 +126,20 @@ export function createVmSettingsTabs(appCtx) {
 
     if (bootLocked) return;
 
+    const selectBootCard = (bootId) => {
+      appCtx.state.selectedBootId = bootId;
+      host.querySelectorAll('[data-boot-id]').forEach((el) => {
+        el.classList.toggle('is-selected', el.getAttribute('data-boot-id') === bootId);
+      });
+    };
+
     host.querySelectorAll('[data-boot-idx]').forEach((card) => {
       const startIdx = Number(card.getAttribute('data-boot-idx'));
       card.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || (targetVmId && appCtx.state._bootSavingByVm?.[targetVmId])) return;
+
+        const bootId = card.getAttribute('data-boot-id');
+        if (bootId) selectBootCard(bootId);
 
         const startY = e.clientY;
         let dragging = false;
@@ -171,14 +193,6 @@ export function createVmSettingsTabs(appCtx) {
           detachPointerListeners();
 
           if (!dragging) {
-            if (startIdx > 0) {
-              const prevEntries = structuredClone(appCtx.state.bootEntries);
-              flipReorder(() => {
-                const [moved] = appCtx.state.bootEntries.splice(startIdx, 1);
-                appCtx.state.bootEntries.unshift(moved);
-              });
-              persistBootOrder(prevEntries);
-            }
             return;
           }
 
@@ -188,6 +202,7 @@ export function createVmSettingsTabs(appCtx) {
             flipReorder(() => {
               const [moved] = appCtx.state.bootEntries.splice(startIdx, 1);
               appCtx.state.bootEntries.splice(currentIdx, 0, moved);
+              appCtx.state.selectedBootId = moved.id;
             });
             persistBootOrder(prevEntries);
           } else {

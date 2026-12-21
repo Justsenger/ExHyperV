@@ -647,6 +647,9 @@ export function initUiDesignWorkbench() {
 
   // Switch between OverviewScroll and SettingsArea, and sync bottom workbench bar
   function renderActiveWorkspace() {
+    if (state.navTarget !== 'vm' || state.activeTabKey !== 'advanced' || state.advancedSubKey !== 'boot') {
+      state.selectedBootId = null;
+    }
     if ((state.activeTabKey !== 'checkpoints' || state.navTarget !== 'vm') && state.checkpointFullscreen) {
       appCtx.setShellImmersiveMode(false, 'cp');
     }
@@ -695,6 +698,7 @@ export function initUiDesignWorkbench() {
   function switchNavigationTarget(target) {
     const enteringHost = target === 'host' && state.navTarget !== 'host';
     if (target !== 'settings') appCtx.extensions?.leave();
+    if (target !== 'vm') state.selectedBootId = null;
     state.navTarget = target;
     document.querySelectorAll('[data-nav-target]').forEach((item) => {
       item.classList.toggle('selected', item.getAttribute('data-nav-target') === target);

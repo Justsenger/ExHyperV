@@ -895,11 +895,11 @@
 .boot-order-item:hover {
   background: var(--ControlFillColorSecondaryBrush);
 }
-.boot-order-item.is-primary {
+.boot-order-item.is-selected {
   background: var(--ControlFillColorSecondaryBrush);
   border-color: var(--CardStrokeColorDefaultBrush);
 }
-.boot-order-item.is-primary::before {
+.boot-order-item.is-selected::before {
   content: '';
   position: absolute;
   left: 0;
@@ -909,7 +909,7 @@
   border-radius: 1.5px;
   background: var(--VmAccentBrush);
 }
-.boot-order-item.is-primary:hover {
+.boot-order-item.is-selected:hover {
   background: var(--ControlFillColorTertiaryBrush);
 }
 .boot-order-item.is-dragging {
@@ -937,7 +937,7 @@
   color: var(--TextFillColorPrimaryBrush);
   flex-shrink: 0;
 }
-.boot-order-item.is-primary .boot-order-name {
+.boot-order-item.is-selected .boot-order-name {
   font-weight: 600;
 }
 .boot-order-desc {

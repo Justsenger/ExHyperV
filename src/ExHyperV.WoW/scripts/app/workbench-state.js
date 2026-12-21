@@ -220,6 +220,8 @@ export function createWorkbenchState({ initialSelectedVmId, fixtureTransport, re
     nicAdvIcon: 'E71C',
     networkAdaptersByVm: {},
     bootEntries: structuredClone(INITIAL_BOOT_ENTRIES),
+    selectedBootId: null,
+    _selectedBootVmId: '',
     serialPortsByVm: {
       'vm-test': structuredClone(INITIAL_SERIAL_PORTS),
       'vm-win11-arm64': structuredClone(INITIAL_SERIAL_PORTS),
