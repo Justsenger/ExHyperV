@@ -1,0 +1,177 @@
+name: CLA 检查
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+
+concurrency:
+  group: cla-check-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  cla:
+    name: 检查 CLA 确认
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 校验 PR 作者是否已确认 CLA
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          node --input-type=module <<'EOF'
+          const token = process.env.GITHUB_TOKEN;
+          const repo = process.env.GITHUB_REPOSITORY;
+          const eventName = process.env.EVENT_NAME;
+          const prNumber = process.env.PR_NUMBER;
+
+          if (!token || !repo || !prNumber) {
+            throw new Error('Missing required GitHub Actions environment variables.');
+          }
+
+          const [owner] = repo.split('/');
+          const apiBase = `https://api.github.com/repos/${repo}`;
+          const claUrl = `https://github.com/${repo}/blob/main/.github/CLA.md`;
+          const marker = '<!-- exhyperv-cla-check -->';
+
+          async function gh(method, path, body) {
+            const res = await fetch(`${apiBase}${path}`, {
+              method,
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                'User-Agent': 'ExHyperV-CLA-Check',
+                ...(body ? { 'Content-Type': 'application/json' } : {})
+              },
+              ...(body ? { body: JSON.stringify(body) } : {})
+            });
+            if (!res.ok) {
+              const text = await res.text();
+              throw new Error(`GitHub API ${method} ${path} failed (${res.status}): ${text}`);
+            }
+            return res.json();
+          }
+
+          async function listIssueComments() {
+            const all = [];
+            for (let page = 1; page <= 5; page++) {
+              const batch = await gh('GET', `/issues/${prNumber}/comments?per_page=100&page=${page}`);
+              if (!Array.isArray(batch) || batch.length === 0) break;
+              all.push(...batch);
+              if (batch.length < 100) break;
+            }
+            return all;
+          }
+
+          function hasCheckedClaInBody(body) {
+            const lines = String(body || '').split(/\r?\n/);
+            return lines.some((line) =>
+              /^\s*[-*]\s*\[x\]/i.test(line) &&
+              /(CLA\.md|贡献者许可协议|Contributor License Agreement|\bCLA\b)/i.test(line)
+            );
+          }
+
+          function hasSignedClaInComment(body) {
+            const nonQuoted = String(body || '')
+              .split(/\r?\n/)
+              .filter((line) => !/^\s*>/.test(line))
+              .join('\n');
+            if (!/(贡献者许可协议|Contributor License Agreement|\bCLA\b|CLA)/i.test(nonQuoted)) {
+              return false;
+            }
+            if (/(不同意|拒绝|不接受|disagree|decline|do\s+not\s+agree|don't\s+agree|not\s+agree)/i.test(nonQuoted)) {
+              return false;
+            }
+            return /(同意|签署|已签|接受|agree|sign|signed|accept)/i.test(nonQuoted);
+          }
+
+          const pr = await gh('GET', `/pulls/${prNumber}`);
+          const author = pr.user?.login || '';
+          const headSha = pr.head?.sha || '';
+          const isExempt =
+            author.toLowerCase() === owner.toLowerCase() ||
+            pr.author_association === 'OWNER' ||
+            pr.user?.type === 'Bot' ||
+            author.endsWith('[bot]');
+
+          const comments = await listIssueComments();
+          const existingBotComment = comments.find(
+            (c) => typeof c.body === 'string' && c.body.includes(marker)
+          );
+
+          let signed = isExempt || hasCheckedClaInBody(pr.body);
+          let source = isExempt ? 'exempt' : signed ? 'pr-body' : 'none';
+
+          if (!signed) {
+            const authorSigned = comments.some(
+              (c) =>
+                c.user?.login?.toLowerCase() === author.toLowerCase() &&
+                hasSignedClaInComment(c.body)
+            );
+            if (authorSigned) {
+              signed = true;
+              source = 'comment';
+            }
+          }
+
+          if (headSha) {
+            await gh('POST', `/statuses/${headSha}`, {
+              state: signed ? 'success' : 'failure',
+              context: 'CLA',
+              target_url: claUrl,
+              description: signed
+                ? 'CLA 已确认 / CLA confirmed'
+                : '请确认同意 CLA / Please confirm the CLA'
+            });
+          }
+
+          if (!signed) {
+            const reminderBody = [
+              marker,
+              `@${author} 感谢贡献！合并前请确认已阅读并同意本仓库的 [贡献者许可协议（CLA）](${claUrl})。`,
+              '',
+              '可通过以下任一方式完成确认（无需重新提 PR）：',
+              '1. 在 PR 正文中勾选 CLA 确认框；或',
+              '2. 直接在本 PR 下回复：`我已阅读并同意 CLA`',
+              '',
+              '---',
+              '',
+              `Thank you for contributing! Before merging, please confirm that you have read and agree to the [Contributor License Agreement (CLA)](${claUrl}) by either:`,
+              '1. Checking the CLA checkbox in the PR description, or',
+              '2. Replying in a comment: `I have read and agree to the CLA`'
+            ].join('\n');
+
+            if (existingBotComment) {
+              if (existingBotComment.body !== reminderBody) {
+                await gh('PATCH', `/issues/comments/${existingBotComment.id}`, { body: reminderBody });
+              }
+            } else {
+              await gh('POST', `/issues/${prNumber}/comments`, { body: reminderBody });
+            }
+          } else if (existingBotComment) {
+            const confirmedBody = [
+              marker,
+              `✅ @${author} 已确认同意 [CLA](${claUrl})，感谢贡献！ / CLA confirmed, thank you!`
+            ].join('\n');
+            if (existingBotComment.body !== confirmedBody) {
+              await gh('PATCH', `/issues/comments/${existingBotComment.id}`, { body: confirmedBody });
+            }
+          }
+
+          console.log(`PR #${prNumber} author=${author} signed=${signed} source=${source}`);
+          if (!signed && eventName === 'pull_request_target') {
+            process.exit(1);
+          }
+          EOF

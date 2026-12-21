@@ -1,10 +1,13 @@
-# ExHyperV AI 开发与设计上下文指引
+# ExHyperV AI 开发指引
 
-本主仓库仅保留构建 `ExHyperV.Core`、`ExHyperV.App`（原生桌面端）、独立 `ExHyperV.Server`（Web 与控制台流网关）、独立 `ExHyperV.Mcp` 服务与官网 / WoW 前端（`website/`、`src/ExHyperV.WoW/`）所需的源码及机器契约文件。
+本仓库包含 `ExHyperV.Core`、`ExHyperV.App`（WinUI 3 原生，Release 启用 NativeAOT）、`ExHyperV.Server`、`ExHyperV.Mcp` 与 `ExHyperV.WoW` / `website/`。
 
-**在阅读、设计或修改本仓库任何代码、UI 或构建配置前，必须先查看私有开发陪伴仓库**：
+## 上下文加载
 
-- 本地同级目录：`../Dev/ExHyperV/`
-- 远程仓库：`https://github.com/Justsenger/Dev`（目录 `ExHyperV/`）
+- **本地存在 `../Dev/ExHyperV/` 时**：修改前先读取其中的 `AGENTS.md`、`.agents/rules/`、`design/` 与 `docs/`。
+- **本地不存在 `../Dev/ExHyperV/` 时**：无需私有仓库，直接依据本仓库源码、机器契约（`src/ExHyperV.Core/Contracts/`）与测试开展工作即可，不要因缺少私有仓库而中断任务。
 
-请先读取 `../Dev/ExHyperV/AGENTS.md`、`../Dev/ExHyperV/.agents/rules/`、`../Dev/ExHyperV/design/` 与 `../Dev/ExHyperV/docs/` 中的架构约束、设计图与界面规范后再开展工作。若当前环境无法访问该私有仓库，请向用户说明并确认边界，切勿臆测设计约定。
+## 仓库内置门禁（改动对应范围时同步遵守）
+
+- `ExHyperV.App` 页面层通过 `Backend/` 访问 `Core`；界面文案与 `*.resx` 禁用分号（`;`、`；`）与间隔号（`·`），中英文键须对称（由 `AppStructureTests` 校验）。
+- 改动 `Assets/Styles.xaml`、`Contracts/`、多语言或 `ExHyperV.WoW` 时，同步保持 `Tokens.json` 与双端一致，并通过 `Generator --check`、`node website/scripts/sync-exhyperv-wow.mjs --check` 及 `npm --prefix src/ExHyperV.WoW test`。
