@@ -41,15 +41,7 @@
                 <NavigationViewItem x:Name="NavSettings" Tag="settings" Icon="Setting" />
             </NavigationView.FooterMenuItems>
             <Border x:Name="ShellFrame">
-                <Frame x:Name="PageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsNavigationStackEnabled="False">
-                    <Frame.ContentTransitions>
-                        <NavigationThemeTransition>
-                            <NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                                <SuppressNavigationTransitionInfo />
-                            </NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                        </NavigationThemeTransition>
-                    </Frame.ContentTransitions>
-                </Frame>
+                <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
             </Border>
         </NavigationView>
         <feedback:FloatingNoticeBanner x:Name="ShellNotice" Grid.Row="1"/>

@@ -26,7 +26,7 @@ public sealed partial class SettingsPage : Page
     private bool updating = true;
     private bool startupUnavailable;
     private int startupReadVersion;
-    internal Func<Task>? PrepareLanguageChange { get; set; }
+    internal Func<Task>? PrepareLanguageChange { get; init; }
 
     public SettingsPage()
     {

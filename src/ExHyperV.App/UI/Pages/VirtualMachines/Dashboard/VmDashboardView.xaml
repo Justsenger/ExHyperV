@@ -28,7 +28,8 @@
    <Setter Property="Padding" Value="14,10"/>
   </Style>
  </UserControl.Resources>
- <Grid x:Name="Body" Visibility="Collapsed">
+ <Border x:Name="OuterFrame" Background="{ThemeResource VmSurfaceBrush}" BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1" CornerRadius="8">
+  <Grid x:Name="Body" Visibility="Collapsed">
    <Grid.RowDefinitions>
     <RowDefinition Height="Auto"/>
     <RowDefinition Height="Auto"/>
@@ -36,7 +37,7 @@
    </Grid.RowDefinitions>
 
    <!-- 顶部摘要卡片（mid-3row） -->
-   <Border x:Name="SummaryCard" Margin="8,8,8,0" Padding="20,16,20,16" MinHeight="120" CornerRadius="4"
+   <Border x:Name="SummaryCard" Margin="16,12,16,0" Padding="20,16,20,16" MinHeight="120" CornerRadius="8"
            Background="{ThemeResource VmSummaryBrush}" BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1">
     <Grid ColumnSpacing="20">
      <Grid.ColumnDefinitions>
@@ -189,18 +190,23 @@
     </Grid>
    </Border>
 
-   <Grid x:Name="PageTabsRow" Grid.Row="1" Margin="8,10,8,8" ColumnSpacing="12">
+   <Grid x:Name="PageTabsRow" Grid.Row="1" Margin="16,10,16,8" ColumnSpacing="12">
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
-    <SelectorBar x:Name="PageTabs" Grid.Column="0" VerticalAlignment="Center"/>
+    <ScrollViewer x:Name="PageTabsScroll" Grid.Column="0" VerticalAlignment="Center"
+                  HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
+                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                  ZoomMode="Disabled" IsHorizontalScrollChainingEnabled="False">
+     <SelectorBar x:Name="PageTabs" VerticalAlignment="Center"/>
+    </ScrollViewer>
     <ContentControl x:Name="PageTabsTrailingHost" Grid.Column="1" IsTabStop="False"
                     HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
    </Grid>
 
    <!-- 状态概览：Win11 任务管理器双栏视图 -->
-   <Grid x:Name="OverviewArea" Grid.Row="2" Margin="8,0,8,16">
+   <Grid x:Name="OverviewArea" Grid.Row="2" Margin="16,0,16,16">
     <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top"/>
     <Grid x:Name="OverviewPane" Visibility="Collapsed" ColumnSpacing="12" RowSpacing="10">
      <Grid.ColumnDefinitions>
@@ -235,9 +241,11 @@
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
          </Grid.ColumnDefinitions>
-         <Border x:Name="OverviewDetailIconBox" Width="28" Height="28" VerticalAlignment="Center">
+         <Border x:Name="OverviewDetailIconBox" Width="36" Height="36" CornerRadius="4" VerticalAlignment="Center"
+                 Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
           <Grid>
-           <FontIcon x:Name="OverviewDetailIcon" FontSize="24" RenderTransformOrigin="0.5,0.5">
+           <FontIcon x:Name="OverviewDetailIcon" FontSize="16" RenderTransformOrigin="0.5,0.5">
             <FontIcon.RenderTransform>
              <RotateTransform x:Name="OverviewDetailIconRotation" Angle="0"/>
             </FontIcon.RenderTransform>
@@ -305,7 +313,7 @@
    </Grid>
 
    <!-- 设置面板 -->
-   <Grid x:Name="SettingsArea" Grid.Row="2" Margin="8,0,0,16" Visibility="Collapsed" ColumnSpacing="12">
+   <Grid x:Name="SettingsArea" Grid.Row="2" Margin="16,0,0,16" Visibility="Collapsed" ColumnSpacing="12">
     <Grid.ColumnDefinitions>
      <ColumnDefinition x:Name="SettingsNavigationColumn" Width="144"/>
      <ColumnDefinition Width="*"/>
@@ -342,5 +350,6 @@
      </Border.Background>
     </Border>
    </Border>
- </Grid>
+  </Grid>
+ </Border>
 </UserControl>

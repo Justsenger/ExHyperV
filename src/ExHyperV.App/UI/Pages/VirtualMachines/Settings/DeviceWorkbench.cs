@@ -19,7 +19,7 @@ internal static class DeviceWorkbench
 
     internal static Button AddDeviceCard(FrameworkElement scope, string label, bool empty)
     {
-        var identity = DeviceIdentity(scope, label, new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 22, Glyph = "\uE710" }, 13.5);
+        var identity = DeviceIdentity(scope, label, new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 16, Glyph = "\uE710" }, 13.5);
         if (identity.Children.Count > 1 && identity.Children[1] is TextBlock title)
             title.FontWeight = FontWeights.Medium;
         var button = new Button
@@ -36,15 +36,14 @@ internal static class DeviceWorkbench
     }
 
     internal static Grid DeviceIdentity(FrameworkElement scope, string name, string glyph)
-        => DeviceIdentity(scope, name, new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 22, Glyph = glyph }, 14);
+        => DeviceIdentity(scope, name, new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 17, Glyph = glyph }, 14);
 
     internal static Grid DeviceIdentity(FrameworkElement scope, string name, FontIcon icon, double titleSize)
     {
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        icon.VerticalAlignment = VerticalAlignment.Center;
         var badge = new Border
         {
-            Width = 36, Height = 36,
+            Width = 36, Height = 36, CornerRadius = new(4), BorderThickness = new(1),
+            BorderBrush = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(scope, "SubtleFillColorSecondaryBrush"),
             Child = icon
         };
         var title = new TextBlock { Text = name, FontSize = titleSize, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -248,12 +247,16 @@ internal static class DeviceWorkbench
         {
             Width = 36,
             Height = 36,
+            CornerRadius = new CornerRadius(4),
             Opacity = active ? 1.0 : 0.62,
+            Background = ThemeHelper.ThemeBrush(scope, "SubtleFillColorSecondaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush"),
+            BorderThickness = new Thickness(1),
             Child = new FontIcon
             {
                 Glyph = fluentGlyph,
                 FontFamily = AppFonts.FluentSystem,
-                FontSize = 22,
+                FontSize = 17,
                 Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorPrimaryBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center

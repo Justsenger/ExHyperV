@@ -1139,9 +1139,9 @@ public sealed partial class VirtualMachinesPage : Page
     internal void SetImmersiveMode(bool immersive)
     {
         VmListPanel.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        VmListColumn.Width = immersive ? new GridLength(0) : new GridLength(228);
-        DashboardContent.Margin = immersive ? new Thickness(0) : new Thickness(4);
-        ListNoticeBanner.Margin = immersive ? new Thickness(0) : new Thickness(12);
+        VmListColumn.Width = immersive ? new GridLength(0) : new GridLength(216);
+        PageRoot.ColumnSpacing = immersive ? 0 : 12;
+        PageRoot.Margin = immersive ? new Thickness(0) : new Thickness(12);
         ImmersiveRequested?.Invoke(immersive);
     }
 

@@ -112,6 +112,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             L10n.Get("Host_Tab_Overview"),
             L10n.Get("Host_Tab_Settings"));
         PageTabs.SetGlyphs("\uE80F", "\uE713");
+        PageTabs.AttachHorizontalScroll(PageTabsScroll);
         SelectTab(0);
         PageTabs.SelectionChanged += OnTabSelectionChanged;
 
@@ -281,7 +282,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         if (isImmersive == immersive) return;
         isImmersive = immersive;
-        PageTabs.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
+        PageTabsScroll.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
         ImmersiveRequested?.Invoke(immersive);
     }
 

@@ -4,7 +4,6 @@
     xmlns:dashboard="using:ExHyperV.App.UI.Pages.VirtualMachines.Dashboard"
     xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback"
     xmlns:local="using:ExHyperV.App.UI.Pages.VirtualMachines"
-    NavigationCacheMode="Required"
     KeyboardAcceleratorPlacementMode="Hidden">
     <Page.Resources>
         <DataTemplate x:Key="VmDisplayIconTemplate">
@@ -67,13 +66,10 @@
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F5" Invoked="Refresh_Invoked" />
     </Page.KeyboardAccelerators>
-    <Grid x:Name="PageRoot" Margin="0">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="VmListColumn" Width="228" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <Grid x:Name="VmListPanel" Margin="4,4,4,4">
+    <Grid x:Name="PageRoot" Margin="12" ColumnSpacing="12">
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="VmListColumn" Width="216" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <Border x:Name="VmListPanel" Background="{ThemeResource VmListBrush}" BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1" CornerRadius="8">
+            <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Grid Margin="8" ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
@@ -187,38 +183,30 @@
                         </Grid>
                     </Border>
                 </Canvas>
-        </Grid>
-        <ContentPresenter x:Name="DashboardContentHost" Grid.Column="1"
-                          Background="{ThemeResource LayerFillColorDefaultBrush}"
-                          CornerRadius="8,0,0,0"
-                          BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-            <ContentPresenter.Content>
-                <Grid x:Name="DashboardContent" Margin="4">
-                    <dashboard:VmDashboardView x:Name="Dashboard" />
-                    <local:VmAddView x:Name="AddVmView" Visibility="Collapsed" />
-                    <Border x:Name="EmptyVmView" Visibility="Collapsed"
-                            Background="{ThemeResource VmSurfaceBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="24">
-                        <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Border Width="60" Height="60" CornerRadius="16"
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                    BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1"
-                                    HorizontalAlignment="Center">
-                                <Viewbox Width="26" Height="26" Stretch="Uniform">
-                                    <ContentControl IsTabStop="False" IsHitTestVisible="False"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" ContentTemplate="{StaticResource VmDisplayIconTemplate}" />
-                                </Viewbox>
-                            </Border>
-                            <TextBlock x:Name="EmptyVmHint"
-                                       FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                        </StackPanel>
+            </Grid>
+        </Border>
+        <Grid Grid.Column="1">
+            <dashboard:VmDashboardView x:Name="Dashboard" />
+            <local:VmAddView x:Name="AddVmView" Visibility="Collapsed" />
+            <Border x:Name="EmptyVmView" Visibility="Collapsed"
+                    Background="{ThemeResource VmSurfaceBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="24">
+                <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="60" Height="60" CornerRadius="16"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1"
+                            HorizontalAlignment="Center">
+                        <Viewbox Width="26" Height="26" Stretch="Uniform">
+                            <ContentControl IsTabStop="False" IsHitTestVisible="False"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" ContentTemplate="{StaticResource VmDisplayIconTemplate}" />
+                        </Viewbox>
                     </Border>
-                </Grid>
-            </ContentPresenter.Content>
-        </ContentPresenter>
-        <feedback:FloatingNoticeBanner x:Name="ListNoticeBanner" Grid.ColumnSpan="2" Margin="12"/>
+                    <TextBlock x:Name="EmptyVmHint"
+                               FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+        <feedback:FloatingNoticeBanner x:Name="ListNoticeBanner" Grid.ColumnSpan="2"/>
     </Grid>
 </Page>

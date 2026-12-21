@@ -294,14 +294,16 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         {
             Width = 36,
             Height = 36,
+            CornerRadius = new(4),
+            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
+            BorderThickness = new(1),
             Child = new FontIcon
             {
                 Glyph = "\uE710",
                 FontFamily = AppFonts.SegoeFluent,
-                FontSize = 22,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
+                FontSize = 16,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
             }
         };
         Grid.SetColumn(badge, 0);
@@ -401,15 +403,16 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var iconBadge = new Border
         {
-            Width = 36, Height = 36,
+            Width = 36, Height = 36, CornerRadius = new(4),
             Opacity = adapter.IsConnected ? 1 : 0.62,
+            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
+            BorderThickness = new(1),
             Child = new FontIcon
             {
                 Glyph = "\uE839",
                 FontFamily = AppFonts.SegoeFluent,
-                FontSize = 22,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
+                FontSize = 17
             }
         };
         Grid.SetColumn(iconBadge, 0);

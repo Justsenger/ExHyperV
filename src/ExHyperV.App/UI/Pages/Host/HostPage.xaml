@@ -2,7 +2,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback"
-    NavigationCacheMode="Required"
     KeyboardAcceleratorPlacementMode="Hidden">
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F5" Invoked="Refresh_Invoked" />
@@ -16,7 +15,12 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <SelectorBar x:Name="PageTabs" Grid.Row="0" Margin="16,12,16,8"/>
+                <ScrollViewer x:Name="PageTabsScroll" Grid.Row="0" Margin="16,12,16,8"
+                              HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
+                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                              ZoomMode="Disabled" IsHorizontalScrollChainingEnabled="False">
+                    <SelectorBar x:Name="PageTabs"/>
+                </ScrollViewer>
 
                 <Grid x:Name="ContentArea" Grid.Row="1">
                     <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top" Margin="16,0,16,0"/>

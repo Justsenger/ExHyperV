@@ -289,15 +289,16 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         bool empty = attachments.Count == 0;
         var addBadge = new Border
         {
-            Width = 36, Height = 36,
+            Width = 36, Height = 36, CornerRadius = new(4),
+            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
+            BorderThickness = new(1),
             Child = new FontIcon
             {
                 Glyph = "\uE710",
                 FontFamily = AppFonts.SegoeFluent,
-                FontSize = 22,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
+                FontSize = 16,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
             }
         };
         var addLabel = new TextBlock
@@ -352,16 +353,17 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             bool emptyOptical = IsDvd(item) && !Physical(item) && !item.HasIsoMedia;
             var icon = new Border
             {
-                Width = 36, Height = 36,
+                Width = 36, Height = 36, CornerRadius = new(4),
                 Opacity = emptyOptical ? 0.62 : 1,
+                Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
+                BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
+                BorderThickness = new(1),
                 Child = new FontIcon
                 {
                     Glyph = IsDvd(item) ? "\uE958" : "\uEC59",
                     FontFamily = AppFonts.SegoeFluent,
-                    FontSize = 22,
-                    Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
+                    FontSize = 17,
+                    Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
                 }
             };
             var title = new TextBlock

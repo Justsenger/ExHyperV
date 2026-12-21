@@ -262,7 +262,7 @@ public sealed partial class VmProcessorSettingsView
         content.Children.Add(header);
         content.Children.Add(slider);
         row.Children.Add(content);
-        StyleCardBorder(row, minHeight: 72, rowSpacing: 6, padding: new Thickness(12, 8, 12, 8));
+        StyleCardBorder(row, minHeight: 72, padding: new Thickness(12, 8, 12, 8));
         return (row, slider, valText, header, info);
     }
 

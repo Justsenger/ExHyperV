@@ -127,6 +127,7 @@ public sealed partial class VmDashboardView
     private void InitializeNavigation()
     {
         RefreshTabs();
+        PageTabs.AttachHorizontalScroll(PageTabsScroll);
         PageTabs.SelectionChanged += OnPageTabSelectionChanged;
     }
 
@@ -143,7 +144,7 @@ public sealed partial class VmDashboardView
         PageTabs.SetItems(titles);
         PageTabs.SetIcons(
             new("\uE9D9"),
-            new("\uEEA1"),
+            new("\uF58E", Rotation: 90),
             new("\uEEA0"),
             new("\uF0E2"),
             new("\uE1DF", AppFonts.FluentSystemName),
@@ -221,7 +222,7 @@ public sealed partial class VmDashboardView
         {
             navigatingSettings = false;
             PageTabs.IsEnabled = true;
-            if (!accepted) SelectTab(activeIndex);
+            if (!accepted) SelectTab(Math.Max(0, Array.IndexOf(topTabKeys, activeTopKey)));
         }
     }
 
@@ -687,6 +688,8 @@ public sealed partial class VmDashboardView
         settingsImmersive = immersive;
         SummaryCard.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
         PageTabsRow.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
+        OuterFrame.BorderThickness = new Thickness(immersive ? 0 : 1);
+        OuterFrame.CornerRadius = new CornerRadius(immersive ? 0 : 8);
         UpdateSettingsAreaLayout();
         ImmersiveRequested?.Invoke(immersive);
     }

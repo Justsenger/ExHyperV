@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
+using Windows.UI;
 using Windows.UI.ViewManagement;
 
 namespace ExHyperV.App.UI.Shared.Controls;
@@ -15,11 +16,12 @@ internal sealed partial class SettingsSegmentedPill : UserControl
 {
     private const double ColumnSpacing = 4;
     private const double ThumbAnimationMilliseconds = 167;
+    private static readonly UISettings SystemUiSettings = new();
 
     private readonly Border track = new()
     {
-        CornerRadius = new CornerRadius(4),
-        Padding = new Thickness(1),
+        CornerRadius = new CornerRadius(6),
+        Padding = new Thickness(3),
         BorderThickness = new Thickness(1),
         Height = 38
     };
@@ -27,7 +29,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
     private readonly Border thumb = new()
     {
         CornerRadius = new CornerRadius(4),
-        BorderThickness = new Thickness(1),
+        BorderThickness = new Thickness(0),
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Stretch,
         Visibility = Visibility.Collapsed,
@@ -75,6 +77,8 @@ internal sealed partial class SettingsSegmentedPill : UserControl
         {
             if (Application.Current is App { Appearance: { } appearance })
                 appearance.Changed -= OnAppearanceChanged;
+            thumbStoryboard?.Stop();
+            thumbStoryboard = null;
         };
         IsEnabledChanged += (_, _) =>
         {
@@ -127,7 +131,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
             if (Equals(selectedValue, value)) return;
             selectedValue = value;
             UpdateVisualStates();
-            UpdateThumb(animate: true);
+            UpdateThumb(animate: false);
         }
     }
 
@@ -184,6 +188,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
             };
 
             var item = new PillItem { Root = pill, Text = label, Value = opt.Value, Enabled = opt.Enabled };
+            pill.SizeChanged += (_, _) => UpdateThumb(animate: false);
             pill.PointerEntered += (_, _) =>
             {
                 item.IsHovered = true;
@@ -215,8 +220,9 @@ internal sealed partial class SettingsSegmentedPill : UserControl
 
     private void ApplyThemeBrushes()
     {
-        track.Background = ThemeHelper.ThemeBrush(this, "ControlAltFillColorSecondaryBrush");
-        track.BorderBrush = ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush");
+        bool isLight = ActualTheme == ElementTheme.Light;
+        track.Background = new SolidColorBrush(isLight ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(62, 0, 0, 0));
+        track.BorderBrush = new SolidColorBrush(isLight ? Color.FromArgb(18, 0, 0, 0) : Color.FromArgb(16, 255, 255, 255));
         UpdateVisualStates();
     }
 
@@ -231,9 +237,12 @@ internal sealed partial class SettingsSegmentedPill : UserControl
         var transparent = new SolidColorBrush(Colors.Transparent);
 
         var activeThumbBrush = ThemeHelper.ThemeBrush(this, "VmHeaderCheckedBrush");
-        thumb.Background = activeControl ? activeThumbBrush : ThemeHelper.ThemeBrush(this, "ControlFillColorDisabledBrush");
-        thumb.BorderBrush = activeControl ? activeThumbBrush : ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush");
-        thumb.Opacity = activeControl ? 1.0 : 0.55;
+        var selectedItem = selectedValue is null ? null : items.FirstOrDefault(i => Equals(i.Value, selectedValue));
+        bool thumbActive = activeControl && (selectedItem?.Enabled ?? true);
+        thumb.Background = thumbActive ? activeThumbBrush : ThemeHelper.ThemeBrush(this, "ControlFillColorDisabledBrush");
+        thumb.BorderBrush = thumbActive ? transparent : ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush");
+        thumb.BorderThickness = thumbActive ? new Thickness(0) : new Thickness(1);
+        thumb.Opacity = thumbActive ? 1.0 : 0.55;
 
         foreach (var item in items)
         {
@@ -242,7 +251,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
             item.Root.Background = effectiveEnabled && !active && item.IsHovered ? hoverBg : transparent;
             item.Root.BorderBrush = transparent;
             item.Text.Foreground = !effectiveEnabled
-                ? disabledFg
+                ? (active ? secondaryFg : disabledFg)
                 : active ? activeFg
                 : item.IsHovered ? primaryFg : secondaryFg;
             item.Text.FontWeight = FontWeights.Normal;
@@ -252,7 +261,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
     private void UpdateThumb(bool animate)
     {
         int index = selectedValue is null ? -1 : items.FindIndex(item => Equals(item.Value, selectedValue));
-        if (index < 0 || items.Count == 0 || buttonsGrid.ActualWidth <= 0)
+        if (!IsLoaded || index < 0 || items.Count == 0 || buttonsGrid.ActualWidth <= 0)
         {
             if (index < 0)
             {
@@ -264,16 +273,17 @@ internal sealed partial class SettingsSegmentedPill : UserControl
             return;
         }
 
+        var targetRoot = items[index].Root;
+        double targetWidth = targetRoot.ActualWidth;
+        if (targetWidth <= 0) return;
+
         thumb.Visibility = Visibility.Visible;
         Grid.SetColumnSpan(thumb, Math.Max(1, items.Count));
-        int count = items.Count;
-        double available = Math.Max(0, buttonsGrid.ActualWidth - (count - 1) * ColumnSpacing);
-        double columnWidth = available / count;
-        double targetX = index * (columnWidth + ColumnSpacing);
-        thumb.Width = columnWidth;
+        double targetX = targetRoot.TransformToVisual(buttonsGrid).TransformPoint(new Point(0, 0)).X;
+        thumb.Width = targetWidth;
 
         var transform = (CompositeTransform)thumb.RenderTransform;
-        bool shouldAnimate = animate && thumbInitialized && new UISettings().AnimationsEnabled;
+        bool shouldAnimate = animate && thumbInitialized && SystemUiSettings.AnimationsEnabled;
         if (!shouldAnimate)
         {
             thumbStoryboard?.Stop();

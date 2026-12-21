@@ -1090,9 +1090,9 @@
 .app-settings-shell {
   height: 100%;
   display: grid;
-  grid-template-columns: 152px minmax(0, 1fr);
-  gap: 18px;
-  padding: 20px 24px 0 20px;
+  grid-template-columns: 144px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 16px 0 16px;
   box-sizing: border-box;
 }
 
@@ -1120,7 +1120,7 @@
 .app-settings-stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-height: 100%;
 }
 
