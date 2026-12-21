@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "6b8706150fc6b1e6df41abac7b418e0412ddad90f3c9de41c9bcc45c36cf6928"
+    "contentSha256": "71b92c68b7314c70bdd5aead939535a101a0cd2e6200ac85e14b4925dd379e63"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -112658,7 +112658,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 609,
+          "order": 622,
           "signature": "public async Task\u003CApiResponse\u003E AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; AssignGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-7e834c339070727a\u0022\u003EHostGpuInfo\u003C/a\u003E gpu);",
           "presentation": {
@@ -112733,7 +112733,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 283,
+          "order": 296,
           "signature": "public async Task\u003CApiResponse\u003Cbool\u003E\u003E CheckVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; CheckVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -112797,7 +112797,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 600,
+          "order": 613,
           "signature": "public static VmModificationCondition GetPartitionModificationCondition(VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetPartitionModificationCondition(\u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -112928,7 +112928,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 312,
+          "order": 325,
           "signature": "public async Task\u003CApiResponse\u003E OptimizeVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; OptimizeVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -112997,7 +112997,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 752,
+          "order": 765,
           "signature": "public Task\u003CApiResponse\u003E RemoveGpuPartitionAsync(Guid vmId, VmGpuAssignment assignment);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E assignment);",
           "presentation": {
@@ -113077,7 +113077,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 324,
+          "order": 337,
           "signature": "public async Task\u003CVmPartitionScanResult\u003E ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-d9b095e53b531a9d\u0022\u003EVmPartitionScanResult\u003C/a\u003E\u0026gt; ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -124472,7 +124472,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 41,
+          "order": 42,
           "signature": "public const string ConsoleFeaturesKey = \u0022ExHyperV.ConsoleFeatures\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ConsoleFeaturesKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.ConsoleFeatures\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124529,7 +124529,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 33,
+          "order": 34,
           "signature": "public const string CpuAffinityKey = \u0022ExHyperV.CpuAffinity\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E CpuAffinityKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.CpuAffinity\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124586,7 +124586,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 53,
+          "order": 54,
           "signature": "public const string ExternalKeyboardMouseKey = \u0022ExHyperV.External.KeyboardMouse\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ExternalKeyboardMouseKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.External.KeyboardMouse\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124643,7 +124643,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 49,
+          "order": 50,
           "signature": "public const string ExternalMicrophoneKey = \u0022ExHyperV.External.Microphone\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ExternalMicrophoneKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.External.Microphone\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124700,7 +124700,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 45,
+          "order": 46,
           "signature": "public const string ExternalPlaybackKey = \u0022ExHyperV.External.Playback\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ExternalPlaybackKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.External.Playback\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124757,7 +124757,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 37,
+          "order": 38,
           "signature": "public const string GpuDriversKey = \u0022ExHyperV.GpuDrivers\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E GpuDriversKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.GpuDrivers\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124814,7 +124814,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 29,
+          "order": 30,
           "signature": "public const string OsTypeKey = \u0022ExHyperV.OSType\u0022;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Econst\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E OsTypeKey = \u003Cspan class=\u0022literal\u0022\u003E\u0026quot;ExHyperV.OSType\u0026quot;\u003C/span\u003E;",
           "presentation": {
@@ -124871,7 +124871,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 65,
+          "order": 67,
           "signature": "public static async Task\u003CApiResponse\u003CIReadOnlyDictionary\u003Cstring, string\u003E\u003E\u003E ReadAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;\u0026gt;\u0026gt; ReadAsync(Guid vmId);",
           "presentation": {
@@ -124940,7 +124940,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 119,
+          "order": 121,
           "signature": "public static Task\u003CApiResponse\u003E RemoveAsync(Guid vmId, string key);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key);",
           "presentation": {
@@ -125013,7 +125013,7 @@
           "source": "Management/VirtualMachines/Metadata/VmMetadataService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 110,
+          "order": 112,
           "signature": "public static Task\u003CApiResponse\u003E SetAsync(Guid vmId, string key, string value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E value);",
           "presentation": {

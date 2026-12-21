@@ -2535,6 +2535,133 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
+    public void ComputeAcceleratorPackagePlan_PromotesInfDirId11FilesWhileSkippingDisplayOnlySpecs()
+    {
+        string tempRoot = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(tempRoot, "FileRepository");
+            string pkgName = "kipudrv.inf_amd64_1234567890abcdef";
+            string pkgDir = Path.Combine(repo, pkgName);
+            Directory.CreateDirectory(pkgDir);
+
+            File.WriteAllText(Path.Combine(pkgDir, "kipudrv.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                ClassGuid={F01A9D53-3FF6-48D2-9F97-C8A7004BE10C}
+                DriverVer = 12/04/2025,32.00.0203.329
+
+                [DestinationDirs]
+                IpuMcdmDriver.Miniport = 13
+                IpuMcdmDriver.CopyMisc = 11
+                IpuMcdmDriver.CopyXclbin = 11,AMD
+
+                [IpuMcdmDriver.NT]
+                CopyFiles=IpuMcdmDriver.Miniport, IpuMcdmDriver.CopyMisc, IpuMcdmDriver.CopyXclbin
+
+                [IpuMcdmDriver.Miniport]
+                ipustack.sys
+
+                [IpuMcdmDriver.CopyMisc]
+                RadeonML_ipu.dll
+
+                [IpuMcdmDriver.CopyXclbin]
+                overlay.xclbin
+                """);
+            File.WriteAllBytes(Path.Combine(pkgDir, "ipustack.sys"), new byte[16]);
+            File.WriteAllBytes(Path.Combine(pkgDir, "RadeonML_ipu.dll"), new byte[16]);
+            File.WriteAllBytes(Path.Combine(pkgDir, "overlay.xclbin"), new byte[16]);
+
+            var npuPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Amd,
+                DeviceClassGuid = GpuDriverPackageResolver.ComputeAcceleratorClassGuid,
+                DisplayClassSubKeyName = "9999",
+                HostFileRepository = repo,
+                PrimaryPackageName = pkgName,
+                PrimaryInfRelativePath = "kipudrv.inf",
+                PrimaryInfSection = "IpuMcdmDriver",
+                PrimaryInfSectionExt = ".NT",
+                PackageNames = new[] { pkgName }
+            };
+
+            IReadOnlyList<GpuFilePromotionRule> promotions = GpuDriverPromotionBuilder.GetVendorPromotions(npuPlan);
+            Assert.IsTrue(promotions.Any(r =>
+                r.TargetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) &&
+                r.TargetName.Equals("RadeonML_ipu.dll", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsTrue(promotions.Any(r =>
+                r.TargetSubDir.Equals(@"System32\AMD", StringComparison.OrdinalIgnoreCase) &&
+                r.TargetName.Equals("overlay.xclbin", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsFalse(promotions.Any(r => r.TargetName.Equals("ipustack.sys", StringComparison.OrdinalIgnoreCase)));
+
+            GpuWindowsVendorPlan captured = GpuWindowsVendorProfileRegistry.CaptureHostPlan(npuPlan);
+            Assert.AreEqual(promotions.Count, captured.VendorFileRules.Count);
+            Assert.IsNull(captured.NvidiaServiceSpec);
+            Assert.IsNull(captured.IntelRuntimeSpec);
+            Assert.IsNull(captured.NvidiaNgxSpec);
+            Assert.IsNull(captured.NvidiaDrsSpec);
+            Assert.IsNull(captured.IntelMdfSpecs);
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void ResolveVendor_RecognizesAmdNpuPciVendor1022()
+    {
+        Assert.AreEqual(
+            GpuDriverVendor.Amd,
+            GpuDriverPackageResolver.ResolveVendor(
+                @"PCI\VEN_1022&DEV_1502&SUBSYS_00000000&REV_00\4&1A2B3C4D&0&0141",
+                "AMD Inc.",
+                @"PCI\VEN_1022&DEV_1502",
+                "OEM"));
+        Assert.AreEqual(
+            GpuDriverVendor.Amd,
+            GpuDriverPackageResolver.ResolveVendor(
+                @"\\?\PCI#VEN_1022&DEV_17F0#4&1A2B3C4D&0&0141#{064092b3-625e-43bf-9eb5-dc845897dd59}\GPUPARAV",
+                string.Empty,
+                null,
+                null));
+    }
+
+    [TestMethod]
+    public void BuildGpuAssignments_RestoresRecordedNpuDeviceKindWhenHostAdapterMissing()
+    {
+        string rawNpuPath = @"\\?\ACPI#QCOM0D0A#2&daba3ff&0#{064092b3-625e-43bf-9eb5-dc845897dd59}\GPUPARAV";
+        string normKey = VmMetadataService.NormalizeGpuDriverKey(rawNpuPath);
+        var metadata = new Dictionary<string, string>
+        {
+            [VmMetadataService.GpuDeviceKindsKey] = $"{{\"{normKey}\":\"Npu\"}}"
+        };
+        var recordedKinds = VmMetadataService.ParseGpuDeviceKindsMap(metadata);
+        Assert.AreEqual(ExHyperV.Models.GpuDeviceKind.Npu, recordedKinds[normKey]);
+
+        var unmatched = VmGpuService.BuildGpuAssignments(
+            [("Microsoft:VM\\NPU-1", rawNpuPath)],
+            Array.Empty<ExHyperV.Models.HostGpuInfo>(),
+            guestDriverVersions: null,
+            recordedDeviceKinds: recordedKinds);
+        Assert.AreEqual(1, unmatched.Count);
+        Assert.AreEqual(ExHyperV.Models.GpuDeviceKind.Npu, unmatched[0].DeviceKind);
+
+        var liveOverride = VmGpuService.BuildGpuAssignments(
+            [("Microsoft:VM\\NPU-1", rawNpuPath)],
+            [new ExHyperV.Models.HostGpuInfo
+            {
+                InstanceId = @"ACPI\QCOM0D0A\2&daba3ff&0",
+                Name = "Qualcomm Hexagon NPU",
+                DeviceKind = ExHyperV.Models.GpuDeviceKind.Gpu
+            }],
+            guestDriverVersions: null,
+            recordedDeviceKinds: recordedKinds);
+        Assert.AreEqual(ExHyperV.Models.GpuDeviceKind.Gpu, liveOverride[0].DeviceKind);
+    }
+
+    [TestMethod]
     public void VgpuMetadata_SynchronizesDisplayClassAndDevicePropertiesWithoutChangingInfIdentity()
     {
         string scratch = $@"Software\ExHyperV-VgpuMetadata-{Guid.NewGuid():N}";

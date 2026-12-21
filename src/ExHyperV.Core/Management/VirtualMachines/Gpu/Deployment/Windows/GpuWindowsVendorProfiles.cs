@@ -36,7 +36,7 @@ internal static class GpuWindowsVendorProfileRegistry
         return new GpuWindowsVendorPlan(
             packagePlan,
             snapshot.RegistryFileRules,
-            Array.Empty<GpuFilePromotionRule>(),
+            GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan),
             NvidiaServiceSpec: null,
             IntelRuntimeSpec: null,
             snapshot.MftSpecs,

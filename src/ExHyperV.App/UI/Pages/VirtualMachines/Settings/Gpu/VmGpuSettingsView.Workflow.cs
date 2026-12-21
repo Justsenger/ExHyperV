@@ -355,7 +355,7 @@ public sealed partial class VmGpuSettingsView
 
     private void EnsureNoUnfinishedDeployment()
     {
-        if (unconfirmedRemovals.TryGetValue(VmId, out var removal))
+        if (unconfirmedRemovals.TryGetValue(RemovalStateKey, out var removal))
             throw new ActionableException(removal.Detail, L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
         if (!CanReleaseWorkflow()) throw new ArgumentException(L10n.Get("Gpu_UnfinishedDeployment"));
     }

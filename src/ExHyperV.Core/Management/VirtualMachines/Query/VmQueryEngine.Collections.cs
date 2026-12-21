@@ -211,6 +211,7 @@ internal sealed partial class VmQueryEngine
         if (raw.State != VmQueryValueState.Available) return raw;
         if (!raw.Rows.Any(r => _ids.Any(id => Owned(r, id)))) return Done([]);
         var host = await HostGpuService.GetHostGpusAsync().ConfigureAwait(false);
+        var recordedKindsByVm = new Dictionary<Guid, Dictionary<string, GpuDeviceKind>?>();
         var rows = new List<RawRow>();
         foreach (var id in _ids)
         {
@@ -221,11 +222,39 @@ internal sealed partial class VmQueryEngine
                 string name = RefId(resource, "Name");
                 if (name.Length == 0) name = resource;
                 var assignment = VmGpuService.BuildGpuAssignments([(adapter.Key, name)], host.Data ?? []).Single();
+                bool hasRecordedKind = false;
+                if (assignment.HostDeviceInstanceId.Length == 0 && !string.IsNullOrEmpty(name))
+                {
+                    if (!recordedKindsByVm.TryGetValue(id, out var recordedKinds))
+                    {
+                        recordedKinds = null;
+                        var meta = await VmMetadataService.ReadAsync(id).ConfigureAwait(false);
+                        if (meta.HasData)
+                        {
+                            try { recordedKinds = VmMetadataService.ParseGpuDeviceKindsMap(meta.Data); }
+                            catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException)
+                            {
+                                CoreDiagnostics.Report("GpuDeviceKindsMetadataMalformed", error: ex, vmId: id);
+                            }
+                        }
+                        recordedKindsByVm[id] = recordedKinds;
+                    }
+                    if (recordedKinds != null && recordedKinds.Count > 0)
+                    {
+                        string adapterKey = VmMetadataService.NormalizeGpuDriverKey(name);
+                        if (!string.IsNullOrEmpty(adapterKey) && recordedKinds.TryGetValue(adapterKey, out GpuDeviceKind recordedKind))
+                        {
+                            assignment.DeviceKind = recordedKind;
+                            hasRecordedKind = true;
+                        }
+                    }
+                }
                 var row = Row(adapter.Key, id, ("HostDeviceInstanceId", assignment.HostDeviceInstanceId), ("DeviceKind", assignment.DeviceKind),
                     ("Name", assignment.Name), ("Manu", assignment.Manu), ("Vendor", assignment.Vendor), ("DriverVersion", assignment.DriverVersion),
                     ("MemoryBytes", assignment.MemoryBytes), ("SharedSystemMemoryBytes", assignment.SharedSystemMemoryBytes));
                 foreach (var field in request.Fields.Where(f => f.Source == "Gpu"))
                 {
+                    if (field == VmGpuFields.DeviceKind && hasRecordedKind) continue;
                     if (!host.HasData) row.Values[field.Property] = Failure(field, Forward(host));
                     else if (assignment.HostDeviceInstanceId.Length == 0
                         || (field == VmGpuFields.MemoryBytes && !assignment.MemoryBytes.HasValue)

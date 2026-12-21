@@ -1004,12 +1004,32 @@ internal sealed class NativeGpuDeploymentBackend(
 
     public Task<GpuAssignmentAttempt> AssignAsync() => AssignAtAsync(0);
 
-    public Task<GpuAssignmentAttempt> AssignAtAsync(int index)
+    public async Task<GpuAssignmentAttempt> AssignAtAsync(int index)
     {
         var trace = new WmiCreationTrace("Msvm_GpuPartitionSettingData");
         assignmentTraces.Add(trace);
         lastAssignmentTrace = trace;
-        return gpu.AssignGpuPartitionWithOwnershipAsync(vmId, ResolveGpuPath(selectedGpus[index]), trace);
+        HostGpuInfo selected = selectedGpus[index];
+        string gpuPath = ResolveGpuPath(selected);
+        var attempt = await gpu.AssignGpuPartitionWithOwnershipAsync(vmId, gpuPath, trace).ConfigureAwait(false);
+        if (attempt.Response.Success)
+        {
+            string kindKey = !string.IsNullOrWhiteSpace(selected.InstanceId) ? selected.InstanceId : gpuPath;
+            if (!string.IsNullOrWhiteSpace(kindKey))
+            {
+                try
+                {
+                    var kindResp = await VmMetadataService.UpsertGpuDeviceKindsAsync(vmId, [(kindKey, selected.DeviceKind)]).ConfigureAwait(false);
+                    if (!kindResp.Success)
+                        CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", details: $"vm={vmId:D}, error={kindResp.Error}");
+                }
+                catch (Exception ex)
+                {
+                    CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", error: ex, vmId: vmId);
+                }
+            }
+        }
+        return attempt;
     }
 
     public Task<bool> RemoveAsync(string adapterId) => recovery.RunAsync("RemoveAdapter", async () =>
@@ -1056,6 +1076,23 @@ internal sealed class NativeGpuDeploymentBackend(
         var result = await VmMetadataService.UpsertGpuDriverVersionsAsync(vmId, updates).ConfigureAwait(false);
         OperationOutcomeUnknownException.ThrowIfUnknown(result);
         if (!result.Success) throw new CoreOperationException(result);
+        var kindUpdates = selectedGpus
+            .Select(g => (Key: !string.IsNullOrWhiteSpace(g.InstanceId) ? g.InstanceId : ResolveGpuPath(g), g.DeviceKind))
+            .Where(x => !string.IsNullOrWhiteSpace(x.Key))
+            .ToArray();
+        if (kindUpdates.Length > 0)
+        {
+            try
+            {
+                var kindResp = await VmMetadataService.UpsertGpuDeviceKindsAsync(vmId, kindUpdates).ConfigureAwait(false);
+                if (!kindResp.Success)
+                    CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", details: $"vm={vmId:D}, error={kindResp.Error}");
+            }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", error: ex, vmId: vmId);
+            }
+        }
         return true;
     });
 

@@ -47,6 +47,7 @@ namespace ExHyperV.Services
                 var hostGpus = await hostGpusTask;
                 var metaResult = await metaTask;
                 Dictionary<string, string>? guestDriverVersions = null;
+                Dictionary<string, GpuDeviceKind>? recordedDeviceKinds = null;
                 if (metaResult.HasData)
                 {
                     try { guestDriverVersions = VmMetadataService.ParseGpuDriversMap(metaResult.Data); }
@@ -54,9 +55,14 @@ namespace ExHyperV.Services
                     {
                         CoreDiagnostics.Report("GpuDriverMetadataMalformed", error: ex, vmId: vmId);
                     }
+                    try { recordedDeviceKinds = VmMetadataService.ParseGpuDeviceKindsMap(metaResult.Data); }
+                    catch (Exception ex) when (ex is InvalidDataException or JsonException)
+                    {
+                        CoreDiagnostics.Report("GpuDeviceKindsMetadataMalformed", error: ex, vmId: vmId);
+                    }
                 }
                 return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Ok(
-                    BuildGpuAssignments(adapters.Adapters, hostGpus, guestDriverVersions).AsReadOnly());
+                    BuildGpuAssignments(adapters.Adapters, hostGpus, guestDriverVersions, recordedDeviceKinds).AsReadOnly());
             }
             catch (Exception ex) { return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail(ex.Message, exception: ex); }
         }
@@ -81,7 +87,8 @@ namespace ExHyperV.Services
         internal static List<VmGpuAssignment> BuildGpuAssignments(
             IReadOnlyList<(string Id, string InstancePath)> adapters,
             IReadOnlyList<HostGpuInfo> hostGpus,
-            IReadOnlyDictionary<string, string>? guestDriverVersions = null)
+            IReadOnlyDictionary<string, string>? guestDriverVersions = null,
+            IReadOnlyDictionary<string, GpuDeviceKind>? recordedDeviceKinds = null)
         {
             var assignments = new List<VmGpuAssignment>();
             foreach (var adapter in adapters)
@@ -113,6 +120,12 @@ namespace ExHyperV.Services
                 {
                     assignment.Name = "Unknown Device";
                     assignment.Manu = "Default";
+                    if (recordedDeviceKinds != null && recordedDeviceKinds.Count > 0)
+                    {
+                        string adapterKey = VmMetadataService.NormalizeGpuDriverKey(adapter.InstancePath);
+                        if (!string.IsNullOrEmpty(adapterKey) && recordedDeviceKinds.TryGetValue(adapterKey, out GpuDeviceKind recordedKind))
+                            assignment.DeviceKind = recordedKind;
+                    }
                 }
 
                 if (guestDriverVersions != null && guestDriverVersions.Count > 0)

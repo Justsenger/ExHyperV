@@ -240,9 +240,6 @@ internal static class GpuDriverPromotionBuilder
 
     internal static IReadOnlyList<GpuFilePromotionRule> GetVendorPromotions(GpuDriverPackagePlan packagePlan)
     {
-        if (packagePlan.IsComputeAccelerator)
-            return Array.Empty<GpuFilePromotionRule>();
-
         var baseline = ReadInfCopyFilePromotions(packagePlan).ToList();
         if (!string.IsNullOrEmpty(packagePlan.HostInstanceId))
         {
@@ -252,7 +249,7 @@ internal static class GpuDriverPromotionBuilder
                 AddInfSupplements(baseline, GpuInstalledFileLinks.Discover(packagePlan.HostFileRepository,
                     closure.SelectedPackageDirectories, windows));
         }
-        if (packagePlan.Vendor != GpuDriverVendor.Nvidia) return baseline;
+        if (packagePlan.IsComputeAccelerator || packagePlan.Vendor != GpuDriverVendor.Nvidia) return baseline;
         const string lxss = @"System32\lxss\lib";
         string primaryDir = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
         if (Directory.Exists(primaryDir))

@@ -20,12 +20,13 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Gpu;
 public sealed partial class VmGpuSettingsView : VmSettingsView
 {
 
-    private static readonly ConcurrentDictionary<Guid, (string AdapterId, string Detail)> unconfirmedRemovals = new();
+    private static readonly ConcurrentDictionary<(Guid VmId, GpuDeviceKind DeviceKind), (string AdapterId, string Detail)> unconfirmedRemovals = new();
 
     private readonly IHyperVBackend backend = AppBackend.Current;
     private readonly IVmQueryScope query;
     private readonly GpuDeviceKind deviceKind;
     private bool IsNpu => deviceKind == GpuDeviceKind.Npu;
+    private (Guid VmId, GpuDeviceKind DeviceKind) RemovalStateKey => (VmId, deviceKind);
     private readonly ContentControl overview = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel assignedList = new() { Spacing = 10 };
     private readonly ContentControl selection = new()
@@ -64,11 +65,11 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private bool powerStateKnown;
 
     private bool IsPowerStateActionable => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running;
-    private bool CanMutateGpu => !unconfirmedRemovals.ContainsKey(VmId) && IsPowerStateActionable;
+    private bool CanMutateGpu => !unconfirmedRemovals.ContainsKey(RemovalStateKey) && IsPowerStateActionable;
 
     private string? ResolveMutationLockReason()
     {
-        if (unconfirmedRemovals.TryGetValue(VmId, out var pending))
+        if (unconfirmedRemovals.TryGetValue(RemovalStateKey, out var pending))
             return pending.Detail;
         if (!powerStateKnown)
             return L10n.Get("VmList_StateUnavailable");
@@ -77,7 +78,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private Task UnlockAndReloadAsync()
     {
-        unconfirmedRemovals.TryRemove(VmId, out _);
+        unconfirmedRemovals.TryRemove(RemovalStateKey, out _);
         InvalidateAssignments();
         return RunAsync(LoadAsync);
     }
@@ -234,10 +235,10 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void ApplyAssignments(IReadOnlyList<VmGpuAssignment> assignments)
     {
         if (closing || IsStopped) return;
-        if (unconfirmedRemovals.TryGetValue(VmId, out var pendingRemoval) &&
+        if (unconfirmedRemovals.TryGetValue(RemovalStateKey, out var pendingRemoval) &&
             !assignments.Any(a => string.Equals(a.AdapterId, pendingRemoval.AdapterId, StringComparison.OrdinalIgnoreCase)))
         {
-            unconfirmedRemovals.TryRemove(VmId, out _);
+            unconfirmedRemovals.TryRemove(RemovalStateKey, out _);
         }
         currentAssignments = assignments.Where(a => a.DeviceKind == deviceKind).ToList();
         RenderAssignedList();
@@ -248,7 +249,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         if (closing || IsStopped) return;
         attached.Clear();
         assignedList.Children.Clear();
-        if (unconfirmedRemovals.TryGetValue(VmId, out var pendingRemoval))
+        if (unconfirmedRemovals.TryGetValue(RemovalStateKey, out var pendingRemoval))
             assignedList.Children.Add(BuildUnconfirmedRemovalBanner(pendingRemoval.Detail));
         assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
         foreach (VmGpuAssignment gpu in currentAssignments)
@@ -1047,9 +1048,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             ? L10n.Get("Gpu_RemovalUnknown") + resolvedDetail
             : resolvedDetail;
         if (removalOutcomeUnknown)
-            unconfirmedRemovals[VmId] = (assignment.AdapterId, summary);
+            unconfirmedRemovals[RemovalStateKey] = (assignment.AdapterId, summary);
         else
-            unconfirmedRemovals.TryRemove(VmId, out _);
+            unconfirmedRemovals.TryRemove(RemovalStateKey, out _);
         InvalidateAssignments();
         NotifyChanged();
 

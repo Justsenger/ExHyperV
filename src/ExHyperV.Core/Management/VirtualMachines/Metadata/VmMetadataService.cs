@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using ExHyperV.Models;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Services;
@@ -53,6 +54,7 @@ public static partial class VmMetadataService
     public const string ExternalKeyboardMouseKey = "ExHyperV.External.KeyboardMouse";
 
     internal const string SavedGpuPartitionsKey = "ExHyperV.SavedGpuPartitions";
+    internal const string GpuDeviceKindsKey = "ExHyperV.GpuDeviceKinds";
 
     internal const string ComponentId = "2A34B1C2-FD73-4043-8A5B-DD2159BC743F";
     private const string ComponentClass = "Msvm_KvpExchangeComponentSettingData";
@@ -108,7 +110,7 @@ public static partial class VmMetadataService
     /// <remarks>按键新增或覆盖。同一键的并发修改以系统接受的写入为准；失败后重新读取。容量上限由 VMMS 校验。</remarks>
     /// <editentry label="写入自定义数据" category="自定义数据"/>
     public static Task<ApiResponse> SetAsync(Guid vmId, string key, string value)
-        => key is GpuDriversKey or SavedGpuPartitionsKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, value, false))
+        => key is GpuDriversKey or SavedGpuPartitionsKey or GpuDeviceKindsKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, value, false))
             : WriteAsync(vmId, key, value, false);
 
     /// <summary>删除指定 HostOnlyItems 键；键已不存在时直接成功。</summary>
@@ -117,7 +119,7 @@ public static partial class VmMetadataService
     /// <returns>指定键不存在时成功；查询或删除失败返回失败，不清理其他键。</returns>
     /// <editentry label="删除自定义数据" category="自定义数据"/>
     public static Task<ApiResponse> RemoveAsync(Guid vmId, string key)
-        => key is GpuDriversKey or SavedGpuPartitionsKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, string.Empty, true))
+        => key is GpuDriversKey or SavedGpuPartitionsKey or GpuDeviceKindsKey ? VmSettingsWriteLock.RunAsync(vmId, () => WriteAsync(vmId, key, string.Empty, true))
             : WriteAsync(vmId, key, string.Empty, true);
 
     internal static Task<ApiResponse> WriteConsoleFeaturesAsync(Guid vmId, bool clipboard, bool audioOutput, bool audioInput) =>
@@ -199,6 +201,58 @@ public static partial class VmMetadataService
         return await WriteAsync(vmId, GpuDriversKey, JsonSerializer.Serialize(map, CoreJson.Default.DictionaryStringString), false).ConfigureAwait(false);
     }
 
+    internal static Dictionary<string, GpuDeviceKind> ParseGpuDeviceKindsMap(IReadOnlyDictionary<string, string>? metadata)
+    {
+        var map = new Dictionary<string, GpuDeviceKind>(StringComparer.OrdinalIgnoreCase);
+        if (metadata == null || !metadata.TryGetValue(GpuDeviceKindsKey, out string? raw)) return map;
+        using var document = JsonDocument.Parse(raw);
+        if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(GpuDeviceKindsKey);
+        foreach (var entry in document.RootElement.EnumerateObject())
+        {
+            string key = NormalizeGpuDriverKey(entry.Name);
+            string? text = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString()?.Trim() : null;
+            if (key.Length == 0 || string.IsNullOrEmpty(text) ||
+                !Enum.TryParse(text, ignoreCase: true, out GpuDeviceKind kind) || !Enum.IsDefined(kind) ||
+                !map.TryAdd(key, kind))
+                throw new InvalidDataException(GpuDeviceKindsKey);
+        }
+        return map;
+    }
+
+    internal static Task<ApiResponse> UpsertGpuDeviceKindsAsync(Guid vmId, IEnumerable<(string InstanceId, GpuDeviceKind DeviceKind)> updates)
+    {
+        var snapshot = updates.ToArray();
+        return VmSettingsWriteLock.RunAsync(vmId, () => UpsertDeviceKindsUnderLockAsync(vmId, snapshot));
+    }
+
+    private static async Task<ApiResponse> UpsertDeviceKindsUnderLockAsync(Guid vmId, (string InstanceId, GpuDeviceKind DeviceKind)[] updates)
+    {
+        var current = await ReadAsync(vmId).ConfigureAwait(false);
+        if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        var map = ParseGpuDeviceKindsMap(current.Data);
+        bool changed = false;
+        foreach (var (instanceId, deviceKind) in updates)
+        {
+            string key = NormalizeGpuDriverKey(instanceId);
+            if (string.IsNullOrEmpty(key) || !Enum.IsDefined(deviceKind)) continue;
+            if (!map.TryGetValue(key, out GpuDeviceKind prev) || prev != deviceKind)
+            {
+                map[key] = deviceKind;
+                changed = true;
+            }
+        }
+        if (!changed) return ApiResponse.Ok();
+        return await WriteGpuDeviceKindsUnderLockAsync(vmId, map).ConfigureAwait(false);
+    }
+
+    private static Task<ApiResponse> WriteGpuDeviceKindsUnderLockAsync(Guid vmId, Dictionary<string, GpuDeviceKind> map)
+    {
+        if (map.Count == 0)
+            return WriteAsync(vmId, GpuDeviceKindsKey, string.Empty, true);
+        var serialized = map.ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        return WriteAsync(vmId, GpuDeviceKindsKey, JsonSerializer.Serialize(serialized, CoreJson.Default.DictionaryStringString), false);
+    }
+
     internal static async Task<ApiResponse> RemoveGpuDriverVersionUnderLockAsync(Guid vmId, string instanceId)
     {
         HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
@@ -206,12 +260,35 @@ public static partial class VmMetadataService
         if (string.IsNullOrEmpty(key)) return ApiResponse.Ok();
         var current = await ReadAsync(vmId).ConfigureAwait(false);
         if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
-        if (!current.Data.ContainsKey(GpuDriversKey)) return ApiResponse.Ok();
-        var map = ParseGpuDriversMap(current.Data);
-        if (!map.Remove(key)) return ApiResponse.Ok();
-        return map.Count == 0
-            ? await WriteAsync(vmId, GpuDriversKey, string.Empty, true).ConfigureAwait(false)
-            : await WriteAsync(vmId, GpuDriversKey, JsonSerializer.Serialize(map, CoreJson.Default.DictionaryStringString), false).ConfigureAwait(false);
+        if (current.Data.ContainsKey(GpuDriversKey))
+        {
+            var map = ParseGpuDriversMap(current.Data);
+            if (map.Remove(key))
+            {
+                var driverWrite = map.Count == 0
+                    ? await WriteAsync(vmId, GpuDriversKey, string.Empty, true).ConfigureAwait(false)
+                    : await WriteAsync(vmId, GpuDriversKey, JsonSerializer.Serialize(map, CoreJson.Default.DictionaryStringString), false).ConfigureAwait(false);
+                if (!driverWrite.Success) return driverWrite;
+            }
+        }
+        if (current.Data.ContainsKey(GpuDeviceKindsKey))
+        {
+            try
+            {
+                var kindMap = ParseGpuDeviceKindsMap(current.Data);
+                if (kindMap.Remove(key))
+                {
+                    var kindWrite = await WriteGpuDeviceKindsUnderLockAsync(vmId, kindMap).ConfigureAwait(false);
+                    if (!kindWrite.Success)
+                        CoreDiagnostics.Report("GpuDeviceKindsRemoveFailed", details: $"vm={vmId:D}, error={kindWrite.Error}");
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException)
+            {
+                CoreDiagnostics.Report("GpuDeviceKindsMetadataMalformed", error: ex, vmId: vmId);
+            }
+        }
+        return ApiResponse.Ok();
     }
 
     internal static async Task<ApiResponse> SyncRepairedGpuDriversUnderLockAsync(
@@ -224,46 +301,99 @@ public static partial class VmMetadataService
         if (rebound.Count == 0 && removed.Count == 0) return ApiResponse.Ok();
         var current = await ReadAsync(vmId).ConfigureAwait(false);
         if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
-        if (!current.Data.ContainsKey(GpuDriversKey)) return ApiResponse.Ok();
-        Dictionary<string, string> map;
-        try { map = ParseGpuDriversMap(current.Data); }
-        catch (Exception ex) when (ex is InvalidDataException or JsonException)
-        {
-            return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
-        }
+        bool hasDrivers = current.Data.ContainsKey(GpuDriversKey);
+        bool hasKinds = current.Data.ContainsKey(GpuDeviceKindsKey);
+        if (!hasDrivers && !hasKinds) return ApiResponse.Ok();
 
         var remainingKeys = new HashSet<string>(
             remainingResources.Select(NormalizeGpuDriverKey).Where(k => k.Length > 0),
             StringComparer.OrdinalIgnoreCase);
 
-        bool changed = false;
-        foreach (var (oldRes, newRes) in rebound)
+        if (hasDrivers)
         {
-            string oldKey = NormalizeGpuDriverKey(oldRes);
-            string newKey = NormalizeGpuDriverKey(newRes);
-            if (oldKey.Length == 0 || newKey.Length == 0 || string.Equals(oldKey, newKey, StringComparison.OrdinalIgnoreCase))
-                continue;
-            if (map.TryGetValue(oldKey, out string? version))
+            Dictionary<string, string> map;
+            try { map = ParseGpuDriversMap(current.Data); }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException)
             {
-                if (!map.ContainsKey(newKey))
+                return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+            }
+
+            bool changed = false;
+            foreach (var (oldRes, newRes) in rebound)
+            {
+                string oldKey = NormalizeGpuDriverKey(oldRes);
+                string newKey = NormalizeGpuDriverKey(newRes);
+                if (oldKey.Length == 0 || newKey.Length == 0 || string.Equals(oldKey, newKey, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (map.TryGetValue(oldKey, out string? version))
                 {
-                    map[newKey] = version;
-                    changed = true;
+                    if (!map.ContainsKey(newKey))
+                    {
+                        map[newKey] = version;
+                        changed = true;
+                    }
+                    if (!remainingKeys.Contains(oldKey) && map.Remove(oldKey))
+                        changed = true;
                 }
-                if (!remainingKeys.Contains(oldKey) && map.Remove(oldKey))
+            }
+            foreach (string oldRes in removed)
+            {
+                string oldKey = NormalizeGpuDriverKey(oldRes);
+                if (oldKey.Length > 0 && !remainingKeys.Contains(oldKey) && map.Remove(oldKey))
                     changed = true;
             }
+            if (changed)
+            {
+                var driverWrite = map.Count == 0
+                    ? await WriteAsync(vmId, GpuDriversKey, string.Empty, true).ConfigureAwait(false)
+                    : await WriteAsync(vmId, GpuDriversKey, JsonSerializer.Serialize(map, CoreJson.Default.DictionaryStringString), false).ConfigureAwait(false);
+                if (!driverWrite.Success) return driverWrite;
+            }
         }
-        foreach (string oldRes in removed)
+
+        if (hasKinds)
         {
-            string oldKey = NormalizeGpuDriverKey(oldRes);
-            if (oldKey.Length > 0 && !remainingKeys.Contains(oldKey) && map.Remove(oldKey))
-                changed = true;
+            try
+            {
+                var kindMap = ParseGpuDeviceKindsMap(current.Data);
+                bool kindChanged = false;
+                foreach (var (oldRes, newRes) in rebound)
+                {
+                    string oldKey = NormalizeGpuDriverKey(oldRes);
+                    string newKey = NormalizeGpuDriverKey(newRes);
+                    if (oldKey.Length == 0 || newKey.Length == 0 || string.Equals(oldKey, newKey, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (kindMap.TryGetValue(oldKey, out GpuDeviceKind kind))
+                    {
+                        if (!kindMap.ContainsKey(newKey))
+                        {
+                            kindMap[newKey] = kind;
+                            kindChanged = true;
+                        }
+                        if (!remainingKeys.Contains(oldKey) && kindMap.Remove(oldKey))
+                            kindChanged = true;
+                    }
+                }
+                foreach (string oldRes in removed)
+                {
+                    string oldKey = NormalizeGpuDriverKey(oldRes);
+                    if (oldKey.Length > 0 && !remainingKeys.Contains(oldKey) && kindMap.Remove(oldKey))
+                        kindChanged = true;
+                }
+                if (kindChanged)
+                {
+                    var kindWrite = await WriteGpuDeviceKindsUnderLockAsync(vmId, kindMap).ConfigureAwait(false);
+                    if (!kindWrite.Success)
+                        CoreDiagnostics.Report("GpuDeviceKindsSyncFailed", details: $"vm={vmId:D}, error={kindWrite.Error}");
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException)
+            {
+                CoreDiagnostics.Report("GpuDeviceKindsMetadataMalformed", error: ex, vmId: vmId);
+            }
         }
-        if (!changed) return ApiResponse.Ok();
-        return map.Count == 0
-            ? await WriteAsync(vmId, GpuDriversKey, string.Empty, true).ConfigureAwait(false)
-            : await WriteAsync(vmId, GpuDriversKey, JsonSerializer.Serialize(map, CoreJson.Default.DictionaryStringString), false).ConfigureAwait(false);
+
+        return ApiResponse.Ok();
     }
 
     internal static async Task<ApiResponse<IReadOnlyList<VmGpuPartitionHotSwap.SavedGpuPartitionRecord>>> ReadSavedGpuPartitionsAsync(Guid vmId)

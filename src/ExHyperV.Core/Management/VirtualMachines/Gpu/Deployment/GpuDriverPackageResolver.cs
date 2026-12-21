@@ -269,6 +269,7 @@ internal static class GpuDriverPackageResolver
             identity.Contains("Intel", StringComparison.OrdinalIgnoreCase))
             return GpuDriverVendor.Intel;
         if (identity.Contains("VEN_1002", StringComparison.OrdinalIgnoreCase) ||
+            identity.Contains("VEN_1022", StringComparison.OrdinalIgnoreCase) ||
             identity.Contains("Advanced Micro Devices", StringComparison.OrdinalIgnoreCase) ||
             Regex.IsMatch(identity, @"(^|\|)AMD($|\|)", RegexOptions.IgnoreCase))
             return GpuDriverVendor.Amd;
