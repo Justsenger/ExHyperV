@@ -24,6 +24,8 @@ internal sealed partial class ConsoleSurface : UserControl
 
     private const int CursorCacheCapacity = 24;
     private const long CursorBaseSizeTtlMs = 5000;
+    private const uint CursorCreationScalingNone = 1;
+    private static readonly nint SetThreadCursorCreationScalingProc = ResolveSetThreadCursorCreationScaling();
     private static long cachedCursorBaseTick = long.MinValue;
     private static int cachedCursorBaseSize = 32;
 
@@ -74,6 +76,23 @@ internal sealed partial class ConsoleSurface : UserControl
         return dpi >= 96 ? dpi / 96.0 : 1.0;
     }
 
+    internal static bool SupportsThreadCursorCreationScaling => SetThreadCursorCreationScalingProc != 0;
+
+    private static nint ResolveSetThreadCursorCreationScaling()
+    {
+        if (!NativeLibrary.TryLoad("user32.dll", typeof(ConsoleSurface).Assembly, DllImportSearchPath.System32, out nint user32))
+            return 0;
+        return NativeLibrary.TryGetExport(user32, "SetThreadCursorCreationScaling", out nint proc) ? proc : 0;
+    }
+
+    private static unsafe uint TrySetThreadCursorCreationScaling(uint cursorDpi)
+    {
+        nint proc = SetThreadCursorCreationScalingProc;
+        return proc != 0
+            ? ((delegate* unmanaged[Stdcall]<uint, uint>)proc)(cursorDpi)
+            : 0;
+    }
+
     internal static double GetHostCursorFactor(double hostRasterScale)
     {
         double safe = hostRasterScale > 0 ? hostRasterScale : 1.0;
@@ -81,6 +100,20 @@ internal sealed partial class ConsoleSurface : UserControl
         int smCursor = GetSystemMetricsForDpi(13, dpi);
         int baseSize = ReadCursorBaseSize();
         return ConsoleDisplayPolicy.ComputeHostCursorFactor(safe, smCursor, baseSize);
+    }
+
+    internal static double GetNativeHostCursorFactor(double hostRasterScale)
+    {
+        double safe = hostRasterScale > 0 ? hostRasterScale : 1.0;
+        uint dpi = (uint)Math.Clamp(Math.Round(96.0 * safe), 96, 480);
+        int monitorMetrics = GetSystemMetricsForDpi(13, dpi);
+        int baseSize = ReadCursorBaseSize();
+        double monitorFactor = ConsoleDisplayPolicy.ComputeHostCursorFactor(safe, monitorMetrics, baseSize);
+        if (SupportsThreadCursorCreationScaling)
+            return monitorFactor;
+        int systemMetrics = GetSystemMetrics(13);
+        return ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(
+            monitorFactor, monitorMetrics, systemMetrics, threadScalingDisabled: false);
     }
 
     private static int ReadCursorBaseSize()
@@ -126,7 +159,7 @@ internal sealed partial class ConsoleSurface : UserControl
         }
 
         var metrics = ConsoleDisplayPolicy.ComputeCursorMetrics(
-            width, height, hotX, hotY, hostRasterScale, GetHostCursorFactor(hostRasterScale), guestScale);
+            width, height, hotX, hotY, hostRasterScale, GetNativeHostCursorFactor(hostRasterScale), guestScale);
         var key = new CursorCacheKey(
             width, height, hotX, hotY,
             metrics.Width, metrics.Height, metrics.HotX, metrics.HotY,
@@ -209,11 +242,19 @@ internal sealed partial class ConsoleSurface : UserControl
             byte[] xorMask = new byte[stride * height];
             Array.Fill(andMask, (byte)0xFF);
 
-            var owner = new CursorHandle(CreateCursor(0, 0, 0, width, height, andMask, xorMask), false);
-            var cursor = CreateInputCursor(owner.DangerousGetHandle());
-            if (cursor == null) owner.Dispose();
-            else blankHandle = owner;
-            return cursor;
+            uint previousScaling = TrySetThreadCursorCreationScaling(CursorCreationScalingNone);
+            try
+            {
+                var owner = new CursorHandle(CreateCursor(0, 0, 0, width, height, andMask, xorMask), false);
+                var cursor = CreateInputCursor(owner.DangerousGetHandle());
+                if (cursor == null) owner.Dispose();
+                else blankHandle = owner;
+                return cursor;
+            }
+            finally
+            {
+                if (previousScaling != 0) TrySetThreadCursorCreationScaling(previousScaling);
+            }
         }
         catch
         {
@@ -275,10 +316,21 @@ internal sealed partial class ConsoleSurface : UserControl
             if (maskBitmap == 0) return (0, null);
 
             var info = new IconInfo { IconFlag = 0, HotX = hotX, HotY = hotY, Mask = maskBitmap, Color = colorBitmap };
-            cursorHandle = CreateIconIndirect(ref info);
-            if (cursorHandle == 0) return (0, null);
+            uint previousScaling = TrySetThreadCursorCreationScaling(CursorCreationScalingNone);
+            InputCursor? inputCursor;
+            try
+            {
+                cursorHandle = CreateIconIndirect(ref info);
+                if (cursorHandle == 0) return (0, null);
 
-            var inputCursor = CreateInputCursor(cursorHandle);
+                // WinUI's CreateFromHCursor clones custom HCURSORs via CopyImage(IMAGE_CURSOR),
+                // which unconditionally runs user32!CreateDpiCursors unless thread scaling is NONE.
+                inputCursor = CreateInputCursor(cursorHandle);
+            }
+            finally
+            {
+                if (previousScaling != 0) TrySetThreadCursorCreationScaling(previousScaling);
+            }
             if (inputCursor == null)
             {
                 DestroyIcon(cursorHandle);

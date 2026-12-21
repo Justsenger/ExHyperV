@@ -604,8 +604,6 @@ public sealed partial class ConsoleWindow : Window
             layoutScale = scale;
             SetPreferredMinimumSize((int)Math.Ceiling(760 * scale), (int)Math.Ceiling(440 * scale));
             SizeSurface();
-            hasNativeShape = false;
-            UpdateCursorShape();
             if (view == View.Connected && SupportsDynamicExternalDisplay && CanChangeDisplay &&
                 ConsoleBackend.GetDesktopControls(connection) is { HasControl: true } controls)
             {
@@ -630,6 +628,8 @@ public sealed partial class ConsoleWindow : Window
                     ScheduleAutoGuestResize();
                 }
             }
+            hasNativeShape = false;
+            UpdateCursorShape();
         }
         double inset = Math.Max(0, AppWindow.TitleBar.RightInset / scale);
         if (CaptionInset.Width.Value != inset) CaptionInset.Width = new GridLength(inset);

@@ -13,6 +13,8 @@ internal sealed unsafe partial class ConsoleKeyboardHook : IDisposable
     private const uint WmSysKeyUp = 0x0105;
     private const uint LlkhfExtended = 0x01;
     private const uint LlkhfUp = 0x80;
+    private const uint MapVkToVscEx = 4;
+    private const ushort ScanCodeRShift = 0x36;
     private const uint VkControl = 0x11;
     private const uint VkMenu = 0x12;
     private const uint VkPause = 0x13;
@@ -21,6 +23,7 @@ internal sealed unsafe partial class ConsoleKeyboardHook : IDisposable
     private const uint VkLeft = 0x25;
     private const uint VkNumLock = 0x90;
     private const uint VkScroll = 0x91;
+    private const uint VkRShift = 0xA1;
     private const uint VkLControl = 0xA2;
     private const uint VkRControl = 0xA3;
     private const uint VkLMenu = 0xA4;
@@ -119,12 +122,10 @@ internal sealed unsafe partial class ConsoleKeyboardHook : IDisposable
                 return (nint)1;
             }
 
-            uint rawScan = info.scanCode != 0 ? info.scanCode : MapVirtualKeyW(vk, 0);
-            ushort scanCode = (ushort)(rawScan & 0xFF);
-            if (scanCode == 0)
+            uint rawScan = info.scanCode != 0 ? info.scanCode : MapVirtualKeyW(vk, MapVkToVscEx);
+            if (!TryResolveScanCode(vk, rawScan, info.flags, out ushort scanCode, out bool extended))
                 return CallNextHookEx(nextTarget, nCode, wParam, lParam);
 
-            bool extended = (info.flags & LlkhfExtended) != 0 || (rawScan & 0xFF00) == 0xE000;
             current.sendKey(scanCode, extended, down);
             return (nint)1;
         }
@@ -148,6 +149,32 @@ internal sealed unsafe partial class ConsoleKeyboardHook : IDisposable
     private bool IsCtrlAltHeld() =>
         (leftCtrl || rightCtrl || (GetKeyState((int)VkControl) & 0x8000) != 0) &&
         (leftAlt || rightAlt || (GetKeyState((int)VkMenu) & 0x8000) != 0);
+
+    // Windows WH_KEYBOARD_LL sets LLKHF_EXTENDED on VK_RSHIFT (0x36), whereas PS/2 Set 1 and
+    // RDP require non-extended 0x36 (0xE036 is ignored by Windows Enhanced Session guests).
+    internal static bool NormalizeExtendedFlag(uint vkCode, ushort scanCode, bool extended) =>
+        extended && vkCode != VkRShift && scanCode != ScanCodeRShift;
+
+    internal static bool TryResolveScanCode(
+        uint vkCode,
+        uint rawScan,
+        uint hookFlags,
+        out ushort scanCode,
+        out bool extended)
+    {
+        scanCode = (ushort)(rawScan & 0xFF);
+        if (scanCode == 0)
+        {
+            extended = false;
+            return false;
+        }
+
+        extended = NormalizeExtendedFlag(
+            vkCode,
+            scanCode,
+            (hookFlags & LlkhfExtended) != 0 || (rawScan & 0xFF00) == 0xE000);
+        return true;
+    }
 
     private static bool IsPassThroughKey(uint vk) =>
         vk is VkCapital or VkNumLock or VkScroll or VkKana or (>= 0xA6 and <= 0xB7);

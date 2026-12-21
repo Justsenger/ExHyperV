@@ -228,6 +228,20 @@ internal static class ConsoleDisplayPolicy
         return (dpiCursorPx / DefaultCursorBaseSize) * ((double)normalizedBase / DefaultCursorBaseSize);
     }
 
+    internal static double ComputeNativeCursorCreationFactor(
+        double monitorCursorFactor,
+        int monitorMetricsCursorPx,
+        int systemMetricsCursorPx,
+        bool threadScalingDisabled)
+    {
+        if (threadScalingDisabled || monitorMetricsCursorPx < 16 || systemMetricsCursorPx < 16)
+            return monitorCursorFactor;
+        // Without SetThreadCursorCreationScaling(CURSOR_CREATION_SCALING_NONE), WinUI's
+        // CreateFromHCursor -> CopyImage -> CreateDpiCursors rescales custom cursors by
+        // (monitorMetricsCursorPx / systemMetricsCursorPx) assuming System DPI authoring.
+        return monitorCursorFactor * ((double)systemMetricsCursorPx / monitorMetricsCursorPx);
+    }
+
     internal static double EstimateGuestCursorFactor(int width, int height, double fallbackGuestScale)
     {
         if (width == height && width >= DefaultCursorBaseSize && width % 8 == 0)

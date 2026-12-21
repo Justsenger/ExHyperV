@@ -75,8 +75,8 @@ public sealed partial class ConsoleWindow
 
     private double HostScaleFactor()
     {
-        if (layoutScale > 0) return layoutScale;
         if (Root.XamlRoot is { RasterizationScale: > 0 } root) return root.RasterizationScale;
+        if (layoutScale > 0) return layoutScale;
         double hwndScale = ConsoleSurface.GetDpiScaleForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
         return hwndScale > 0 ? hwndScale : 1.0;
     }

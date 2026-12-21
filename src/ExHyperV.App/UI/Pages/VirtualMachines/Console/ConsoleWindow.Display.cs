@@ -816,7 +816,9 @@ public sealed partial class ConsoleWindow
         AppDiagnostics.Write("Resize", "SendResize", $"target={targetW}x{targetH} scale={targetScale} freezeActive={resizeFreezeActive}");
         if (connection?.Video?.Resize(targetW, targetH, targetScale) == true)
         {
+            bool scaleChanged = appliedGuestScale != targetScale;
             appliedGuestScale = targetScale;
+            if (scaleChanged) UpdateCursor();
             return;
         }
         if (useFreeze && token == resizeFreezeToken) ClearResizeFreeze();
@@ -1250,7 +1252,11 @@ public sealed partial class ConsoleWindow
         if (liveSize == (guestW, guestH) && appliedGuestScale == scale) return;
         userResizePending = false;
         if (connection.Video.Resize(guestW, guestH, scale))
+        {
+            bool scaleChanged = appliedGuestScale != scale;
             appliedGuestScale = scale;
+            if (scaleChanged) UpdateCursor();
+        }
     }
 
     private void StretchSwapChainForClientSize(int clientWidthPx, int clientHeightPx)

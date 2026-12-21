@@ -133,7 +133,7 @@ public sealed partial class ConsoleWindow
         if ((uint)e.OriginalKey is >= 0xA6 and <= 0xB7) return;
         var status = e.KeyStatus;
         ushort scanCode = (ushort)status.ScanCode;
-        bool extended = status.IsExtendedKey;
+        bool extended = ConsoleKeyboardHook.NormalizeExtendedFlag((uint)e.OriginalKey, scanCode, status.IsExtendedKey);
         bool isPause = e.OriginalKey == VirtualKey.Pause;
         if (!keyboardCaptured || Input is not { } input)
         {

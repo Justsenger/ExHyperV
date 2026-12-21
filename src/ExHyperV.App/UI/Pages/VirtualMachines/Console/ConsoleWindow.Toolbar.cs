@@ -552,7 +552,11 @@ public sealed partial class ConsoleWindow
                 userResizePending = false;
                 var (guestW, guestH, scale) = GuestTarget(target.Width, target.Height);
                 if (connection?.Video?.Resize(guestW, guestH, scale) == true)
+                {
+                    bool scaleChanged = appliedGuestScale != scale;
                     appliedGuestScale = scale;
+                    if (scaleChanged) UpdateCursor();
+                }
                 else
                     ScheduleAutoGuestResize();
                 Render();
@@ -575,7 +579,9 @@ public sealed partial class ConsoleWindow
                     var (guestW, guestH, scale) = GuestTarget(chosen.Width, chosen.Height);
                     userResizePending = true;
                     if (connection?.Video?.Resize(guestW, guestH, scale) != true) { ResizeRejected(); return; }
+                    bool scaleChanged = appliedGuestScale != scale;
                     appliedGuestScale = scale;
+                    if (scaleChanged) UpdateCursor();
                     FitWindowToAspect(chosen.Width, chosen.Height);
                     RememberDisplay();
                     Render();

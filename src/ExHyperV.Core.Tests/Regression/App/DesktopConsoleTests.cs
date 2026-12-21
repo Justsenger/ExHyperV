@@ -1636,6 +1636,252 @@ public sealed class DesktopConsoleTests
             "ConsoleCapture must reconcile WinMM waveIn state off the UI thread.");
     }
 
+    [TestMethod]
+    public void KeyboardHookNormalizesRightShiftAndPreservesTrueExtendedKeys()
+    {
+        // Windows WH_KEYBOARD_LL sets LLKHF_EXTENDED (0x01) on physical VK_RSHIFT (0xA1 / 0x36),
+        // which PS/2 Set 1 and RDP Enhanced Session require as non-extended 0x36.
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA1, 0x36, 0x11, out ushort rShiftScan, out bool rShiftExt));
+        Assert.AreEqual((ushort)0x36, rShiftScan);
+        Assert.IsFalse(rShiftExt);
+
+        // Synthetic VK_RSHIFT without hardware scancode resolves via MAPVK_VK_TO_VSC_EX -> 0x0036.
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA1, 0x0036, 0x11, out ushort synthRShiftScan, out bool synthRShiftExt));
+        Assert.AreEqual((ushort)0x36, synthRShiftScan);
+        Assert.IsFalse(synthRShiftExt);
+
+        // XAML fallback path passes VirtualKey.Shift (0x10) with scancode 0x36.
+        Assert.IsFalse(ConsoleKeyboardHook.NormalizeExtendedFlag(0x10, 0x36, true));
+        Assert.IsFalse(ConsoleKeyboardHook.NormalizeExtendedFlag(0xA0, 0x2A, false));
+
+        // Left Shift stays non-extended 0x2A.
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA0, 0x2A, 0x10, out ushort lShiftScan, out bool lShiftExt));
+        Assert.AreEqual((ushort)0x2A, lShiftScan);
+        Assert.IsFalse(lShiftExt);
+
+        // True extended keys keep extended=true from either LLKHF_EXTENDED or 0xE0xx MAPVK_VK_TO_VSC_EX.
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA3, 0x1D, 0x11, out ushort rCtrlScan, out bool rCtrlExt));
+        Assert.AreEqual((ushort)0x1D, rCtrlScan);
+        Assert.IsTrue(rCtrlExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA3, 0xE01D, 0x00, out ushort synthRCtrlScan, out bool synthRCtrlExt));
+        Assert.AreEqual((ushort)0x1D, synthRCtrlScan);
+        Assert.IsTrue(synthRCtrlExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA5, 0xE038, 0x00, out ushort rAltScan, out bool rAltExt));
+        Assert.AreEqual((ushort)0x38, rAltScan);
+        Assert.IsTrue(rAltExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x2C, 0x37, 0x11, out ushort prtScrScan, out bool prtScrExt));
+        Assert.AreEqual((ushort)0x37, prtScrScan);
+        Assert.IsTrue(prtScrExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x6A, 0x37, 0x10, out ushort numMulScan, out bool numMulExt));
+        Assert.AreEqual((ushort)0x37, numMulScan);
+        Assert.IsFalse(numMulExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x6F, 0xE035, 0x00, out ushort numDivScan, out bool numDivExt));
+        Assert.AreEqual((ushort)0x35, numDivScan);
+        Assert.IsTrue(numDivExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x25, 0x4B, 0x11, out ushort leftArrowScan, out bool leftArrowExt));
+        Assert.AreEqual((ushort)0x4B, leftArrowScan);
+        Assert.IsTrue(leftArrowExt);
+
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x25, 0x4B, 0x10, out ushort numpad4Scan, out bool numpad4Ext));
+        Assert.AreEqual((ushort)0x4B, numpad4Scan);
+        Assert.IsFalse(numpad4Ext);
+
+        Assert.IsFalse(ConsoleKeyboardHook.TryResolveScanCode(0xFF, 0, 0, out _, out _));
+
+        string consoleDir = LocateConsoleSourceDirectory();
+        string hookSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleKeyboardHook.cs"));
+        StringAssert.Contains(hookSrc, "MapVirtualKeyW(vk, MapVkToVscEx)");
+        string inputSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleWindow.Input.cs"));
+        StringAssert.Contains(inputSrc, "ConsoleKeyboardHook.NormalizeExtendedFlag(");
+    }
+
+    [TestMethod]
+    public unsafe void MixedDpiNativeCursorCreationDisablesOsRescalingAndCompensatesFallback()
+    {
+        // Windows 11+: thread cursor scaling is set to NONE, so native HCURSOR keeps exact monitor factor.
+        Assert.AreEqual(1.0, ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(1.0, 32, 64, threadScalingDisabled: true), 1e-6);
+        Assert.AreEqual(1.0, ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(1.0, 32, 48, threadScalingDisabled: true), 1e-6);
+        Assert.AreEqual(2.0, ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(2.0, 64, 32, threadScalingDisabled: true), 1e-6);
+
+        // Windows 10 fallback (no SetThreadCursorCreationScaling): pre-compensate for CopyImage -> CreateDpiCursors
+        // scaling by (monitorMetricsCursorPx / systemMetricsCursorPx).
+        double win10Sec100Pri200 = ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(1.0, 32, 64, threadScalingDisabled: false);
+        Assert.AreEqual(2.0, win10Sec100Pri200, 1e-6);
+        Assert.AreEqual(32, (32 * (int)Math.Round(32 * win10Sec100Pri200)) / 64);
+
+        double win10Sec100Pri150 = ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(1.0, 32, 48, threadScalingDisabled: false);
+        Assert.AreEqual(1.5, win10Sec100Pri150, 1e-6);
+        Assert.AreEqual(32, (32 * (int)Math.Round(32 * win10Sec100Pri150)) / 48);
+
+        double win10Sec200Pri100 = ConsoleDisplayPolicy.ComputeNativeCursorCreationFactor(2.0, 64, 32, threadScalingDisabled: false);
+        Assert.AreEqual(1.0, win10Sec200Pri100, 1e-6);
+        Assert.AreEqual(64, (64 * (int)Math.Round(32 * win10Sec200Pri100)) / 32);
+
+        // Live Windows 11 Win32 check: CopyImage(IMAGE_CURSOR, LR_COPYRETURNORG) under CURSOR_CREATION_SCALING_NONE
+        // preserves exact 32x32 pixel size and hotspot without OS DPI rescaling.
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            Assert.IsTrue(NativeLibrary.TryLoad("user32.dll", typeof(DesktopConsoleTests).Assembly, DllImportSearchPath.System32, out nint user32));
+            Assert.IsTrue(NativeLibrary.TryGetExport(user32, "SetThreadCursorCreationScaling", out nint setScalingProc));
+            var setScaling = (delegate* unmanaged[Stdcall]<uint, uint>)setScalingProc;
+
+            uint saved = setScaling(96);
+            nint colorBitmap = 0, maskBitmap = 0, created = 0, copied = 0;
+            try
+            {
+                // Verify NONE(1) blocks CreateDpiCursors during both CreateIconIndirect and CopyImage.
+                uint prevInGuard = setScaling(1);
+                try
+                {
+                    Assert.AreEqual(96u, prevInGuard);
+                    var header = new TestBitmapInfoHeader
+                    {
+                        Size = (uint)sizeof(TestBitmapInfoHeader),
+                        Width = 32,
+                        Height = -32,
+                        Planes = 1,
+                        BitCount = 32
+                    };
+                    colorBitmap = TestCreateDIBSection(0, ref header, 0, out nint bits, 0, 0);
+                    Assert.AreNotEqual((nint)0, colorBitmap);
+                    Assert.AreNotEqual((nint)0, bits);
+                    byte[] mask = new byte[4 * 32];
+                    maskBitmap = TestCreateBitmap(32, 32, 1, 1, mask);
+                    Assert.AreNotEqual((nint)0, maskBitmap);
+
+                    var info = new TestIconInfo { IconFlag = 0, HotX = 5, HotY = 7, Mask = maskBitmap, Color = colorBitmap };
+                    created = TestCreateIconIndirect(ref info);
+                    Assert.AreNotEqual((nint)0, created);
+
+                    // Exact CopyImage call made by Microsoft.UI.Input.dll::CreateFromHCursor.
+                    copied = TestCopyImage(created, 2, 0, 0, 0x4000);
+                    Assert.AreNotEqual((nint)0, copied);
+                }
+                finally
+                {
+                    setScaling(prevInGuard);
+                }
+
+                Assert.IsTrue(TestGetIconInfo(copied, out var outInfo));
+                try
+                {
+                    Assert.AreEqual(5, outInfo.HotX);
+                    Assert.AreEqual(7, outInfo.HotY);
+                    nint bmHandle = outInfo.Color != 0 ? outInfo.Color : outInfo.Mask;
+                    Assert.IsTrue(TestGetObjectBitmap(bmHandle, sizeof(TestBitmap), out var bm) > 0);
+                    int actualH = outInfo.Color != 0 ? bm.Height : bm.Height / 2;
+                    Assert.AreEqual(32, bm.Width);
+                    Assert.AreEqual(32, actualH);
+                }
+                finally
+                {
+                    if (outInfo.Color != 0) TestDeleteObject(outInfo.Color);
+                    if (outInfo.Mask != 0) TestDeleteObject(outInfo.Mask);
+                }
+            }
+            finally
+            {
+                if (copied != 0 && copied != created) TestDestroyIcon(copied);
+                if (created != 0) TestDestroyIcon(created);
+                if (maskBitmap != 0) TestDeleteObject(maskBitmap);
+                if (colorBitmap != 0) TestDeleteObject(colorBitmap);
+                if (saved != 0) setScaling(saved);
+            }
+        }
+
+        string consoleDir = LocateConsoleSourceDirectory();
+        string surfaceSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleSurface.cs"));
+        StringAssert.Contains(surfaceSrc, "SetThreadCursorCreationScaling");
+        StringAssert.Contains(surfaceSrc, "TrySetThreadCursorCreationScaling(CursorCreationScalingNone)");
+        StringAssert.Contains(surfaceSrc, "GetNativeHostCursorFactor(");
+
+        string connectionSrc = File.ReadAllText(Path.Combine(consoleDir, "ConsoleWindow.Connection.cs"));
+        int xamlRootIdx = connectionSrc.IndexOf("Root.XamlRoot is { RasterizationScale: > 0 }", StringComparison.Ordinal);
+        int layoutScaleIdx = connectionSrc.IndexOf("if (layoutScale > 0) return layoutScale;", StringComparison.Ordinal);
+        Assert.IsTrue(xamlRootIdx >= 0 && layoutScaleIdx > xamlRootIdx,
+            "HostScaleFactor must prefer live Root.XamlRoot.RasterizationScale over cached layoutScale.");
+    }
+
+    private static string LocateConsoleSourceDirectory()
+    {
+        string? dir = AppContext.BaseDirectory;
+        while (!string.IsNullOrEmpty(dir))
+        {
+            string candidate = Path.Combine(dir, "src", "ExHyperV.App", "UI", "Pages", "VirtualMachines", "Console");
+            if (Directory.Exists(candidate)) return candidate;
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.Fail($"Could not locate Console source directory from {AppContext.BaseDirectory}");
+        return string.Empty;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TestBitmapInfoHeader
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, BitCount;
+        public uint Compression, SizeImage;
+        public int XPelsPerMeter, YPelsPerMeter;
+        public uint ClrUsed, ClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TestIconInfo
+    {
+        public int IconFlag, HotX, HotY;
+        public nint Mask, Color;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TestBitmap
+    {
+        public int Type, Width, Height, WidthBytes;
+        public ushort Planes, BitsPixel;
+        public nint Bits;
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("gdi32.dll", EntryPoint = "CreateDIBSection")]
+    private static extern nint TestCreateDIBSection(nint hdc, ref TestBitmapInfoHeader pbmi, uint usage, out nint ppvBits, nint hSection, uint offset);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("gdi32.dll", EntryPoint = "CreateBitmap")]
+    private static extern nint TestCreateBitmap(int nWidth, int nHeight, uint nPlanes, uint nBitCount, byte[] lpBits);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("gdi32.dll", EntryPoint = "GetObjectW")]
+    private static extern int TestGetObjectBitmap(nint h, int c, out TestBitmap pv);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("gdi32.dll", EntryPoint = "DeleteObject")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TestDeleteObject(nint ho);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll", EntryPoint = "CreateIconIndirect")]
+    private static extern nint TestCreateIconIndirect(ref TestIconInfo piconinfo);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll", EntryPoint = "CopyImage")]
+    private static extern nint TestCopyImage(nint h, uint type, int cx, int cy, uint flags);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll", EntryPoint = "GetIconInfo")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TestGetIconInfo(nint hIcon, out TestIconInfo piconinfo);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll", EntryPoint = "DestroyIcon")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TestDestroyIcon(nint hIcon);
+
     private sealed class Connector : IConsoleHostExtensionConnector
     {
         public string BackendId => "External";
