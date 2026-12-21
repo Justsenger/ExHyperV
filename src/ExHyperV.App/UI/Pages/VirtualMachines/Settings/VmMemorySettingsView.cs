@@ -376,7 +376,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         byName[property] = field;
 
         var row = EnergyFieldRow(title, description, field);
-        StyleCardBorder(row, minHeight: 114, rowSpacing: 12);
+        StyleCardBorder(row, minHeight: 112, rowSpacing: 12, padding: new Thickness(16, 16, 16, 16));
         row.Tag = field;
         return row;
     }
@@ -404,7 +404,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         mmioFields.Add(field);
 
         var row = EnergyFieldRow(title, description, field);
-        StyleCardBorder(row, minHeight: 114, rowSpacing: 12);
+        StyleCardBorder(row, minHeight: 112, rowSpacing: 12, padding: new Thickness(16, 16, 16, 16));
         row.Tag = field;
         return row;
     }
@@ -419,7 +419,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         byName[property] = field;
 
         var row = FieldRow(title, description, field, SettingEditorKind.Toggle);
-        StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+        StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         row.Tag = field;
         return row;
     }
@@ -437,7 +437,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         field.HorizontalAlignment = HorizontalAlignment.Right;
         field.Width = width;
         if (span2) SettingsFieldPanel.SetSpan2(row, true);
-        StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+        StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         row.Tag = field;
         return row;
     }
@@ -455,7 +455,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         field.HorizontalAlignment = HorizontalAlignment.Right;
         field.Width = width;
         field.TextPlaceholder = placeholder;
-        StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
+        StyleCardBorder(row, minHeight: 64, padding: new Thickness(16, 12, 16, 12));
         row.Tag = field;
         return row;
     }

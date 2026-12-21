@@ -345,7 +345,7 @@ internal static class DebugUiLayoutDump
                 borderThickness = b.BorderThickness;
                 cornerRadius = b.CornerRadius;
                 padding = b.Padding;
-                if (IsSegmentedPillOptionBorder(b, out TextBlock? pillOptionText))
+                if (IsSegmentedPillOptionBorder(b, out TextBlock? pillOptionText, out SettingsSegmentedPill? pillOwner))
                 {
                     controlKind = "pill";
                     label = pillOptionText!.Text?.Trim();
@@ -353,7 +353,7 @@ internal static class DebugUiLayoutDump
                     var (_, pillFgKey, _) = catalog.Resolve(pillOptionText.Foreground, 1.0);
                     bool optionLocallyDisabled = string.Equals(pillFgKey, "TextFillColorDisabledBrush", StringComparison.Ordinal);
                     isEnabled = ComputeEffectiveEnabled(b, ancestorEnabled) && !optionLocallyDisabled;
-                    isChecked = bgHex != null;
+                    isChecked = pillOwner?.IsOptionSelected(b) == true;
                 }
                 else if (bgHex == null && borderHex == null && string.IsNullOrEmpty(name) && string.IsNullOrEmpty(autoId))
                 {
@@ -554,18 +554,20 @@ internal static class DebugUiLayoutDump
         return true;
     }
 
-    private static bool IsSegmentedPillOptionBorder(Border border, out TextBlock? optionText)
+    private static bool IsSegmentedPillOptionBorder(Border border, out TextBlock? optionText, out SettingsSegmentedPill? owner)
     {
         optionText = null;
+        owner = null;
         if (border.Child is not TextBlock tb) return false;
         if (VisualTreeHelper.GetParent(border) is not Grid buttonsGrid) return false;
         if (VisualTreeHelper.GetParent(buttonsGrid) is not Border trackBorder) return false;
         DependencyObject? cur = VisualTreeHelper.GetParent(trackBorder);
         for (int hop = 0; hop < 3 && cur != null; hop++, cur = VisualTreeHelper.GetParent(cur))
         {
-            if (cur is SettingsSegmentedPill)
+            if (cur is SettingsSegmentedPill pill)
             {
                 optionText = tb;
+                owner = pill;
                 return true;
             }
         }

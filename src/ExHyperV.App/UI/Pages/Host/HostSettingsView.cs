@@ -67,7 +67,7 @@ internal sealed partial class HostSettingsView : UserControl
             var row = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 10,
+                Spacing = 8,
                 VerticalAlignment = VerticalAlignment.Center
             };
             if (item.Rotation != 0)
@@ -263,7 +263,7 @@ internal sealed partial class HostSettingsView : UserControl
 
     private UIElement BuildSchedulerSection(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 16 };
+        var panel = new SettingsFieldPanel();
 
         bool cfgKnown = inv.ConfiguredScheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root;
         bool runKnown = inv.RunningScheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core or HyperVSchedulerType.Root;
@@ -299,7 +299,7 @@ internal sealed partial class HostSettingsView : UserControl
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, MinHeight = 32 };
         header.Children.Add(new TextBlock { Text = title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
         header.Children.Add(new SettingInfoButton(title, schedDesc));
-        var scheduler = new StackPanel { Padding = new Thickness(17, 16, 17, 16), Spacing = 12 };
+        var scheduler = new StackPanel { Padding = new Thickness(16, 16, 16, 16), Spacing = 8 };
         scheduler.Children.Add(header);
         scheduler.Children.Add(BuildSchedulerGuide(inv.ConfiguredScheduler, SelectSchedulerAsync));
         var schedCard = SettingCard(scheduler);
@@ -457,7 +457,7 @@ internal sealed partial class HostSettingsView : UserControl
 
         bool stacked = sectionHost.ActualWidth > 0 && sectionHost.ActualWidth < 740;
         schedulerStacked = stacked;
-        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
         if (stacked)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -534,10 +534,10 @@ internal sealed partial class HostSettingsView : UserControl
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 VerticalContentAlignment = VerticalAlignment.Top,
                 UseSystemFocusVisuals = true,
-                MinHeight = 186,
-                CornerRadius = new CornerRadius(6),
+                MinHeight = 184,
+                CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(14, 12, 14, 12),
+                Padding = new Thickness(16, 12, 16, 12),
                 Background = new SolidColorBrush(isActive ? Color.FromArgb(20, accent.R, accent.G, accent.B) : cardBg),
                 BorderBrush = new SolidColorBrush(isActive ? accent : borderDefault),
                 Content = itemStack
@@ -571,7 +571,7 @@ internal sealed partial class HostSettingsView : UserControl
 
     private UIElement BuildGeneralSection(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 16 };
+        var panel = new SettingsFieldPanel();
 
         // 1. Default VM path (unified default location)
         panel.Children.Add(CreatePathCard(
@@ -762,7 +762,7 @@ internal sealed partial class HostSettingsView : UserControl
 
     private UIElement BuildCompatSection(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 16 };
+        var panel = new SettingsFieldPanel();
 
         var gpuSwitch = CreateToggle(inv.GpuRestrictionsRelaxed == true, inv.GpuRestrictionsRelaxed.HasValue && !busy);
         gpuSwitch.Toggled += async (_, _) =>
@@ -897,15 +897,15 @@ internal sealed partial class HostSettingsView : UserControl
             BorderBrush = ThemeHelper.TryResourceBrush(ActualTheme, "CardStrokeColorDefaultBrush",
                 Color.FromArgb(0x18, 0x80, 0x80, 0x80)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            MinHeight = 68,
+            CornerRadius = new CornerRadius(4),
+            MinHeight = 64,
             Child = child
         };
     }
 
     private Grid Row(string title, string desc, FrameworkElement editor, string? disabledReason = null, bool isHardUnsupported = true, bool keepLabelEnabled = false)
     {
-        var row = new Grid { Margin = new Thickness(17, 14, 17, 14), MinHeight = 36, VerticalAlignment = VerticalAlignment.Center, ColumnSpacing = 12 };
+        var row = new Grid { Margin = new Thickness(16, 12, 16, 12), MinHeight = 36, VerticalAlignment = VerticalAlignment.Center, ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 

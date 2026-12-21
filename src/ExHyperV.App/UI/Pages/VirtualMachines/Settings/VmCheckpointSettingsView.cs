@@ -44,10 +44,10 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private readonly StackPanel bottomControls = new()
     {
         Orientation = Orientation.Horizontal,
-        Spacing = 10,
+        Spacing = 8,
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(0, 0, 14, 14)
+        Margin = new Thickness(0, 0, 12, 12)
     };
     private readonly Border enabledToggleHost = new()
     {
@@ -79,7 +79,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         Width = 34,
         Height = 34,
         Padding = new Thickness(0),
-        CornerRadius = new CornerRadius(6),
+        CornerRadius = new CornerRadius(4),
         VerticalAlignment = VerticalAlignment.Center
     };
     private readonly FontIcon fullscreenIcon = new()
@@ -684,7 +684,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         CloseRenameEditor();
         var editor = renameEditor = new Border
         {
-            Padding = new Thickness(6), CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6), CornerRadius = new CornerRadius(4),
             Background = Brush("LayerFillColorDefaultBrush"),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { input, save, cancel } }
         };

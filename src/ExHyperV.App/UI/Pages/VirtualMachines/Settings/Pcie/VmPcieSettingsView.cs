@@ -16,7 +16,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Pcie;
 public sealed partial class VmPcieSettingsView : VmSettingsView
 {
     private enum Page { List, Picker, Workflow }
-    private readonly StackPanel body = new() { Spacing = 10, Margin = new(0, 0, 0, 20) };
+    private readonly StackPanel body = new() { Spacing = 8, Margin = new(0, 0, 0, 16) };
     private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly AttachedDeviceList attached;
     private VmPcieSettings? settings;
@@ -242,8 +242,8 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             Background = ThemeHelper.ThemeBrush(this, "VmKvWellBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, "VmKvWellBorderBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(14, 10, 14, 10),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12, 8, 12, 8),
             Child = new StackPanel
             {
                 Spacing = 2,

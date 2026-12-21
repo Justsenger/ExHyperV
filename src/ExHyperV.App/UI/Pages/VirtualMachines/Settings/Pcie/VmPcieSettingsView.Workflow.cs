@@ -285,7 +285,7 @@ public sealed partial class VmPcieSettingsView
                 Background = isActive ? activeBg : defaultBg,
                 BorderBrush = isActive ? activeStroke : defaultStroke,
                 BorderThickness = new(1),
-                CornerRadius = new(6),
+                CornerRadius = new(4),
                 Opacity = isPending ? 0.62 : 1.0,
                 Child = row
             };

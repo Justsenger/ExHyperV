@@ -51,11 +51,11 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
 
         var encCard = UniformCard(L10n.Get("Security_StateEncryption"), EncryptionDesc, encryption, out encLabel, out encInfo);
         var shieldCard = UniformCard(L10n.Get("Security_Shielding"), ShieldingDesc, shielding, out shieldLabel, out shieldInfo);
-        var bottomGrid = new SettingsFieldPanel { Spacing = 12, Margin = new Thickness(0, 14, 0, 0) };
+        var bottomGrid = new SettingsFieldPanel { Margin = new Thickness(0, 16, 0, 0) };
         bottomGrid.Children.Add(encCard);
         bottomGrid.Children.Add(shieldCard);
 
-        var root = new StackPanel { Margin = new Thickness(0, 4, 0, 24) };
+        var root = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
         root.Children.Add(sbHeaderLabel);
         root.Children.Add(secureBootPill);
         root.Children.Add(bottomGrid);

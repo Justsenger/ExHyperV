@@ -140,9 +140,9 @@ public sealed partial class VmNetworkSettingsView
         Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
         BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(8),
-        Padding = energy ? new Thickness(18, 16, 18, 16) : new Thickness(17, 14, 17, 14),
-        MinHeight = energy ? 108 : 68,
+        CornerRadius = new CornerRadius(4),
+        Padding = energy ? new Thickness(16, 16, 16, 16) : new Thickness(16, 12, 16, 12),
+        MinHeight = energy ? 112 : 64,
         Child = content
     };
 

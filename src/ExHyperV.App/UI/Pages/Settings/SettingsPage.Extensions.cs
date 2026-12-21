@@ -98,7 +98,7 @@ public sealed partial class SettingsPage
 
     private static Border ExtensionCard(UIElement child) => new()
     {
-        Style = (Style)Application.Current.Resources["SectionBorderStyle"], Padding = new(17, 16, 17, 16), Child = child
+        Style = (Style)Application.Current.Resources["SectionBorderStyle"], Padding = new(16, 16, 16, 16), Child = child
     };
 
     private TextBlock Label(string text, bool secondary = false)
@@ -194,7 +194,7 @@ public sealed partial class SettingsPage
     private Border BuildModule(ExtensionModule m, string? focused, CancellationToken token)
     {
         var slot = m.SlotId;
-        var stack = new StackPanel { Spacing = 12 };
+        var stack = new StackPanel { Spacing = 8 };
         var head = new Grid { ColumnSpacing = 12 };
         head.ColumnDefinitions.Add(new() { Width = new GridLength(32) });
         head.ColumnDefinitions.Add(new());
@@ -212,7 +212,7 @@ public sealed partial class SettingsPage
         Grid.SetColumn(copy, 1);
         head.Children.Add(copy);
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12,
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(actions, 2);
         head.Children.Add(actions);

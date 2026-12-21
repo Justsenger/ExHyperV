@@ -12,7 +12,7 @@ public sealed partial class VmDeviceOperationsView : VmSettingsView
 {
     private readonly string section;
     private readonly DeviceWorkbench.AttachedDeviceList? usbDevices;
-    private readonly StackPanel cards = new() { Spacing = 10, Margin = new Thickness(0, 0, 0, 20) };
+    private readonly StackPanel cards = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
 
     internal VmDeviceOperationsView(Guid vm, string section) : base(vm)
     {

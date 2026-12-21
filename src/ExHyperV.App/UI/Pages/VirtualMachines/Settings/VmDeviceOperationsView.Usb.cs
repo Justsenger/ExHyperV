@@ -22,7 +22,7 @@ public sealed partial class VmDeviceOperationsView
             if (IsStopped) return;
             usbDevices!.Clear();
             cards.Children.Clear();
-            cards.Spacing = 10;
+            cards.Spacing = 8;
             if (picker) ShowUsbPicker(list);
             else ShowAttachedUsb(list);
         }

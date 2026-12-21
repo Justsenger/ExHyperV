@@ -65,9 +65,9 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         Visibility = Visibility.Collapsed
     };
-    private readonly SettingsFieldPanel generalConsolePanel = new() { Spacing = 12 };
-    private readonly SettingsFieldPanel basicConsolePanel = new() { Spacing = 12, Visibility = Visibility.Collapsed };
-    private readonly StackPanel enhancedConsoleHost = new() { Spacing = 10, Visibility = Visibility.Collapsed };
+    private readonly SettingsFieldPanel generalConsolePanel = new() { Spacing = 8 };
+    private readonly SettingsFieldPanel basicConsolePanel = new() { Spacing = 8, Visibility = Visibility.Collapsed };
+    private readonly StackPanel enhancedConsoleHost = new() { Spacing = 8, Visibility = Visibility.Collapsed };
     private ConsoleSubTab consoleTab = ConsoleSubTab.General;
     private bool updatingConsolePrefs;
     private bool? defaultSessionIncludesExternal;
@@ -142,7 +142,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             return card;
         }
 
-        var panel = new SettingsFieldPanel { Spacing = 12 };
+        var panel = new SettingsFieldPanel();
         void AddEnhancedFeatureCards(SettingsFieldPanel target)
         {
             SettingOption[] qualityOptions =
@@ -213,7 +213,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     span2: true));
                 basicConsolePanel.Children.Add(MakeResolutionCard());
 
-                var enhancedPanel = new SettingsFieldPanel { Spacing = 12 };
+                var enhancedPanel = new SettingsFieldPanel();
                 AddEnhancedFeatureCards(enhancedPanel);
                 RefreshGeneralConsolePreferences();
                 enhancedConsoleHost.Children.Add(consoleEnhancedNoticeHost);
@@ -239,7 +239,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 }
                 bodyRoot = new StackPanel
                 {
-                    Spacing = 12,
+                    Spacing = 16,
                     Children = { consoleTabsHost, generalConsolePanel, basicConsolePanel, enhancedConsoleHost, displayCards }
                 };
                 break;
@@ -259,7 +259,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         if (section is Section.All or Section.Other)
             AddSchemaToggleCards(UiSchemaCatalog.OtherSection);
 
-        var content = new StackPanel { Margin = new Thickness(0, 4, 0, 24) };
+        var content = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
         content.Children.Add(bodyRoot);
         SetBody(content);
 

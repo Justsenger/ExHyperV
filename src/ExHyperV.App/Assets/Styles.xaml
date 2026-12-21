@@ -3,7 +3,7 @@
     xmlns:controls="using:Microsoft.UI.Xaml.Controls">
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
-            <StaticResource x:Key="UnderlineTabSelectedBrush" ResourceKey="ControlFillColorSecondaryBrush"/>
+            <StaticResource x:Key="SelectorBarItemBackgroundSelected" ResourceKey="ControlFillColorSecondaryBrush"/>
             <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="#C5FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#4C3A3A3A"/>
@@ -50,7 +50,7 @@
             <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#EB183A24"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="UnderlineTabSelectedBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="SelectorBarItemBackgroundSelected" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="#E4000000"/>
             <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="#9E000000"/>
             <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#80FFFFFF"/>
@@ -101,7 +101,7 @@
             <SolidColorBrush x:Key="SolidBackgroundFillColorQuarternaryBrush" Color="#FFFFFFFF"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
-            <SolidColorBrush x:Key="UnderlineTabSelectedBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="SelectorBarItemBackgroundSelected" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
             <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
             <SolidColorBrush x:Key="HostOverviewStageBrush" Color="{ThemeResource SystemColorWindowColor}"/>
@@ -314,8 +314,8 @@
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Padding" Value="24" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="16,12" />
     </Style>
     <Style x:Key="SettingsSectionItemStyle" TargetType="ListViewItem">
         <Setter Property="Padding" Value="0"/>

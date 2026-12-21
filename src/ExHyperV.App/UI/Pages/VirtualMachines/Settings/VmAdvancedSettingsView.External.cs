@@ -13,7 +13,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 
 public sealed partial class VmAdvancedSettingsView
 {
-    private readonly StackPanel displayCards = new() { Spacing = 12, Visibility = Visibility.Collapsed };
+    private readonly StackPanel displayCards = new() { Spacing = 8, Visibility = Visibility.Collapsed };
     private bool? lastRenderedShowExternal;
     private static bool ShowExternalTab => AppBackend.Current.Extensions.Current?.Console == null || (Application.Current as App)?.Appearance.Settings.ShowsConsole == true;
 

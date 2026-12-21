@@ -223,7 +223,7 @@ public sealed partial class VmProcessorSettingsView
         actions.Children.Add(revert);
         actions.Children.Add(apply);
         sectionTrailingActions.Add(actions);
-        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 16) };
         content.Children.Add(grid);
         sections.Add((L10n.Get("Cpu_Group_Topology"), new Border { Child = content }));
     }
@@ -232,8 +232,9 @@ public sealed partial class VmProcessorSettingsView
         string title, string description, Action<int> onSliderPosChanged, Func<int, string>? customHintFormatter = null)
     {
         var row = new Grid();
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var content = new Grid { RowSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var valText = new TextBlock
         {
@@ -258,9 +259,10 @@ public sealed partial class VmProcessorSettingsView
 
         Grid.SetRow(header, 0);
         Grid.SetRow(slider, 1);
-        row.Children.Add(header);
-        row.Children.Add(slider);
-        StyleCardBorder(row, minHeight: 74, rowSpacing: 6, padding: new Thickness(14, 10, 14, 10));
+        content.Children.Add(header);
+        content.Children.Add(slider);
+        row.Children.Add(content);
+        StyleCardBorder(row, minHeight: 72, rowSpacing: 6, padding: new Thickness(12, 8, 12, 8));
         return (row, slider, valText, header, info);
     }
 

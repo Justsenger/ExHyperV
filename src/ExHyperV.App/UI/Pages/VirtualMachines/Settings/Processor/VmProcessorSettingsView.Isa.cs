@@ -103,7 +103,7 @@ public sealed partial class VmProcessorSettingsView
         actions.Children.Add(revert);
         actions.Children.Add(apply);
         sectionTrailingActions.Add(actions);
-        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 16) };
         content.Children.Add(grid);
         sections.Add((L10n.Get("Cpu_Group_Isa"), new Border { Child = content }));
     }

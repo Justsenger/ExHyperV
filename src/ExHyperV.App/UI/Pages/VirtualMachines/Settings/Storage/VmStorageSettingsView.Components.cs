@@ -101,7 +101,7 @@ public sealed partial class VmStorageSettingsView
         var line = WithLeading(icon, textArea);
         var banner = new Border
         {
-            MinHeight = 36, CornerRadius = new(6), BorderThickness = new(1), Padding = new(12, 7, 12, 7),
+            MinHeight = 36, CornerRadius = new(4), BorderThickness = new(1), Padding = new(12, 8, 12, 8),
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(this, background),
             Child = action == null ? line : Split(line, action)
         };
@@ -124,7 +124,7 @@ public sealed partial class VmStorageSettingsView
 
     private static Border CardRow(UIElement content, Thickness? padding = null, Brush? background = null) => new()
     {
-        Padding = padding ?? new(16, 13, 16, 13),
+        Padding = padding ?? new(16, 12, 16, 12),
         Background = background,
         Child = content
     };
@@ -181,8 +181,8 @@ public sealed partial class VmStorageSettingsView
     private Border PanelCard(params UIElement[] fields)
     {
         var content = Stack(fields);
-        content.Padding = new(16, 14, 16, 14);
-        content.Spacing = 12;
+        content.Padding = new(16, 16, 16, 16);
+        content.Spacing = 8;
         return CardShell(this, content);
     }
 
@@ -272,9 +272,9 @@ public sealed partial class VmStorageSettingsView
         var valueStack = Actions(4, box, unit);
         valueStack.Opacity = enabled ? 1.0 : 0.45;
         var head = Split(label, valueStack);
-        var stack = new StackPanel { Spacing = 12, Children = { head, slider } };
+        var stack = new StackPanel { Spacing = 8, Children = { head, slider } };
         if (footer != null) stack.Children.Add(footer);
-        return CardRow(stack, padding: new Thickness(17, 17, 17, 17));
+        return CardRow(stack, padding: new Thickness(16, 16, 16, 16));
     }
 
     private sealed record FileCheck(bool Valid, string Message, InfoBarSeverity Severity)
@@ -464,7 +464,7 @@ public sealed partial class VmStorageSettingsView
         var autoRight = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 10,
+            Spacing = 8,
             VerticalAlignment = VerticalAlignment.Center,
             Children = { summary, automatic }
         };

@@ -17,7 +17,7 @@ public sealed partial class VmGpuSettingsView
 {
     private readonly StackPanel stepsPanel = new() { Spacing = 8 };
     private readonly ContentControl stepsHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly StackPanel fallbackDecisionPanel = new() { Spacing = 10 };
+    private readonly StackPanel fallbackDecisionPanel = new() { Spacing = 8 };
     private readonly ContentControl fallbackDecisionHost = new() { Visibility = Visibility.Collapsed, HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Button cancel = new() { Content = L10n.Get("Pcie_Back") };
     private readonly Button done = new() { Content = L10n.Get("Pcie_Back") };
@@ -278,7 +278,7 @@ public sealed partial class VmGpuSettingsView
                 Background = isActive ? activeBg : defaultBg,
                 BorderBrush = isActive ? AccentBorderBrush(0.35) : defaultStroke,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(4),
                 Opacity = isPending ? 0.62 : 1.0,
                 Child = cardGrid
             };

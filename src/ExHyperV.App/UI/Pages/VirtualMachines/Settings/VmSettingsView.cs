@@ -708,8 +708,8 @@ public abstract partial class VmSettingsView : UserControl
         row.Background = Brush("CardBackgroundFillColorDefaultBrush");
         row.BorderBrush = Brush("CardStrokeColorDefaultBrush");
         row.BorderThickness = new Thickness(1);
-        row.CornerRadius = new CornerRadius(8);
-        row.Padding = padding ?? new Thickness(17);
+        row.CornerRadius = new CornerRadius(4);
+        row.Padding = padding ?? new Thickness(16, 12, 16, 12);
         row.MinHeight = minHeight;
         row.RowSpacing = rowSpacing;
     }
@@ -717,8 +717,9 @@ public abstract partial class VmSettingsView : UserControl
     internal static Grid EnergyFieldRow(string title, string? help, SettingFieldEditor field)
     {
         var row = new Grid();
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var content = new Grid { RowSpacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var header = new Grid { ColumnSpacing = 8 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -736,15 +737,16 @@ public abstract partial class VmSettingsView : UserControl
         }
         Grid.SetRow(header, 0);
         Grid.SetRow(field, 1);
-        row.Children.Add(header);
-        row.Children.Add(field);
+        content.Children.Add(header);
+        content.Children.Add(field);
+        row.Children.Add(content);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, title);
         return row;
     }
 
     protected static Border FieldCard(string title, IEnumerable<Grid> editors, UIElement? footer = null)
     {
-        var content = new StackPanel { Spacing = 12 };
+        var content = new StackPanel { Spacing = 8 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(content, title);
         var grid = new SettingsFieldPanel();
         foreach (var editor in editors) grid.Children.Add(editor);
@@ -754,7 +756,7 @@ public abstract partial class VmSettingsView : UserControl
         {
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = content
+            CornerRadius = new CornerRadius(4), Padding = new Thickness(16, 16, 16, 16), Margin = new Thickness(0, 0, 0, 16), Child = content
         };
     }
 
@@ -771,7 +773,7 @@ public abstract partial class VmSettingsView : UserControl
         {
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 24), Child = content
+            CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 0, 16), Child = content
         };
     }
 
@@ -799,9 +801,9 @@ public abstract partial class VmSettingsView : UserControl
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(17, 14, 17, 14),
-            MinHeight = 68,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 64,
             Child = row
         };
         SettingsFieldPanel.SetSpan2(card, span2);

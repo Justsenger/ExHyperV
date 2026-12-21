@@ -13,7 +13,14 @@ namespace ExHyperV.App.UI.Pages.Host;
 #if DEBUG
 public sealed partial class HostPage
 {
-    internal bool IsNetworkSnapshotPage { get; init; }
+    internal bool IsNetworkSnapshotPage { get; private set; }
+
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        IsNetworkSnapshotPage = e.Parameter is "snapshot-network-host";
+        if (IsNetworkSnapshotPage) IsHitTestVisible = false;
+    }
 
     internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails)
     {
@@ -53,7 +60,7 @@ public sealed partial class HostPage
         if (target == "host-cpu-shared")
         {
             activeTabIndex = 0;
-            PageTabs.Select(0);
+            SelectTab(0);
             var (report, runningVms) = MakeCpuSharedExample();
             inventory = inventory with
             {
@@ -71,7 +78,7 @@ public sealed partial class HostPage
         if (target is "host-settings" or "host-settings-scheduler" or "host-settings-compat")
         {
             activeTabIndex = 1;
-            PageTabs.Select(1);
+            SelectTab(1);
             inventory = MakeSettingsExample();
             LoadingBar.Visibility = Visibility.Collapsed;
             UpdateVisibleTab();
@@ -89,7 +96,7 @@ public sealed partial class HostPage
         if (target is "host-env" or "host-mem" or "host-gpu" or "host-npu" or "host-storage")
         {
             activeTabIndex = 0;
-            PageTabs.Select(0);
+            SelectTab(0);
             var (section, slices) = target switch
             {
                 "host-mem" => (HostOverviewSection.Memory, HostInventorySlices.Compute),
@@ -183,7 +190,7 @@ public sealed partial class HostPage
         var capture = useLive ? snapshotLive! : (snapshotExample ??= MakeNetworkExample());
         inventory = capture.Inventory;
         activeTabIndex = 0;
-        PageTabs.Select(0);
+        SelectTab(0);
         overviewView.ApplyInventory(inventory);
         foreach (var sample in capture.Samples) overviewView.ApplyDeviceSample(sample);
         LoadingBar.Visibility = Visibility.Collapsed;

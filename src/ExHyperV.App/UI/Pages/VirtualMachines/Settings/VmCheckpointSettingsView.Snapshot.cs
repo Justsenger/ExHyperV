@@ -231,7 +231,7 @@ public sealed partial class VmDeviceOperationsView
         cards.Children.Clear();
         if (string.Equals(stage, "vm-usb-picker", StringComparison.OrdinalIgnoreCase))
         {
-            cards.Spacing = 10;
+            cards.Spacing = 8;
             var mockUsbPicker = new ConsoleDeviceList(
                 CanChange: true,
                 CanSelectFile: false,
@@ -272,7 +272,7 @@ public sealed partial class VmDeviceOperationsView
         }
         else if (string.Equals(stage, "vm-dev-usb", StringComparison.OrdinalIgnoreCase))
         {
-            cards.Spacing = 10;
+            cards.Spacing = 8;
             var mockUsb = new ConsoleDeviceList(
                 CanChange: true,
                 CanSelectFile: false,
