@@ -61,6 +61,7 @@ internal sealed class InstallJournal
     internal bool BootOrderPending { get; set; }
     public WindowsInstallPhase Phase { get; set; }
     public bool ColdBootStarted { get; set; }
+    public DateTime? BootRequestedUtc { get; set; }
     public bool PowerOnConfirmed { get; set; }
     [JsonInclude]
     internal bool PowerOnRejected { get; set; }
@@ -72,6 +73,20 @@ internal sealed class InstallJournal
     public string AnswerResult { get; set; } = "Unattached";
     public bool IsoDeleted { get; set; }
     public string? LastError { get; set; }
+    // Older sessions stored the localized message only.
+    [JsonInclude]
+    internal bool? CanRefineBootFailure { get; set; }
+    [JsonInclude]
+    internal ulong BootEventRecordId { get; set; }
+    [JsonInclude]
+    internal ulong OsStartedRecordId { get; set; }
+    [JsonInclude]
+    internal DateTime? PendingFirmwareFailureUtc { get; set; }
+    internal void AcknowledgeBootEvent(BootEventObservation batch)
+    {
+        BootEventRecordId = Math.Max(BootEventRecordId, batch.NewestRecordId);
+        OsStartedRecordId = Math.Max(OsStartedRecordId, batch.OsStartedRecordId);
+    }
     internal WindowsInstallStatus Status => new(VmId, Phase, ColdBootStarted, PowerOnConfirmed, SystemResult, AnswerResult, IsoDeleted)
         { IsServerCore = IsServerCore, Error = LastError };
     internal string StoreDirectory { get; init; } = InstallBase;
@@ -118,7 +133,7 @@ internal sealed class InstallJournal
         finally { File.Delete(temp); }
     }
 
-    internal void BuildIso(XDocument xml)
+    internal void BuildIso(XDocument xml, bool deployByIndex = false)
     {
         // Protect the directory at creation. Only SYSTEM/VMMS, this account and the target VM
         // receive access. IMAPI creates its temporary output alongside the final file.
@@ -136,11 +151,14 @@ internal sealed class InstallJournal
             .Select(i => BitConverter.ToUInt32(guid, 4 * i)))), FileSystemRights.ReadAndExecute);
         if (Directory.Exists(Workspace)) throw new IOException("Installation workspace already exists.");
         new DirectoryInfo(Workspace).Create(acl);
-        BuildAnswerMedia(xml);
+        BuildAnswerMedia(xml, deployByIndex);
     }
 
-    internal void BuildAnswerMedia(XDocument xml)
+    internal void BuildAnswerMedia(XDocument xml, bool deployByIndex = false)
     {
+        IReadOnlyDictionary<string, byte[]>? bootFiles = null;
+        if (deployByIndex) (xml, bootFiles) = ImageIndexDeployment.Prepare(xml, RunToken, Disk.Generation);
+        string discDirectory = deployByIndex ? ImageIndexDeployment.InstalledDirectory : "";
         Directory.CreateDirectory(Path.GetDirectoryName(XmlPath)!);
         try
         {
@@ -152,8 +170,9 @@ internal sealed class InstallJournal
             }
             using var pin = File.OpenRead(XmlPath);
             if (HostDiskResource.Image(pin.SafeFileHandle) != SourceId) throw new IOException("Answer source changed.");
-            IsoBuilderService.BuildUdfIso([new(Path.GetDirectoryName(XmlPath)!)], IsoPath, "EXHYPERV", null, false,
-                onTemporaryCreated: (path, id) => { IsoId = id; IsoTemporaryName = Path.GetFileName(path); Save(); }, allowStaging: false);
+            IsoBuilderService.BuildUdfIso([new(Path.GetDirectoryName(XmlPath)!, discDirectory)], IsoPath, "EXHYPERV", null, false,
+                onTemporaryCreated: (path, id) => { IsoId = id; IsoTemporaryName = Path.GetFileName(path); Save(); },
+                allowStaging: false, rootFiles: bootFiles);
         }
         finally { EraseSource(); }
     }

@@ -1452,6 +1452,9 @@
   <data name="Infra_ZipPreviewDirectoryReparsePoint" xml:space="preserve">
     <value>ZIP 预览工作目录不能经过重解析点：</value>
   </data>
+  <data name="Install_GuestStopCode" xml:space="preserve">
+    <value>来宾操作系统报告停止代码 {0}（Hyper-V 事件 18590）。</value>
+  </data>
   <data name="Install_InitialSetupTimedOut" xml:space="preserve">
     <value>等待系统完成首次配置已超过 2 小时，请连接虚拟机查看当前进度。</value>
   </data>

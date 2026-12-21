@@ -46,7 +46,8 @@ public sealed partial class VmAddView
     private bool IsIso => Path.GetExtension(mediaPath).Equals(".iso", StringComparison.OrdinalIgnoreCase);
     private bool HasDisk => mediaPath.Length > 0 && !IsIso;
     private int DiskMode => HasDisk ? 1 : mediaPath.Length == 0 && diskMode.SelectedIndex == 1 ? 2 : 0;
-    private bool CanOfferInstall => IsIso && DiskMode == 0 && probe?.IsSupported == true;
+    private bool CanOfferInstall => IsIso && DiskMode == 0 && (probe?.IsSupported == true || IsX64Preview || probe?.UtilityMedia != null);
+    private bool IsX64Preview => probe is { IsSupported: false, X64PreviewEditions.Count: > 0 };
     private static ToggleSwitch Toggle() => new() { OffContent = "", OnContent = "", MinWidth = 42 };
 
     private UIElement BuildConfiguration()
@@ -386,7 +387,7 @@ public sealed partial class VmAddView
         {
             try { await probeTask.WaitAsync(source.Token); }
             catch (OperationCanceledException) when (source.IsCancellationRequested) { cancelled = true; return; }
-            allowInstall = DiskMode == 0 && probe?.IsSupported == true;
+            allowInstall = CanOfferInstall;
             progressPercent = Math.Max(progressPercent, 6);
             creationMessage = T("Wizard_StageDirectory");
             Render();

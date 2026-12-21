@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "b0e7ea9f663557d5be6a35b920a07debce6ac74e253b772f035af2e2b430043f"
+    "contentSha256": "b522c94e9f9908653b5ce84307322bb9129d60fb48f5932f46f241f8a157a799"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -161056,7 +161056,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 31,
+          "order": 35,
           "signature": "public string Architecture { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Architecture { get; }",
           "presentation": {
@@ -161111,7 +161111,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 25,
+          "order": 29,
           "signature": "public string DisplayName { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DisplayName { get; }",
           "presentation": {
@@ -161166,7 +161166,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 27,
+          "order": 31,
           "signature": "public string EditionId { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E EditionId { get; }",
           "presentation": {
@@ -161221,7 +161221,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 23,
+          "order": 27,
           "signature": "public int Index { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Index { get; }",
           "presentation": {
@@ -161276,7 +161276,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 29,
+          "order": 33,
           "signature": "public string InstallationType { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E InstallationType { get; }",
           "presentation": {
@@ -161331,7 +161331,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 47,
+          "order": 54,
           "signature": "public bool IsCompatible { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsCompatible { get; }",
           "presentation": {
@@ -161386,7 +161386,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 39,
+          "order": 43,
           "signature": "public bool IsLanguageLocked { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsLanguageLocked { get; }",
           "presentation": {
@@ -161441,7 +161441,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 45,
+          "order": 52,
           "signature": "public bool IsServerCore { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServerCore { get; }",
           "presentation": {
@@ -161496,7 +161496,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 37,
+          "order": 41,
           "signature": "public bool IsSingleLanguage { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsSingleLanguage { get; }",
           "presentation": {
@@ -161551,7 +161551,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 35,
+          "order": 39,
           "signature": "public IReadOnlyList\u003Cstring\u003E Languages { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; Languages { get; }",
           "presentation": {
@@ -161606,7 +161606,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 43,
+          "order": 50,
           "signature": "public bool RequiresKeyWarning { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RequiresKeyWarning { get; }",
           "presentation": {
@@ -161616,7 +161616,7 @@
             "enumTypeId": null,
             "callable": false,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u7F3A\u5C11\u5DF2\u77E5\u7684\u81EA\u52A8\u5BC6\u94A5\u7B56\u7565\uFF0C\u8C03\u7528\u65B9\u5E94\u9000\u56DE\u666E\u901A\u521B\u5EFA\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6B64\u7D22\u5F15\u7F3A\u5C11\u53EF\u7528\u7684\u65E0\u4EBA\u503C\u5B88\u5B89\u88C5\u65B9\u5F0F\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
             "returnsHtml": "",
@@ -161635,8 +161635,8 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "\u7F3A\u5C11\u5DF2\u77E5\u7684\u81EA\u52A8\u5BC6\u94A5\u7B56\u7565\uFF0C\u8C03\u7528\u65B9\u5E94\u9000\u56DE\u666E\u901A\u521B\u5EFA\u3002",
-          "summaryText": "\u7F3A\u5C11\u5DF2\u77E5\u7684\u81EA\u52A8\u5BC6\u94A5\u7B56\u7565\uFF0C\u8C03\u7528\u65B9\u5E94\u9000\u56DE\u666E\u901A\u521B\u5EFA\u3002"
+          "summaryHtml": "\u6B64\u7D22\u5F15\u7F3A\u5C11\u53EF\u7528\u7684\u65E0\u4EBA\u503C\u5B88\u5B89\u88C5\u65B9\u5F0F\u3002",
+          "summaryText": "\u6B64\u7D22\u5F15\u7F3A\u5C11\u53EF\u7528\u7684\u65E0\u4EBA\u503C\u5B88\u5B89\u88C5\u65B9\u5F0F\u3002"
         },
         {
           "id": "api-c803c8a9933aeec2",
@@ -161661,7 +161661,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 41,
+          "order": 45,
           "signature": "public bool RequiresPassword { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RequiresPassword { get; }",
           "presentation": {
@@ -161716,7 +161716,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 33,
+          "order": 37,
           "signature": "public Version Version { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Version Version { get; }",
           "presentation": {
@@ -161804,7 +161804,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 75,
+          "order": 127,
           "signature": "public IReadOnlyList\u003CWindowsInstallEdition\u003E Editions { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-a18b66a24f537078\u0022\u003EWindowsInstallEdition\u003C/a\u003E\u0026gt; Editions { get; }",
           "presentation": {
@@ -161861,7 +161861,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 71,
+          "order": 123,
           "signature": "public bool HasEiCfg { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasEiCfg { get; }",
           "presentation": {
@@ -161916,7 +161916,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 69,
+          "order": 121,
           "signature": "public bool HasEmbeddedAutounattend { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasEmbeddedAutounattend { get; }",
           "presentation": {
@@ -161971,7 +161971,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 73,
+          "order": 125,
           "signature": "public bool HasPidTxt { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasPidTxt { get; }",
           "presentation": {
@@ -162026,7 +162026,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 65,
+          "order": 117,
           "signature": "public bool IsSupported { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsSupported { get; }",
           "presentation": {
@@ -162081,7 +162081,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 67,
+          "order": 119,
           "signature": "public string? UnsupportedReason { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? UnsupportedReason { get; }",
           "presentation": {
@@ -163253,7 +163253,7 @@
           "source": "Management/Tools/Iso/WindowsInstallationMedia.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 88,
+          "order": 143,
           "signature": "public static Task\u003CWindowsInstallMediaProbe\u003E ProbeAsync(string isoPath, int generation, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-4f433abeb53356fe\u0022\u003EWindowsInstallMediaProbe\u003C/a\u003E\u0026gt; ProbeAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E isoPath, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E generation, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -163359,7 +163359,7 @@
           "source": "Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 184,
+          "order": 192,
           "signature": "public static async Task\u003CWindowsInstallStatus\u003E AttachOrRecoverAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E\u0026gt; AttachOrRecoverAsync(Guid vmId);",
           "presentation": {
@@ -163423,7 +163423,7 @@
           "source": "Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 199,
+          "order": 207,
           "signature": "public static Task\u003CWindowsInstallStatus\u003E ExitInstallAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E\u0026gt; ExitInstallAsync(Guid vmId);",
           "presentation": {
@@ -163487,7 +163487,7 @@
           "source": "Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 179,
+          "order": 187,
           "signature": "public static WindowsInstallStatus? GetStatus(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E? GetStatus(Guid vmId);",
           "presentation": {
@@ -163551,7 +163551,7 @@
           "source": "Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 20,
+          "order": 21,
           "signature": "public static bool IsValidAdministratorName(Guid vmId, string computerName, string administrator);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsValidAdministratorName(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E computerName, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E administrator);",
           "presentation": {
@@ -163621,7 +163621,7 @@
           "source": "Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 194,
+          "order": 202,
           "signature": "public static Task\u003CWindowsInstallStatus\u003E RetryCleanupAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E\u0026gt; RetryCleanupAsync(Guid vmId);",
           "presentation": {
@@ -163685,7 +163685,7 @@
           "source": "Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 38,
+          "order": 39,
           "signature": "public static async Task\u003CWindowsInstallStatus\u003E StartInstallAsync(VmCreationResult creation, string isoPath, int generation, int imageIndex, string language, string computerName, string administrator, string? password, bool autoLogon, bool labConfig, bool bypassNro, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E\u0026gt; StartInstallAsync(\u003Ca href=\u0022#api-3b4fb39ed87dbfa4\u0022\u003EVmCreationResult\u003C/a\u003E creation, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E isoPath, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E generation, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E imageIndex, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E language, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E computerName, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E administrator, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? password, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E autoLogon, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E labConfig, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E bypassNro, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
