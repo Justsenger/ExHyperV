@@ -637,6 +637,12 @@ test('boot-order pointer cancellation detaches handlers and resets a drag withou
 
     await dispatch(second, 'pointerdown', { pointerId: 2, button: 0, clientY: 30 });
     await dispatch(window, 'pointerup', { pointerId: 2 });
+    assert.deepEqual(appCtx.state.bootEntries, initialOrder);
+    assert.deepEqual(saves, []);
+
+    await dispatch(second, 'pointerdown', { pointerId: 3, button: 0, clientY: 30 });
+    await dispatch(window, 'pointermove', { pointerId: 3, clientY: 0 });
+    await dispatch(window, 'pointerup', { pointerId: 3 });
     const reordered = [initialOrder[1], initialOrder[0]];
     assert.deepEqual(appCtx.state.bootEntries, reordered);
     assert.deepEqual(appCtx.state.bootEntriesByVm[vm.id], reordered);
