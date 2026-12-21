@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: b19ec9c68104c5ba4c1e01d43af5b9209b393c4e8ca485f0dcdd7839508679c2 -->
+<!-- source-sha256: b0e7ea9f663557d5be6a35b920a07debce6ac74e253b772f035af2e2b430043f -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -23871,7 +23871,7 @@ public static ApiResponse SetHardwareGpuSchedulingEnabled(bool enabled);
 
 返回：配置写入结果；修改后需重启宿主机生效。
 
-调用约定：可用条件为 Windows build ≥ 19041；Core 在访问注册表前执行检查。不满足时抛出 PlatformNotSupportedException；注册表操作失败通过响应返回。关闭后可规避 GPU 分区虚拟机关机或重置时的调度死锁，重启宿主机后生效。
+调用约定：可用条件为 Windows build ≥ 19041；Core 在访问注册表前执行检查。不满足时抛出 PlatformNotSupportedException；注册表操作失败通过响应返回。关闭后退回软件调度，可降低 GPU 分区虚拟机关机或重置时触发调度死锁的风险，但无法彻底消除内核锁序缺陷，重启宿主机后生效。
 
 - 异常 `PlatformNotSupportedException`：当前系统构建号不满足硬件加速 GPU 计划的版本门槛。
 

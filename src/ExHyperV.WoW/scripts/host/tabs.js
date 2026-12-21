@@ -1034,7 +1034,7 @@ function renderPolicyTab() {
         ${policySwitchCardHtml('openHclFirmware', t('从文件加载 OpenHCL 固件'), t('允许 Hyper-V 从本地文件加载 OpenHCL 固件'))}
         ${policySwitchCardHtml('iovEnabled', t('启用 PCIe 设备直通 (IOV)'), '', { disabled: Boolean(iovReason), disabledReason: iovReason, reasonTone: 'hard' })}
         ${policySwitchCardHtml('multiPlaneOverlay', t('禁用多平面叠加（MPO）'), t('解决虚拟机分配 GPU 后画面冻结问题，重启后生效'), { disabled: hostState.draft.multiPlaneOverlay === null, checkedOverride: hostState.draft.multiPlaneOverlay === null ? null : !hostState.draft.multiPlaneOverlay })}
-        ${policySwitchCardHtml('hardwareGpuScheduling', t('禁用硬件加速 GPU 计划（HAGS）'), t('解决虚拟机分配 GPU 后关机卡死问题，重启后生效'), { disabled: hagsDisabled, disabledReason: hagsReason, reasonTone: 'hard', checkedOverride: hagsDisabled || hostState.draft.hardwareGpuScheduling === null ? null : !hostState.draft.hardwareGpuScheduling })}
+        ${policySwitchCardHtml('hardwareGpuScheduling', t('禁用硬件加速 GPU 计划（HAGS）'), t('降低虚拟机分配 GPU 后关机卡死风险，重启后生效'), { disabled: hagsDisabled, disabledReason: hagsReason, reasonTone: 'hard', checkedOverride: hagsDisabled || hostState.draft.hardwareGpuScheduling === null ? null : !hostState.draft.hardwareGpuScheduling })}
       </div>
     `;
   }

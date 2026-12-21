@@ -2255,7 +2255,7 @@
     <value>禁用硬件加速 GPU 计划（HAGS）</value>
   </data>
   <data name="Host_Set_Hags_Desc" xml:space="preserve">
-    <value>解决虚拟机分配 GPU 后关机卡死问题，重启后生效</value>
+    <value>降低虚拟机分配 GPU 后关机卡死风险，重启后生效</value>
   </data>
   <data name="Host_Set_Hags_Restart" xml:space="preserve">
     <value>硬件加速 GPU 计划设置已更改，请重启宿主机生效</value>

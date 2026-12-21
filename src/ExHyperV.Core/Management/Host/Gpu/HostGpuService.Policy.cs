@@ -141,7 +141,7 @@ namespace ExHyperV.Services
         /// <summary>设置宿主机硬件加速 GPU 计划（HAGS）开关，供重启宿主机后生效。</summary>
         /// <param name="enabled">true 写入 HwSchMode = 2 启用硬件调度；false 写入 HwSchMode = 1 关闭硬件调度。</param>
         /// <returns>配置写入结果；修改后需重启宿主机生效。</returns>
-        /// <remarks>可用条件为 Windows build ≥ 19041；Core 在访问注册表前执行检查。不满足时抛出 PlatformNotSupportedException；注册表操作失败通过响应返回。关闭后可规避 GPU 分区虚拟机关机或重置时的调度死锁，重启宿主机后生效。</remarks>
+        /// <remarks>可用条件为 Windows build ≥ 19041；Core 在访问注册表前执行检查。不满足时抛出 PlatformNotSupportedException；注册表操作失败通过响应返回。关闭后退回软件调度，可降低 GPU 分区虚拟机关机或重置时触发调度死锁的风险，但无法彻底消除内核锁序缺陷，重启宿主机后生效。</remarks>
         /// <exception cref="PlatformNotSupportedException">当前系统构建号不满足硬件加速 GPU 计划的版本门槛。</exception>
         public static ApiResponse SetHardwareGpuSchedulingEnabled(bool enabled) => ChangeHardwareGpuScheduling(() =>
         {

@@ -2254,7 +2254,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Disable Hardware-Accelerated GPU Scheduling (HAGS)</value>
   </data>
   <data name="Host_Set_Hags_Desc" xml:space="preserve">
-    <value>Resolves shutdown hangs after assigning a GPU to a VM, takes effect after restart</value>
+    <value>Reduces the risk of shutdown hangs after assigning a GPU to a VM, takes effect after restart</value>
   </data>
   <data name="Host_Set_Hags_Restart" xml:space="preserve">
     <value>Hardware-Accelerated GPU Scheduling setting updated, restart the host to take effect</value>
