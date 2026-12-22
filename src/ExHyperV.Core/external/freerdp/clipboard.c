@@ -196,7 +196,19 @@ static UINT monitor_ready(CliprdrClientContext* clip,const CLIPRDR_MONITOR_READY
     CLIPRDR_GENERAL_CAPABILITY_SET general={CB_CAPSTYPE_GENERAL,12,CB_CAPS_VERSION_2,CB_USE_LONG_FORMAT_NAMES|CB_STREAM_FILECLIP_ENABLED|CB_FILECLIP_NO_FILE_PATHS|CB_HUGE_FILE_SUPPORT_ENABLED};
     CLIPRDR_CAPABILITIES caps={0};caps.common.msgType=CB_CLIP_CAPS;caps.cCapabilitiesSets=1;caps.capabilitySets=(CLIPRDR_CAPABILITY_SET*)&general;
     UINT rc=clip->ClientCapabilities(clip,&caps);c->clipReady=rc==CHANNEL_RC_OK&&!c->remoteTimedOut;
-    if(c->clipReady)rc=announce(c);
+    if(c->clipReady){
+        if(c->localSnapshotProvided){
+            rc=announce(c);
+        }else{
+            // MS-RDPECLIP 1.3.2.1 requires an initial client Format List after Monitor Ready
+            // so Windows rdpclip activates server-to-client clipboard advertisements.
+            CLIPRDR_FORMAT emptyFormat={0};
+            CLIPRDR_FORMAT_LIST empty={0};
+            empty.common.msgType=CB_FORMAT_LIST;
+            empty.formats=&emptyFormat;
+            rc=clip->ClientFormatList(clip,&empty);
+        }
+    }
     if(rc!=CHANNEL_RC_OK)c->clipReady=FALSE;
     BOOL isReady=c->clipReady;LeaveCriticalSection(&c->clipGate);
     console_emit(c,5,NULL,0,isReady,0);return CHANNEL_RC_OK;
@@ -209,7 +221,7 @@ static UINT server_list(CliprdrClientContext* clip,const CLIPRDR_FORMAT_LIST* li
     memset(c->incoming,0,sizeof(c->incoming));
     if(c->localFiles){clear_local_files(c);c->localSnapshotProvided=FALSE;}
     EnterCriticalSection(&c->outputGate);
-    free(c->pendingClipboard);c->pendingClipboard=NULL;
+    free(c->pendingClipboard);c->pendingClipboard=NULL;c->pendingClipboardSize=0;
     c->fileResetPending=TRUE;c->resetRevision=c->remoteRevision;c->resetEpoch=c->fileEpoch;
     LeaveCriticalSection(&c->outputGate);SetEvent(c->outputReady);
     // cliprdr replies carry no request ID. Retain the old outstanding slot until
@@ -434,7 +446,7 @@ void console_clip_disconnect(ConsoleContext* c) {
     LeaveCriticalSection(&c->clipGate);console_emit(c,5,NULL,0,0,0);
 }
 void console_clip_free(ConsoleContext* c) {clear_local_files(c);clear_items(c->local,c->localCount);clear_items(c->remote,c->remoteCount);}
-typedef struct {UINT32 requests,lastId,announces,responses,callbacks,lastCount,lastData,lastRevision,ignored,availabilityChanges;BOOL failed,available;} ClipTest;
+typedef struct {UINT32 requests,lastId,announces,lastAnnounceFormats,responses,callbacks,lastCount,lastData,lastRevision,ignored,availabilityChanges;BOOL failed,available;} ClipTest;
 static ClipTest clipTest;
 static UINT32 testKind, testA, testB, testSize, testWord, testIndex, testFlags;
 static BOOL testFileList;
@@ -448,6 +460,7 @@ static UINT test_caps(CliprdrClientContext* clip, const CLIPRDR_CAPABILITIES* ca
 static UINT test_list(CliprdrClientContext* clip, const CLIPRDR_FORMAT_LIST* list) {
     (void)clip;
     clipTest.announces++;
+    clipTest.lastAnnounceFormats = list->numFormats;
     testFileList = list->numFormats == 1 && list->formats[0].formatId == FILE_FORMAT_ID &&
                    list->formats[0].formatName && strcmp(list->formats[0].formatName, FILE_FORMAT_NAME) == 0;
     return CHANNEL_RC_OK;
@@ -585,9 +598,9 @@ int console_clip_selftest(void) {
     clip.ClientCapabilities=test_caps;clip.ClientFormatList=test_list;clip.ClientFormatListResponse=test_ack;clip.ClientFormatDataRequest=test_request;clip.ClientFormatDataResponse=test_response;
     clip.ClientFileContentsRequest=test_file_fetch;clip.ClientFileContentsResponse=test_file_send;
     console_clip_connect(&c,&clip);CLIPRDR_MONITOR_READY ready={0};monitor_ready(&clip,&ready);int result=0;
-    if(!c.clipReady||clipTest.announces!=0){result=9;goto done;}
+    if(!c.clipReady||clipTest.announces!=1||clipTest.lastAnnounceFormats!=0||c.waitingListAck){result=9;goto done;}
     BYTE local[20]={0};put32(local,1);put32(local+4,13);put32(local+12,4);put16(local+16,'A');
-    if(!test_set(&c,local,20)||clipTest.announces!=1){result=10;goto done;}
+    if(!test_set(&c,local,20)||clipTest.announces!=2||clipTest.lastAnnounceFormats!=1){result=10;goto done;}
     CLIPRDR_FORMAT_DATA_REQUEST req={0};req.requestedFormatId=99;server_request(&clip,&req);if(!clipTest.failed){result=11;goto done;}
     req.requestedFormatId=13;server_request(&clip,&req);if(clipTest.failed){result=12;goto done;}
     CLIPRDR_FORMAT format={13,NULL};CLIPRDR_FORMAT_LIST list={0};list.numFormats=1;list.formats=&format;server_list(&clip,&list);

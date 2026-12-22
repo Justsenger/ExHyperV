@@ -348,6 +348,13 @@ static UINT audin_set_format(IAudinDevice* devplugin, const AUDIO_FORMAT* format
     return CHANNEL_RC_OK;
 }
 
+static void audin_wait_idle_locked(ConsoleContext* c) {
+    DWORD self = GetCurrentThreadId();
+    while (c->audinInFlight > 0 && c->audinThreadId != self) {
+        SleepConditionVariableCS(&c->audinIdle, &c->audioGate, INFINITE);
+    }
+}
+
 static UINT audin_open(IAudinDevice* devplugin, AudinReceive receive, void* userData) {
     ExhvAudinDevice* dev = (ExhvAudinDevice*)devplugin;
     if (!dev || !receive || !dev->formatSet) return ERROR_INVALID_PARAMETER;
@@ -357,6 +364,9 @@ static UINT audin_open(IAudinDevice* devplugin, AudinReceive receive, void* user
     ConsoleContext* c = dev->node.console;
     if (!c) return ERROR_INVALID_STATE;
     EnterCriticalSection(&c->audioGate);
+    c->audinReceive = NULL;
+    c->audinUserData = NULL;
+    audin_wait_idle_locked(c);
     free_in_queue_locked(c);
     dev->isOpen = TRUE;
     c->activeCapture = dev;
@@ -394,6 +404,7 @@ static UINT audin_close(IAudinDevice* devplugin) {
             enqueue_out_locked(c, 10, 0, 0, NULL, 0, NULL);
         }
     }
+    audin_wait_idle_locked(c);
     LeaveCriticalSection(&c->audioGate);
     return CHANNEL_RC_OK;
 }
@@ -418,6 +429,7 @@ static UINT audin_free(IAudinDevice* devplugin) {
                 enqueue_out_locked(c, 10, 0, 0, NULL, 0, NULL);
             }
         }
+        audin_wait_idle_locked(c);
         dev_unregister_locked(c, &dev->node);
         LeaveCriticalSection(&c->audioGate);
     }
@@ -451,6 +463,9 @@ UINT VCAPITYPE console_audin_entry(void* entryPointsVoid) {
 void console_audio_init(ConsoleContext* c) {
     if (!c || c->audioInit) return;
     InitializeCriticalSection(&c->audioGate);
+    InitializeConditionVariable(&c->audinIdle);
+    c->audinInFlight = 0;
+    c->audinThreadId = 0;
     c->audioInit = TRUE;
 }
 
@@ -532,11 +547,20 @@ BOOL console_audio_process_input(ConsoleContext* c) {
             fmt.nSamplesPerSec = node->rate;
             fmt.nBlockAlign = (UINT16)(fmt.nChannels * sample_bytes(node->sampleFormat));
             fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
+            c->audinInFlight++;
+            c->audinThreadId = GetCurrentThreadId();
         }
         LeaveCriticalSection(&c->audioGate);
 
         if (match) {
             UINT err = receive(&fmt, node->data, node->size, userData);
+            EnterCriticalSection(&c->audioGate);
+            if (c->audinInFlight > 0) c->audinInFlight--;
+            if (c->audinInFlight == 0) {
+                c->audinThreadId = 0;
+                WakeAllConditionVariable(&c->audinIdle);
+            }
+            LeaveCriticalSection(&c->audioGate);
             if (err != CHANNEL_RC_OK && err != CHANNEL_RC_BAD_CHANNEL_HANDLE) {
                 console_emit(c, 6, NULL, 0, 7, err);
             }
@@ -583,6 +607,7 @@ void console_audio_disconnect(ConsoleContext* c) {
         c->audioInputSampleFormat = 0;
         enqueue_out_locked(c, 10, 0, 0, NULL, 0, NULL);
     }
+    audin_wait_idle_locked(c);
     LeaveCriticalSection(&c->audioGate);
 }
 
@@ -595,6 +620,7 @@ void console_audio_free(ConsoleContext* c) {
     c->audinUserData = NULL;
     c->audioOutputOpen = FALSE;
     c->audioInputOpen = FALSE;
+    audin_wait_idle_locked(c);
     ExhvAudioDevNode* node = (ExhvAudioDevNode*)c->audioDevs;
     while (node) {
         ExhvAudioDevNode* next = node->next;
@@ -655,6 +681,52 @@ static UINT mock_audin_receive(const AUDIO_FORMAT* fmt, const BYTE* data, size_t
     t->lastSize = (UINT32)size;
     if (data && size) memcpy(t->lastData, data, size < sizeof(t->lastData) ? size : sizeof(t->lastData));
     return CHANNEL_RC_OK;
+}
+
+typedef struct {
+    ConsoleContext* c;
+    IAudinDevice* dev;
+    HANDLE entered, release;
+    volatile LONG closeFinished, receiveDone, userDataFreed, sawFreed;
+} AudinBarrierTest;
+
+static UINT mock_audin_barrier_receive(const AUDIO_FORMAT* fmt, const BYTE* data, size_t size, void* userData) {
+    (void)fmt; (void)data; (void)size;
+    AudinBarrierTest* bt = userData;
+    SetEvent(bt->entered);
+    WaitForSingleObject(bt->release, 3000);
+    if (InterlockedCompareExchange(&bt->userDataFreed, 0, 0) != 0) {
+        InterlockedExchange(&bt->sawFreed, 1);
+    }
+    InterlockedExchange(&bt->receiveDone, 1);
+    return CHANNEL_RC_OK;
+}
+
+static DWORD WINAPI audin_barrier_process_thread(void* arg) {
+    AudinBarrierTest* bt = arg;
+    (void)console_audio_process_input(bt->c);
+    return 0;
+}
+
+static DWORD WINAPI audin_barrier_close_thread(void* arg) {
+    AudinBarrierTest* bt = arg;
+    (void)bt->dev->Close(bt->dev);
+    InterlockedExchange(&bt->userDataFreed, 1);
+    InterlockedExchange(&bt->closeFinished, 1);
+    return 0;
+}
+
+typedef struct {
+    IAudinDevice* dev;
+    UINT32 called;
+} AudinReentrantTest;
+
+static UINT mock_audin_reentrant_receive(const AUDIO_FORMAT* fmt, const BYTE* data, size_t size, void* userData) {
+    (void)fmt; (void)data; (void)size;
+    AudinReentrantTest* rt = userData;
+    rt->called++;
+    (void)rt->dev->Close(rt->dev);
+    return CHANNEL_RC_BAD_CHANNEL_HANDLE;
 }
 
 int console_audio_selftest(void) {
@@ -730,6 +802,38 @@ int console_audio_selftest(void) {
     if (adev->Close(adev) != CHANNEL_RC_OK) return 18;
     console_audio_deliver(&c);
     if (outTest.count != 6 || outTest.kinds[5] != 10 || outTest.a[5] != 0 || console_audio_send(&c, pkt, 20)) return 19;
+
+    /* Cross-thread barrier: audin_close must wait until an in-flight receive() completes before returning. */
+    AudinBarrierTest bt = { .c = &c, .dev = adev };
+    bt.entered = CreateEventW(NULL, TRUE, FALSE, NULL);
+    bt.release = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!bt.entered || !bt.release) return 21;
+    if (adev->Open(adev, mock_audin_barrier_receive, &bt) != CHANNEL_RC_OK) return 22;
+    if (!console_audio_send(&c, pkt, 20)) return 23;
+    HANDLE procThread = CreateThread(NULL, 0, audin_barrier_process_thread, &bt, 0, NULL);
+    if (!procThread || WaitForSingleObject(bt.entered, 3000) != WAIT_OBJECT_0) return 24;
+    HANDLE closeThread = CreateThread(NULL, 0, audin_barrier_close_thread, &bt, 0, NULL);
+    if (!closeThread) return 25;
+    DWORD closeWait = WaitForSingleObject(closeThread, 40);
+    LONG finishedEarly = InterlockedCompareExchange(&bt.closeFinished, 0, 0);
+    SetEvent(bt.release);
+    DWORD w1 = WaitForSingleObject(procThread, 3000);
+    DWORD w2 = WaitForSingleObject(closeThread, 3000);
+    CloseHandle(procThread);
+    CloseHandle(closeThread);
+    CloseHandle(bt.entered);
+    CloseHandle(bt.release);
+    if (closeWait != WAIT_TIMEOUT || finishedEarly != 0 || w1 != WAIT_OBJECT_0 || w2 != WAIT_OBJECT_0 ||
+        InterlockedCompareExchange(&bt.receiveDone, 0, 0) != 1 ||
+        InterlockedCompareExchange(&bt.closeFinished, 0, 0) != 1 ||
+        InterlockedCompareExchange(&bt.sawFreed, 0, 0) != 0 ||
+        c.audinInFlight != 0) return 26;
+
+    /* Same-thread re-entrant close (e.g. drdynvc delayed close inside channel->Write) must not self-deadlock. */
+    AudinReentrantTest rt = { .dev = adev, .called = 0 };
+    if (adev->Open(adev, mock_audin_reentrant_receive, &rt) != CHANNEL_RC_OK) return 27;
+    if (!console_audio_send(&c, pkt, 20)) return 28;
+    if (!console_audio_process_input(&c) || rt.called != 1 || c.audinInFlight != 0 || c.audioInputOpen) return 29;
 
     /* Test console_audio_free before Free() leaves no dangling dereference. */
     c.enhanced = FALSE;

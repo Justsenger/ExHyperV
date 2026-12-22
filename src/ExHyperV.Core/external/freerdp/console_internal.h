@@ -60,6 +60,7 @@ typedef struct {
     pcRdpgfxCapsConfirm confirmGfxCaps;
     void* audioDevs; void* activePlayback; void* activeCapture;
     void* audinReceive; void* audinUserData;
+    CONDITION_VARIABLE audinIdle; UINT32 audinInFlight; DWORD audinThreadId;
     UINT32 audioInputRate; UINT16 audioInputChannels, audioInputSampleFormat; UINT16 audioInputPad;
     BOOL audioOutputOpen, audioInputOpen, audioInit;
     void* audioOutHead; void* audioOutTail; UINT32 audioOutCount, audioOutBytes;
@@ -95,6 +96,7 @@ UINT console_confirm_gfx_caps(ConsoleContext*,RdpgfxClientContext*,const RDPGFX_
 void console_gfx_disconnect(ConsoleContext*,RdpgfxClientContext*);
 void console_gfx_free(ConsoleContext*);
 BOOL console_gfx_sync_cpu_if_needed(ConsoleContext*);
+DWORD console_gfx_wait_timeout(ConsoleContext*,UINT64);
 int console_gfx_selftest(void);
 BOOL console_cursor_set(ConsoleContext*,const BYTE*,UINT32,UINT32,UINT32,UINT32);
 BOOL console_cursor_position(ConsoleContext*,UINT32,UINT32);

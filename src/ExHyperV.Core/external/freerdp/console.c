@@ -114,8 +114,12 @@ int EXHV_CALL exhv_send(void* handle,UINT32 kind,const BYTE* b,UINT32 n) {
     }
     if(kind==8){
         LONG enabled=get32(b)!=0?1:0;
-        InterlockedExchange(&c->nativeCursor,enabled);
-        if(enabled){EnterCriticalSection(&c->outputGate);c->cursorEmitPending=TRUE;LeaveCriticalSection(&c->outputGate);SetEvent(c->outputReady);}
+        EnterCriticalSection(&c->outputGate);
+        LONG prev=InterlockedExchange(&c->nativeCursor,enabled);
+        if(enabled)c->cursorEmitPending=TRUE;
+        if(prev!=enabled)c->cursorRevision++;
+        LeaveCriticalSection(&c->outputGate);
+        if(enabled||prev!=enabled)SetEvent(c->outputReady);
         return 1;
     }
     if(!InterlockedCompareExchange(&c->connected,0,0))return 0;
@@ -126,7 +130,14 @@ int EXHV_CALL exhv_send(void* handle,UINT32 kind,const BYTE* b,UINT32 n) {
     if((kind<=2||kind==6||kind==9||kind==10||kind==14)&&!InterlockedCompareExchange(&c->displayReady,0,0))return 0;
     if(kind==9&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_UnicodeInput)))return 0;
     if(kind==10&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_HasRelativeMouseEvent)))return 0;
-    if(kind==2){EnterCriticalSection(&c->outputGate);BOOL inside=get16(b)<c->frameWidth&&get16(b+2)<c->frameHeight;LeaveCriticalSection(&c->outputGate);if(!inside)return 0;}
+    if(kind==2){
+        UINT16 buttons=get16(b+4);
+        BOOL release=(buttons&7)!=0&&(buttons&8)==0;
+        EnterCriticalSection(&c->outputGate);
+        BOOL inside=c->frameWidth>0&&c->frameHeight>0&&(release||(get16(b)<c->frameWidth&&get16(b+2)<c->frameHeight));
+        LeaveCriticalSection(&c->outputGate);
+        if(!inside)return 0;
+    }
     if(kind==3&&(!c->enhanced||!InterlockedCompareExchange(&c->resizeReady,0,0)))return 0;
     if(kind==4||(kind>=11&&kind<=14)){
         EnterCriticalSection(&c->clipGate);
@@ -494,7 +505,11 @@ UINT32 EXHV_CALL exhv_run(void* handle){ConsoleContext* c=handle;if(!c||Interloc
     connection_ready(c);
     while(!freerdp_shall_disconnect_context(ctx)){
         HANDLE events[MAXIMUM_WAIT_OBJECTS];events[0]=c->stop;events[1]=c->inputReady;DWORD count=freerdp_get_event_handles(ctx,events+2,MAXIMUM_WAIT_OBJECTS-2);if(!count){result=ERROR_INVALID_HANDLE;break;}
-        DWORD r=WaitForMultipleObjects(count+2,events,FALSE,console_clip_wait_timeout(c,GetTickCount64()));if(r==WAIT_OBJECT_0)break;
+        UINT64 now=GetTickCount64();
+        DWORD clipWait=console_clip_wait_timeout(c,now);
+        DWORD gfxWait=console_gfx_wait_timeout(c,now);
+        DWORD wait=(clipWait==INFINITE)?gfxWait:(gfxWait==INFINITE||clipWait<gfxWait)?clipWait:gfxWait;
+        DWORD r=WaitForMultipleObjects(count+2,events,FALSE,wait);if(r==WAIT_OBJECT_0)break;
         if(r==WAIT_FAILED||!process_input(c)||!freerdp_check_event_handles(ctx)){result=freerdp_get_last_error(ctx);if(!result)result=ERROR_CONNECTION_ABORTED;break;}
     }
 cleanup:
@@ -652,7 +667,42 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!local_product_id(expectedProductId,sizeof(expectedProductId))||!configuredProductId||strcmp(expectedProductId,configuredProductId)!=0){exhv_destroy(actual);return 68;}
     // A full input queue explicitly refuses the next item; no accepted key-up
     // is silently overwritten or coalesced with pointer/resize messages.
-    InterlockedExchange(&actual->connected,TRUE);InterlockedExchange(&actual->displayReady,TRUE);key[2]=0;
+    InterlockedExchange(&actual->connected,TRUE);InterlockedExchange(&actual->displayReady,TRUE);
+    // Out-of-bounds mouse move/button-down must be rejected, while out-of-bounds button-UP
+    // releases across a shrink resize must still be accepted (process_input clamps x/y).
+    {
+        BYTE oobMove[8]={0},oobDown[8]={0},oobUp[8]={0};
+        put16(oobMove,1024);put16(oobMove+2,768);
+        put16(oobDown,1024);put16(oobDown+2,768);put16(oobDown+4,1|8);
+        put16(oobUp,1024);put16(oobUp+2,768);put16(oobUp+4,1);
+        if(exhv_send(actual,2,oobMove,8)||exhv_send(actual,2,oobDown,8)||!exhv_send(actual,2,oobUp,8)){exhv_destroy(actual);return 95;}
+        EnterCriticalSection(&actual->inputGate);
+        for(unsigned i=0;i<actual->count;i++){unsigned idx=(actual->head+i)%INPUT_COUNT;free(actual->input[idx].data);memset(&actual->input[idx],0,sizeof(actual->input[idx]));}
+        actual->head=actual->count=actual->inputBytes=0;
+        LeaveCriticalSection(&actual->inputGate);
+    }
+    // Toggling nativeCursor (kind 8) 0->1 must erase a baked software cursor from frames->front,
+    // and toggling 1->0 must immediately repaint it without waiting for a new host frame.
+    {
+        BYTE bg[4*4*4];for(unsigned i=0;i<sizeof(bg);i+=4){bg[i]=0x10;bg[i+1]=0x20;bg[i+2]=0x30;bg[i+3]=0xFF;}
+        BYTE curPx[4]={0xEE,0xDD,0xCC,0xFF};
+        BYTE ncOn[4]={1,0,0,0},ncOff[4]={0,0,0,0};
+        if(!console_cursor_set(actual,curPx,1,1,0,0)||!console_cursor_position(actual,1,1)||
+            !console_frame(actual,bg,4,4,16,FALSE)){exhv_destroy(actual);return 96;}
+        const exhv_frame* f0=console_frame_next(actual);
+        BOOL bakedOk=f0&&f0->pixels[(1*4+1)*4]==0xEE;
+        if(f0)exhv_frame_release((void*)f0);
+        if(!bakedOk||!exhv_send(actual,8,ncOn,4)){exhv_destroy(actual);return 96;}
+        const exhv_frame* f1=console_frame_next(actual);
+        BOOL erasedOk=f1&&f1->pixels[(1*4+1)*4]==0x10;
+        if(f1)exhv_frame_release((void*)f1);
+        if(!erasedOk||!exhv_send(actual,8,ncOff,4)){exhv_destroy(actual);return 97;}
+        const exhv_frame* f2=console_frame_next(actual);
+        BOOL paintedOk=f2&&f2->pixels[(1*4+1)*4]==0xEE;
+        if(f2)exhv_frame_release((void*)f2);
+        if(!paintedOk){exhv_destroy(actual);return 97;}
+    }
+    key[2]=0;
     for(unsigned i=0;i<INPUT_COUNT;i++){key[3]=(BYTE)(i&1);if(!exhv_send(actual,1,key,4)){exhv_destroy(actual);return 44;}}
     if(exhv_send(actual,1,key,4)||actual->count!=INPUT_COUNT){exhv_destroy(actual);return 45;}
     for(unsigned i=0;i<INPUT_COUNT;i++)if(actual->input[i].data[3]!=(i&1)){exhv_destroy(actual);return 46;}

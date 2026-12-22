@@ -497,8 +497,10 @@ static const exhv_frame* frame_next(ConsoleContext* c){
     UINT64 syncFromSeq=0,syncToSeq=0,newPixelSeq=0;
     UINT32 syncRectCount=0;
     const ConsoleRect* syncRects=NULL;
+    EnterCriticalSection(&c->outputGate);
     BOOL nativeMode=InterlockedCompareExchange(&c->nativeCursor,0,0)!=0;
-    EnterCriticalSection(&c->outputGate);ConsoleCursor* cursor=(!nativeMode&&c->cursor)?c->cursor:NULL;if(cursor)InterlockedIncrement(&cursor->references);UINT32 x=c->cursorX,y=c->cursorY;UINT64 revision=c->cursorRevision;LeaveCriticalSection(&c->outputGate);
+    ConsoleCursor* cursor=(!nativeMode&&c->cursor)?c->cursor:NULL;if(cursor)InterlockedIncrement(&cursor->references);UINT32 x=c->cursorX,y=c->cursorY;UINT64 revision=c->cursorRevision;
+    LeaveCriticalSection(&c->outputGate);
     EnterCriticalSection(&frames->captureGate);
     if(frames->pendingReady){
         ConsoleFrame* prevFront=frames->front;
