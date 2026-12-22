@@ -2,8 +2,10 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -199,6 +201,121 @@ public sealed class FreeRdpNativeSecurityTests
         {
             SafeCleanupDirectory(root);
             SafeCleanupDirectory(redirectTarget);
+        }
+    }
+
+    private static void WriteBundledDirectory(string directory, params (string Name, string Content)[] dlls)
+    {
+        Directory.CreateDirectory(directory);
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, content) in dlls)
+        {
+            byte[] payload = Encoding.ASCII.GetBytes(content);
+            File.WriteAllBytes(Path.Combine(directory, name), payload);
+            hashes[name] = Convert.ToHexString(SHA256.HashData(payload));
+        }
+        File.WriteAllText(Path.Combine(directory, "LICENSE-FreeRDP.txt"), "Apache-2.0", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(directory, "sha256.json"), JsonSerializer.Serialize(hashes), Encoding.UTF8);
+    }
+
+    [TestMethod]
+    public void BundledDirectoryVerificationAcceptsValidManifestAndRejectsTamperingOrSideload()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ExHyperV-Bundled-Verify-" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(root, "native", "freerdp");
+        try
+        {
+            WriteBundledDirectory(dir,
+                ("ExHyperV.FreeRdp.dll", "MZ-bridge-payload"),
+                ("libfreerdp3.dll", "MZ-freerdp-payload"));
+
+            var verified = FreeRdpNative.VerifyBundledDirectoryCore(dir, elevated: false);
+            try
+            {
+                Assert.AreEqual(2, verified.Locks.Count);
+                Assert.IsTrue(verified.FinalPaths.ContainsKey("ExHyperV.FreeRdp.dll"));
+                Assert.IsTrue(verified.FinalPaths.ContainsKey("libfreerdp3.dll"));
+            }
+            finally
+            {
+                foreach (var l in verified.Locks) l.Dispose();
+                verified.FolderPin.Dispose();
+            }
+
+            // Planted sideload DLL must be rejected outright.
+            string sideload = Path.Combine(dir, "credui.dll");
+            File.WriteAllText(sideload, "malicious-sideload");
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() =>
+                FreeRdpNative.VerifyBundledDirectoryCore(dir, elevated: false));
+            File.Delete(sideload);
+
+            // Tampering with any listed DLL must fail SHA-256 verification.
+            File.WriteAllText(Path.Combine(dir, "libfreerdp3.dll"), "MZ-tampered-payload");
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                FreeRdpNative.VerifyBundledDirectoryCore(dir, elevated: false));
+        }
+        finally
+        {
+            SafeCleanupDirectory(root);
+        }
+    }
+
+    [TestMethod]
+    public void BundledDirectoryElevatedChecksAclAndRejectsJunction()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ExHyperV-Bundled-Acl-" + Guid.NewGuid().ToString("N"));
+        string weakDir = Path.Combine(root, "weak", "native", "freerdp");
+        string realDir = Path.Combine(root, "real");
+        string junctionRoot = Path.Combine(root, "via-junction");
+        try
+        {
+            WriteBundledDirectory(weakDir, ("ExHyperV.FreeRdp.dll", "MZ-bridge"));
+            var weakInfo = new DirectoryInfo(weakDir);
+            var weakAcl = weakInfo.GetAccessControl();
+            weakAcl.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+                FileSystemRights.Write,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            weakInfo.SetAccessControl(weakAcl);
+
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() =>
+                FreeRdpNative.VerifyBundledDirectoryCore(weakDir, elevated: true));
+
+            WriteBundledDirectory(Path.Combine(realDir, "freerdp"), ("ExHyperV.FreeRdp.dll", "MZ-bridge"));
+            Directory.CreateDirectory(junctionRoot);
+            CreateJunction(Path.Combine(junctionRoot, "native"), realDir);
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() =>
+                FreeRdpNative.VerifyBundledDirectoryCore(Path.Combine(junctionRoot, "native", "freerdp"), elevated: false));
+
+            if (!FreeRdpNative.IsProcessElevated()) return;
+
+            string adminBase = Path.Combine(Path.GetTempPath(), "ExHyperV-Bundled-Admin-" + Guid.NewGuid().ToString("N"));
+            FileSystemAclExtensions.CreateDirectory(FreeRdpNative.CreateAdminOnlyDirectorySecurity(), adminBase);
+            try
+            {
+                string adminNative = Path.Combine(adminBase, "native", "freerdp");
+                WriteBundledDirectory(adminNative, ("ExHyperV.FreeRdp.dll", "MZ-bridge"));
+                var verified = FreeRdpNative.VerifyBundledDirectoryCore(adminNative, elevated: true);
+                try
+                {
+                    Assert.AreEqual(1, verified.Locks.Count);
+                }
+                finally
+                {
+                    foreach (var l in verified.Locks) l.Dispose();
+                    verified.FolderPin.Dispose();
+                }
+            }
+            finally
+            {
+                SafeCleanupDirectory(adminBase);
+            }
+        }
+        finally
+        {
+            SafeCleanupDirectory(root);
         }
     }
 }

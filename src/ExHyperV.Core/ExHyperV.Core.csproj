@@ -13,11 +13,17 @@
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <SatelliteResourceLanguages>en;zh-Hans;zh-CN</SatelliteResourceLanguages>
   </PropertyGroup>
+  <PropertyGroup>
+    <ExHyperVConsolePackageMode Condition="'$(ExHyperVConsolePackageMode)' == ''">embedded</ExHyperVConsolePackageMode>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(ExHyperVConsoleRuntime)' != ''">
-    <!-- Do not share an incrementally built desktop Core with dual-architecture consumers. -->
-    <ArtifactsPivots>$(Configuration)_desktop_$(ExHyperVConsoleRuntime)</ArtifactsPivots>
-    <OutputPath Condition="'$(UseArtifactsOutput)' != 'true'">bin\$(Configuration)\desktop_$(ExHyperVConsoleRuntime)\</OutputPath>
-    <IntermediateOutputPath Condition="'$(UseArtifactsOutput)' != 'true'">$(BaseIntermediateOutputPath)$(Configuration)\desktop_$(ExHyperVConsoleRuntime)\</IntermediateOutputPath>
+    <!-- Do not share an incrementally built desktop Core with dual-architecture or single-file consumers. -->
+    <ArtifactsPivots Condition="'$(ExHyperVConsolePackageMode)' == 'directory'">$(Configuration)_desktop_dir_$(ExHyperVConsoleRuntime)</ArtifactsPivots>
+    <ArtifactsPivots Condition="'$(ExHyperVConsolePackageMode)' != 'directory'">$(Configuration)_desktop_$(ExHyperVConsoleRuntime)</ArtifactsPivots>
+    <OutputPath Condition="'$(UseArtifactsOutput)' != 'true' And '$(ExHyperVConsolePackageMode)' == 'directory'">bin\$(Configuration)\desktop_dir_$(ExHyperVConsoleRuntime)\</OutputPath>
+    <OutputPath Condition="'$(UseArtifactsOutput)' != 'true' And '$(ExHyperVConsolePackageMode)' != 'directory'">bin\$(Configuration)\desktop_$(ExHyperVConsoleRuntime)\</OutputPath>
+    <IntermediateOutputPath Condition="'$(UseArtifactsOutput)' != 'true' And '$(ExHyperVConsolePackageMode)' == 'directory'">$(BaseIntermediateOutputPath)$(Configuration)\desktop_dir_$(ExHyperVConsoleRuntime)\</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(UseArtifactsOutput)' != 'true' And '$(ExHyperVConsolePackageMode)' != 'directory'">$(BaseIntermediateOutputPath)$(Configuration)\desktop_$(ExHyperVConsoleRuntime)\</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Contracts\**" />
@@ -27,11 +33,11 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="external/freerdp/runtimes/win-arm64/console-native.zip"
-        Condition="'$(ExHyperVConsoleRuntime)' == ''" LogicalName="ExHyperV.ConsoleNative.win-arm64.zip" />
+        Condition="'$(ExHyperVConsolePackageMode)' != 'directory' And '$(ExHyperVConsoleRuntime)' == ''" LogicalName="ExHyperV.ConsoleNative.win-arm64.zip" />
     <EmbeddedResource Include="external/freerdp/runtimes/win-x64/console-native.zip"
-        Condition="'$(ExHyperVConsoleRuntime)' == ''" LogicalName="ExHyperV.ConsoleNative.win-x64.zip" />
+        Condition="'$(ExHyperVConsolePackageMode)' != 'directory' And '$(ExHyperVConsoleRuntime)' == ''" LogicalName="ExHyperV.ConsoleNative.win-x64.zip" />
     <BrotliResource Include="external/freerdp/runtimes/$(ExHyperVConsoleRuntime)/console-native.zip" Kind="zip"
-        Condition="'$(ExHyperVConsoleRuntime)' != ''" LogicalName="ExHyperV.ConsoleNative.$(ExHyperVConsoleRuntime).zip.br" />
+        Condition="'$(ExHyperVConsolePackageMode)' != 'directory' And '$(ExHyperVConsoleRuntime)' != ''" LogicalName="ExHyperV.ConsoleNative.$(ExHyperVConsoleRuntime).zip.br" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.0" />
     <InternalsVisibleTo Include="ExHyperV.CoreChecks" />
@@ -55,8 +61,14 @@
     <EmbeddedResource Include="Assets/pci.ids" LogicalName="ExHyperV.Assets.pci.ids" />
   </ItemGroup>
   <Target Name="ValidateConsoleNativePackages" BeforeTargets="PrepareForBuild;GenerateNuspec" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(ExHyperVConsolePackageMode)' != 'embedded' And '$(ExHyperVConsolePackageMode)' != 'directory'"
+           Text="Unsupported console package mode: $(ExHyperVConsolePackageMode)" />
     <Error Condition="'$(ExHyperVConsoleRuntime)' != '' And '$(ExHyperVConsoleRuntime)' != 'win-arm64' And '$(ExHyperVConsoleRuntime)' != 'win-x64'"
            Text="Unsupported console architecture: $(ExHyperVConsoleRuntime)" />
+    <Error Condition="'$(ExHyperVConsolePackageMode)' == 'directory' And '$(ExHyperVConsoleRuntime)' == ''"
+           Text="ExHyperVConsolePackageMode=directory requires ExHyperVConsoleRuntime to be set to win-x64 or win-arm64." />
+    <Error Condition="'$(ExHyperVConsolePackageMode)' == 'directory' And !Exists('external/freerdp/runtimes/$(ExHyperVConsoleRuntime)/console-native.zip')"
+           Text="Core is missing native package external/freerdp/runtimes/$(ExHyperVConsoleRuntime)/console-native.zip." />
     <Error Condition="'%(EmbeddedResource.Extension)' == '.zip' And !Exists('%(EmbeddedResource.FullPath)')"
            Text="Core is missing native package %(EmbeddedResource.Identity)." />
     <Error Condition="'@(BrotliResource)' != '' And '%(BrotliResource.Extension)' == '.zip' And !Exists('%(BrotliResource.FullPath)')"

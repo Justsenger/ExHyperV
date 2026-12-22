@@ -128,6 +128,28 @@ if ($PortablePath) {
 try {
     Invoke-Process $installer '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LANG=chinesesimplified /MERGETASKS=!desktopicon'
     Assert-Exists $installedExe "Installed application"
+    $installedNativeDir = Join-Path $installDirectory "native\freerdp"
+    $installedNativeManifest = Join-Path $installedNativeDir "sha256.json"
+    Assert-Exists (Join-Path $installedNativeDir "ExHyperV.FreeRdp.dll") "Installed console native bridge"
+    Assert-Exists $installedNativeManifest "Installed console native manifest"
+    $manifestHashes = Get-Content -LiteralPath $installedNativeManifest -Raw | ConvertFrom-Json
+    $installedNativeDlls = @(Get-ChildItem -LiteralPath $installedNativeDir -File -Filter '*.dll')
+    if ($installedNativeDlls.Count -eq 0) {
+        throw "No console native DLLs found in $installedNativeDir"
+    }
+    foreach ($dll in $installedNativeDlls) {
+        $expectedHash = $manifestHashes.$($dll.Name)
+        if (-not $expectedHash) {
+            throw "Unexpected console native DLL missing from manifest: $($dll.Name)"
+        }
+        $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll.FullName).Hash
+        if (-not [string]::Equals($actualHash, $expectedHash, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Console native hash mismatch for $($dll.Name)"
+        }
+        if ($checkSignatures) {
+            Assert-ValidSignature $dll.FullName "Installed console native library ($($dll.Name))"
+        }
+    }
     if ($ExpectedApplicationHash -and (Get-FileHash -LiteralPath $installedExe).Hash -ne $ExpectedApplicationHash) {
         throw "The installed executable differs from the NativeAOT publish output"
     }

@@ -70,8 +70,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <ProjectReference Include="..\ExHyperV.Core\ExHyperV.Core.csproj">
       <!-- Visual Studio builds Core separately in the solution configuration. Only request
-           the RID-specific output when MSBuild also builds that project reference. -->
-      <AdditionalProperties Condition="'$(Configuration)' == 'Release' And '$(BuildingInsideVisualStudio)' != 'true' And '$(DesignTimeBuild)' != 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
+           the RID-specific directory-staged output when MSBuild also builds that project reference. -->
+      <AdditionalProperties Condition="'$(Configuration)' == 'Release' And '$(BuildingInsideVisualStudio)' != 'true' And '$(DesignTimeBuild)' != 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier);ExHyperVConsolePackageMode=directory</AdditionalProperties>
     </ProjectReference>
     <EmbeddedResource Include="..\ExHyperV.Core\Contracts\ExtensionCatalog.json" LogicalName="ExHyperV.Extensions.Catalog.json" />
     <EmbeddedResource Condition="'$(Configuration)' == 'Debug'" Include="..\ExHyperV.Core\Contracts\Fixtures\extensions.json" LogicalName="ExHyperV.Extensions.Fixture.json" />
@@ -118,6 +118,33 @@
     </ItemGroup>
     <Delete Files="@(_PruneWinUiFiles);@(_PruneForeignLocaleFiles)" />
     <RemoveDir Directories="@(_PruneForeignLocaleDirs->Distinct())" />
+  </Target>
+  <Target Name="_ExtractConsoleNativeArchive"
+          Condition="'$(DesignTimeBuild)' != 'true' And ('$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64')"
+          Inputs="..\ExHyperV.Core\external\freerdp\runtimes\$(RuntimeIdentifier)\console-native.zip"
+          Outputs="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)\.stamp">
+    <Error Condition="!Exists('..\ExHyperV.Core\external\freerdp\runtimes\$(RuntimeIdentifier)\console-native.zip')"
+           Text="Missing FreeRDP console native package for $(RuntimeIdentifier)." />
+    <RemoveDir Directories="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)" />
+    <MakeDir Directories="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)" />
+    <Unzip SourceFiles="..\ExHyperV.Core\external\freerdp\runtimes\$(RuntimeIdentifier)\console-native.zip"
+           DestinationFolder="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)"
+           OverwriteReadOnlyFiles="true" />
+    <Touch Files="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)\.stamp" AlwaysCreate="true" />
+  </Target>
+  <Target Name="StageConsoleNativeForDesktop"
+          BeforeTargets="AssignTargetPaths"
+          DependsOnTargets="_ExtractConsoleNativeArchive"
+          Condition="'$(DesignTimeBuild)' != 'true' And ('$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64')">
+    <ItemGroup>
+      <_ConsoleNativeStageFiles Include="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)\*"
+                                Exclude="$(IntermediateOutputPath)console-native\$(RuntimeIdentifier)\.stamp" />
+      <None Include="@(_ConsoleNativeStageFiles)">
+        <Link>native\freerdp\%(Filename)%(Extension)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </None>
+    </ItemGroup>
   </Target>
   <ItemGroup>
     <TrimmerRootDescriptor Include="TrimmerRoots.xml" />

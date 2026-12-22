@@ -7,6 +7,7 @@ using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 
 namespace ExHyperV.Services;
@@ -438,6 +439,22 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
             _ => throw new PlatformNotSupportedException("The FreeRDP console supports Windows ARM64 and x64.")
         };
         bool elevated = IsProcessElevated();
+        if (string.IsNullOrWhiteSpace(cacheRoot))
+        {
+            string bundledDirectory = GetBundledDirectory();
+            if (File.Exists(Path.Combine(bundledDirectory, "ExHyperV.FreeRdp.dll")))
+            {
+                try
+                {
+                    return LoadFromBundledDirectory(bundledDirectory, elevated);
+                }
+                catch (UnauthorizedAccessException) when (elevated && HasEmbeddedConsolePackage(rid))
+                {
+                    // Elevated developer/debug runs inside a user-writable build folder fall back
+                    // to the admin-protected Program Files cache when an embedded archive is present.
+                }
+            }
+        }
         using var resource = OpenConsolePackage(rid);
         using var bytes = new MemoryStream();
         resource.CopyTo(bytes);
@@ -474,6 +491,145 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
             folderPin?.Dispose();
             if (acquired) mutex.ReleaseMutex();
         }
+    }
+
+    internal static string GetBundledDirectory(string? baseDirectory = null) =>
+        Path.Combine(string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory, "native", "freerdp");
+
+    private static NativeApi LoadFromBundledDirectory(string directory, bool elevated)
+    {
+        var verified = VerifyBundledDirectoryCore(directory, elevated);
+        nint module = 0;
+        try
+        {
+            VerifyLoadedDependencies(verified.Locks, verified.FinalPaths);
+            module = LoadLibraryExW(Path.Combine(verified.Folder, "ExHyperV.FreeRdp.dll"), 0, 0x100 | 0x1000);
+            if (module == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to load the FreeRDP console libraries.");
+            VerifyLoadedDependencies(verified.Locks, verified.FinalPaths);
+            return new NativeApi(module, verified.Locks);
+        }
+        catch
+        {
+            if (module != 0) NativeLibrary.Free(module);
+            foreach (var file in verified.Locks) file.Dispose();
+            throw;
+        }
+        finally
+        {
+            verified.FolderPin.Dispose();
+        }
+    }
+
+    internal static (string Folder, SafeFileHandle FolderPin, List<FileStream> Locks, Dictionary<string, string> FinalPaths) VerifyBundledDirectoryCore(
+        string directory, bool elevated)
+    {
+        string fullDir = Path.GetFullPath(directory);
+        EnsureNoReparseAncestors(fullDir);
+        if (elevated)
+            VerifyAdminOnlyDirectory(fullDir, requireProtectedDacl: false);
+
+        SafeFileHandle folderPin = OpenDirectoryNoReparse(fullDir);
+        var locks = new List<FileStream>();
+        try
+        {
+            string folderFinal = GetFinalPathByHandle(folderPin);
+            string folderPrefix = folderFinal.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string manifestPath = Path.Combine(fullDir, "sha256.json");
+            Dictionary<string, byte[]> expectedDlls;
+            using (var manifestHandle = OpenVerifiedRegularFile(manifestPath, FileShare.Read))
+            {
+                string manifestFinal = GetFinalPathByHandle(manifestHandle);
+                if (!manifestFinal.StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Bundled native manifest escaped the verified directory.");
+                using var manifestStream = new FileStream(manifestHandle, FileAccess.Read);
+                if (manifestStream.Length is <= 0 or > 256 * 1024)
+                    throw new InvalidDataException("Invalid bundled native manifest size.");
+                expectedDlls = ParseManifestHashes(manifestStream);
+            }
+
+            if (!expectedDlls.ContainsKey("ExHyperV.FreeRdp.dll"))
+                throw new InvalidDataException("Bundled native manifest is missing ExHyperV.FreeRdp.dll.");
+
+            foreach (string entry in Directory.EnumerateFileSystemEntries(fullDir))
+            {
+                if (Directory.Exists(entry))
+                    throw new UnauthorizedAccessException($"Unexpected directory '{Path.GetFileName(entry)}' in bundled native console directory.");
+                string name = Path.GetFileName(entry);
+                if (!IsSafeFlatFileName(name))
+                    throw new UnauthorizedAccessException($"Invalid entry '{name}' in bundled native console directory.");
+                if (expectedDlls.ContainsKey(name))
+                    continue;
+                if (name.Equals("sha256.json", StringComparison.OrdinalIgnoreCase)
+                    || (name.StartsWith("LICENSE-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                throw new UnauthorizedAccessException($"Unexpected file '{name}' in bundled native console directory.");
+            }
+
+            var finalPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (dllName, expectedHash) in expectedDlls)
+            {
+                string path = Path.Combine(fullDir, dllName);
+                var handle = OpenVerifiedRegularFile(path, FileShare.Read);
+                FileStream? stream = null;
+                try
+                {
+                    string fileFinal = GetFinalPathByHandle(handle);
+                    if (!fileFinal.StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                        throw new UnauthorizedAccessException($"Bundled native file '{dllName}' escaped the verified directory.");
+                    stream = new FileStream(handle, FileAccess.Read);
+                    byte[] actualHash = SHA256.HashData(stream);
+                    if (!CryptographicOperations.FixedTimeEquals(expectedHash, actualHash))
+                        throw new InvalidDataException($"Integrity check failed for bundled native library '{dllName}'.");
+                    locks.Add(stream);
+                    finalPaths[dllName] = fileFinal;
+                    stream = null;
+                }
+                finally
+                {
+                    if (stream != null) stream.Dispose();
+                    else if (!locks.Any(l => ReferenceEquals(l.SafeFileHandle, handle))) handle.Dispose();
+                }
+            }
+
+            return (fullDir, folderPin, locks, finalPaths);
+        }
+        catch
+        {
+            foreach (var l in locks) l.Dispose();
+            folderPin.Dispose();
+            throw;
+        }
+    }
+
+    private static bool IsSafeFlatFileName(string name) =>
+        !string.IsNullOrEmpty(name)
+        && name != "."
+        && name != ".."
+        && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
+
+    private static Dictionary<string, byte[]> ParseManifestHashes(Stream manifestStream)
+    {
+        using var doc = JsonDocument.Parse(manifestStream);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Bundled native manifest must be a JSON object.");
+        var result = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var prop in doc.RootElement.EnumerateObject())
+        {
+            string name = prop.Name;
+            if (!IsSafeFlatFileName(name) || !name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Invalid library entry '{name}' in bundled native manifest.");
+            if (prop.Value.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException($"Invalid hash value for '{name}' in bundled native manifest.");
+            string? hex = prop.Value.GetString();
+            if (string.IsNullOrWhiteSpace(hex) || hex.Length != 64)
+                throw new InvalidDataException($"Invalid SHA-256 hash length for '{name}' in bundled native manifest.");
+            byte[] hash;
+            try { hash = Convert.FromHexString(hex); }
+            catch (FormatException ex) { throw new InvalidDataException($"Invalid SHA-256 hex for '{name}' in bundled native manifest.", ex); }
+            if (!result.TryAdd(name, hash))
+                throw new InvalidDataException($"Duplicate library entry '{name}' in bundled native manifest.");
+        }
+        return result;
     }
 
     internal static (string Folder, SafeFileHandle FolderPin, List<FileStream> Locks, Dictionary<string, string> FinalPaths) StagePackageCore(
@@ -894,6 +1050,14 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
         if (rawPath.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
             return rawPath[4..];
         return Path.GetFullPath(rawPath);
+    }
+
+    private static bool HasEmbeddedConsolePackage(string rid)
+    {
+        string name = $"ExHyperV.ConsoleNative.{rid}.zip";
+        var core = typeof(FreeRdpNative).Assembly;
+        return core.GetManifestResourceInfo(name + ".br") != null
+            || core.GetManifestResourceInfo(name) != null;
     }
 
     private static Stream OpenConsolePackage(string rid)
