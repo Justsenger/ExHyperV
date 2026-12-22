@@ -713,6 +713,16 @@ internal static class ConsoleConnectionChecks
         check(connection.SetClipboard(local), "Console the next accepted clipboard publication remains usable after a refused send");
         backend.Emit(4, remote, 1, 0); backend.Emit(4, remote, 2, 0);
         check(received == 3, "Console successive clipboard generations reject prior content while forwarding the newest remote snapshot");
+
+        // ClipboardReceived must run outside connection gate so cross-thread calls into connection never AB-BA deadlock.
+        bool crossThreadReadOk = false;
+        connection.ClipboardReceived += _ =>
+        {
+            var probe = Task.Run(() => connection.State == ConsoleConnectionState.Connected);
+            crossThreadReadOk = probe.Wait(TimeSpan.FromSeconds(2)) && probe.Result;
+        };
+        backend.Emit(4, remote, 2, 0);
+        check(crossThreadReadOk, "Console invokes ClipboardReceived outside connection gate");
     }
 
     internal static async Task CheckSpecialKeyboardInput(Action<bool, string> check)

@@ -574,6 +574,22 @@ public sealed partial class ConsoleFileClipboardTests
             (nint)ComInterfaceMarshaller<IShellDataObject>.ConvertToUnmanaged(new ConsoleFileDataObject(files));
     }
 
+    [TestMethod]
+    public async Task FilesReceivedRunsOutsideConnectionGate()
+    {
+        var backend = new ConsoleConnectionChecks.FakeBackend { ConnectOnRun = true };
+        await using var connection = await Open(backend);
+        bool crossThreadReadOk = false;
+        connection.FilesReceived += files =>
+        {
+            var probe = Task.Run(() => connection.IsFileClipboardReady && connection.IsCurrent(files));
+            crossThreadReadOk = probe.Wait(TimeSpan.FromSeconds(2)) && probe.Result;
+        };
+        backend.Emit(16, [], 0, 1);
+        backend.Emit(13, ConsoleFileDescriptor.Encode([new("probe.txt", false, 4, null)]), 0, 1);
+        Assert.IsTrue(crossThreadReadOk, "FilesReceived must run outside connection gate to avoid AB-BA deadlocks.");
+    }
+
     [LibraryImport("ole32.dll")] private static unsafe partial void ReleaseStgMedium(ShellMedium* medium);
     private static uint StreamId(byte[] packet) => BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(4));
     private static ConsoleRemoteFiles Receive(FreeRdpConsoleConnection connection, ConsoleConnectionChecks.FakeBackend backend, uint epoch)

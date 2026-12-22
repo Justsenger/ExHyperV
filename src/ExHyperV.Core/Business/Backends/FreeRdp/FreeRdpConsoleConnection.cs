@@ -235,11 +235,13 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             case 4:
                 if (enhanced && options.RedirectClipboard && ConsolePayload.TryReadClipboard(data, out var clipboard))
                 {
+                    Action<ConsoleClipboardData>? handlers;
                     lock (gate)
                     {
                         if (stopping || a != clipboardRevision) return;
-                        Raise(ClipboardReceived, clipboard);
+                        handlers = ClipboardReceived;
                     }
+                    Raise(handlers, clipboard);
                 }
                 break;
             case 5:

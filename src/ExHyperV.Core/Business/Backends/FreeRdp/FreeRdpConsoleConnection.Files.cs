@@ -102,6 +102,8 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
 
     private void OnFileEvent(uint kind, byte[] data, uint a, uint b)
     {
+        ConsoleRemoteFiles? receivedFiles = null;
+        Action<ConsoleRemoteFiles>? receivedHandlers = null;
         lock (gate)
         {
             if (!FileChannelReady) return;
@@ -116,9 +118,9 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
                     ConsoleFileDescriptor[] entries;
                     try { entries = ConsoleFileDescriptor.Decode(data); }
                     catch (Exception e) when (e is InvalidDataException or DecoderFallbackException) { return; }
-                    var files = new ConsoleRemoteFiles(entries, b, this);
-                    remoteFiles = files;
-                    Raise(filesReceived, files);
+                    receivedFiles = new ConsoleRemoteFiles(entries, b, this);
+                    remoteFiles = receivedFiles;
+                    receivedHandlers = filesReceived;
                     break;
                 case 14 when reads.TryGetValue(a, out var pending):
                     if (b == 1) pending.TrySetResult(data);
@@ -133,6 +135,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
                     break;
             }
         }
+        if (receivedFiles != null) Raise(receivedHandlers, receivedFiles);
     }
 
     private void ReplyToFileRequest(ConsoleLocalFiles? source, uint revision, byte[] request)
