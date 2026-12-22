@@ -1654,6 +1654,19 @@ public sealed class DesktopConsoleTests
         Assert.IsFalse(ConsoleKeyboardHook.NormalizeExtendedFlag(0x10, 0x36, true));
         Assert.IsFalse(ConsoleKeyboardHook.NormalizeExtendedFlag(0xA0, 0x2A, false));
 
+        // Windows sets IsExtendedKey/LLKHF_EXTENDED on VK_NUMLOCK (0x90 / 0x45), whereas PS/2 Set 1 and
+        // RDP require non-extended 0x45 (0xE045 is ignored by Windows Enhanced Session guests).
+        Assert.IsFalse(ConsoleKeyboardHook.NormalizeExtendedFlag(0x90, 0x45, true));
+        Assert.IsFalse(ConsoleKeyboardHook.NormalizeExtendedFlag(0x00, 0x45, true));
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x90, 0x45, 0x01, out ushort numLockScan, out bool numLockExt));
+        Assert.AreEqual((ushort)0x45, numLockScan);
+        Assert.IsFalse(numLockExt);
+        Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0x90, 0xE045, 0x00, out ushort synthNumLockScan, out bool synthNumLockExt));
+        Assert.AreEqual((ushort)0x45, synthNumLockScan);
+        Assert.IsFalse(synthNumLockExt);
+        // Ctrl+Break (0xE046) must keep extended=true.
+        Assert.IsTrue(ConsoleKeyboardHook.NormalizeExtendedFlag(0x03, 0x46, true));
+
         // Left Shift stays non-extended 0x2A.
         Assert.IsTrue(ConsoleKeyboardHook.TryResolveScanCode(0xA0, 0x2A, 0x10, out ushort lShiftScan, out bool lShiftExt));
         Assert.AreEqual((ushort)0x2A, lShiftScan);

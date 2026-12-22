@@ -15,6 +15,7 @@ internal sealed unsafe partial class ConsoleKeyboardHook : IDisposable
     private const uint LlkhfUp = 0x80;
     private const uint MapVkToVscEx = 4;
     private const ushort ScanCodeRShift = 0x36;
+    private const ushort ScanCodeNumLock = 0x45;
     private const uint VkControl = 0x11;
     private const uint VkMenu = 0x12;
     private const uint VkPause = 0x13;
@@ -150,10 +151,12 @@ internal sealed unsafe partial class ConsoleKeyboardHook : IDisposable
         (leftCtrl || rightCtrl || (GetKeyState((int)VkControl) & 0x8000) != 0) &&
         (leftAlt || rightAlt || (GetKeyState((int)VkMenu) & 0x8000) != 0);
 
-    // Windows WH_KEYBOARD_LL sets LLKHF_EXTENDED on VK_RSHIFT (0x36), whereas PS/2 Set 1 and
-    // RDP require non-extended 0x36 (0xE036 is ignored by Windows Enhanced Session guests).
+    // Windows sets the extended flag on VK_RSHIFT (0x36) in WH_KEYBOARD_LL and on VK_NUMLOCK (0x45)
+    // in WM_KEYDOWN/WH_KEYBOARD_LL, whereas PS/2 Set 1 and RDP require non-extended 0x36 and 0x45
+    // (0xE036 and 0xE045 are ignored by Windows Enhanced Session guests; Pause uses SendPause()).
     internal static bool NormalizeExtendedFlag(uint vkCode, ushort scanCode, bool extended) =>
-        extended && vkCode != VkRShift && scanCode != ScanCodeRShift;
+        extended && vkCode != VkRShift && scanCode != ScanCodeRShift &&
+        vkCode != VkNumLock && scanCode != ScanCodeNumLock;
 
     internal static bool TryResolveScanCode(
         uint vkCode,
