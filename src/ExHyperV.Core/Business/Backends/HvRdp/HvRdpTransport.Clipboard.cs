@@ -14,7 +14,7 @@ internal sealed partial class HvRdpTransport
     {
         endpoint.AvailabilityChanged += ready =>
         {
-            if (ready) RetryPendingDisplay();
+            display.ClipboardChanged(ready);
             notify(5, [], ready ? 1u : 0u, 0);
         };
         endpoint.RemoteClipboardReset += epoch =>

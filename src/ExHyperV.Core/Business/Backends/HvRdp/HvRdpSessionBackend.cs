@@ -24,14 +24,79 @@ internal sealed class HvRdpSessionBackend(bool enhanced) : IConsoleRdpBackend
         }), callback, frameCallback);
 }
 
+// Winlogon may reject a layout with ERROR_NOT_READY. The display and clipboard
+// channels can both reopen before the new desktop resets its initial surface.
+internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool waitForClipboard)
+{
+    private readonly object gate = new();
+    private (int Width, int Height, uint Scale)? latest;
+    private bool rejected;
+    private bool clipboardReady = !waitForClipboard;
+    private volatile bool awaitingFrame;
+    private bool frameSeen;
+
+    internal bool Request(int width, int height, uint scale)
+    {
+        lock (gate)
+        {
+            if (!resize(width, height, scale)) return false;
+            latest = (width, height, scale);
+            rejected = false;
+            return true;
+        }
+    }
+
+    internal void Rejected(uint error)
+    {
+        lock (gate) rejected = error == 21 && latest.HasValue;
+    }
+
+    internal void LoggedIn()
+    {
+        lock (gate)
+        {
+            frameSeen = false;
+            awaitingFrame = true;
+        }
+    }
+
+    internal void FrameReceived()
+    {
+        if (!awaitingFrame) return;
+        lock (gate)
+        {
+            if (!awaitingFrame) return;
+            awaitingFrame = false;
+            frameSeen = true;
+            TryReplay();
+        }
+    }
+
+    internal void ClipboardChanged(bool ready)
+    {
+        lock (gate)
+        {
+            clipboardReady = ready;
+            TryReplay();
+        }
+    }
+
+    private void TryReplay()
+    {
+        if (!rejected || !frameSeen || !clipboardReady || latest is not { } size) return;
+        // Consume before enqueueing so a repeated rejection cannot rearm this request.
+        latest = null;
+        rejected = false;
+        resize(size.Width, size.Height, size.Scale);
+    }
+}
+
 internal sealed partial class HvRdpTransport : IConsoleRdpSession
 {
     private readonly HvRdpSession session;
     private readonly Action<uint, byte[], uint, uint> notify;
     private readonly TaskCompletionSource<HvRdpDisconnectInfo> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly object displayGate = new();
-    private (int Width, int Height, uint Scale)? requestedDisplay;
-    private bool retryDisplay;
+    private readonly LoginDisplayRetry display;
     private readonly object gpuGate = new();
     private IDisposable? subscription;
     private IHvRdpGpuFrameReader? reader;
@@ -42,6 +107,7 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
     {
         this.session = session;
         this.notify = notify;
+        display = new(session.Input.RequestResize, session.Clipboard is not null);
         session.Connected += info =>
         {
             connected = true;
@@ -49,21 +115,19 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
         };
         session.LoginCompleted += () =>
         {
-            if (session.Clipboard is null) RetryPendingDisplay();
+            display.LoggedIn();
             notify(2, [], 0, 0);
         };
         session.Disconnected += info => ended.TrySetResult(info);
         session.ResizeRejected += error =>
         {
-            if (error == 21)
-            {
-                lock (displayGate) retryDisplay = requestedDisplay.HasValue;
-            }
+            display.Rejected(error);
             notify(6, [], 3, error);
         };
         session.GfxCapsConfirmed += version => notify(17, [], version, 0);
         session.FrameReceived += frame =>
         {
+            display.FrameReceived();
             using var lease = Wrap(frame);
             deliver(lease);
         };
@@ -152,7 +216,7 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
                 return kind == 2 ? input.SendPointer(x, y, button, down, wheel, horizontal)
                     : input.SendRelativePointer(unchecked((short)x), unchecked((short)y), button, down, wheel, horizontal);
             case 3 when payload.Length == 12:
-                return RequestDisplay(BinaryPrimitives.ReadInt32LittleEndian(payload),
+                return display.Request(BinaryPrimitives.ReadInt32LittleEndian(payload),
                     BinaryPrimitives.ReadInt32LittleEndian(payload[4..]), BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]));
             case 5 when payload.Length == 4:
                 return input.SynchronizeKeyboard((HvRdpKeyboardToggleState)BinaryPrimitives.ReadUInt32LittleEndian(payload));
@@ -172,29 +236,6 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
                 clip.EnableRemoteFileLists = payload[0] != 0;
                 return true;
             default: return false;
-        }
-    }
-
-    private bool RequestDisplay(int width, int height, uint scale)
-    {
-        lock (displayGate)
-        {
-            // DISP applies the current encoder limits when sending, including on a readiness retry.
-            if (!session.Input.RequestResize(width, height, scale)) return false;
-            requestedDisplay = (width, height, scale);
-            retryDisplay = false;
-            return true;
-        }
-    }
-
-    private void RetryPendingDisplay()
-    {
-        // Winlogon may reject a layout with ERROR_NOT_READY before rdpclip starts.
-        // Replay only the latest rejected layout, once per readiness transition.
-        lock (displayGate)
-        {
-            if (retryDisplay && requestedDisplay is { } size)
-                RequestDisplay(size.Width, size.Height, size.Scale);
         }
     }
 
@@ -250,7 +291,11 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
         lock (gpuGate)
         {
             if (disposed) return false;
-            subscription ??= session.SubscribeGpuFrames(available, out reader);
+            subscription ??= session.SubscribeGpuFrames(() =>
+            {
+                display.FrameReceived();
+                available();
+            }, out reader);
             return true;
         }
     }

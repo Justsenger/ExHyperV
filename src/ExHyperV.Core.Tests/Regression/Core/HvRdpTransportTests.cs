@@ -13,6 +13,54 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("OperationResource")]
 public sealed class HvRdpTransportTests
 {
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    public void LoginResizeWaitsForTheNewDesktopAndReplaysOnlyOnce(bool clipboard, bool clipboardFirst)
+    {
+        var sends = new List<(int, int, uint)>();
+        var display = new LoginDisplayRetry((w, h, scale) => { sends.Add((w, h, scale)); return true; }, clipboard);
+        Assert.IsTrue(display.Request(1152, 864, 125));
+        display.Rejected(21);
+        display.FrameReceived();
+        display.LoggedIn();
+        if (clipboardFirst) display.ClipboardChanged(true);
+        Assert.HasCount(1, sends);
+        display.FrameReceived();
+        if (clipboard && !clipboardFirst)
+        {
+            Assert.HasCount(1, sends);
+            display.ClipboardChanged(true);
+        }
+        Assert.HasCount(2, sends);
+        Assert.AreEqual((1152, 864, 125u), sends[1]);
+        display.Rejected(21);
+        display.ClipboardChanged(false);
+        display.ClipboardChanged(true);
+        display.FrameReceived();
+        display.LoggedIn();
+        display.FrameReceived();
+        Assert.HasCount(2, sends);
+    }
+
+    [TestMethod]
+    public void LoginResizeDiscardsSupersededRequestsAndOtherErrors()
+    {
+        int sends = 0;
+        var display = new LoginDisplayRetry((_, _, _) => { sends++; return true; }, false);
+        Assert.IsTrue(display.Request(1152, 864, 125));
+        display.Rejected(21);
+        display.LoggedIn();
+        Assert.IsTrue(display.Request(1600, 900, 100));
+        display.FrameReceived();
+        Assert.AreEqual(2, sends);
+        display.Rejected(87);
+        display.LoggedIn();
+        display.FrameReceived();
+        Assert.AreEqual(2, sends);
+    }
+
     [TestMethod, DoNotParallelize]
     public async Task TwoHundredReconnectsReleaseFramesTimersAndGpuBridges()
     {
