@@ -162,11 +162,10 @@ function resolveGpuIcon(vendor: string, model: string) {
   return '/images/gpu-icons/generic.svg';
 }
 
-function envTagClass(mode?: string) {
-  if (mode === 'GPU-PV') return 'is-gpupv';
-  if (mode === 'DDA') return 'is-dda';
-  if (mode === '物理机') return 'is-physical';
-  return 'is-other';
+function renderEnvTag(isGpupv?: boolean) {
+  return isGpupv
+    ? { cls: 'doc-env-tag is-gpupv', label: '虚拟机' }
+    : { cls: 'doc-env-tag is-physical', label: '物理机' };
 }
 
 function formatDateFull(iso?: string | null) {
@@ -184,7 +183,7 @@ function formatDateFull(iso?: string | null) {
       </div>
       <div class="doc-stat-divider" aria-hidden="true"></div>
       <div class="doc-stat-item">
-        <span class="doc-stat-label">已收录样本</span>
+        <span class="doc-stat-label">虚拟机样本</span>
         <strong class="doc-stat-value" data-stat-samples>{data.total_reports}</strong>
       </div>
       <div class="doc-stat-divider" aria-hidden="true"></div>
@@ -208,6 +207,8 @@ function formatDateFull(iso?: string | null) {
     </div>
   </div>
 
+  <p class="doc-probe-note">在物理机运行记录原始能力，在虚拟机内运行记录 GPU-PV 能力</p>
+
   <div class="doc-compat-controls">
     <input
       type="search"
@@ -216,10 +217,16 @@ function formatDateFull(iso?: string | null) {
       aria-label="搜索显卡型号或品牌"
       data-compat-search
     />
-    <div class="doc-compat-sort" role="group" aria-label="排序方式">
-      <button type="button" class="doc-sort-btn is-active" data-sort-by="recent">最近更新</button>
-      <button type="button" class="doc-sort-btn" data-sort-by="samples">样本最多</button>
-      <button type="button" class="doc-sort-btn" data-sort-by="vendor">按品牌</button>
+    <div class="doc-compat-toolbar">
+      <div class="doc-compat-sort" role="group" aria-label="环境筛选">
+        <button type="button" class="doc-sort-btn is-active" data-env-filter="all">全部</button>
+        <button type="button" class="doc-sort-btn" data-env-filter="vm">仅看虚拟机</button>
+      </div>
+      <div class="doc-compat-sort" role="group" aria-label="排序方式">
+        <button type="button" class="doc-sort-btn is-active" data-sort-by="recent">最近更新</button>
+        <button type="button" class="doc-sort-btn" data-sort-by="samples">样本最多</button>
+        <button type="button" class="doc-sort-btn" data-sort-by="vendor">按品牌</button>
+      </div>
     </div>
   </div>
 
@@ -238,6 +245,10 @@ function formatDateFull(iso?: string | null) {
           const iconSrc = resolveGpuIcon(row.vendor, row.model);
           const reports = row.recent_reports || [];
           const gpupvCount = typeof row.gpupv_samples === 'number' ? row.gpupv_samples : row.samples;
+          const nativeCount = typeof row.native_samples === 'number'
+            ? row.native_samples
+            : Math.max(0, Number(row.samples || 0) - gpupvCount);
+          const hasVmReport = reports.some((rep) => Boolean(rep.is_gpupv));
           return (
             <>
               <tr
@@ -245,6 +256,7 @@ function formatDateFull(iso?: string | null) {
                 data-gpu-id={row.id}
                 data-vendor={row.vendor}
                 data-samples={gpupvCount}
+                data-native-samples={nativeCount}
                 data-ts={row.last_reported_at}
                 data-search={`${row.vendor} ${row.model} ${row.hardware_id} ${row.note || ''}`.toLowerCase()}
               >
@@ -264,7 +276,12 @@ function formatDateFull(iso?: string | null) {
                     {dupDeviceSuffix(row) && <span class="doc-gpu-dup-id">{dupDeviceSuffix(row)}</span>}
                   </div>
                 </td>
-                <td class="doc-compat-samples">{gpupvCount}</td>
+                <td class="doc-compat-samples">
+                  <div class="doc-sample-pills">
+                    <span class={`doc-sample-pill is-vm${gpupvCount === 0 ? ' is-zero' : ''}`}>虚拟机 <b>{gpupvCount}</b></span>
+                    <span class={`doc-sample-pill is-host${nativeCount === 0 ? ' is-zero' : ''}`}>物理机 <b>{nativeCount}</b></span>
+                  </div>
+                </td>
                 <td class="doc-compat-time" title={row.last_reported_at}>
                   <span>{formatDateFull(row.last_reported_at)}</span>
                   <span class="doc-row-chevron" aria-hidden="true">▸</span>
@@ -281,85 +298,91 @@ function formatDateFull(iso?: string | null) {
                     )}
                     <div class="doc-report-table-slot">
                       {reports.length > 0 ? (
-                        <div class="doc-inner-table-wrap">
-                          <table class="doc-inner-table">
-                            <thead>
-                              <tr>
-                                <th>设备状态</th>
-                                <th>GPU-PV</th>
-                                <th>呈现适配器</th>
-                                <th>驱动版本</th>
-                                <th>WDDM</th>
-                                <th>系统版本（架构）</th>
-                                <th>DirectX</th>
-                                <th>OpenGL</th>
-                                <th>Vulkan</th>
-                                <th>硬件解码</th>
-                                <th>硬件编码</th>
-                                <th>通用计算</th>
-                                <th>样本</th>
-                                <th>最近更新</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {reports.map((rep) => {
-                                const code = typeof rep.device_status === 'number' ? rep.device_status : 0;
-                                const isOkCode = code === 0;
-                                return (
-                                  <tr>
-                                    <td
-                                      class={isOkCode ? 'doc-s-val--ok' : 'mono doc-s-val--no'}
-                                      title={isOkCode ? 'Code 0' : `Code ${code}`}
-                                    >
-                                      {isOkCode ? '正常' : `Code ${code}`}
-                                    </td>
-                                    <td>{rep.is_gpupv ? '是' : '否'}</td>
-                                    <td>{rep.present_adapter || '—'}</td>
-                                    <td class="mono">{rep.driver || '—'}</td>
-                                    <td class="mono">{rep.wddm || '—'}</td>
-                                    <td class="mono">
-                                      {rep.is_gpupv ? (
-                                        <div class="doc-os-stack">
-                                          <span>
-                                            <em class="doc-os-role">客户</em> {rep.os_build || '—'}{rep.arch ? ` (${rep.arch})` : ''}
-                                          </span>
-                                          <span class="doc-os-host">
-                                            <em class="doc-os-role">宿主</em> {rep.host_build || '—'}{rep.host_build && rep.arch ? ` (${rep.arch})` : ''}
-                                          </span>
-                                        </div>
-                                      ) : (
-                                        <span>{rep.os_build || '—'}{rep.arch ? ` (${rep.arch})` : ''}</span>
-                                      )}
-                                    </td>
-                                    <td class={`mono doc-s-val--${rep.directx?.state || 'unknown'}`}>
-                                      {rep.directx?.text || '—'}
-                                    </td>
-                                    <td
-                                      class={`mono doc-s-val--${rep.opengl?.state || 'unknown'}`}
-                                      title={rep.opengl?.state === 'unknown' ? '未测（多卡环境仅测主渲染卡）' : undefined}
-                                    >
-                                      {rep.opengl?.text || '—'}
-                                    </td>
-                                    <td class={`mono doc-s-val--${rep.vulkan?.state || 'unknown'}`}>
-                                      {rep.vulkan?.text || '—'}
-                                    </td>
-                                    <td class={`mono doc-s-val--${rep.decode?.state || 'unknown'}`}>
-                                      {rep.decode?.text || '—'}
-                                    </td>
-                                    <td class={`mono doc-s-val--${rep.encode?.state || 'unknown'}`}>
-                                      {rep.encode?.text || '—'}
-                                    </td>
-                                    <td class={`mono doc-s-val--${rep.compute?.state || 'unknown'}`}>
-                                      {rep.compute?.text || '—'}
-                                    </td>
-                                    <td class="mono">{rep.count || 1}</td>
-                                    <td class="mono doc-inner-time" title={rep.time || undefined}>{formatDateFull(rep.time)}</td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
+                        <>
+                          {!hasVmReport && (
+                            <p class="doc-drawer-env-hint">当前仅有物理机原始能力记录，在已分配 GPU-PV 的虚拟机内运行检测命令可补充虚拟机实测</p>
+                          )}
+                          <div class="doc-inner-table-wrap">
+                            <table class="doc-inner-table">
+                              <thead>
+                                <tr>
+                                  <th>设备状态</th>
+                                  <th>测试环境</th>
+                                  <th>呈现适配器</th>
+                                  <th>驱动版本</th>
+                                  <th>WDDM</th>
+                                  <th>系统版本（架构）</th>
+                                  <th>DirectX</th>
+                                  <th>OpenGL</th>
+                                  <th>Vulkan</th>
+                                  <th>硬件解码</th>
+                                  <th>硬件编码</th>
+                                  <th>通用计算</th>
+                                  <th>样本</th>
+                                  <th>最近更新</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {reports.map((rep) => {
+                                  const code = typeof rep.device_status === 'number' ? rep.device_status : 0;
+                                  const isOkCode = code === 0;
+                                  const envTag = renderEnvTag(rep.is_gpupv);
+                                  return (
+                                    <tr>
+                                      <td
+                                        class={isOkCode ? 'doc-s-val--ok' : 'mono doc-s-val--no'}
+                                        title={isOkCode ? 'Code 0' : `Code ${code}`}
+                                      >
+                                        {isOkCode ? '正常' : `Code ${code}`}
+                                      </td>
+                                      <td><span class={envTag.cls}>{envTag.label}</span></td>
+                                      <td>{rep.present_adapter || '—'}</td>
+                                      <td class="mono">{rep.driver || '—'}</td>
+                                      <td class="mono">{rep.wddm || '—'}</td>
+                                      <td class="mono">
+                                        {rep.is_gpupv ? (
+                                          <div class="doc-os-stack">
+                                            <span>
+                                              <em class="doc-os-role">客户</em> {rep.os_build || '—'}{rep.arch ? ` (${rep.arch})` : ''}
+                                            </span>
+                                            <span class="doc-os-host">
+                                              <em class="doc-os-role">宿主</em> {rep.host_build || '—'}{rep.host_build && rep.arch ? ` (${rep.arch})` : ''}
+                                            </span>
+                                          </div>
+                                        ) : (
+                                          <span>{rep.os_build || '—'}{rep.arch ? ` (${rep.arch})` : ''}</span>
+                                        )}
+                                      </td>
+                                      <td class={`mono doc-s-val--${rep.directx?.state || 'unknown'}`}>
+                                        {rep.directx?.text || '—'}
+                                      </td>
+                                      <td
+                                        class={`mono doc-s-val--${rep.opengl?.state || 'unknown'}`}
+                                        title={rep.opengl?.state === 'unknown' ? '未测（多卡环境仅测主渲染卡）' : undefined}
+                                      >
+                                        {rep.opengl?.text || '—'}
+                                      </td>
+                                      <td class={`mono doc-s-val--${rep.vulkan?.state || 'unknown'}`}>
+                                        {rep.vulkan?.text || '—'}
+                                      </td>
+                                      <td class={`mono doc-s-val--${rep.decode?.state || 'unknown'}`}>
+                                        {rep.decode?.text || '—'}
+                                      </td>
+                                      <td class={`mono doc-s-val--${rep.encode?.state || 'unknown'}`}>
+                                        {rep.encode?.text || '—'}
+                                      </td>
+                                      <td class={`mono doc-s-val--${rep.compute?.state || 'unknown'}`}>
+                                        {rep.compute?.text || '—'}
+                                      </td>
+                                      <td class="mono">{rep.count || 1}</td>
+                                      <td class="mono doc-inner-time" title={rep.time || undefined}>{formatDateFull(rep.time)}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
                       ) : !row.note ? (
                         <div class="doc-report-empty">
                           <span>暂无实测样本</span>
@@ -407,7 +430,9 @@ function formatDateFull(iso?: string | null) {
 
     const tbody = root.querySelector('[data-compat-tbody]');
     const searchInput = root.querySelector('[data-compat-search]');
+    const envFilterButtons = Array.from(root.querySelectorAll('[data-env-filter]'));
     const sortButtons = Array.from(root.querySelectorAll('[data-sort-by]'));
+    let currentEnvFilter = 'all';
     let currentSort = 'recent';
 
     const getRowPairs = () => {
@@ -471,9 +496,16 @@ function formatDateFull(iso?: string | null) {
       if (!Array.isArray(reports) || reports.length === 0) {
         return '<div class="doc-report-empty"><span>暂无实测样本</span></div>';
       }
-      return `<div class="doc-inner-table-wrap"><table class="doc-inner-table"><thead><tr><th>设备状态</th><th>GPU-PV</th><th>呈现适配器</th><th>驱动版本</th><th>WDDM</th><th>系统版本（架构）</th><th>DirectX</th><th>OpenGL</th><th>Vulkan</th><th>硬件解码</th><th>硬件编码</th><th>通用计算</th><th>样本</th><th>最近更新</th></tr></thead><tbody>${reports.map((rep: any) => {
+      const hasVmReport = reports.some((rep: any) => Boolean(rep && rep.is_gpupv));
+      const hintHtml = hasVmReport
+        ? ''
+        : '<p class="doc-drawer-env-hint">当前仅有物理机原始能力记录，在已分配 GPU-PV 的虚拟机内运行检测命令可补充虚拟机实测</p>';
+      return `${hintHtml}<div class="doc-inner-table-wrap"><table class="doc-inner-table"><thead><tr><th>设备状态</th><th>测试环境</th><th>呈现适配器</th><th>驱动版本</th><th>WDDM</th><th>系统版本（架构）</th><th>DirectX</th><th>OpenGL</th><th>Vulkan</th><th>硬件解码</th><th>硬件编码</th><th>通用计算</th><th>样本</th><th>最近更新</th></tr></thead><tbody>${reports.map((rep: any) => {
         const code = typeof rep.device_status === 'number' ? rep.device_status : 0;
         const okCode = code === 0;
+        const envCell = rep.is_gpupv
+          ? '<span class="doc-env-tag is-gpupv">虚拟机</span>'
+          : '<span class="doc-env-tag is-physical">物理机</span>';
         const osCell = rep.is_gpupv
           ? `<div class="doc-os-stack"><span><em class="doc-os-role">客户</em> ${esc(rep.os_build || '—')}${rep.arch ? ` (${esc(rep.arch)})` : ''}</span><span class="doc-os-host"><em class="doc-os-role">宿主</em> ${esc(rep.host_build || '—')}${rep.host_build && rep.arch ? ` (${esc(rep.arch)})` : ''}</span></div>`
           : `<span>${esc(rep.os_build || '—')}${rep.arch ? ` (${esc(rep.arch)})` : ''}</span>`;
@@ -482,7 +514,7 @@ function formatDateFull(iso?: string | null) {
         const obsCnt = Number(rep.count || 1);
         const srcCnt = typeof rep.sources === 'number' ? rep.sources : 0;
         const sampleTitle = srcCnt > 0 ? ` title="${srcCnt} 个独立来源 / ${obsCnt} 次观测"` : '';
-        return `<tr><td class="${okCode ? 'doc-s-val--ok' : 'mono doc-s-val--no'}" title="Code ${code}">${okCode ? '正常' : `Code ${code}`}</td><td>${rep.is_gpupv ? '是' : '否'}</td><td>${esc(rep.present_adapter || '—')}</td><td class="mono">${esc(rep.driver || '—')}</td><td class="mono">${esc(rep.wddm || '—')}</td><td class="mono">${osCell}</td><td class="mono doc-s-val--${esc(rep.directx?.state || 'unknown')}">${esc(rep.directx?.text || '—')}</td><td class="mono doc-s-val--${esc(glSt)}"${glTitle}>${esc(rep.opengl?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.vulkan?.state || 'unknown')}">${esc(rep.vulkan?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.decode?.state || 'unknown')}">${esc(rep.decode?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.encode?.state || 'unknown')}">${esc(rep.encode?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.compute?.state || 'unknown')}">${esc(rep.compute?.text || '—')}</td><td class="mono"${sampleTitle}>${obsCnt}</td><td class="mono doc-inner-time" title="${esc(rep.time || '')}">${esc(fmtTs(rep.time || ''))}</td></tr>`;
+        return `<tr><td class="${okCode ? 'doc-s-val--ok' : 'mono doc-s-val--no'}" title="Code ${code}">${okCode ? '正常' : `Code ${code}`}</td><td>${envCell}</td><td>${esc(rep.present_adapter || '—')}</td><td class="mono">${esc(rep.driver || '—')}</td><td class="mono">${esc(rep.wddm || '—')}</td><td class="mono">${osCell}</td><td class="mono doc-s-val--${esc(rep.directx?.state || 'unknown')}">${esc(rep.directx?.text || '—')}</td><td class="mono doc-s-val--${esc(glSt)}"${glTitle}>${esc(rep.opengl?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.vulkan?.state || 'unknown')}">${esc(rep.vulkan?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.decode?.state || 'unknown')}">${esc(rep.decode?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.encode?.state || 'unknown')}">${esc(rep.encode?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.compute?.state || 'unknown')}">${esc(rep.compute?.text || '—')}</td><td class="mono"${sampleTitle}>${obsCnt}</td><td class="mono doc-inner-time" title="${esc(rep.time || '')}">${esc(fmtTs(rep.time || ''))}</td></tr>`;
       }).join('')}</tbody></table></div>`;
     };
 
@@ -539,6 +571,8 @@ function formatDateFull(iso?: string | null) {
         if (currentSort === 'samples') {
           const diff = Number(b.row.dataset.samples || 0) - Number(a.row.dataset.samples || 0);
           if (diff !== 0) return diff;
+          const nativeDiff = Number(b.row.dataset.nativeSamples || 0) - Number(a.row.dataset.nativeSamples || 0);
+          if (nativeDiff !== 0) return nativeDiff;
         } else if (currentSort === 'vendor') {
           const cmp = (a.row.dataset.vendor || '').localeCompare(b.row.dataset.vendor || '');
           if (cmp !== 0) return cmp;
@@ -546,7 +580,9 @@ function formatDateFull(iso?: string | null) {
         return (b.row.dataset.ts || '').localeCompare(a.row.dataset.ts || '');
       });
       for (const { row, detail } of pairs) {
-        const matched = !query || (row.dataset.search || '').includes(query);
+        const matchesQuery = !query || (row.dataset.search || '').includes(query);
+        const matchesEnv = currentEnvFilter !== 'vm' || Number(row.dataset.samples || 0) > 0;
+        const matched = matchesQuery && matchesEnv;
         row.hidden = !matched;
         if (!matched && detail) {
           detail.hidden = true;
@@ -560,6 +596,14 @@ function formatDateFull(iso?: string | null) {
     if (searchInput instanceof HTMLInputElement) {
       searchInput.addEventListener('input', applyFilterAndSort);
     }
+
+    envFilterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentEnvFilter = btn.getAttribute('data-env-filter') || 'all';
+        envFilterButtons.forEach((other) => other.classList.toggle('is-active', other === btn));
+        applyFilterAndSort();
+      });
+    });
 
     sortButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -640,6 +684,9 @@ function formatDateFull(iso?: string | null) {
             ? `<span class="doc-gpu-icon-box doc-gpu-icon-box--${vKey}"><img src="${esc(iconSrc)}" alt="${esc(row.vendor)}" width="26" height="26" loading="lazy" decoding="async" /></span>`
             : `<span class="doc-gpu-vendor doc-gpu-vendor--${vKey}">${esc(row.vendor)}</span>`;
           const gpupvCount = typeof row.gpupv_samples === 'number' ? row.gpupv_samples : Number(row.samples || 0);
+          const nativeCount = typeof row.native_samples === 'number'
+            ? row.native_samples
+            : Math.max(0, Number(row.samples || 0) - gpupvCount);
           const dupKey = `${String(row.vendor || '').toLowerCase()}::${String(row.model || '').trim().toLowerCase()}`;
           const dupId = (counts.get(dupKey) || 0) > 1 ? String(row.hardware_id || '').split(':')[1] || '' : '';
           const issueTagHtml = row.issue_tag
@@ -655,9 +702,10 @@ function formatDateFull(iso?: string | null) {
               ? renderReportsTable(row.recent_reports)
               : '<div class="doc-report-empty"><span>正在加载实测明细…</span></div>';
           const lazyAttr = (!row.known_issue_only && !hasInlineReports) ? ' data-lazy-detail="true"' : '';
+          const samplesHtml = `<div class="doc-sample-pills"><span class="doc-sample-pill is-vm${gpupvCount === 0 ? ' is-zero' : ''}">虚拟机 <b>${gpupvCount}</b></span><span class="doc-sample-pill is-host${nativeCount === 0 ? ' is-zero' : ''}">物理机 <b>${nativeCount}</b></span></div>`;
 
           html.push(
-            `<tr class="doc-compat-row doc-vendor-row--${vKey}" data-gpu-id="${esc(row.id)}" data-vendor="${esc(row.vendor)}" data-samples="${gpupvCount}" data-ts="${esc(row.last_reported_at)}" data-search="${esc(`${row.vendor || ''} ${row.model || ''} ${row.hardware_id || ''} ${row.note || ''} ${row.issue_tag || ''}`).toLowerCase()}"><td class="doc-compat-identity"><div class="doc-gpu-title-line">${brandLeadHtml}<span class="doc-gpu-model">${esc(row.model)}</span>${issueTagHtml}${dupId ? `<span class="doc-gpu-dup-id">${esc(dupId)}</span>` : ''}</div></td><td class="doc-compat-samples">${gpupvCount}</td><td class="doc-compat-time" title="${esc(row.last_reported_at)}"><span>${esc(fmtTs(row.last_reported_at || ''))}</span><span class="doc-row-chevron" aria-hidden="true">▸</span></td></tr>`,
+            `<tr class="doc-compat-row doc-vendor-row--${vKey}" data-gpu-id="${esc(row.id)}" data-vendor="${esc(row.vendor)}" data-samples="${gpupvCount}" data-native-samples="${nativeCount}" data-ts="${esc(row.last_reported_at)}" data-search="${esc(`${row.vendor || ''} ${row.model || ''} ${row.hardware_id || ''} ${row.note || ''} ${row.issue_tag || ''}`).toLowerCase()}"><td class="doc-compat-identity"><div class="doc-gpu-title-line">${brandLeadHtml}<span class="doc-gpu-model">${esc(row.model)}</span>${issueTagHtml}${dupId ? `<span class="doc-gpu-dup-id">${esc(dupId)}</span>` : ''}</div></td><td class="doc-compat-samples">${samplesHtml}</td><td class="doc-compat-time" title="${esc(row.last_reported_at)}"><span>${esc(fmtTs(row.last_reported_at || ''))}</span><span class="doc-row-chevron" aria-hidden="true">▸</span></td></tr>`,
             `<tr class="doc-compat-detail-row" data-detail-for="${esc(row.id)}"${lazyAttr} hidden><td colspan="3"><div class="doc-report-drawer">${issueBannerHtml}<div class="doc-report-table-slot">${tableSlotHtml}</div></div></td></tr>`,
           );
         }
