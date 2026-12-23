@@ -292,10 +292,14 @@ public sealed class FreeRdpNativeSecurityTests
             if (!FreeRdpNative.IsProcessElevated()) return;
 
             string adminBase = Path.Combine(Path.GetTempPath(), "ExHyperV-Bundled-Admin-" + Guid.NewGuid().ToString("N"));
-            FileSystemAclExtensions.CreateDirectory(FreeRdpNative.CreateAdminOnlyDirectorySecurity(), adminBase);
+            var adminAcl = FreeRdpNative.CreateAdminOnlyDirectorySecurity();
+            FileSystemAclExtensions.CreateDirectory(adminAcl, adminBase);
             try
             {
-                string adminNative = Path.Combine(adminBase, "native", "freerdp");
+                string adminNativeParent = Path.Combine(adminBase, "native");
+                string adminNative = Path.Combine(adminNativeParent, "freerdp");
+                FileSystemAclExtensions.CreateDirectory(adminAcl, adminNativeParent);
+                FileSystemAclExtensions.CreateDirectory(adminAcl, adminNative);
                 WriteBundledDirectory(adminNative, ("ExHyperV.FreeRdp.dll", "MZ-bridge"));
                 var verified = FreeRdpNative.VerifyBundledDirectoryCore(adminNative, elevated: true);
                 try
