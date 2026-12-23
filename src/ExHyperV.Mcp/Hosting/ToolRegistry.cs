@@ -92,6 +92,11 @@ public static class ToolRegistry
         bool Allowed(Definition definition)
         {
             string group = Group(definition.Name);
+            if (definition.Name == "vm_network_adapters")
+            {
+                bool canEdit = !launch.ReadOnly && (launch.Tools == null || launch.Tools.Contains(definition.Name));
+                if (definition.ReadOnly == canEdit) return false;
+            }
             return (group == "server" || launch.Toolsets.Contains(group)
                     || launch.Toolsets.Contains("guest") && IsOperationTool(definition.Name))
                 && launch.Preset.Allows(definition.Name, group)
@@ -339,7 +344,7 @@ public static class ToolRegistry
                 if (protocol.Name is "vm_inspect" or "vm_set_cpu" or "vm_set_memory" or "vm_start" or "vm_create_checkpoint" && request.Params?.Arguments is { } supplied &&
                     supplied.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
                     throw new ArgumentException(L.Get("Resize_One"));
-                if (Group(protocol.Name) == "guest" && request.Params?.Arguments is { } fields &&
+                if ((Group(protocol.Name) == "guest" || protocol.Name == "vm_network_adapters") && request.Params?.Arguments is { } fields &&
                     fields.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
                     throw new ArgumentException(L.Get("Access_InvalidArgs"));
                 ValidateArrayArguments(protocol.InputSchema, request.Params?.Arguments);

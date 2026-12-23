@@ -449,6 +449,32 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     public Task<CallToolResult> Network(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmNetworkService.GetNetworkAdaptersAsync(await RequireScopedVmIdAsync(vmId))));
 
+    [CoreBinding(typeof(VmNetworkService), nameof(VmNetworkService.GetNetworkAdaptersAsync), typeof(Guid))]
+    [McpServerTool(Name = "vm_network_adapters", Destructive = true, Idempotent = true, OpenWorld = false)]
+    public Task<CallToolResult> NetworkSettings(Guid vmId, Guid? adapterId = null, bool? macSpoofingAllowed = null,
+        int timeoutSeconds = 30, CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        if (adapterId.HasValue != macSpoofingAllowed.HasValue || adapterId == Guid.Empty || timeoutSeconds is < 1 or > 3600)
+            return ToolReply.Error(L.Get("Access_InvalidArgs"));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        if (adapterId == null) return await Network(vmId).WaitAsync(deadline.Token);
+        if (launch?.ReadOnly != false) throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
+        await RequireScopedVmIdAsync(vmId, deadline.Token, write: true);
+        var before = await VmNetworkService.GetNetworkAdaptersAsync(vmId).WaitAsync(deadline.Token);
+        if (!before.HasData) return ToolReply.From(before);
+        var adapter = before.Data.SingleOrDefault(a => a.DeviceId == adapterId);
+        if (adapter == null) return ToolReply.Error(L.Get("Access_InvalidArgs"));
+        adapter.MacSpoofingAllowed = macSpoofingAllowed!.Value;
+        deadline.Token.ThrowIfCancellationRequested();
+        var write = await VmNetworkService.ApplySecuritySettingsAsync(vmId, adapter, [nameof(adapter.MacSpoofingAllowed)]);
+        if (!write.Success) return ToolReply.From(write);
+        var current = await VmNetworkService.GetNetworkAdaptersAsync(vmId).WaitAsync(deadline.Token);
+        var actual = current.Data?.SingleOrDefault(a => a.DeviceId == adapterId);
+        bool verified = actual?.MacSpoofingAllowed == macSpoofingAllowed;
+        return ToolReply.Result(new { vmId, adapterId, writeApplied = true, verified, actual = actual?.MacSpoofingAllowed }, !verified);
+    });
+
     [McpServerTool(Name = "vm_checkpoints", Title = "Get Raw VM Snapshot Nodes", ReadOnly = true, OpenWorld = false)]
     [Description("Read raw Core snapshot nodes (prefer vm_checkpoint_list and its create/apply/delete tools for routine checkpoint workflows).")]
     public Task<CallToolResult> Checkpoints(Guid vmId) => ToolReply.Run(async () =>

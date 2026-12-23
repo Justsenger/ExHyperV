@@ -219,7 +219,7 @@ public sealed class ToolRegistryTests
     {
         var defaults = McpLaunchOptions.Parse([]);
         Assert.AreEqual(("full", "read", "auto"), (defaults.Profile, defaults.Access, defaults.Loading));
-        foreach (var (profile, count) in new[] { ("full", 103), ("vm-manage", 78), ("computer-use", 41) })
+        foreach (var (profile, count) in new[] { ("full", 116), ("vm-manage", 91), ("computer-use", 41) })
         {
             var scope = McpLaunchOptions.Parse(["--profile", profile, "--access", "manage", "--loading", "all"]).Definitions;
             Assert.AreEqual(count, scope.Count);
@@ -227,7 +227,7 @@ public sealed class ToolRegistryTests
             foreach (string loading in new[] { "auto", "all" })
             {
                 var options = McpLaunchOptions.Parse(["--loading", loading, "--access", access, "--profile", profile]);
-                var expected = scope.Where(t => access == "manage" || t.ReadOnly || ToolRegistry.IsCleanup(t.Name)).Select(t => t.Name).ToArray();
+                var expected = scope.Where(t => access == "manage" || t.Name == "vm_network_adapters" || t.ReadOnly || ToolRegistry.IsCleanup(t.Name)).Select(t => t.Name).ToArray();
                 CollectionAssert.AreEquivalent(expected, options.Definitions.Select(t => t.Name).ToArray());
                 var names = options.Surface.Select(t => t.ProtocolTool.Name).ToArray();
                 if (loading == "all") CollectionAssert.AreEquivalent(expected, names);
@@ -523,6 +523,13 @@ public sealed class ToolRegistryTests
         {
             string name = tool.ProtocolTool.Name;
             bool isReadOnly = tool.ProtocolTool.Annotations?.ReadOnlyHint == true;
+            if (name == "vm_network_adapters")
+            {
+                var read = readOnlyTools.Single(t => t.ProtocolTool.Name == name).ProtocolTool;
+                Assert.IsTrue(read.Annotations?.ReadOnlyHint);
+                Assert.IsFalse(read.InputSchema.GetProperty("properties").TryGetProperty("macSpoofingAllowed", out _));
+                continue;
+            }
             if (!isReadOnly && !IndependentReadOnlyCleanupWhitelist.Contains(name))
                 Assert.IsFalse(readOnlyNames.Contains(name), $"Non-read-only tool {name} leaked into --access read.");
         }

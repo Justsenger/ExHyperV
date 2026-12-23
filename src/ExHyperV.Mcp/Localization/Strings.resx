@@ -3339,4 +3339,13 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_vm_disk_detach_Param_controllerNumber" xml:space="preserve">
     <value>SCSI controller number, from 0 to 3.</value>
   </data>
+  <data name="Tool_vm_network_adapters_Param_adapterId" xml:space="preserve">
+    <value>Device GUID returned by the adapter query. Required when editing.</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_macSpoofingAllowed" xml:space="preserve">
+    <value>Set only MAC address spoofing for the selected adapter.</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
 </root>
