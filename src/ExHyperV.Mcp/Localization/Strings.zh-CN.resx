@@ -3216,4 +3216,40 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_vm_guest_file_pull_Param_overwrite" xml:space="preserve">
     <value>校验通过后替换已有文件</value>
   </data>
+  <data name="Tool_vm_guest_status_Title" xml:space="preserve">
+    <value>检查虚拟机就绪状态</value>
+  </data>
+  <data name="Tool_vm_guest_status_Desc" xml:space="preserve">
+    <value>查询电源、心跳、键值交换、磁盘合并和可选的 Windows 会话状态</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_probeGuest" xml:space="preserve">
+    <value>运行时使用 PowerShell Direct 探测</value>
+  </data>
+  <data name="Tool_vm_wait_Title" xml:space="preserve">
+    <value>等待虚拟机就绪</value>
+  </data>
+  <data name="Tool_vm_wait_Desc" xml:space="preserve">
+    <value>等待指定条件，超时保留最后一次状态</value>
+  </data>
+  <data name="Tool_vm_wait_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_wait_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_wait_Param_condition" xml:space="preserve">
+    <value>可选条件为 off、running、heartbeat、exec-ready、desktop-ready 或 merge-done</value>
+  </data>
+  <data name="Tool_vm_power_Param_timeoutSeconds" xml:space="preserve">
+    <value>正常关机超时秒数，超时不会强制断电</value>
+  </data>
+  <data name="Tool_vm_power_Param_credentialRef" xml:space="preserve">
+    <value>正常关机诊断使用的凭据名</value>
+  </data>
 </root>

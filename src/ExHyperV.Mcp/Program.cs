@@ -238,10 +238,13 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<ServerAndHostTools>();
     builder.Services.AddSingleton<OsCatalogTools>();
     builder.Services.AddSingleton<GuestSessions>();
+    builder.Services.AddSingleton(provider => new GuestConditions(provider.GetRequiredService<GuestSessions>(),
+        provider.GetRequiredService<IHyperVKvpBridge>(), provider.GetRequiredService<VmScopeGuard>()));
     builder.Services.AddSingleton<GuestCredentials>();
     builder.Services.AddSingleton<GuestCredentialTools>();
     builder.Services.AddSingleton<GuestExecutionTools>();
     builder.Services.AddSingleton<GuestFileTools>();
+    builder.Services.AddSingleton<GuestStatusTools>();
     builder.Services.AddSingleton<VmTools>();
     builder.Services.AddSingleton<CompactVmTools>();
     builder.Services.AddSingleton<VmIsoTools>();

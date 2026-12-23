@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Vm;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -10,7 +11,7 @@ using ModelContextProtocol.Server;
 namespace ExHyperV.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = null, VmScopeGuard? scopeGuard = null)
+public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = null, VmScopeGuard? scopeGuard = null, GuestConditions? conditions = null)
 {
     private readonly SemaphoreSlim queryGate = new(1, 1);
     private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
@@ -297,9 +298,14 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     [CoreBinding(typeof(VmPowerService), nameof(VmPowerService.ExecuteControlActionAsync), typeof(Guid), typeof(VmPowerAction))]
     [McpServerTool(Name = "vm_power", Title = "Control VM Power State", Destructive = true, OpenWorld = false)]
     [Description("Execute an explicit power transition: Start, Stop (graceful shutdown), Restart, Save, Suspend, or TurnOff (hard power off).")]
-    public Task<CallToolResult> Power(Guid vmId, VmPowerAction action) => ToolReply.Run(async () =>
+    public Task<CallToolResult> Power(Guid vmId, VmPowerAction action, int timeoutSeconds = 60, string credentialRef = "admin",
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        var result = await VmPowerService.ExecuteControlActionAsync(await RequireScopedVmIdAsync(vmId, write: true), action);
+        if (timeoutSeconds is < 1 or > 3600) throw new ArgumentException(L.Get("Access_InvalidArgs"));
+        await RequireScopedVmIdAsync(vmId, cancellationToken, write: true);
+        if (action == VmPowerAction.Stop && conditions != null)
+            return await conditions.ShutdownAsync(vmId, credentialRef, timeoutSeconds, cancellationToken);
+        var result = await VmPowerService.ExecuteControlActionAsync(vmId, action);
         if (!result.Success) return ToolReply.From(result);
         return await ReadBackPowerAsync(vmId, action, async token =>
         {

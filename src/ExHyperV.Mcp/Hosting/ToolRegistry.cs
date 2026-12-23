@@ -74,6 +74,7 @@ public static class ToolRegistry
             PublicMethods<GuestCredentialTools>(),
             PublicMethods<GuestExecutionTools>(),
             PublicMethods<GuestFileTools>(),
+            PublicMethods<GuestStatusTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),

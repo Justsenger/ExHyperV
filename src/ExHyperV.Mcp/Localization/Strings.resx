@@ -3216,4 +3216,40 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_vm_guest_file_pull_Param_overwrite" xml:space="preserve">
     <value>Replace existing files after verification.</value>
   </data>
+  <data name="Tool_vm_guest_status_Title" xml:space="preserve">
+    <value>Inspect guest readiness</value>
+  </data>
+  <data name="Tool_vm_guest_status_Desc" xml:space="preserve">
+    <value>Read power, heartbeat, KVP, disk merge and optional Windows session state.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_probeGuest" xml:space="preserve">
+    <value>Use PowerShell Direct when running.</value>
+  </data>
+  <data name="Tool_vm_wait_Title" xml:space="preserve">
+    <value>Wait for VM readiness</value>
+  </data>
+  <data name="Tool_vm_wait_Desc" xml:space="preserve">
+    <value>Wait for a condition and keep the last sample on timeout.</value>
+  </data>
+  <data name="Tool_vm_wait_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_wait_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_wait_Param_condition" xml:space="preserve">
+    <value>Choose off, running, heartbeat, exec-ready, desktop-ready or merge-done.</value>
+  </data>
+  <data name="Tool_vm_power_Param_timeoutSeconds" xml:space="preserve">
+    <value>Graceful shutdown timeout in seconds. Never forces power off.</value>
+  </data>
+  <data name="Tool_vm_power_Param_credentialRef" xml:space="preserve">
+    <value>Optional credential for shutdown diagnostics.</value>
+  </data>
 </root>
