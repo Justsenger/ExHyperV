@@ -23,61 +23,72 @@ internal static class Win32Api
 
         try
         {
-            if (NativeMethods.CM_Locate_DevNode(out uint devInst, normalized, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
-                return (false, Array.Empty<string>(), Array.Empty<string>());
-
-            Guid driverKeyGuid = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6");
-            Guid extendedConfigGuid = new("540B947E-8B40-45BC-A8A2-6A0B894CBDA2");
-            Guid relationsGuid = new("4340A6C5-93FA-4706-972C-7B648008A5A7");
-
-            var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, extendedConfigGuid, 15))
-                TryAddPackageFromPublishedInf(entry, extensions);
-            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 16))
-                TryAddPackageFromPublishedInf(entry, extensions);
-            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 20))
-                TryAddPackageFromPublishedInf(entry, extensions);
-
-            var software = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var visitedSwd = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var pendingSwd = new Queue<string>();
-            foreach (string child in GetDevNodeStringListProperty(devInst, normalized, relationsGuid, 9))
-            {
-                if (child.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(child))
-                    pendingSwd.Enqueue(child);
-            }
-
-            while (pendingSwd.Count > 0)
-            {
-                string child = pendingSwd.Dequeue();
-                try
-                {
-                    if (NativeMethods.CM_Locate_DevNode(out uint childInst, child, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
-                        continue;
-                    string inf = GetDevNodeStringProperty(childInst, child, driverKeyGuid, 5);
-                    TryAddPackageFromPublishedInf(inf, software);
-                    foreach (string ext in GetDevNodeStringListProperty(childInst, child, extendedConfigGuid, 15))
-                        TryAddPackageFromPublishedInf(ext, software);
-                    foreach (string ext in GetDevNodeStringListProperty(childInst, child, driverKeyGuid, 16))
-                        TryAddPackageFromPublishedInf(ext, software);
-                    foreach (string grandChild in GetDevNodeStringListProperty(childInst, child, relationsGuid, 9))
-                    {
-                        if (grandChild.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(grandChild))
-                            pendingSwd.Enqueue(grandChild);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    CoreDiagnostics.Report("ProbeGpuSwdNodeSkipped", error: ex);
-                }
-            }
-
-            return (true, extensions.ToArray(), software.ToArray());
+            return ProbeGpuDependencyGraph(normalized,
+                id => NativeMethods.CM_Locate_DevNode(out uint node, id, NativeMethods.CM_LOCATE_DEVNODE_NORMAL)
+                    == NativeMethods.CR_SUCCESS ? node : null,
+                (node, id, key, pid) => pid == 5
+                    ? [GetDevNodeStringProperty(node, id, key, pid)]
+                    : GetDevNodeStringListProperty(node, id, key, pid),
+                GetInfDriverStoreLocation);
         }
         catch
         {
             return (false, Array.Empty<string>(), Array.Empty<string>());
         }
+    }
+
+    internal static (bool Success, IReadOnlyList<string> ExtensionPackages, IReadOnlyList<string> SoftwareComponentPackages)
+        ProbeGpuDependencyGraph(string rootId, Func<string, uint?> locate,
+            Func<uint, string, Guid, uint, IReadOnlyList<string>> readProperty, Func<string, string> resolveInf)
+    {
+        if (locate(rootId) is not uint root) return (false, [], []);
+
+        Guid driverKeyGuid = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6");
+        Guid extendedConfigGuid = new("540B947E-8B40-45BC-A8A2-6A0B894CBDA2");
+        Guid relationsGuid = new("4340A6C5-93FA-4706-972C-7B648008A5A7");
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var software = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Queue<string>();
+
+        void Collect(uint node, string id, ISet<string> packages, bool isSoftware)
+        {
+            void AddPackages(Guid key, uint pid)
+            {
+                foreach (string entry in readProperty(node, id, key, pid))
+                    TryAddPackageFromPublishedInf(entry, packages, resolveInf);
+            }
+
+            if (isSoftware) AddPackages(driverKeyGuid, 5);
+            AddPackages(extendedConfigGuid, 15);
+            AddPackages(driverKeyGuid, 16);
+            AddPackages(driverKeyGuid, 20);
+            foreach (string child in readProperty(node, id, relationsGuid, 9))
+            {
+                if (string.IsNullOrWhiteSpace(child) || !visited.Add(child)) continue;
+                if (child.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase))
+                    pending.Enqueue(child);
+                else
+                    CoreDiagnostics.Report("ProbeGpuNonSwdChildSkipped", details: child);
+            }
+        }
+
+        if (rootId.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase)) visited.Add(rootId);
+        Collect(root, rootId, extensions, isSoftware: false);
+        while (pending.TryDequeue(out string? child))
+        {
+            try
+            {
+                if (locate(child) is uint childNode)
+                    Collect(childNode, child, software, isSoftware: true);
+            }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("ProbeGpuSwdNodeSkipped", error: ex);
+            }
+        }
+
+        return (true, extensions.ToArray(), software.ToArray());
     }
 
     internal static bool TryAddPackageFromPublishedInf(

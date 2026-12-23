@@ -44,7 +44,9 @@ internal static class GpuWindowsVendorProfileRegistry
             snapshot.OpenClSpecs,
             NvidiaNgxSpec: null,
             NvidiaDrsSpec: null,
-            VgpuMetadataSpecs: snapshot.VgpuMetadataSpecsOrEmpty);
+            IntelMdfSpecs: null,
+            VgpuMetadataSpecs: snapshot.VgpuMetadataSpecsOrEmpty,
+            IntelNpuRuntimeSpec: snapshot.IntelNpuRuntimeSpec);
     }
 }
 

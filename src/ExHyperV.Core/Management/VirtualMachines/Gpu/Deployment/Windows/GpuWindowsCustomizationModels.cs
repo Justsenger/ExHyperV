@@ -671,6 +671,12 @@ internal sealed record GpuVgpuDriverMetadataSpec(
     string? HostInstanceId = null,
     string? DeviceDescription = null);
 
+internal sealed record GpuIntelNpuRuntimeSpec(
+    string DisplayClassSubKeyName,
+    string PrimaryPackageName,
+    string LevelZeroDriverPath,
+    PeBinaryArchitecture BinaryArchitecture);
+
 internal sealed record GpuWindowsHostSnapshot(
     IReadOnlyList<GpuFilePromotionRule> RegistryFileRules,
     GpuNvidiaServiceSpec? NvidiaServiceSpec,
@@ -679,7 +685,8 @@ internal sealed record GpuWindowsHostSnapshot(
     IReadOnlyList<GpuVulkanManifestSpec> VulkanSpecs,
     IReadOnlyList<GpuOpenClIcdSpec> OpenClSpecs,
     IReadOnlySet<string>? DisabledKhronosKeys = null,
-    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null)
+    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null,
+    GpuIntelNpuRuntimeSpec? IntelNpuRuntimeSpec = null)
 {
     internal IReadOnlyList<GpuVgpuDriverMetadataSpec> VgpuMetadataSpecsOrEmpty => VgpuMetadataSpecs ?? Array.Empty<GpuVgpuDriverMetadataSpec>();
     internal static GpuWindowsHostSnapshot Empty { get; } = new(
@@ -690,7 +697,8 @@ internal sealed record GpuWindowsHostSnapshot(
         Array.Empty<GpuVulkanManifestSpec>(),
         Array.Empty<GpuOpenClIcdSpec>(),
         new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-        Array.Empty<GpuVgpuDriverMetadataSpec>());
+        Array.Empty<GpuVgpuDriverMetadataSpec>(),
+        IntelNpuRuntimeSpec: null);
 }
 
 internal sealed record GpuWindowsVendorPlan(
@@ -705,7 +713,8 @@ internal sealed record GpuWindowsVendorPlan(
     GpuNvidiaNgxSpec? NvidiaNgxSpec,
     GpuNvidiaDrsSpec? NvidiaDrsSpec,
     IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null,
-    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null);
+    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null,
+    GpuIntelNpuRuntimeSpec? IntelNpuRuntimeSpec = null);
 
 internal sealed record GpuBoundFilePromotion(
     GpuDriverPackagePlan PackagePlan,
@@ -722,4 +731,9 @@ internal sealed record GpuWindowsMergedPlan(
     GpuNvidiaNgxSpec? NvidiaNgxSpec,
     GpuNvidiaDrsSpec? NvidiaDrsSpec,
     IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null,
-    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null);
+    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null,
+    IReadOnlyList<GpuIntelNpuRuntimeSpec>? IntelNpuRuntimeSpecs = null)
+{
+    internal IReadOnlyList<GpuIntelNpuRuntimeSpec> IntelNpuRuntimeSpecsOrEmpty =>
+        IntelNpuRuntimeSpecs ?? Array.Empty<GpuIntelNpuRuntimeSpec>();
+}

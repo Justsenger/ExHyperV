@@ -2474,6 +2474,441 @@ public sealed class WindowsGpuPvCustomizationTests
         CollectionAssert.AreEqual(new[] { nvidia2060OnNuc, nvidia4090, intelOnNuc, amdRadeon }, orderedMulti.ToArray());
     }
 
+    private const string LevelZeroVariable = "ZE_ENABLE_ALT_DRIVERS";
+    private const string DriverStore = @"C:\Windows\System32\HostDriverStore\FileRepository";
+    private const string ComputeClass = @"ControlSet001\Control\Class\" + GpuDriverPackageResolver.ComputeAcceleratorClassGuid;
+    private const string DisplayClass = @"ControlSet001\Control\Class\" + GpuDriverPackageResolver.DisplayClassGuid;
+    private const string EnvironmentKey = @"ControlSet001\Control\Session Manager\Environment";
+
+    private static GpuDriverPackagePlan NpuPlan(string repo, string package, GpuDriverVendor vendor,
+        string? inf, string? section, string? extension = null, params string[] companions) => new()
+    {
+        Vendor = vendor,
+        DeviceClassGuid = GpuDriverPackageResolver.ComputeAcceleratorClassGuid,
+        DisplayClassSubKeyName = "9999",
+        HostFileRepository = repo,
+        PrimaryPackageName = package,
+        PrimaryInfRelativePath = inf,
+        PrimaryInfSection = section,
+        PrimaryInfSectionExt = extension,
+        PackageNames = [package, .. companions],
+        HostPnpExtensionsProbed = true
+    };
+
+    private static GpuWindowsVendorPlan CaptureIntelNpu(string repo, string package, string valueName, string fileName)
+    {
+        string root = Directory.CreateDirectory(Path.Combine(repo, package)).FullName;
+        File.WriteAllBytes(Path.Combine(root, fileName), MakePeBinary((ushort)PeBinaryArchitecture.X64));
+        File.WriteAllText(Path.Combine(root, "compute.inf"), $"""
+            [Version]
+            Signature="$WINDOWS NT$"
+            Class=ComputeAccelerator
+            [Install.NTamd64]
+            Needs=Common
+            [Common]
+            AddReg=Runtime
+            [Runtime]
+            HKR,,{valueName},%REG_SZ%,%13%\{fileName}
+            [Strings]
+            REG_SZ=0x00000000
+            """);
+        var plan = NpuPlan(repo, package, GpuDriverVendor.Intel, "compute.inf", "Install", ".NTamd64");
+        var captured = GpuWindowsVendorProfileRegistry.CaptureHostPlan(plan);
+        Assert.IsNull(captured.IntelRuntimeSpec);
+        Assert.AreEqual(new GpuIntelNpuRuntimeSpec("9999", package, $@"{DriverStore}\{package}\{fileName}",
+            PeBinaryArchitecture.X64), captured.IntelNpuRuntimeSpec);
+        return captured;
+    }
+
+    [TestMethod]
+    [DataRow("LevelZeroDriverPath", "ze_intel_vpu64.dll")]
+    [DataRow("LevelZeroStagedDriverPath", "npu_level_zero_umd.dll")]
+    public void IntelNpu_FirstBootAndUpgradePreserveCustomPathsAndOnlyUpdateVirtualCompute(string valueName, string fileName)
+    {
+        string repo = CreateTempDirectory();
+        string scratch = @"Software\ExHyperVNpuTest_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var caps = EmptyMergedPlan().GuestCapabilities;
+            var captured = CaptureIntelNpu(repo, "first", valueName, fileName);
+            var plan = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [captured]);
+            Assert.AreEqual(captured.IntelNpuRuntimeSpec, plan.IntelNpuRuntimeSpecsOrEmpty.Single());
+            Assert.AreEqual(0, plan.IntelRuntimeSpecs.Count);
+            Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(plan));
+
+            using var root = Registry.CurrentUser.CreateSubKey(scratch);
+            string mount = SafeOfflineRegistry.QueryKernelKeyName(root.Handle, scratch);
+            using var env = root.CreateSubKey(EnvironmentKey);
+            using var backup = root.CreateSubKey(@"ControlSet003\Control\Session Manager\Environment");
+            const string custom = @"D:\My Drivers\npu_level_zero_umd.dll";
+            const string other = DriverStore + @"\other\user.dll";
+            env.SetValue(LevelZeroVariable, $" {custom} , , {other},{custom.ToUpperInvariant()} ");
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, plan);
+            string path = captured.IntelNpuRuntimeSpec!.LevelZeroDriverPath;
+            Assert.AreEqual($"{custom},{other},{path}", env.GetValue(LevelZeroVariable));
+            Assert.AreEqual(path, backup.GetValue(LevelZeroVariable));
+            Assert.IsNull(root.OpenSubKey(ComputeClass));
+            Assert.IsNull(root.OpenSubKey(DisplayClass));
+
+            using var vca = root.CreateSubKey(ComputeClass + @"\0000");
+            vca.SetValue("InfPath", "vca.inf");
+            vca.SetValue("MatchingDeviceId", @"PCI\VEN_1414&DEV_008A");
+            using var foreign = root.CreateSubKey(ComputeClass + @"\0001");
+            foreign.SetValue("InfPath", "vca.inf");
+            foreign.SetValue("MatchingDeviceId", @"PCI\VEN_17CB&DEV_1234");
+            foreign.SetValue("LevelZeroDriverPath", "preserved");
+            using var unrelated = root.CreateSubKey(ComputeClass + @"\0002");
+            unrelated.SetValue("MatchingDeviceId", @"PCI\VEN_1414&DEV_008E");
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, plan);
+            Assert.AreEqual(path, vca.GetValue("LevelZeroStagedDriverPath"));
+            Assert.AreEqual(path, vca.GetValue("LevelZeroDriverPath"));
+
+            var next = CaptureIntelNpu(repo, "second", "LevelZeroStagedDriverPath", "npu_level_zero_umd.dll");
+            var upgrade = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [next]);
+            for (int i = 0; i < 2; i++)
+                GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, upgrade);
+            string updated = next.IntelNpuRuntimeSpec!.LevelZeroDriverPath;
+            Assert.AreEqual($"{custom},{other},{updated}", env.GetValue(LevelZeroVariable));
+            Assert.AreEqual(updated, backup.GetValue(LevelZeroVariable));
+            Assert.AreEqual(updated, vca.GetValue("LevelZeroStagedDriverPath"));
+            Assert.AreEqual(updated, vca.GetValue("LevelZeroDriverPath"));
+            Assert.AreEqual("preserved", foreign.GetValue("LevelZeroDriverPath"));
+            Assert.IsNull(foreign.GetValue("LevelZeroStagedDriverPath"));
+            Assert.IsNull(unrelated.GetValue("LevelZeroDriverPath"));
+            Assert.IsNull(unrelated.GetValue("LevelZeroStagedDriverPath"));
+            Assert.IsNull(root.OpenSubKey(DisplayClass));
+            Assert.IsNull(root.OpenSubKey(ComputeClass + @"\9999"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false);
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void IntelGpuAndNpu_AreOrderIndependentAndPartialUpdatesPreserveEachOther()
+    {
+        string repo = CreateTempDirectory();
+        string scratch = @"Software\ExHyperVNpuTest_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var caps = EmptyMergedPlan().GuestCapabilities;
+            const string gpuPath = DriverStore + @"\graphics\ze_intel_gpu64.dll";
+            var gpu = new GpuWindowsVendorPlan(OfflinePlan(repo, "graphics"), [], [], null,
+                new GpuIntelRuntimeSpec("0000", [], gpuPath), [], [], [], null, null);
+            var npu = CaptureIntelNpu(repo, "compute", "LevelZeroStagedDriverPath", "npu_level_zero_umd.dll");
+            string npuPath = npu.IntelNpuRuntimeSpec!.LevelZeroDriverPath;
+            var forward = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [gpu, npu]);
+            var reverse = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [npu, gpu]);
+            CollectionAssert.AreEqual(forward.IntelRuntimeSpecs.ToArray(), reverse.IntelRuntimeSpecs.ToArray());
+            CollectionAssert.AreEqual(forward.IntelNpuRuntimeSpecsOrEmpty.ToArray(), reverse.IntelNpuRuntimeSpecsOrEmpty.ToArray());
+            CollectionAssert.AreEqual(forward.FilePromotions.ToArray(), reverse.FilePromotions.ToArray());
+
+            using var root = Registry.CurrentUser.CreateSubKey(scratch);
+            string mount = SafeOfflineRegistry.QueryKernelKeyName(root.Handle, scratch);
+            using var display = root.CreateSubKey(DisplayClass + @"\0000");
+            display.SetValue("InfPath", "vrd.inf");
+            using var compute = root.CreateSubKey(ComputeClass + @"\0000");
+            compute.SetValue("MatchingDeviceId", @"PCI\VEN_1414&DEV_008A&REV_01");
+            using var env = root.CreateSubKey(EnvironmentKey);
+            env.SetValue(LevelZeroVariable, $@"{DriverStore}\old\ze_intel_gpu64.dll,{DriverStore}\old\ze_intel_npu64.dll");
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, forward);
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, reverse);
+            Assert.AreEqual($"{gpuPath},{npuPath}", env.GetValue(LevelZeroVariable));
+            Assert.AreEqual(gpuPath, display.GetValue("LevelZeroDriverPath"));
+            Assert.IsNull(display.GetValue("LevelZeroStagedDriverPath"));
+            Assert.AreEqual(npuPath, compute.GetValue("LevelZeroStagedDriverPath"));
+            Assert.AreEqual(npuPath, compute.GetValue("LevelZeroDriverPath"));
+
+            var next = CaptureIntelNpu(repo, "compute2", "LevelZeroStagedDriverPath", "npu_level_zero_umd.dll");
+            string nextPath = next.IntelNpuRuntimeSpec!.LevelZeroDriverPath;
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [next]));
+            Assert.AreEqual($"{gpuPath},{nextPath}", env.GetValue(LevelZeroVariable));
+            Assert.AreEqual(gpuPath, display.GetValue("LevelZeroDriverPath"));
+            const string newGpuPath = DriverStore + @"\graphics2\ze_intel_gpu64.dll";
+            var gpuUpdate = gpu with { IntelRuntimeSpec = new("0000", [], newGpuPath) };
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [gpuUpdate]));
+            Assert.AreEqual($"{nextPath},{newGpuPath}", env.GetValue(LevelZeroVariable));
+            Assert.AreEqual(newGpuPath, display.GetValue("LevelZeroDriverPath"));
+            Assert.AreEqual(nextPath, compute.GetValue("LevelZeroStagedDriverPath"));
+            Assert.AreEqual(nextPath, compute.GetValue("LevelZeroDriverPath"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false);
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void IntelNpu_UsesOnlyVerifiedPrimaryPackageAddRegValuesAndRejectsAmbiguousModels()
+    {
+        string repo = CreateTempDirectory();
+        var events = new List<CoreDiagnosticEvent>();
+        CoreDiagnostics.Reported += events.Add;
+        try
+        {
+            string package = Directory.CreateDirectory(Path.Combine(repo, "primary")).FullName;
+            string nested = Directory.CreateDirectory(Path.Combine(package, "nested")).FullName;
+            string other = Directory.CreateDirectory(Path.Combine(repo, "companion")).FullName;
+            byte[] native = MakePeBinary((ushort)PeBinaryArchitecture.X64);
+            File.WriteAllBytes(Path.Combine(nested, "selected.dll"), native);
+            File.WriteAllBytes(Path.Combine(package, "fallback.dll"), native);
+            File.WriteAllBytes(Path.Combine(package, "ignored.dll"), native);
+            File.WriteAllBytes(Path.Combine(package, "x86.dll"), MakePeBinary((ushort)PeBinaryArchitecture.X86));
+            File.WriteAllBytes(Path.Combine(package, "broken.dll"), [1, 2]);
+            File.WriteAllBytes(Path.Combine(other, "component.dll"), native);
+            File.WriteAllText(Path.Combine(nested, "device.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                [Active]
+                AddReg=Older,Newer
+                [Older]
+                HKR,,LevelZeroDriverPath,0,%13%\fallback.dll
+                [Newer]
+                HKR,,LevelZeroStagedDriverPath,0,"%13%\selected.dll"
+                [Other]
+                AddReg=Invalid
+                [Invalid]
+                HKR,Settings,LevelZeroDriverPath,0,%13%\ignored.dll
+                HKLM,,LevelZeroDriverPath,0,%13%\ignored.dll
+                HKR,,LevelZeroDriverPath,0,%13%\broken.dll
+                HKR,,LevelZeroDriverPath,0,%13%\x86.dll
+                HKR,,LevelZeroDriverPath,0,C:\Windows\System32\DriverStore\FileRepository\companion\component.dll
+                [Unreferenced]
+                HKR,,LevelZeroStagedDriverPath,0,%13%\ignored.dll
+                """);
+
+            GpuIntelNpuRuntimeSpec? Read(string? section) => GpuWindowsHostCollector.ReadIntelNpuRuntimeSpec(
+                NpuPlan(repo, "primary", GpuDriverVendor.Intel, null, section, null, "companion"));
+            Assert.AreEqual(DriverStore + @"\primary\nested\selected.dll", Read("Active")?.LevelZeroDriverPath);
+            Assert.IsNull(Read("Other"));
+            Assert.IsNull(Read(null));
+            Assert.IsTrue(events.Any(e => e.EventName == "IntelNpuRuntimePathAmbiguous"));
+            File.Delete(Path.Combine(nested, "selected.dll"));
+            Assert.AreEqual(DriverStore + @"\primary\fallback.dll", Read(null)?.LevelZeroDriverPath);
+        }
+        finally
+        {
+            CoreDiagnostics.Reported -= events.Add;
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void IntelNpu_MergeFiltersArchitectureDeduplicatesSlotsAndRejectsConflicts()
+    {
+        var caps = EmptyMergedPlan().GuestCapabilities;
+        var spec = new GpuIntelNpuRuntimeSpec("0002", "b", DriverStore + @"\b\one.dll", PeBinaryArchitecture.X64);
+        var plan = new GpuWindowsVendorPlan(NpuPlan(".", "b", GpuDriverVendor.Intel, null, null),
+            [], [], null, null, [], [], [], null, null, IntelNpuRuntimeSpec: spec);
+        var second = spec with { DisplayClassSubKeyName = "0001", PrimaryPackageName = "a", LevelZeroDriverPath = DriverStore + @"\a\two.dll" };
+        var other = plan with { IntelNpuRuntimeSpec = second };
+        var incompatible = plan with { IntelNpuRuntimeSpec = spec with { BinaryArchitecture = PeBinaryArchitecture.Arm64 } };
+        var duplicate = plan with { IntelNpuRuntimeSpec = spec with { LevelZeroDriverPath = spec.LevelZeroDriverPath.ToUpperInvariant() } };
+        var filtered = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [incompatible]);
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(filtered));
+        var forward = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [plan, duplicate, other]);
+        var reverse = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [other, duplicate, plan]);
+        CollectionAssert.AreEqual(new[] { "0001", "0002" }, forward.IntelNpuRuntimeSpecsOrEmpty.Select(s => s.DisplayClassSubKeyName).ToArray());
+        CollectionAssert.AreEqual(forward.IntelNpuRuntimeSpecsOrEmpty.ToArray(), reverse.IntelNpuRuntimeSpecsOrEmpty.ToArray());
+        var conflict = plan with { IntelNpuRuntimeSpec = second with { DisplayClassSubKeyName = spec.DisplayClassSubKeyName } };
+        Assert.ThrowsExactly<InvalidOperationException>(() => GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [plan, conflict]));
+    }
+
+    [TestMethod]
+    public void IntelNpu_ClosureResolverRetainsPackagesReferencedByIntelNpuRuntimeSpecs()
+    {
+        string repo = CreateTempDirectory();
+        try
+        {
+            const string primaryPkg = "npu_primary.inf_amd64_1111111111111111";
+            const string runtimePkg = "npu_runtime.inf_amd64_2222222222222222";
+            string primaryDir = Directory.CreateDirectory(Path.Combine(repo, primaryPkg)).FullName;
+            string runtimeDir = Directory.CreateDirectory(Path.Combine(repo, runtimePkg)).FullName;
+            File.WriteAllText(Path.Combine(primaryDir, "npu_primary.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                ClassGuid={F01A9D53-3FF6-48D2-9F97-C8A7004BE10C}
+                [Install.NTamd64]
+                """);
+            File.WriteAllText(Path.Combine(runtimeDir, "npu_runtime.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                ClassGuid={F01A9D53-3FF6-48D2-9F97-C8A7004BE10C}
+                """);
+
+            var pkgPlan = NpuPlan(repo, primaryPkg, GpuDriverVendor.Intel, "npu_primary.inf", "Install", ".NTamd64");
+            var merged = EmptyMergedPlan() with
+            {
+                IntelNpuRuntimeSpecs =
+                [
+                    new GpuIntelNpuRuntimeSpec(
+                        "9999",
+                        primaryPkg,
+                        $@"{DriverStore}\{runtimePkg}\npu_level_zero_umd.dll",
+                        PeBinaryArchitecture.X64)
+                ]
+            };
+
+            var closure = GpuDriverClosureResolver.Resolve(repo, [pkgPlan], merged);
+            Assert.IsTrue(closure.IsMinimal, closure.Reason);
+            CollectionAssert.Contains(closure.SelectedPackageDirectories.ToArray(), primaryPkg);
+            CollectionAssert.Contains(closure.SelectedPackageDirectories.ToArray(), runtimePkg);
+        }
+        finally
+        {
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void AmdNpu_MixedArchivePromotesOnlyBoundComputeSectionToNestedSystem32Directory()
+    {
+        string repo = CreateTempDirectory();
+        try
+        {
+            string dir = Directory.CreateDirectory(Path.Combine(repo, "mixed")).FullName;
+            File.WriteAllText(Path.Combine(dir, "legacy.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=System
+                DriverVer=07/18/2024,10.1109.0008.196
+                [DestinationDirs]
+                DefaultDestDir=11
+                [Install.NT]
+                CopyFiles=@legacy.dll
+                """);
+            File.WriteAllText(Path.Combine(dir, "kipudrv.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                [DestinationDirs]
+                Overlay=11,AMD\ipu_2
+                Outside=11,AMD\..\..\outside
+                DefaultDestDir=11
+                [Install.NT]
+                CopyFiles=Overlay,Outside
+                [Outside]
+                outside.xclbin
+                [Overlay]
+                overlay.xclbin
+                [OtherModel.NT]
+                CopyFiles=@inactive.dll
+                """);
+            File.WriteAllBytes(Path.Combine(dir, "overlay.xclbin"), [1]);
+            var plan = NpuPlan(repo, "mixed", GpuDriverVendor.Amd, "kipudrv.inf", "Install", ".NT");
+            var rule = GpuDriverPromotionBuilder.ReadInfCopyFilePromotions(plan).Single();
+            Assert.AreEqual(@"System32\AMD\ipu_2", rule.TargetSubDir);
+            Assert.AreEqual("overlay.xclbin", rule.SourceName);
+            Assert.AreEqual("overlay.xclbin", rule.TargetName);
+            Assert.AreEqual("mixed", rule.PreferredPackageNames!.Single());
+        }
+        finally { Directory.Delete(repo, recursive: true); }
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void InfCopyFiles_UnboundMultipleSectionsAreReportedAndNeverCombined()
+    {
+        string repo = CreateTempDirectory();
+        var events = new List<CoreDiagnosticEvent>();
+        CoreDiagnostics.Reported += events.Add;
+        try
+        {
+            string dir = Directory.CreateDirectory(Path.Combine(repo, "multi")).FullName;
+            File.WriteAllText(Path.Combine(dir, "device.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                [DestinationDirs]
+                DefaultDestDir=11
+                [First]
+                CopyFiles=@first.dll
+                [Second]
+                CopyFiles=@second.dll
+                """);
+            var plan = NpuPlan(repo, "multi", GpuDriverVendor.Amd, "device.inf", null);
+            Assert.AreEqual(0, GpuDriverPromotionBuilder.ReadInfCopyFilePromotions(plan).Count);
+            Assert.AreEqual("multi:device.inf", events.Single(e => e.EventName == "InfMultipleCopySectionsUnbound").Details);
+        }
+        finally
+        {
+            CoreDiagnostics.Reported -= events.Add;
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ProbeGpuDependencies_CollectsSoftwareExtensionsAndSkipsOtherChildrenOnceAcrossCycles()
+    {
+        var events = new List<CoreDiagnosticEvent>();
+        var visited = new List<string>();
+        Guid driverKey = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6");
+        CoreDiagnostics.Reported += events.Add;
+        try
+        {
+            var result = Win32Api.ProbeGpuDependencyGraph("root", id =>
+            {
+                visited.Add(id);
+                return visited.Count <= 3 ? (uint)visited.Count : null;
+            }, (_, id, key, pid) => (id, pid) switch
+            {
+                ("root", 9) => [@"SWD\first", @"ACPI\root", ""],
+                ("root", 20) when key == driverKey => ["oem1.inf"],
+                (@"SWD\first", 5) => ["oem2.inf"],
+                (@"SWD\first", 9) => [@"swd\second", @"acpi\ROOT", @"ACPI\nested"],
+                (@"swd\second", 9) => [@"swd\FIRST"],
+                (@"swd\second", 20) when key == driverKey => ["oem3.inf:extension"],
+                _ => []
+            }, name => $@"C:\Repo\{Path.GetFileNameWithoutExtension(name)}\driver.inf");
+
+            Assert.IsTrue(result.Success);
+            CollectionAssert.AreEqual(new[] { "root", @"SWD\first", @"swd\second" }, visited);
+            CollectionAssert.AreEqual(new[] { "oem1" }, result.ExtensionPackages.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "oem2", "oem3" }, result.SoftwareComponentPackages.ToArray());
+            CollectionAssert.AreEqual(new[] { @"ACPI\root", @"ACPI\nested" },
+                events.Where(e => e.EventName == "ProbeGpuNonSwdChildSkipped").Select(e => e.Details).ToArray());
+        }
+        finally { CoreDiagnostics.Reported -= events.Add; }
+    }
+
+    [TestMethod]
+    public void QualcommNpu_CaptureAndMergeRetainComputePromotions()
+    {
+        string repo = CreateTempDirectory();
+        try
+        {
+            string dir = Directory.CreateDirectory(Path.Combine(repo, "compute")).FullName;
+            File.WriteAllText(Path.Combine(dir, "compute.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                [DestinationDirs]
+                DefaultDestDir=11
+                [Install.NTarm64]
+                CopyFiles=@runtime.dll
+                """);
+            File.WriteAllBytes(Path.Combine(dir, "runtime.dll"), MakePeBinary((ushort)PeBinaryArchitecture.Arm64));
+            var plan = NpuPlan(repo, "compute", GpuDriverVendor.Qualcomm, "compute.inf", "Install", ".NTarm64");
+            var vendor = GpuWindowsVendorProfileRegistry.CaptureHostPlan(plan);
+            Assert.IsNull(vendor.IntelRuntimeSpec);
+            Assert.IsNull(vendor.IntelNpuRuntimeSpec);
+            Assert.IsNull(vendor.NvidiaNgxSpec);
+            var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(new(GuestWindowsArchitecture.Arm64, true, true, true), [vendor]);
+            var promotion = merged.FilePromotions.Single();
+            Assert.AreSame(plan, promotion.PackagePlan);
+            Assert.AreEqual("runtime.dll", promotion.Rule.SourceName);
+        }
+        finally { Directory.Delete(repo, recursive: true); }
+    }
+
     [TestMethod]
     public void ComputeAcceleratorPackagePlan_SkipsDisplayOnlyVendorPromotionsAndSpecs()
     {
