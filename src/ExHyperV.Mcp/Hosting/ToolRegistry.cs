@@ -73,6 +73,7 @@ public static class ToolRegistry
             PublicMethods<OsCatalogTools>(),
             PublicMethods<GuestCredentialTools>(),
             PublicMethods<GuestExecutionTools>(),
+            PublicMethods<GuestFileTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),

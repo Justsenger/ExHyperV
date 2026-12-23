@@ -83,6 +83,7 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
                 if (!process.HasExited) process.Kill(entireProcessTree: true);
             }
         }
+        catch (GuestFileException) { throw; }
         catch (CredentialUnavailableException) { throw; }
         catch (OperationCanceledException) { throw; }
         catch { throw new InvalidOperationException(L.Get("Guest_Failed")); }

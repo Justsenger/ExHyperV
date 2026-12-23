@@ -31,6 +31,31 @@ try {
         $parameters = @([guid]$request.vm, $credential, $worker.ToString(), $parameters)
         $worker = $nested
     }
+    if ($request.payload.transfer) {
+        $outer = New-PSSession @connection
+        try {
+            if ($request.via) {
+                Invoke-Command -Session $outer -ScriptBlock {
+                    param($vm,$auth)
+                    $global:innerSession = New-PSSession -VMId $vm -Credential $auth
+                } -ArgumentList @([guid]$request.vm,$credential)
+            }
+            while ($line = $inputStream.ReadLine()) {
+                if ($line -eq 'done') { break }
+                if ($request.via) {
+                    $reply = Invoke-Command -Session $outer -ScriptBlock {
+                        param($code,$data)
+                        Invoke-Command -Session $global:innerSession -ScriptBlock ([scriptblock]::Create($code)) -ArgumentList $data
+                    } -ArgumentList @($request.worker,$line)
+                } else {
+                    $reply = Invoke-Command -Session $outer -ScriptBlock $worker -ArgumentList $line
+                }
+                [Console]::WriteLine([string]$reply)
+            }
+            Send-Result @{complete=$true}
+        } finally { Remove-PSSession $outer }
+        exit 0
+    }
     $job = Invoke-Command @connection -ScriptBlock $worker -ArgumentList $parameters -AsJob
     try {
         $stop = $inputStream.ReadLineAsync()

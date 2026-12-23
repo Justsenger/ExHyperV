@@ -3153,4 +3153,67 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_vm_guest_exec_Param_session" xml:space="preserve">
     <value>Use service or interactive execution.</value>
   </data>
+  <data name="Guest_File" xml:space="preserve">
+    <value>File transfer failed or exceeded its limit. Only verified files are listed.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Title" xml:space="preserve">
+    <value>Send files to a guest</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Desc" xml:space="preserve">
+    <value>Copy a file or directory with SHA-256 verification. Limit 4 GiB per request.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaVmId" xml:space="preserve">
+    <value>Optional intermediate VM GUID for a nested Windows VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaCredentialRef" xml:space="preserve">
+    <value>Credential name for the intermediate VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_hostPath" xml:space="preserve">
+    <value>Exact local file or directory under an allowed ISO root.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_guestPath" xml:space="preserve">
+    <value>Exact absolute Windows guest file or directory path.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_recursive" xml:space="preserve">
+    <value>Include the complete directory tree.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_overwrite" xml:space="preserve">
+    <value>Replace existing files after verification.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Title" xml:space="preserve">
+    <value>Retrieve guest files</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Desc" xml:space="preserve">
+    <value>Copy a file or directory with SHA-256 verification. Limit 4 GiB per request.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaVmId" xml:space="preserve">
+    <value>Optional intermediate VM GUID for a nested Windows VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaCredentialRef" xml:space="preserve">
+    <value>Credential name for the intermediate VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_hostPath" xml:space="preserve">
+    <value>Exact local file or directory under an allowed ISO root.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_guestPath" xml:space="preserve">
+    <value>Exact absolute Windows guest file or directory path.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_recursive" xml:space="preserve">
+    <value>Include the complete directory tree.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_overwrite" xml:space="preserve">
+    <value>Replace existing files after verification.</value>
+  </data>
 </root>

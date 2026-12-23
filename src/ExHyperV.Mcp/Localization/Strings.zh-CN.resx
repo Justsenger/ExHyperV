@@ -3153,4 +3153,67 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_vm_guest_exec_Param_session" xml:space="preserve">
     <value>选择 service 服务会话或 interactive 交互会话</value>
   </data>
+  <data name="Guest_File" xml:space="preserve">
+    <value>文件传输失败或超过限额，仅列出已校验的文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Title" xml:space="preserve">
+    <value>向虚拟机发送文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Desc" xml:space="preserve">
+    <value>复制文件或目录并校验 SHA-256，每次最多 4 GiB</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaVmId" xml:space="preserve">
+    <value>访问嵌套虚拟机时指定中间虚拟机编号</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaCredentialRef" xml:space="preserve">
+    <value>中间虚拟机的凭据名</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_hostPath" xml:space="preserve">
+    <value>宿主机上授权共享目录内的文件或目录路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_guestPath" xml:space="preserve">
+    <value>虚拟机内文件或目录的绝对路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_recursive" xml:space="preserve">
+    <value>递归复制目录</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_overwrite" xml:space="preserve">
+    <value>校验通过后替换已有文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Title" xml:space="preserve">
+    <value>从虚拟机取回文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Desc" xml:space="preserve">
+    <value>复制文件或目录并校验 SHA-256，每次最多 4 GiB</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaVmId" xml:space="preserve">
+    <value>访问嵌套虚拟机时指定中间虚拟机编号</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaCredentialRef" xml:space="preserve">
+    <value>中间虚拟机的凭据名</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_hostPath" xml:space="preserve">
+    <value>宿主机上授权共享目录内的文件或目录路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_guestPath" xml:space="preserve">
+    <value>虚拟机内文件或目录的绝对路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_recursive" xml:space="preserve">
+    <value>递归复制目录</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_overwrite" xml:space="preserve">
+    <value>校验通过后替换已有文件</value>
+  </data>
 </root>

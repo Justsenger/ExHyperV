@@ -241,6 +241,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<GuestCredentials>();
     builder.Services.AddSingleton<GuestCredentialTools>();
     builder.Services.AddSingleton<GuestExecutionTools>();
+    builder.Services.AddSingleton<GuestFileTools>();
     builder.Services.AddSingleton<VmTools>();
     builder.Services.AddSingleton<CompactVmTools>();
     builder.Services.AddSingleton<VmIsoTools>();
