@@ -3,7 +3,7 @@ using System.Text;
 
 namespace ExHyperV.Services;
 
-internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSource
+internal sealed partial class HvRdpConsoleConnection : IConsoleRemoteFileSource
 {
     private ConsoleLocalFiles? localFiles;
     private ConsoleRemoteFiles? remoteFiles;
@@ -18,7 +18,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
         {
             lock (gate)
             {
-                if (!stopping && filesReceived == null) native?.Send(15, [1, 0, 0, 0]);
+                if (!stopping && filesReceived == null) transport?.Send(15, [1, 0, 0, 0]);
                 filesReceived += value;
             }
         }
@@ -27,12 +27,12 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
             lock (gate)
             {
                 filesReceived -= value;
-                if (!stopping && filesReceived == null) native?.Send(15, [0, 0, 0, 0]);
+                if (!stopping && filesReceived == null) transport?.Send(15, [0, 0, 0, 0]);
             }
         }
     }
 
-    private bool FileChannelReady => !stopping && native != null && clipboardAvailable && state == ConsoleConnectionState.Connected;
+    private bool FileChannelReady => !stopping && transport is { SupportsStreamingFiles: true } && clipboardAvailable && state == ConsoleConnectionState.Connected;
     public bool IsFileClipboardReady { get { lock (gate) return FileChannelReady; } }
     public bool IsCurrent(ConsoleRemoteFiles files) { lock (gate) return FileChannelReady && files == remoteFiles; }
     public void ReportPublishResult(ConsoleRemoteFiles files, bool accepted) { }
@@ -46,7 +46,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
                 return false;
             Span<byte> revision = stackalloc byte[4];
             BinaryPrimitives.WriteUInt32LittleEndian(revision, clipboardRevision);
-            return native!.Send(14, revision);
+            return transport!.Send(14, revision);
         }
     }
 
@@ -65,7 +65,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
     {
         lock (gate)
         {
-            if (localFiles != null && FileChannelReady && native!.Send(4, new byte[4])) unchecked { clipboardRevision++; }
+            if (localFiles != null && FileChannelReady && transport!.SetClipboard(new byte[4])) unchecked { clipboardRevision++; }
             ClearFileState();
         }
     }
@@ -75,7 +75,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
         Task<bool> accepted;
         lock (gate)
         {
-            if (token.IsCancellationRequested || !FileChannelReady || !native!.Send(11, files.Descriptor))
+            if (token.IsCancellationRequested || !FileChannelReady || !transport!.AnnounceFiles(files, unchecked(clipboardRevision + 1), token))
             {
                 files.Dispose();
                 return false;
@@ -110,7 +110,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
             switch (kind)
             {
                 case 12 when data.Length == 28:
-                    // At most 32 native requests can be outstanding. Disk IO runs outside both transport locks.
+                    // At most 32 requests can be outstanding. Disk IO runs outside both transport locks.
                     var source = a == clipboardRevision ? localFiles : null;
                     ThreadPool.QueueUserWorkItem(_ => ReplyToFileRequest(source, a, data));
                     break;
@@ -160,7 +160,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
                 packet[8] = 1;
                 content.CopyTo(packet, 12);
             }
-            native!.Send(12, packet);
+            transport!.Send(12, packet);
         }
     }
 
@@ -171,6 +171,8 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
             length is < 0 or > ConsoleFileDescriptor.MaxChunk || flags is not (1 or 2) || flags == 1 && (offset != 0 || length != 8) ||
             flags == 2 && files.Entries[index].Size is long size && (offset > size || length > size - offset))
             throw new InvalidDataException("Invalid remote file request.");
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(FileTimeout);
         uint streamId;
         TaskCompletionSource<byte[]> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
@@ -186,7 +188,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
             BinaryPrimitives.WriteInt64LittleEndian(packet[16..], offset);
             BinaryPrimitives.WriteInt32LittleEndian(packet[24..], length);
             reads.Add(streamId, pending);
-            if (!native!.Send(13, packet)) { reads.Remove(streamId); throw new IOException("The clipboard request was refused."); }
+            if (!transport!.RequestFile(packet, deadline.Token)) { reads.Remove(streamId); throw new IOException("The clipboard request was refused."); }
         }
         try
         {
@@ -195,6 +197,6 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
                 throw new IOException("Invalid or obsolete clipboard response.");
             return bytes;
         }
-        finally { lock (gate) reads.Remove(streamId); }
+        finally { deadline.Cancel(); lock (gate) reads.Remove(streamId); }
     }
 }

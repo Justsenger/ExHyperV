@@ -41,6 +41,11 @@
           "Microsoft.WindowsAppSDK.InteractiveExperiences": "2.6.5"
         }
       },
+      "HvRDP": {
+        "type": "Transitive",
+        "resolved": "0.1.0",
+        "contentHash": "o6sNBWFr6Ix4M9xZRPDu8YTY9NW4ADFir8l1Mkb1Dgezl9HZ0r/eKcT/bmDL8us1PJQutGDbtiOdRp0NLzyxZw=="
+      },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
         "resolved": "1.0.3719.77",
@@ -117,6 +122,7 @@
       "exhyperv.core": {
         "type": "Project",
         "dependencies": {
+          "HvRDP": "[0.1.0, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Diagnostics.PerformanceCounter": "[8.0.0, )"
         }

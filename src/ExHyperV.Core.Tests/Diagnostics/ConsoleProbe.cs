@@ -49,7 +49,7 @@ internal static class ConsoleProbe
         ConsoleFrame? latestFrame = null;
         var events = new List<object>();
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var connection = new FreeRdpConsoleConnection(new ConsoleConnectionOptions
+        await using var connection = new HvRdpConsoleConnection(new ConsoleConnectionOptions
         {
             VmId = vmId, ConnectTimeout = TimeSpan.FromMilliseconds(connectTimeoutMilliseconds)
         }, enhanced);
@@ -153,7 +153,7 @@ internal static class ConsoleProbe
                 resizeOperations = exercise.ResizeAttempts + exercise.RestoreAttempts, clipboardWriteOperations = exercise.ClipboardWriteAttempts,
                 exercise = exerciseRequested ? exercise : null, vmPowerOperations = 0,
                 hostClipboardAccess = false, rawPixelsPersisted = frameSaved, frameFile = framePath, frameSaveError, events,
-                coreHasDesktopReference = typeof(FreeRdpConsoleConnection).Assembly.GetReferencedAssemblies().Any(a =>
+                coreHasDesktopReference = typeof(HvRdpConsoleConnection).Assembly.GetReferencedAssemblies().Any(a =>
                     a.Name is "PresentationFramework" or "PresentationCore" or "WindowsBase" or "System.Windows.Forms"),
                 wpfLoaded = AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name is "PresentationFramework" or "PresentationCore")
             };

@@ -4,7 +4,7 @@ using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
-// Public disconnect categories for the local connector. FreeRDP codes are interpreted separately.
+// Public disconnect categories for the local connector. HvRDP codes are interpreted separately.
 internal enum ConsoleBackendFailure : uint
 {
     Unknown, BackendUnavailable = 0xEC000001, ProtocolIncompatible, ViewDenied
@@ -85,7 +85,7 @@ internal sealed class ConsoleSessionState
     internal static ConsoleBackendFailure Classify(string backend, uint code) => backend switch
     {
         ConsoleBackendIds.External when Enum.IsDefined((ConsoleBackendFailure)code) => (ConsoleBackendFailure)code,
-        // FreeRDP CONNECT_TRANSPORT_FAILED and the Core handshake timeout.
+        // HvRDP CONNECT_TRANSPORT_FAILED and the Core handshake timeout.
         "RdpEnhanced" when code is 0x0002000D or 0xFFFFFFFE => ConsoleBackendFailure.BackendUnavailable,
         _ => ConsoleBackendFailure.Unknown
     };

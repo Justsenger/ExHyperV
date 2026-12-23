@@ -13,21 +13,21 @@ public sealed class ConsoleConnectionTests
     public void CursorShape_FullyTransparentIsTreatedAsHidden()
     {
         // GLFW 3.4 installs an all-transparent cursor instead of SetCursor(NULL) over Remote Desktop.
-        Assert.IsTrue(ExHyperV.Services.FreeRdpConsoleConnection.IsFullyTransparentCursor(new byte[16 * 16 * 4]));
-        Assert.IsTrue(ExHyperV.Services.FreeRdpConsoleConnection.IsFullyTransparentCursor(ReadOnlySpan<byte>.Empty));
+        Assert.IsTrue(ExHyperV.Services.HvRdpConsoleConnection.IsFullyTransparentCursor(new byte[16 * 16 * 4]));
+        Assert.IsTrue(ExHyperV.Services.HvRdpConsoleConnection.IsFullyTransparentCursor(ReadOnlySpan<byte>.Empty));
 
         // Color bytes without alpha stay invisible, a single opaque or translucent pixel keeps the shape visible.
         byte[] colorOnly = new byte[16 * 16 * 4];
         for (int i = 0; i < colorOnly.Length; i += 4) { colorOnly[i] = 0xFF; colorOnly[i + 1] = 0xFF; colorOnly[i + 2] = 0xFF; }
-        Assert.IsTrue(ExHyperV.Services.FreeRdpConsoleConnection.IsFullyTransparentCursor(colorOnly));
+        Assert.IsTrue(ExHyperV.Services.HvRdpConsoleConnection.IsFullyTransparentCursor(colorOnly));
 
         byte[] onePixel = new byte[16 * 16 * 4];
         onePixel[(8 * 16 + 8) * 4 + 3] = 1;
-        Assert.IsFalse(ExHyperV.Services.FreeRdpConsoleConnection.IsFullyTransparentCursor(onePixel));
+        Assert.IsFalse(ExHyperV.Services.HvRdpConsoleConnection.IsFullyTransparentCursor(onePixel));
 
         byte[] arrow = new byte[32 * 32 * 4];
         arrow[3] = 0xFF;
-        Assert.IsFalse(ExHyperV.Services.FreeRdpConsoleConnection.IsFullyTransparentCursor(arrow));
+        Assert.IsFalse(ExHyperV.Services.HvRdpConsoleConnection.IsFullyTransparentCursor(arrow));
     }
 
     [TestMethod] public void InvalidOptions_AreRejectedBeforeNativeAllocation() => ConsoleConnectionChecks.CheckValidation(Check);

@@ -15,26 +15,25 @@ public sealed class WindowsIntegrationTests
     public void RequireExplicitOptIn()
     {
         if (Environment.GetEnvironmentVariable("EXHYPERV_TEST_WINDOWS") != "1")
-            Assert.Inconclusive("Run src/ExHyperV.Core.Tests/Scripts/Test-Core.ps1 -Suite Windows to enable offline native integration tests.");
+            Assert.Inconclusive("Run src/ExHyperV.Core.Tests/Scripts/Test-Core.ps1 -Suite Windows to enable offline Windows integration tests.");
     }
 
     [TestMethod]
     [TestCategory("OperationResource")]
-    public void FreeRdp_OfflineNativeSelfTest()
-        => Assert.AreEqual(0u, FreeRdpNative.RunSelfTest(), "Offline native frame/input/clipboard self-test failed.");
+    public void HvRdp_OfflineFrameMetadata() => HvRdpFrameChecks.MoveAndIdle();
 
     [TestMethod]
     [TestCategory("OperationResource")]
-    public void FreeRdp_D3D11GfxPipelineSelfTest()
-        => Assert.AreEqual(0u, FreeRdpNative.RunGfxSelfTest(), "Offline native D3D11 GFX pipeline self-test failed.");
+    public void HvRdp_D3D11GfxPipelineSelfTest() => HvRdpFrameChecks.SharedTexture();
 
     [TestMethod]
     [TestCategory("OperationResource")]
-    public void FreeRdp_MultiRegionFramesReconstructAndSurviveProducerShutdown() => ConsoleNativeFrameChecks.Run();
+    public async Task HvRdp_MultiRegionFramesReconstructAndSurviveProducerShutdown() =>
+        await HvRdpFrameChecks.RunAsync();
 
     [TestMethod]
     [TestCategory("OperationResource")]
-    public void ConsoleAudioProbe_ReportsReadyWithRealCoreAndPackagedNativeBridge()
+    public void ConsoleAudioProbe_ReportsReadyWithRealCoreAndManagedEngine()
     {
         var result = ResourceProbes.InspectConsoleAudio();
         Assert.AreEqual(InspectionStatus.Ready, result.Status, result.Detail);

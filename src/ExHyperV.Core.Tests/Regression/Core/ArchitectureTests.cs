@@ -43,7 +43,7 @@ public sealed class ArchitectureTests
             bool isWindowsIntegration = type == typeof(WindowsIntegrationTests)
                 || type == typeof(WmiInteropTests)
                 || type == typeof(DesktopConsoleGraphicsTests)
-                || type == typeof(FreeRdpVmConnectNegotiationTests);
+                || type == typeof(HvRdpVmConnectNegotiationTests);
             string requiredCategory = isWindowsIntegration ? "WindowsIntegration" : "Regression";
             string otherSuiteCategory = isWindowsIntegration ? "Regression" : "WindowsIntegration";
             Assert.IsTrue(categories.Contains(requiredCategory),
@@ -127,17 +127,12 @@ public sealed class ArchitectureTests
     }
 
     [TestMethod]
-    [DataRow("win-x64")]
-    [DataRow("win-arm64")]
-    public void ConsolePackage_ContainsNativeLibrariesForEachSupportedArchitecture(string runtime)
+    public void ConsolePackage_UsesManagedEngineWithoutEmbeddedArchives()
     {
-        using var stream = typeof(VmIpService).Assembly.GetManifestResourceStream($"ExHyperV.ConsoleNative.{runtime}.zip");
-        Assert.IsNotNull(stream, $"Missing embedded console package for {runtime}.");
-        using var archive = new ZipArchive(stream);
-        Assert.IsTrue(archive.Entries.Any(e => e.Name == "ExHyperV.FreeRdp.dll"),
-            "A console package must contain the Core native entry library.");
-        Assert.IsTrue(archive.Entries.All(e => !Path.IsPathRooted(e.FullName) && !e.FullName.Split('/', '\\').Contains("..")),
-            "Package paths must stay within their extraction directory.");
+        var core = typeof(VmIpService).Assembly;
+        Assert.IsTrue(core.GetReferencedAssemblies().Any(a => a.Name == "HvRDP"));
+        Assert.IsFalse(core.GetManifestResourceNames().Any(n =>
+            n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".zip.br", StringComparison.OrdinalIgnoreCase)));
     }
 
     [TestMethod]

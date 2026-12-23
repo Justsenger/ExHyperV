@@ -740,14 +740,14 @@ public sealed partial class ConsoleWindow
         {
             if (!closing && !reconnect && connection == session) frames?.NotifyGpuAvailable();
         });
-        var freeRdp = session.Video as FreeRdpConsoleConnection;
+        var scaleSource = session.Video as IConsoleDesktopScaleSource;
         void ScaleModeChanged() => Post(() =>
         {
             if (closing || reconnect || connection != session) return;
             Diagnostics.AppDiagnostics.Write("Resize", "ScaleMode", $"local={UsesLocalDesktopScale}");
             RestoreGuestSizeIfNeeded();
         });
-        if (freeRdp != null) freeRdp.DesktopScaleModeChanged += ScaleModeChanged;
+        if (scaleSource != null) scaleSource.DesktopScaleModeChanged += ScaleModeChanged;
         session.Connected += Connected;
         session.LoginCompleted += Login;
         session.Disconnected += Disconnected;
@@ -763,7 +763,7 @@ public sealed partial class ConsoleWindow
         {
             rebindSessionChannels = null;
             session.Connected -= Connected;
-            if (freeRdp != null) freeRdp.DesktopScaleModeChanged -= ScaleModeChanged;
+            if (scaleSource != null) scaleSource.DesktopScaleModeChanged -= ScaleModeChanged;
             session.LoginCompleted -= Login;
             session.Disconnected -= Disconnected;
             if (desktopControls != null)

@@ -1,0 +1,299 @@
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+using HvRDP;
+using Microsoft.Win32.SafeHandles;
+
+namespace ExHyperV.Services;
+
+internal sealed class HvRdpSessionBackend(bool enhanced) : IConsoleRdpBackend
+{
+    public IConsoleRdpSession Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback,
+        Action<ConsoleFrame> frameCallback) => new HvRdpTransport(new HvRdpSession(new()
+        {
+            VmId = options.VmId,
+            EnhancedMode = enhanced,
+            Width = options.Width,
+            Height = options.Height,
+            DesktopScale = options.DesktopScale,
+            Quality = (HvRdpQualityMode)options.EnhancedQuality,
+            ConnectTimeout = options.ConnectTimeout,
+            NativeCursorMode = options.HostCursor,
+            RedirectClipboard = options.RedirectClipboard,
+            RedirectAudioOutput = options.RedirectAudioOutput,
+            RedirectAudioInput = options.RedirectAudioInput
+        }), callback, frameCallback);
+}
+
+internal sealed partial class HvRdpTransport : IConsoleRdpSession
+{
+    private readonly HvRdpSession session;
+    private readonly Action<uint, byte[], uint, uint> notify;
+    private readonly TaskCompletionSource<HvRdpDisconnectInfo> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly object displayGate = new();
+    private (int Width, int Height, uint Scale)? requestedDisplay;
+    private bool retryDisplay;
+    private readonly object gpuGate = new();
+    private IDisposable? subscription;
+    private IHvRdpGpuFrameReader? reader;
+    private bool disposed;
+    private volatile bool connected;
+
+    internal HvRdpTransport(HvRdpSession session, Action<uint, byte[], uint, uint> notify, Action<ConsoleFrame> deliver)
+    {
+        this.session = session;
+        this.notify = notify;
+        session.Connected += info =>
+        {
+            connected = true;
+            notify(1, [], info.SupportsRelativePointer ? 1u : 0u, 0);
+        };
+        session.LoginCompleted += () =>
+        {
+            if (session.Clipboard is null) RetryPendingDisplay();
+            notify(2, [], 0, 0);
+        };
+        session.Disconnected += info => ended.TrySetResult(info);
+        session.ResizeRejected += error =>
+        {
+            if (error == 21)
+            {
+                lock (displayGate) retryDisplay = requestedDisplay.HasValue;
+            }
+            notify(6, [], 3, error);
+        };
+        session.GfxCapsConfirmed += version => notify(17, [], version, 0);
+        session.FrameReceived += frame =>
+        {
+            using var lease = Wrap(frame);
+            deliver(lease);
+        };
+        session.CursorChanged += cursor =>
+        {
+            if (cursor.IsHidden || HvRdpCursorUpdate.IsFullyTransparent(cursor.Pixels.Span))
+                notify(11, [], 0, 0);
+            else
+                notify(11, cursor.Pixels.ToArray(), Pack(cursor.Width, cursor.Height), Pack(cursor.HotX, cursor.HotY));
+        };
+        if (session.AudioOutput is { } output)
+        {
+            output.AvailabilityChanged += available => notify(8, [], available ? 1u : 0u, 0);
+            output.AudioReceived += packet => notify(9, packet.PcmBytes, packet.Format.SampleRate, PackAudio(packet.Format));
+        }
+        if (session.AudioInput is { } input)
+            input.AvailabilityChanged += available =>
+            {
+                var format = available ? input.ActiveFormat.GetValueOrDefault() : default;
+                notify(10, [], format.SampleRate, PackAudio(format));
+            };
+        if (session.Clipboard is { } clipboard) BindClipboard(clipboard);
+    }
+
+    private static uint Pack(int low, int high) => (uint)low | ((uint)high << 16);
+    private static uint PackAudio(HvRdpAudioFormat format) => format.Channels | ((uint)format.SampleFormat << 8);
+    public uint GfxCodecMask => session.ObservedGfxCodecMask;
+    public string? DisconnectMessage { get; private set; }
+
+    public uint Run()
+    {
+        if (!ended.Task.IsCompleted) session.Start();
+        var info = ended.Task.GetAwaiter().GetResult();
+        DisconnectMessage = info.Message;
+        return MapError(info, connected);
+    }
+
+    // Stop can run under the connection lock or inside an engine callback. Only the
+    // owning worker drains the session after detaching observers and GPU readers.
+    public void Stop() => ended.TrySetResult(new(HvRdpErrorCode.Cancelled, 0, null, true));
+
+    internal static uint MapError(HvRdpDisconnectInfo info, bool connected)
+    {
+        if (info.CancelledByCaller) return 0;
+        if (info.ErrorCode == HvRdpErrorCode.Timeout) return 0xfffffffe;
+        if (info.NativeSubCode is > 0 and <= 0xffff) return 0x10000 | info.NativeSubCode;
+        if (info.NativeSubCode != 0) return info.NativeSubCode;
+        return info.ErrorCode switch
+        {
+            HvRdpErrorCode.None when connected => 0,
+            HvRdpErrorCode.None or HvRdpErrorCode.TlsHandshakeFailed or HvRdpErrorCode.ProtocolViolation
+                or HvRdpErrorCode.FbrSharedMemoryFailed or HvRdpErrorCode.VmmsVerificationFailed when !connected => 0x2000d,
+            HvRdpErrorCode.CredSspAuthenticationFailed or HvRdpErrorCode.SecurityLayerFailed => 0x2000c,
+            HvRdpErrorCode.InternalError => uint.MaxValue,
+            _ => 0x20000 | (uint)info.ErrorCode
+        };
+    }
+
+    public void Dispose()
+    {
+        lock (gpuGate)
+        {
+            if (disposed) return;
+            disposed = true;
+        }
+        try { CloseGpu(); }
+        finally { session.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+    }
+
+    public bool Send(uint kind, ReadOnlySpan<byte> payload)
+    {
+        var input = session.Input;
+        switch (kind)
+        {
+            case 1 when payload.Length == 4:
+                return input.SendScanCode(BinaryPrimitives.ReadUInt16LittleEndian(payload), payload[2] != 0, payload[3] != 0);
+            case 2 or 10 when payload.Length == 8:
+                ushort x = BinaryPrimitives.ReadUInt16LittleEndian(payload);
+                ushort y = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
+                var button = (HvRdpPointerButton)(payload[4] & 7);
+                bool down = (payload[4] & 8) != 0;
+                short wheel = BinaryPrimitives.ReadInt16LittleEndian(payload[6..]);
+                return kind == 2 ? input.SendPointer(x, y, button, down, wheel)
+                    : input.SendRelativePointer(unchecked((short)x), unchecked((short)y), button, down, wheel);
+            case 3 when payload.Length == 12:
+                return RequestDisplay(BinaryPrimitives.ReadInt32LittleEndian(payload),
+                    BinaryPrimitives.ReadInt32LittleEndian(payload[4..]), BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]));
+            case 5 when payload.Length == 4:
+                return input.SynchronizeKeyboard((HvRdpKeyboardToggleState)BinaryPrimitives.ReadUInt32LittleEndian(payload));
+            case 6: return input.SendPause();
+            case 7 when payload.Length > 12 && session.AudioInput is { } mic:
+                var format = new HvRdpAudioFormat(BinaryPrimitives.ReadUInt32LittleEndian(payload),
+                    BinaryPrimitives.ReadUInt16LittleEndian(payload[4..]), (HvRdpAudioSampleFormat)payload[6]);
+                return mic.SendAudio(format, payload[12..]);
+            case 8 when payload.Length == 4:
+                input.NativeCursorMode = payload[0] != 0;
+                return true;
+            case 9 when payload.Length == 4:
+                return input.SendUnicodeKey(BinaryPrimitives.ReadUInt16LittleEndian(payload), payload[2] != 0);
+            case 14 when payload.Length == 4:
+                return BinaryPrimitives.ReadUInt32LittleEndian(payload) == revision && session.Clipboard?.PasteCurrentFiles() == true;
+            case 15 when payload.Length == 4 && session.Clipboard is { } clip:
+                clip.EnableRemoteFileLists = payload[0] != 0;
+                return true;
+            default: return false;
+        }
+    }
+
+    private bool RequestDisplay(int width, int height, uint scale)
+    {
+        lock (displayGate)
+        {
+            var size = FitDesktop(session.NegotiatedGfxVersion, width, height, session.ObservedGfxCodecMask);
+            if (!session.Input.RequestResize(size.Width, size.Height, scale)) return false;
+            requestedDisplay = (width, height, scale);
+            retryDisplay = false;
+            return true;
+        }
+    }
+
+    private void RetryPendingDisplay()
+    {
+        // Winlogon may reject a layout with ERROR_NOT_READY before rdpclip starts.
+        // Replay only the latest rejected layout, once per readiness transition.
+        lock (displayGate)
+        {
+            if (retryDisplay && requestedDisplay is { } size)
+                RequestDisplay(size.Width, size.Height, size.Scale);
+        }
+    }
+
+    internal static (int Width, int Height) FitDesktop(uint version, int width, int height, uint codecs = 0)
+    {
+        // On 10.1, large layout changes can disconnect with 0x1112F.
+        // Limit the aligned pixel count to the last stable size on that encoder.
+        bool legacy = version == 0x000a0100;
+        const uint avc = 0x20 | 0x40;
+        if (!legacy && (version is < 0x000a0301 or >= 0x000b0200 || (codecs & avc) == 0))
+            return (width, height);
+        int maxEdge = legacy ? 2560 : 4096;
+        int maxPixels = legacy ? 2560 * 1440 : 4096 * 2304;
+        static long AlignedPixels(int w, int h) => (long)((w + 15) & ~15) * ((h + 15) & ~15);
+        if (width <= maxEdge && height <= maxEdge && AlignedPixels(width, height) <= maxPixels)
+            return (width, height);
+
+        double factor = Math.Min((double)maxEdge / Math.Max(width, height),
+            Math.Sqrt((double)maxPixels / AlignedPixels(width, height)));
+        return (Math.Max(200, (int)(width * factor) & ~15), Math.Max(200, (int)(height * factor) & ~15));
+    }
+
+    public ConsoleFrame? CaptureFrame()
+    {
+        using var frame = session.CaptureFrame();
+        return frame is null ? null : Wrap(frame);
+    }
+
+    private sealed class FrameLease : SafeHandle
+    {
+        private readonly HvRdpFrame retained;
+
+        internal FrameLease(HvRdpFrame source) : base(0, true)
+        {
+            retained = source.Retain();
+            SetHandle(retained.PixelPointer);
+        }
+
+        public override bool IsInvalid => handle == 0;
+        protected override bool ReleaseHandle()
+        {
+            retained.Dispose();
+            return true;
+        }
+    }
+
+    internal static ConsoleFrame Wrap(HvRdpFrame frame)
+    {
+        static ConsoleFrameRegion Region(HvRdpRect r) => new(r.Left, r.Top, r.Width, r.Height);
+        var dirty = new ConsoleFrameRegion[frame.DirtyRegions.Length];
+        for (int i = 0; i < dirty.Length; i++) dirty[i] = Region(frame.DirtyRegions[i]);
+        var moves = new ConsoleFrameMove[frame.MoveRegions.Length];
+        for (int i = 0; i < moves.Length; i++)
+        {
+            var move = frame.MoveRegions[i];
+            moves[i] = new(move.SourceX, move.SourceY, Region(move.Destination));
+        }
+        var lease = new FrameLease(frame);
+        try
+        {
+            return new(frame.Width, frame.Height, frame.Stride, frame.PixelPointer, frame.ByteLength, lease,
+                frame.Sequence, frame.BaseSequence, (ConsoleFrameUpdateKind)frame.UpdateKind,
+                Array.AsReadOnly(dirty), Array.AsReadOnly(moves));
+        }
+        catch { lease.Dispose(); throw; }
+    }
+
+    public bool SupportsGpu => true;
+
+    public bool OpenGpu(Action available)
+    {
+        lock (gpuGate)
+        {
+            if (disposed) return false;
+            subscription ??= session.SubscribeGpuFrames(available, out reader);
+            return true;
+        }
+    }
+
+    public void CloseGpu()
+    {
+        lock (gpuGate)
+        {
+            reader = null;
+            subscription?.Dispose();
+            subscription = null;
+        }
+    }
+
+    public (long AdapterLuid, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Texture, ulong ReadKey, ulong ReturnKey)? TakeGpuLatest()
+    {
+        lock (gpuGate)
+        {
+            if (reader?.TakeLatest() is not { } frame) return null;
+            // TextureHandle is the sole disposable resource, now owned by the renderer.
+            return (frame.AdapterLuid, frame.Epoch, frame.Sequence, frame.PackedSlotDims,
+                frame.TextureHandle, frame.ReadKey, frame.ReturnKey);
+        }
+    }
+
+    public ulong RequestGpuCpu()
+    {
+        lock (gpuGate) return reader?.RequestCpu() ?? 0;
+    }
+}

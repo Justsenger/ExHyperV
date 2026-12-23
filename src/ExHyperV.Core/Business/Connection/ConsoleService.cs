@@ -6,7 +6,7 @@ namespace ExHyperV.Services;
 /// 创建后订阅画面、连接状态等事件，调用 <see cref="IConsoleConnection.Start"/> 开始连接。
 /// 连接的用法见 <see cref="IConsoleConnection"/>。</para>
 /// <para>RdpBasic 提供基本画面和键鼠，RdpEnhanced 还提供剪贴板、分辨率调整与双向音频，需要来宾支持增强会话。
-/// 两者目前均由 FreeRDP 实现。</para>
+/// 两者目前均由 HvRDP 实现。</para>
 /// </remarks>
 /// <businessdoc category="连接">
 /// <summary>选择后端，建立和关闭虚拟机通信连接。</summary>
@@ -31,7 +31,7 @@ public static class ConsoleService
     /// </fielddoc>
     public const string RdpEnhancedBackendId = "RdpEnhanced";
     private static readonly IConsoleBackend[] Backends =
-        [new FreeRdpBackend(enhanced: false), new FreeRdpBackend(enhanced: true)];
+        [new HvRdpBackend(enhanced: false), new HvRdpBackend(enhanced: true)];
     private static readonly IReadOnlyList<ConsoleBackendInfo> Descriptions =
         Array.AsReadOnly(Backends.Select(backend => backend.Info).ToArray());
 
@@ -58,7 +58,7 @@ public static class ConsoleService
         return backend.Create(options);
     }
 
-    private sealed class FreeRdpBackend(bool enhanced) : IConsoleBackend
+    private sealed class HvRdpBackend(bool enhanced) : IConsoleBackend
     {
         public ConsoleBackendInfo Info { get; } = new(
             enhanced ? RdpEnhancedBackendId : RdpBasicBackendId,
@@ -67,7 +67,7 @@ public static class ConsoleService
             (enhanced
                 ? ConsoleCapabilities.Clipboard | ConsoleCapabilities.DisplayResize | ConsoleCapabilities.AudioOutput | ConsoleCapabilities.AudioInput
                 : ConsoleCapabilities.None));
-        public IConsoleConnection Create(ConsoleConnectionOptions options) => new FreeRdpConsoleConnection(options, enhanced);
+        public IConsoleConnection Create(ConsoleConnectionOptions options) => new HvRdpConsoleConnection(options, enhanced);
     }
 
 }

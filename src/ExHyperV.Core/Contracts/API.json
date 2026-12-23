@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "b0e7ea9f663557d5be6a35b920a07debce6ac74e253b772f035af2e2b430043f"
+    "contentSha256": "df91df77cdab0ad9be63a5c9a7d6abe10cec1ae21a66c65a15785b70890e1b24"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -60740,7 +60740,7 @@
             "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5F53\u524D RDP \u540E\u7AEF\u4F7F\u7528 FreeRDP \u6216 Win32 \u9519\u8BEF\u7801\uFF1B\u003Ccode\u003E0xFFFFFFFF\u003C/code\u003E \u4E3A\u6258\u7BA1\u5F02\u5E38\uFF0C\u003Ccode\u003E0xFFFFFFFE\u003C/code\u003E \u4E3A\u8FDE\u63A5\u8D85\u65F6\uFF0C0 \u4E3A\u672A\u62A5\u544A\u9519\u8BEF\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5F53\u524D RDP \u540E\u7AEF\u4F7F\u7528 \u6620\u5C04\u540E\u7684 HvRDP \u9519\u8BEF\u7801\uFF0C\u003Ccode\u003E0xFFFFFFFF\u003C/code\u003E \u4E3A\u6258\u7BA1\u5F02\u5E38\uFF0C\u003Ccode\u003E0xFFFFFFFE\u003C/code\u003E \u4E3A\u8FDE\u63A5\u8D85\u65F6\uFF0C0 \u4E3A\u672A\u62A5\u544A\u9519\u8BEF\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8FDE\u63A5\u7ED3\u675F\u65F6\u7684\u540E\u7AEF\u8BCA\u65AD\u7801\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -66918,7 +66918,7 @@
         "Business/Connection/ConsoleService.cs"
       ],
       "summaryHtml": "\u9009\u62E9\u8FDE\u63A5\u65B9\u5F0F\uFF0C\u521B\u5EFA\u7528\u4E8E\u67E5\u770B\u548C\u64CD\u4F5C\u865A\u62DF\u673A\u684C\u9762\u7684\u63A7\u5236\u53F0\u8FDE\u63A5\u3002",
-      "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5148\u7528 \u003Ca href=\u0022#api-5fde38d41600601e\u0022\u003E\u003Ccode\u003EConsoleService.GetBackends\u003C/code\u003E\u003C/a\u003E \u67E5\u770B\u53EF\u7528\u540E\u7AEF\uFF0C\u518D\u7528 \u003Ca href=\u0022#api-0b4175a57cc83770\u0022\u003E\u003Ccode\u003EConsoleService.CreateConnection\u003C/code\u003E\u003C/a\u003E \u521B\u5EFA\u8FDE\u63A5\u3002 \u521B\u5EFA\u540E\u8BA2\u9605\u753B\u9762\u3001\u8FDE\u63A5\u72B6\u6001\u7B49\u4E8B\u4EF6\uFF0C\u8C03\u7528 \u003Ca href=\u0022#api-3ffa317c0bdfecc8\u0022\u003E\u003Ccode\u003EIConsoleConnection.Start\u003C/code\u003E\u003C/a\u003E \u5F00\u59CB\u8FDE\u63A5\u3002 \u8FDE\u63A5\u7684\u7528\u6CD5\u89C1 \u003Ca href=\u0022#api-53f629596085b5c9\u0022\u003E\u003Ccode\u003EIConsoleConnection\u003C/code\u003E\u003C/a\u003E\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003ERdpBasic \u63D0\u4F9B\u57FA\u672C\u753B\u9762\u548C\u952E\u9F20\uFF0CRdpEnhanced \u8FD8\u63D0\u4F9B\u526A\u8D34\u677F\u3001\u5206\u8FA8\u7387\u8C03\u6574\u4E0E\u53CC\u5411\u97F3\u9891\uFF0C\u9700\u8981\u6765\u5BBE\u652F\u6301\u589E\u5F3A\u4F1A\u8BDD\u3002 \u4E24\u8005\u76EE\u524D\u5747\u7531 FreeRDP \u5B9E\u73B0\u3002\u003C/div\u003E\u003C/div\u003E",
+      "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5148\u7528 \u003Ca href=\u0022#api-5fde38d41600601e\u0022\u003E\u003Ccode\u003EConsoleService.GetBackends\u003C/code\u003E\u003C/a\u003E \u67E5\u770B\u53EF\u7528\u540E\u7AEF\uFF0C\u518D\u7528 \u003Ca href=\u0022#api-0b4175a57cc83770\u0022\u003E\u003Ccode\u003EConsoleService.CreateConnection\u003C/code\u003E\u003C/a\u003E \u521B\u5EFA\u8FDE\u63A5\u3002 \u521B\u5EFA\u540E\u8BA2\u9605\u753B\u9762\u3001\u8FDE\u63A5\u72B6\u6001\u7B49\u4E8B\u4EF6\uFF0C\u8C03\u7528 \u003Ca href=\u0022#api-3ffa317c0bdfecc8\u0022\u003E\u003Ccode\u003EIConsoleConnection.Start\u003C/code\u003E\u003C/a\u003E \u5F00\u59CB\u8FDE\u63A5\u3002 \u8FDE\u63A5\u7684\u7528\u6CD5\u89C1 \u003Ca href=\u0022#api-53f629596085b5c9\u0022\u003E\u003Ccode\u003EIConsoleConnection\u003C/code\u003E\u003C/a\u003E\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003ERdpBasic \u63D0\u4F9B\u57FA\u672C\u753B\u9762\u548C\u952E\u9F20\uFF0CRdpEnhanced \u8FD8\u63D0\u4F9B\u526A\u8D34\u677F\u3001\u5206\u8FA8\u7387\u8C03\u6574\u4E0E\u53CC\u5411\u97F3\u9891\uFF0C\u9700\u8981\u6765\u5BBE\u652F\u6301\u589E\u5F3A\u4F1A\u8BDD\u3002 \u4E24\u8005\u76EE\u524D\u5747\u7531 HvRDP \u5B9E\u73B0\u3002\u003C/div\u003E\u003C/div\u003E",
       "examplesHtml": "",
       "members": [
         {

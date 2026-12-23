@@ -330,18 +330,6 @@ jobs:
                 & ./.github/setup/Sign-File.ps1 -FilePath $file.FullName
                 if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($file.FullName)" }
               }
-              $nonAotNativeDir = Join-Path $nonAotDir 'native/freerdp'
-              if (Test-Path -LiteralPath $nonAotNativeDir) {
-                $nonAotNativeDlls = @(Get-ChildItem -LiteralPath $nonAotNativeDir -File -Filter '*.dll' | Sort-Object Name)
-                $nonAotNativeHashes = [ordered]@{}
-                foreach ($dll in $nonAotNativeDlls) {
-                  $global:LASTEXITCODE = 0
-                  & ./.github/setup/Sign-File.ps1 -FilePath $dll.FullName
-                  if ($LASTEXITCODE -ne 0) { throw "Console native signing failed for $($dll.FullName)" }
-                  $nonAotNativeHashes[$dll.Name] = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll.FullName).Hash
-                }
-                [System.IO.File]::WriteAllText((Join-Path $nonAotNativeDir 'sha256.json'), ($nonAotNativeHashes | ConvertTo-Json))
-              }
               $nonAotZip = ".cache/release/ExHyperV_V${version}_NonAOT_${arch}.zip"
               $symbolsZip = ".cache/release/ExHyperV_V${version}_Symbols_${arch}.zip"
               Compress-Archive -Path "./$nonAotDir/*" -DestinationPath $nonAotZip -CompressionLevel $zipLevel -Force

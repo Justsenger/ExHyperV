@@ -68,7 +68,7 @@ The following scenarios are **by design** or stem from unsupported deployment co
 3. **Prior Host Compromise**: Attacks requiring pre-existing Windows Administrator / `SYSTEM` privileges, physical access, or kernel-mode access on the host machine.
 4. **Volumetric Denial of Service**: Network packet/connection flooding, or resource consumption caused by authenticated administrators running heavy virtualization workloads.
 5. **Unverified Scanner / AI-Generated Reports**: Automated static analysis or LLM-generated submissions without a working, reproducible Proof-of-Concept demonstrating real security impact on a supported version.
-6. **Pure Upstream Bugs**: Issues exclusively inside Windows Hyper-V (`vmwp.exe`, `VmDataStore.dll`, WMI/HCS), the `.NET` runtime, or browser engines without an ExHyperV-specific flaw (responsible notifications regarding bundled native dependencies such as FreeRDP remain welcome).
+6. **Pure Upstream Bugs**: Issues exclusively inside Windows Hyper-V (`vmwp.exe`, `VmDataStore.dll`, WMI/HCS), the `.NET` runtime, or browser engines without an ExHyperV-specific flaw (responsible notifications regarding bundled dependencies such as HvRDP remain welcome).
 
 ## 6. Production Security Baseline
 
@@ -150,7 +150,7 @@ ExHyperV 是 **Hyper-V 宿主机与虚拟机管理控制面**。操作 Hyper-V W
 3. **宿主机已被攻陷的前提**：攻击前提本身已要求具备宿主机 Windows 管理员 / `SYSTEM` 权限、物理接触权限或内核驱动权限。
 4. **纯流量型拒绝服务（Volumetric DoS）**：网络层洪水攻击、连接耗尽攻击，或已认证管理员主动发起高负载虚拟机 / 存储任务导致的资源占用。
 5. **未经验证的扫描器与 AI 批量生成报告**：缺乏针对受支持版本的可复现 PoC、仅粘贴静态扫描工具或大模型推测结论的低信噪比报告。
-6. **纯上游系统或运行时缺陷**：问题完全位于 Windows Hyper-V（`vmwp.exe`、`VmDataStore.dll`、WMI/HCS）、`.NET` 运行时或浏览器内核本身且不存在 ExHyperV 特有利用链（针对随包分发的原生依赖如 FreeRDP 的上游漏洞善意提醒仍欢迎私密告知）。
+6. **纯上游系统或运行时缺陷**：问题完全位于 Windows Hyper-V（`vmwp.exe`、`VmDataStore.dll`、WMI/HCS）、`.NET` 运行时或浏览器内核本身且不存在 ExHyperV 特有利用链（针对随包分发的依赖如 HvRDP 的上游漏洞善意提醒仍欢迎私密告知）。
 
 ## 6. 生产环境安全部署基线
 

@@ -592,7 +592,7 @@ public sealed partial class ConsoleFileClipboardTests
 
     [LibraryImport("ole32.dll")] private static unsafe partial void ReleaseStgMedium(ShellMedium* medium);
     private static uint StreamId(byte[] packet) => BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(4));
-    private static ConsoleRemoteFiles Receive(FreeRdpConsoleConnection connection, ConsoleConnectionChecks.FakeBackend backend, uint epoch)
+    private static ConsoleRemoteFiles Receive(HvRdpConsoleConnection connection, ConsoleConnectionChecks.FakeBackend backend, uint epoch)
     {
         ConsoleRemoteFiles? received = null;
         void Capture(ConsoleRemoteFiles f) => received = f;
@@ -602,9 +602,9 @@ public sealed partial class ConsoleFileClipboardTests
         connection.FilesReceived -= Capture;
         return received!;
     }
-    private static async Task<FreeRdpConsoleConnection> Open(ConsoleConnectionChecks.FakeBackend backend)
+    private static async Task<HvRdpConsoleConnection> Open(ConsoleConnectionChecks.FakeBackend backend)
     {
-        var connection = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, backend);
+        var connection = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, backend);
         connection.Start();
         await backend.Native.RunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         backend.Emit(5, [], 1);

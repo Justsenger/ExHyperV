@@ -23,7 +23,7 @@ internal static class ConsoleApiCases
         if (IsLive(p)) { await LiveAsync(p, c); return; }
         c.Evidence.Add("受控传输边界：核对 Core 接受、拒绝、编码、事件与资源释放契约。");
         var backend = new ConsoleConnectionChecks.FakeBackend();
-        await using var conn = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, backend);
+        await using var conn = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, backend);
         if (p.Api == "IConsoleVideoSource.CaptureFrame()")
         {
             c.Require(c.Call(conn.CaptureFrame) is null, "连接前返回空画面");
@@ -47,7 +47,7 @@ internal static class ConsoleApiCases
         }
         if (p.Api is "IConsoleConnection.Dispose()" or "IConsoleConnection.DisposeAsync()")
         {
-            await using (var empty = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, new ConsoleConnectionChecks.FakeBackend()))
+            await using (var empty = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, new ConsoleConnectionChecks.FakeBackend()))
             { if (p.Api.Contains("DisposeAsync")) await c.CallAsync(async () => { await empty.DisposeAsync(); return true; }); else c.Call(empty.Dispose); }
             await StartAsync(conn, backend);
             if (p.Id.EndsWith("-2"))
@@ -66,7 +66,7 @@ internal static class ConsoleApiCases
         }
         if (p.Api == "IConsoleConnection.DisconnectAsync()")
         {
-            await using (var empty = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, new ConsoleConnectionChecks.FakeBackend())) await c.CallAsync(async () => { await empty.DisconnectAsync(); return true; });
+            await using (var empty = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, new ConsoleConnectionChecks.FakeBackend())) await c.CallAsync(async () => { await empty.DisconnectAsync(); return true; });
             await StartAsync(conn, backend); await c.CallAsync(async () => { await conn.DisconnectAsync(); return true; }); await c.CallAsync(async () => { await conn.DisconnectAsync(); return true; }); c.Equal(1, backend.Native.Disposals, "活动连接重复断开恰好释放一次"); c.Equal(ConsoleConnectionState.Disconnected, conn.State, "断开状态"); return;
         }
         if (p.Api == "IConsoleConnection.Start()")
@@ -74,7 +74,7 @@ internal static class ConsoleApiCases
             if (p.Id.EndsWith("-3")) { c.Call(conn.Start); await backend.Native.RunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)); backend.Emit(1, []); c.Throws<InvalidOperationException>(() => c.Call(conn.Start), "二次启动拒绝"); return; }
             foreach (Exception error in new Exception[] { new DllNotFoundException("fixture-missing-library"), new BadImageFormatException("fixture-wrong-architecture") })
             {
-                await using var failed = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, new ThrowingBackend(error)); var ended = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously); failed.Disconnected += v => ended.TrySetResult(v);
+                await using var failed = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, new ThrowingBackend(error)); var ended = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously); failed.Disconnected += v => ended.TrySetResult(v);
                 c.Call(failed.Start); var result = await ended.Task.WaitAsync(TimeSpan.FromSeconds(10)); c.Require(result.Error?.Contains(error.Message) == true, "原生加载失败保留原因：" + error.GetType().Name); c.Equal(ConsoleConnectionState.Disconnected, failed.State, "加载失败终态");
             }
             await using var missingVm = ConsoleService.CreateConnection(new() { VmId = Guid.NewGuid(), ConnectTimeout = TimeSpan.FromSeconds(2) }); var signal = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously); missingVm.Disconnected += value => signal.TrySetResult(value); c.Call(missingVm.Start); var failedVm = await signal.Task.WaitAsync(TimeSpan.FromSeconds(20)); c.Require(failedVm.ErrorCode != 0 || !string.IsNullOrEmpty(failedVm.Error), "缺席虚拟机返回连接诊断"); return;
@@ -102,7 +102,7 @@ internal static class ConsoleApiCases
         {
             c.Require(!c.Call(() => conn.Resize(1280, 720)), "连接前拒绝尺寸请求"); await StartAsync(conn, backend);
             foreach (var (w, h, scale) in new[] { (199, 720, 100U), (1280, 8193, 100U), (8192, 8192, 100U), (1280, 720, 501U) }) c.Require(!c.Call(() => conn.Resize(w, h, scale)), "尺寸参数边界");
-            var basicBackend = new ConsoleConnectionChecks.FakeBackend(); await using var basic = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicBackend); await StartAsync(basic, basicBackend); c.Require(!c.Call(() => basic.Resize(1280, 720)), "基本会话尺寸能力为关闭"); return;
+            var basicBackend = new ConsoleConnectionChecks.FakeBackend(); await using var basic = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicBackend); await StartAsync(basic, basicBackend); c.Require(!c.Call(() => basic.Resize(1280, 720)), "基本会话尺寸能力为关闭"); return;
         }
         await StartAsync(conn, backend); backend.Emit(3, new byte[16 * 12 * 4], 16, 12);
         switch (p.Api)
@@ -114,7 +114,7 @@ internal static class ConsoleApiCases
                 c.Require(c.Call(conn.SendPause), "Pause 已接受"); c.Require(backend.Native.Sent.Single() is { Kind: 6, Bytes.Length: 0 }, "Pause 独立指令"); break;
             case "IConsoleInput.SendUnicodeKey()":
                 var basicUnicodeBackend = new ConsoleConnectionChecks.FakeBackend();
-                await using (var basic = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicUnicodeBackend))
+                await using (var basic = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicUnicodeBackend))
                 { await StartAsync(basic, basicUnicodeBackend); c.Require(!c.Call(() => basic.SendUnicodeKey('中', true)), "基本会话拒绝 Unicode 按键"); }
                 c.Require(!c.Call(() => conn.SendUnicodeKey(0, true)), "零码点拒绝");
                 c.Require(c.Call(() => conn.SendUnicodeKey('中', true)) && c.Call(() => conn.SendUnicodeKey('中', false)), "增强会话接受 Unicode 按下与释放");
@@ -122,7 +122,7 @@ internal static class ConsoleApiCases
             case "IConsoleInput.SendRelativePointer()":
                 c.Require(!conn.SupportsRelativePointer && !c.Call(() => conn.SendRelativePointer(8, -4)), "未声明相对位移能力时拒绝");
                 var relBackend = new ConsoleConnectionChecks.FakeBackend();
-                await using (var relConn = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, relBackend))
+                await using (var relConn = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, relBackend))
                 {
                     relConn.Start(); await relBackend.Native.RunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)); relBackend.Emit(1, [], 1, 0);
                     relBackend.Emit(3, new byte[16 * 12 * 4], 16, 12);
@@ -164,7 +164,7 @@ internal static class ConsoleApiCases
                 break;
             case "IConsoleAudioInput.SendAudio()":
                 var basicAudioBackend = new ConsoleConnectionChecks.FakeBackend();
-                await using (var basic = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicAudioBackend))
+                await using (var basic = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicAudioBackend))
                     c.Require(basic.AudioOutput is null && basic.AudioInput is null, "基本会话不提供音频通道");
                 var audioOut = conn.AudioOutput!;
                 var audioIn = conn.AudioInput!;
@@ -200,10 +200,10 @@ internal static class ConsoleApiCases
         return Encoding.UTF8.GetBytes(string.Format(System.Globalization.CultureInfo.InvariantCulture, header, start, endFragment + Encoding.UTF8.GetByteCount(suffix), startFragment, endFragment) + prefix + fragment + suffix + "\0");
     }
 
-    private static async Task StartAsync(FreeRdpConsoleConnection connection, ConsoleConnectionChecks.FakeBackend backend)
+    private static async Task StartAsync(HvRdpConsoleConnection connection, ConsoleConnectionChecks.FakeBackend backend)
     { connection.Start(); await backend.Native.RunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)); backend.Emit(1, []); }
-    private sealed class ThrowingBackend(Exception error) : IConsoleNativeBackend
-    { public IConsoleNativeConnection Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback) => throw error; }
+    private sealed class ThrowingBackend(Exception error) : IConsoleRdpBackend
+    { public IConsoleRdpSession Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback) => throw error; }
 
     private static async Task LiveAsync(CatalogTest p, ApiCaseContext c)
     {

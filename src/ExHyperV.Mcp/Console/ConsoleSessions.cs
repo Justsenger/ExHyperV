@@ -48,7 +48,7 @@ public sealed class ConsoleSessions
             return new ConsoleConnectOutcome(direct, requested, FallbackUsed: false, FallbackReason: null);
         }
 
-        // Probe timeout must leave enough headroom for native FreeRDP teardown + OnDisconnected to settle before probeFrameMs expires.
+        // Probe timeout must leave enough headroom for HvRDP teardown + OnDisconnected to settle before probeFrameMs expires.
         var probeTimeout = TimeSpan.FromSeconds(Math.Min(options.ConnectTimeout.TotalSeconds, 3));
         var probeOptions = options with { ConnectTimeout = probeTimeout };
         int minProbeWait = (int)probeTimeout.TotalMilliseconds + 1500;

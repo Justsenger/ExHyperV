@@ -531,7 +531,7 @@ public sealed partial class ConsoleWindow
         if (connectRequestedAt != 0)
         {
             var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(connectRequestedAt);
-            uint codecMask = connection is FreeRdpConsoleConnection frdp ? frdp.GfxCodecMask : 0u;
+            uint codecMask = connection is HvRdpConsoleConnection hvrdp ? hvrdp.GfxCodecMask : 0u;
             string codecDetail = codecMask != 0 ? $" codecs=0x{codecMask:X2}" : string.Empty;
             AppDiagnostics.Write("Console", "FirstFrameDisplayed", $"vmId={vm.Id:D} elapsedMs={elapsed.TotalMilliseconds:F0} path={renderPath}{codecDetail}");
             connectRequestedAt = 0;
@@ -699,7 +699,7 @@ public sealed partial class ConsoleWindow
 
     private bool UsesGuestDesktopScale => IsEnhanced || SupportsDynamicExternalDisplay;
     private bool UsesLocalDesktopScale => IsEnhanced &&
-        connection?.Video is FreeRdpConsoleConnection { RequiresLocalDesktopScale: true };
+        connection?.Video is IConsoleDesktopScaleSource { RequiresLocalDesktopScale: true };
 
     private (int Width, int Height, uint Scale) GuestTarget(int width, int height) =>
         ConsoleDisplayPolicy.GuestDisplayTarget(width, height, EffectiveDesktopScale(width), UsesLocalDesktopScale);

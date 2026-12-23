@@ -531,3 +531,4 @@ website/public/packages/
 
 # Extracted ExHyperV.WoW static assets (synced from src/ExHyperV.WoW/public/ui-design)
 website/public/ui-design/
+!/src/ExHyperV.Core/external/hvrdp/*.nupkg

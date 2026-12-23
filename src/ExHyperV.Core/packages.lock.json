@@ -2,6 +2,12 @@
   "version": 1,
   "dependencies": {
     "net11.0-windows7.0": {
+      "HvRDP": {
+        "type": "Direct",
+        "requested": "[0.1.0, )",
+        "resolved": "0.1.0",
+        "contentHash": "o6sNBWFr6Ix4M9xZRPDu8YTY9NW4ADFir8l1Mkb1Dgezl9HZ0r/eKcT/bmDL8us1PJQutGDbtiOdRp0NLzyxZw=="
+      },
       "SharpZipLib": {
         "type": "Direct",
         "requested": "[1.4.2, )",

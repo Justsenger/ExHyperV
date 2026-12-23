@@ -345,7 +345,7 @@ public sealed class WriteBoundaryTests
     }
 
     [TestMethod]
-    public async Task FreeRdpHostCursorSendsModeAndRelaysCursorChangesAsync()
+    public async Task HvRdpHostCursorSendsModeAndRelaysCursorChangesAsync()
     {
         var cursors = new List<ConsoleCursor?>();
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -355,7 +355,7 @@ public sealed class WriteBoundaryTests
             callback(11, pixels, 2u | (2u << 16), 1u | (0u << 16));
             callback(11, [], 0u, 0u);
         });
-        await using var connection = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid(), HostCursor = true }, true, backend);
+        await using var connection = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid(), HostCursor = true }, true, backend);
         connection.Video.CursorChanged += cursor => cursors.Add(cursor);
         connection.Disconnected += _ => disconnected.TrySetResult();
 
@@ -373,12 +373,12 @@ public sealed class WriteBoundaryTests
         Assert.IsNull(cursors[1]);
     }
 
-    private sealed class HostCursorFakeBackend(Action<Action<uint, byte[], uint, uint>> onRun) : IConsoleNativeBackend, IConsoleNativeConnection
+    private sealed class HostCursorFakeBackend(Action<Action<uint, byte[], uint, uint>> onRun) : IConsoleRdpBackend, IConsoleRdpSession
     {
         private Action<uint, byte[], uint, uint>? callback;
         public List<(uint Kind, byte[] Data)> SentCommands { get; } = [];
 
-        public IConsoleNativeConnection Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback)
+        public IConsoleRdpSession Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback)
         {
             this.callback = callback;
             return this;

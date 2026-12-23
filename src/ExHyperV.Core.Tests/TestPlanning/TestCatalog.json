@@ -9683,7 +9683,7 @@
     "id": "T-0b4175a57cc83770-1",
     "api": "ConsoleService.CreateConnection()",
     "group": "业务层面 / 连接",
-    "name": "FreeRDP 合法选项与默认来源",
+    "name": "HvRDP 合法选项与默认来源",
     "expected": "返回尚未启动的连接，BackendId、初始状态和画面、输入、剪贴板能力符合所选后端，默认使用 RdpBasic",
     "requirements": [],
     "recovery": [],
@@ -9758,7 +9758,7 @@
       "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
     ],
     "order": 2,
-    "operation": "异步请求停止并等待原生资源清理"
+    "operation": "异步请求停止并等待会话资源清理"
   },
   {
     "id": "T-81f3574be3df1f13-2",
@@ -9774,7 +9774,7 @@
       "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
     ],
     "order": 2,
-    "operation": "异步请求停止并等待原生资源清理"
+    "operation": "异步请求停止并等待会话资源清理"
   },
   {
     "id": "T-81d62663c6d442aa-1",
@@ -9800,7 +9800,7 @@
     "expected": "启动专属虚拟机，连接基本会话，核对已连接事件和有效画面帧，增强通道由分辨率测试核验。",
     "requirements": [
       "vm",
-      "nativeconsole"
+      "rdpconsole"
     ],
     "recovery": [
       "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
@@ -9817,7 +9817,7 @@
     "expected": "受控后端分别抛出 DLL 缺席和格式错误，真实连接使用随机虚拟机 ID。断开事件给出对应原因，资源释放完成。",
     "requirements": [
       "hyperv",
-      "nativeconsole"
+      "rdpconsole"
     ],
     "recovery": [
       "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
@@ -10056,7 +10056,7 @@
     "requirements": [
       "vm",
       "template",
-      "nativeconsole",
+      "rdpconsole",
       "enhanced"
     ],
     "recovery": [

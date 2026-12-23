@@ -220,7 +220,7 @@ Call `session.GetStatus()` to retrieve the latest deployment status. In the stat
 | Basic session | `RdpBasic` | Boot screens, BIOS/UEFI access, OS installation, or when Enhanced session is disabled | Video, keyboard, mouse |
 | Enhanced session | `RdpEnhanced` | Day-to-day remote desktop use (requires guest support and Enhanced session enabled) | Video, keyboard, mouse, bidirectional clipboard, dynamic resolution resize, bidirectional audio |
 
-Both backends are currently implemented on top of FreeRDP. Call `ConsoleService.GetBackends()` to query the list of available backends.
+Both backends are currently implemented on top of HvRDP. Call `ConsoleService.GetBackends()` to query the list of available backends.
 
 ### Connection and Screenshot Example
 
@@ -271,7 +271,7 @@ Always dispose the following objects when finished:
 | Object | Disposal method | Notes |
 | --- | --- | --- |
 | `VmQueryService` / `HyperVCpuMonitorService` | `Dispose` or `await DisposeAsync` | Waits for in-flight performance counter sampling to finish and releases resources |
-| `IConsoleConnection` | `await DisconnectAsync` or `await DisposeAsync` | Disconnects the desktop session and cleans up FreeRDP state |
+| `IConsoleConnection` | `await DisconnectAsync` or `await DisposeAsync` | Disconnects the desktop session and cleans up HvRDP state |
 | Frames obtained via `Retain()` or `CaptureFrame()` | `Dispose` each frame individually | Prevents exhausting the frame pool |
 | `VmImportBatchSession` / `VmImportSession` | `await DisposeAsync` | Cleans up temporary extraction directories. Check `CleanupState` after disposal |
 | Disk mount leases (legacy disk mounts) | `await ReleaseAsync` or `await DisposeAsync` | Unmount promptly after use |
@@ -290,7 +290,7 @@ If you are migrating legacy callers to the current `ExHyperV.Core`, focus on the
 | **Unit conversions** | Legacy UI percentages / scaled values | Processor `Reservation`/`Limit` use `0.001%` (`100000` = 100%). Memory `Weight` uses raw weights. Network adapter bandwidth uses `bit/s` |
 | **Create / power / batch tasks** | Built-in batching or default chaining | Core exposes single-VM operations consistently. Batch ordering, naming collision strategy, and post-create auto-start are orchestrated by higher layers |
 | **Import options and unknown values** | Handled automatically with default policies | Choose `Preserve`/`GenerateNew` explicitly via `VmImportOptions`. Preview fields `DynamicMemory`, `HasSavedState`, `MinimumMemoryMiB`, and `MaximumMemoryMiB` are now nullable, where `null` means unresolved rather than disabled or zero |
-| **Console backend identifiers** | `Enhanced` boolean or `freerdp` | Use `RdpBasic` / `RdpEnhanced` instead |
+| **Console backend identifiers** | `Enhanced` boolean or the legacy backend name | Use `RdpBasic` / `RdpEnhanced` instead |
 | **UI binding and field help** | Core models carried notifications and display text | Core holds pure data only. Property notifications, draft state, and option labels belong in WinUI view models, and field descriptions come from generated `FieldHelp.json` |
 
 ## API Reference

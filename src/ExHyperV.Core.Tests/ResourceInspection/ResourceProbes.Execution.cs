@@ -15,7 +15,7 @@ internal static partial class ResourceProbes
         new("config-access", "执行条件", "共享配置", "配置文件可读取", "MMIO 缓存备份与恢复"),
         new("sharing-idle", "执行条件", "网络共享空闲", "宿主当前无 ICS 共享", "交换机创建、修改与删除"),
         new("network-upstream", "执行条件", "闲置网络上游", "断链、无有效 IP、无默认路由且未绑定交换机的物理网卡", "桥接与 NAT"),
-        new("native-console", "执行条件", "控制台原生组件", "发布包包含本机架构 FreeRDP 桥接库", "真实控制台连接"),
+        new("rdp-console", "执行条件", "控制台托管组件", "发布包包含 HvRDP", "真实控制台连接"),
         new("console-audio", "执行条件", "控制台音频能力", "Core 提供音频通道", "音频数据发送"),
         new("capture-api", "执行条件", "独立抓包接口", "系统提供 Core 使用的 Packet Monitor 公开接口", "ARP 实际报文捕获"),
         new("nvme-hardware", "真实设备", "NVMe 磁盘", "存在 NVMe 总线磁盘", "原生 NVMe 开关与重启"),
@@ -55,15 +55,8 @@ internal static partial class ResourceProbes
             case "network-upstream":
                 try { var upstream = await SwitchApiCases.SafeUpstreamAsync(); return Ready(upstream.Name); }
                 catch (ApiCheckSkippedException e) { return Missing(e.Message); }
-            case "native-console":
-                string rid = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
-                using (var package = typeof(ExHyperV.Services.ConsoleService).Assembly.GetManifestResourceStream($"ExHyperV.ConsoleNative.{rid}.zip"))
-                {
-                    if (package is null) return Missing("Core 发布包缺少 " + rid + " 控制台组件。");
-                    using var zip = new System.IO.Compression.ZipArchive(package, System.IO.Compression.ZipArchiveMode.Read);
-                    return zip.Entries.Any(v => v.Name == "ExHyperV.FreeRdp.dll" && v.Length > 0)
-                        ? Ready(rid + " 桥接库已打包，建立连接时验证加载与协议") : Missing("原生组件压缩包缺少桥接库。");
-                }
+            case "rdp-console":
+                return HasConsoleEngine() ? Ready("HvRDP 已加载") : Missing("缺少 HvRDP 组件。");
             case "console-audio":
                 return InspectConsoleAudio();
             case "capture-api":
@@ -89,7 +82,7 @@ internal static partial class ResourceProbes
     {
         var catalog = backends ?? ConsoleService.GetBackends();
         var factory = createConnection ?? (backendId => ConsoleService.CreateConnection(new ConsoleConnectionOptions { VmId = Guid.NewGuid() }, backendId));
-        var bridgeCheck = hasNativeBridge ?? HasNativeConsoleBridge;
+        var bridgeCheck = hasNativeBridge ?? HasConsoleEngine;
 
         const ConsoleCapabilities requiredAudio = ConsoleCapabilities.AudioOutput | ConsoleCapabilities.AudioInput;
         var audioBackends = catalog.Where(b => (b.Capabilities & requiredAudio) == requiredAudio).ToArray();
@@ -114,17 +107,11 @@ internal static partial class ResourceProbes
         }
 
         if (!bridgeCheck())
-            return Missing("当前架构缺少 FreeRDP 原生桥接库，无法承载实机控制台音频通道。");
+            return Missing("缺少 HvRDP 托管组件，无法承载实机控制台音频通道。");
 
         return Ready($"双向音频通道就绪（{string.Join("、", audioBackends.Select(b => b.BackendId))}）");
     }
 
-    private static bool HasNativeConsoleBridge()
-    {
-        string rid = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
-        using var package = typeof(ConsoleService).Assembly.GetManifestResourceStream($"ExHyperV.ConsoleNative.{rid}.zip");
-        if (package is null) return false;
-        using var zip = new System.IO.Compression.ZipArchive(package, System.IO.Compression.ZipArchiveMode.Read);
-        return zip.Entries.Any(v => v.Name == "ExHyperV.FreeRdp.dll" && v.Length > 0);
-    }
+    private static bool HasConsoleEngine() =>
+        typeof(ConsoleService).Assembly.GetReferencedAssemblies().Any(a => a.Name == typeof(HvRDP.HvRdpSession).Assembly.GetName().Name);
 }

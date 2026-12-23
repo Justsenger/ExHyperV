@@ -220,7 +220,7 @@ using ExHyperV.Services;
 | 基本会话 | `RdpBasic` | 看开机画面、进 BIOS/UEFI、装系统、系统未启用增强会话时 | 画面、键盘、鼠标 |
 | 增强会话 | `RdpEnhanced` | 日常远程桌面操作（需来宾系统支持并开启增强会话） | 画面、键盘、鼠标、双向剪贴板、动态调整分辨率、双向音频 |
 
-两种后端目前都基于 FreeRDP 实现，可通过 `ConsoleService.GetBackends()` 查当前可用列表。
+两种后端目前都基于 HvRDP 实现，可通过 `ConsoleService.GetBackends()` 查当前可用列表。
 
 ### 连接与取图示例
 
@@ -271,7 +271,7 @@ using ExHyperV.Services;
 | 对象 | 释放方式 | 备注 |
 | --- | --- | --- |
 | `VmQueryService` / `HyperVCpuMonitorService` | `Dispose` 或 `await DisposeAsync` | 会等待进行中的性能计数器采样结束并回收资源 |
-| `IConsoleConnection` | `await DisconnectAsync` 或 `await DisposeAsync` | 断开桌面连接并清理 FreeRDP 会话 |
+| `IConsoleConnection` | `await DisconnectAsync` 或 `await DisposeAsync` | 断开桌面连接并清理 HvRDP 会话 |
 | 手动 `Retain()` 或 `CaptureFrame()` 拿到的帧 | 每份分别 `Dispose` | 避免占满帧池 |
 | `VmImportBatchSession` / `VmImportSession` | `await DisposeAsync` | 会清理临时解压目录。释放后检查 `CleanupState` |
 | 磁盘挂载租约（历史磁盘挂接） | `await ReleaseAsync` 或 `await DisposeAsync` | 用完及时卸载 |
@@ -290,7 +290,7 @@ using ExHyperV.Services;
 | **单位换算** | 旧界面百分比/换算值 | 处理器 `Reservation`/`Limit` 用 `0.001%`（`100000` = 100%）。内存 `Weight` 用原始权重。网卡带宽用 `bit/s` |
 | **创建 / 电源 / 批量任务** | 内部自带批量或默认联动 | Core 统一为单台操作入口。批量顺序、命名避让、创建后是否开机由上层编排 |
 | **导入选项与未知值** | 自动按默认策略处理 | 导入通过 `VmImportOptions` 显式选 `Preserve`/`GenerateNew`。预览里的 `DynamicMemory`、`HasSavedState`、`MinimumMemoryMiB`、`MaximumMemoryMiB` 改为可空，返回 `null` 表示未解析而非关闭/零值 |
-| **控制台后端标识** | `Enhanced` 布尔值或 `freerdp` | 改用 `RdpBasic` / `RdpEnhanced` |
+| **控制台后端标识** | `Enhanced` 布尔值或 旧后端名称 | 改用 `RdpBasic` / `RdpEnhanced` |
 | **UI 绑定与字段说明** | Core 模型带通知和文案 | Core 只管纯数据。属性通知、草稿状态和选项标签归 WinUI 视图模型，字段文案统一走生成的 `FieldHelp.json` |
 
 ## 接口参考

@@ -60,7 +60,7 @@ try {
     $utf8 = [Text.UTF8Encoding]::new($false)
     $noticesPath = Join-Path $stage 'THIRD-PARTY-NOTICES.txt'
     $notices = [IO.File]::ReadAllText($noticesPath)
-    foreach ($name in @('ModelContextProtocol.txt', 'SharpZipLib.txt', 'LICENSE-IronRDP-MIT.txt')) {
+    foreach ($name in @('ModelContextProtocol.txt', 'SharpZipLib.txt', 'HvRDP.txt')) {
         $path = Join-Path $stage "licenses/$name"
         $notices = $notices.Replace("licenses/$name", "the $name appendix below")
         $notices += "`r`n----- $name -----`r`n" + [IO.File]::ReadAllText($path)
@@ -68,11 +68,14 @@ try {
     }
     [IO.File]::WriteAllText($noticesPath, $notices, $utf8)
     [IO.Directory]::Delete((Join-Path $stage 'licenses'))
-    $coreNotice = Join-Path $stage 'ThirdPartyNotices/SharpZipLib.txt'
-    if ((Get-FileHash -LiteralPath $coreNotice).Hash -ne (Get-FileHash -LiteralPath (Join-Path $repo 'src/ExHyperV.Core/ThirdPartyNotices/SharpZipLib.txt')).Hash) {
-        throw 'Unexpected SharpZipLib notice in the publish output.'
+    foreach ($name in @('SharpZipLib.txt', 'HvRDP.txt')) {
+        $coreNotice = Join-Path $stage "ThirdPartyNotices/$name"
+        $sourceNotice = Join-Path $repo "src/ExHyperV.Core/ThirdPartyNotices/$name"
+        if ((Get-FileHash -LiteralPath $coreNotice).Hash -ne (Get-FileHash -LiteralPath $sourceNotice).Hash) {
+            throw "Unexpected $name notice in the publish output."
+        }
+        [IO.File]::Delete($coreNotice)
     }
-    [IO.File]::Delete($coreNotice)
     [IO.Directory]::Delete((Join-Path $stage 'ThirdPartyNotices'))
 
     $guide = Join-Path $stage 'README.md'

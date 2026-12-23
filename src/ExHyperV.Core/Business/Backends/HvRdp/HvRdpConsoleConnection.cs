@@ -10,13 +10,13 @@ using NativeTakeDelegate = Func<(long Adapter, ulong Epoch, long Sequence, ulong
 using NativeBinderDelegate = Func<Action, (Func<(long Adapter, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Handle, ulong ReadKey, ulong ReturnKey)?> TakeLatest, Func<ulong> RequestCpu, Action Dispose)>;
 
 /// <summary>
-/// 由调用方管理生命周期的单个 FreeRDP 控制台连接。
+/// 由调用方管理生命周期的单个 HvRDP 控制台连接。
 /// </summary>
 /// <remarks>
 /// 事件在后台线程触发；调用方须自行调度界面更新，不得阻塞回调线程。
 /// 此对象不读取或写入宿主剪贴板。连接停止后如需重连，应创建新对象。
 /// </remarks>
-internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard, IConsoleFileClipboard, IServiceProvider, IConsoleDesktopScaleSource
+internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard, IConsoleFileClipboard, IServiceProvider, IConsoleDesktopScaleSource
 {
     private readonly object gate = new();
     private readonly ConsoleConnectionOptions options;
@@ -24,9 +24,9 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
     public bool RequiresLocalDesktopScale => Volatile.Read(ref localDesktopScale);
     private bool localDesktopScale;
     public event Action? DesktopScaleModeChanged;
-    private readonly IConsoleNativeBackend backend;
+    private readonly IConsoleRdpBackend backend;
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private IConsoleNativeConnection? native;
+    private IConsoleRdpSession? transport;
     private ConsoleConnectionState state;
     private bool started, stopping, clipboardAvailable, audioOutputAvailable, audioInputAvailable;
     private bool connectTimedOut;
@@ -40,18 +40,18 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
     private readonly AudioInputEndpoint? audioInput;
     private Timer? inputRetry;
     private readonly HashSet<GpuBridgeSession> gpuSessions = [];
-    private bool nativeGpuOpen;
+    private bool gpuOpen;
     private bool gpuCpuForced;
     private ulong gpuEpochBump;
     private bool relativePointerSupported;
 
-    /// <summary>创建尚未启动的控制台连接并同步校验选项；原生组件在 Start 后加载。</summary>
+    /// <summary>创建尚未启动的控制台连接并同步校验选项；会话在 Start 后创建。</summary>
     /// <param name="options">本地虚拟机连接选项；不能为空且须满足尺寸、缩放和超时限制。</param>
-    /// <param name="enhanced">由所选连接标识确定的 FreeRDP 模式。</param>
+    /// <param name="enhanced">由所选连接标识确定的 HvRDP 模式。</param>
     /// <exception cref="ArgumentNullException">options 为 null。</exception>
     /// <exception cref="ArgumentException">虚拟机 GUID 为空，或尺寸、缩放、超时不在允许范围内。</exception>
-    public FreeRdpConsoleConnection(ConsoleConnectionOptions options, bool enhanced) : this(options, enhanced, new FreeRdpNative(enhanced)) { }
-    internal FreeRdpConsoleConnection(ConsoleConnectionOptions options, bool enhanced, IConsoleNativeBackend backend)
+    public HvRdpConsoleConnection(ConsoleConnectionOptions options, bool enhanced) : this(options, enhanced, new HvRdpSessionBackend(enhanced)) { }
+    internal HvRdpConsoleConnection(ConsoleConnectionOptions options, bool enhanced, IConsoleRdpBackend backend)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(backend);
@@ -65,7 +65,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             if (options.RedirectAudioOutput) audioOutput = new(this);
             if (options.RedirectAudioInput) audioInput = new(this);
         }
-        inputs = new((kind, data) => native is not null && native.Send(kind, data));
+        inputs = new((kind, data) => transport is not null && transport.Send(kind, data));
     }
 
     private static void ValidateDesktop(ConsoleConnectionOptions options)
@@ -78,8 +78,8 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
 
     /// <summary>线程安全读取的连接状态。</summary>
     public ConsoleConnectionState State { get { lock (gate) return state; } }
-    /// <summary>当前原生 RDPGFX 已观测到的编解码器掩码（0x80=HEVC420, 0x40=AVC444, 0x20=AVC420）。</summary>
-    internal uint GfxCodecMask { get { lock (gate) return native?.GfxCodecMask ?? 0u; } }
+    /// <summary>当前 RDPGFX 已观测到的编解码器掩码（0x80=HEVC420, 0x40=AVC444, 0x20=AVC420）。</summary>
+    internal uint GfxCodecMask { get { lock (gate) return transport?.GfxCodecMask ?? 0u; } }
     /// <summary>此连接的选择标识；基本与增强模式分别报告自己的标识。</summary>
     public string BackendId => enhanced ? ConsoleService.RdpEnhancedBackendId : ConsoleService.RdpBasicBackendId;
     /// <summary>画面能力；与原 FrameReceived 共用同一条帧租约路径，不复制像素。</summary>
@@ -115,7 +115,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
     public event Action<uint>? ResizeRejected;
 
     /// <summary>启动后台连接并立即返回；同一对象只能启动一次，已经断开或请求停止后不能再次启动。</summary>
-    /// <remarks>订阅事件应先于此调用。原生加载、连接和超时错误通过 Disconnected 报告；重复启动会同步抛出 InvalidOperationException。</remarks>
+    /// <remarks>订阅事件应先于此调用。会话初始化、连接和超时错误通过 Disconnected 报告；重复启动会同步抛出 InvalidOperationException。</remarks>
     /// <exception cref="InvalidOperationException">此对象已启动过或已请求停止。</exception>
     public void Start()
     {
@@ -132,21 +132,21 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
     {
         uint error = 0;
         string? message = null;
-        IConsoleNativeConnection? owned = null;
+        IConsoleRdpSession? owned = null;
         try
         {
             CoreDiagnostics.Report("ConsoleConnecting", TraceEventType.Information, details: $"enhanced={enhanced}", vmId: options.VmId);
-            owned = backend.Create(options, OnNativeEvent, OnNativeFrame);
+            owned = backend.Create(options, OnSessionEvent, OnSessionFrame);
             bool openGpuNow;
             lock (gate)
             {
-                native = owned;
+                transport = owned;
                 if (!stopping && filesReceived != null) owned.Send(15, [1, 0, 0, 0]);
                 openGpuNow = !stopping && gpuSessions.Count > 0 && !gpuCpuForced;
-                if (openGpuNow) nativeGpuOpen = true;
+                if (openGpuNow) gpuOpen = true;
                 if (stopping) owned.Stop();
             }
-            if (openGpuNow) owned.OpenGpu(OnNativeGpuAvailable);
+            if (openGpuNow) owned.OpenGpu(OnSessionGpuAvailable);
             if (options.HostCursor)
             {
                 Span<byte> mode = [1, 0, 0, 0];
@@ -160,10 +160,11 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                     connectTimedOut = true;
                     stopping = true;
                     state = ConsoleConnectionState.Disconnecting;
-                    native?.Stop();
+                    transport?.Stop();
                 }
             }, null, options.ConnectTimeout, Timeout.InfiniteTimeSpan);
             error = owned.Run();
+            message = owned.DisconnectMessage;
         }
         catch (Exception ex) { error = 0xffffffff; message = ex.Message; }
         finally
@@ -171,10 +172,10 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             bool closeGpu;
             lock (gate)
             {
-                native = null;
+                transport = null;
                 stopping = true;
-                closeGpu = nativeGpuOpen;
-                nativeGpuOpen = false;
+                closeGpu = gpuOpen;
+                gpuOpen = false;
                 foreach (var session in gpuSessions) session.MarkDetached();
                 gpuSessions.Clear();
                 ClearFileState();
@@ -202,7 +203,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 audioInputFormat = null;
                 relativePointerSupported = false;
             }
-            // A Disconnected subscriber can safely await/perform disposal: native cleanup is finished.
+            // A Disconnected subscriber can safely await/perform disposal: session cleanup is finished.
             CoreDiagnostics.Report("ConsoleDisconnected", error == 0 ? TraceEventType.Information : TraceEventType.Error,
                 details: $"errorCode={error}", vmId: options.VmId);
             if (notifyClipboard) Raise(ClipboardAvailabilityChanged, false);
@@ -213,7 +214,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         }
     }
 
-    private void OnNativeEvent(uint kind, byte[] data, uint a, uint b)
+    private void OnSessionEvent(uint kind, byte[] data, uint a, uint b)
     {
         lock (gate) { if (stopping || !started) return; }
         switch (kind)
@@ -326,13 +327,13 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
 
     public ConsoleFrame? CaptureFrame()
     {
-        // Drain this call before Run's finally clears/disposes native. Do not keep
+        // Drain this call before Run's finally clears/disposes transport. Do not keep
         // a permanent managed lease: that would prevent in-place cursor updates.
         lock (gate)
-            return !stopping && state == ConsoleConnectionState.Connected ? native?.CaptureFrame() : null;
+            return !stopping && state == ConsoleConnectionState.Connected ? transport?.CaptureFrame() : null;
     }
 
-    private void OnNativeFrame(ConsoleFrame frame)
+    private void OnSessionFrame(ConsoleFrame frame)
     {
         if (frame.Width <= 0 || frame.Height <= 0 || frame.Width > 8192 || frame.Height > 8192
             || frame.Stride != (long)frame.Width * 4 || frame.ByteLength != (long)frame.Stride * frame.Height
@@ -461,7 +462,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         if (!ConsolePayload.TryWriteClipboard(clipboard, out var data)) return false;
         lock (gate)
         {
-            if (!clipboardAvailable || stopping || state != ConsoleConnectionState.Connected || native is null || !native.Send(4, data)) return false;
+            if (!clipboardAvailable || stopping || state != ConsoleConnectionState.Connected || transport is null || !transport.SetClipboard(data)) return false;
             unchecked { clipboardRevision++; }
             ClearFileState();
             return true;
@@ -502,7 +503,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         }
     }
 
-    private bool CanSendInput => !stopping && state == ConsoleConnectionState.Connected && native is not null;
+    private bool CanSendInput => !stopping && state == ConsoleConnectionState.Connected && transport is not null;
 
     private void ScheduleInputRetry()
     {
@@ -535,11 +536,11 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 ScheduleInputRetry();
                 if (inputs.HasPending) return false;
             }
-            return native!.Send(kind, data);
+            return transport!.Send(kind, data);
         }
     }
 
-    /// <summary>请求停止连接，并等待原生连接清理结束；可重复调用。</summary>
+    /// <summary>请求停止连接，并等待会话清理结束；可重复调用。</summary>
     /// <returns>等待底层清理完成的任务；Disconnected 订阅者独立执行。</returns>
     /// <remarks>未启动时调用会关闭该对象的启动资格。不要在普通帧或输入事件回调中同步阻塞等待断开，否则可能阻塞底层退出。</remarks>
     public Task DisconnectAsync()
@@ -551,16 +552,16 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 stopping = true;
                 ClearFileState();
                 if (!started) completion.TrySetResult();
-                else { state = ConsoleConnectionState.Disconnecting; native?.Stop(); }
+                else { state = ConsoleConnectionState.Disconnecting; transport?.Stop(); }
             }
             return completion.Task;
         }
     }
 
-    /// <summary>异步请求停止并等待原生资源清理。</summary>
+    /// <summary>异步请求停止并等待会话资源清理。</summary>
     /// <returns>底层清理完成时结束的异步操作；不使其他仍有效的帧租约失效。</returns>
     public ValueTask DisposeAsync() => new(DisconnectAsync());
-    /// <summary>请求清理并立即返回，不阻塞事件线程；需要等待原生资源释放时使用 DisposeAsync。</summary>
+    /// <summary>请求清理并立即返回，不阻塞事件线程；需要等待会话资源释放时使用 DisposeAsync。</summary>
     public void Dispose() => _ = DisconnectAsync();
 
     private bool IsAudioOutputAvailable { get { lock (gate) return audioOutputAvailable && !stopping && state == ConsoleConnectionState.Connected; } }
@@ -584,7 +585,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             lock (gate)
             {
                 if (!CanSendInput || !audioInputAvailable || format != audioInputFormat) return false;
-                return native!.Send(7, packet);
+                return transport!.Send(7, packet);
             }
         }
         finally
@@ -593,7 +594,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         }
     }
 
-    private sealed class AudioOutputEndpoint(FreeRdpConsoleConnection owner) : IConsoleAudioOutput
+    private sealed class AudioOutputEndpoint(HvRdpConsoleConnection owner) : IConsoleAudioOutput
     {
         public bool IsAvailable => owner.IsAudioOutputAvailable;
         public event Action<bool>? AvailabilityChanged;
@@ -602,7 +603,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         internal void RaiseAudioReceived(ConsoleAudioPacket packet) => Raise(AudioReceived, packet);
     }
 
-    private sealed class AudioInputEndpoint(FreeRdpConsoleConnection owner) : IConsoleAudioInput
+    private sealed class AudioInputEndpoint(HvRdpConsoleConnection owner) : IConsoleAudioInput
     {
         public bool IsAvailable => owner.IsAudioInputAvailable;
         public ConsoleAudioFormat? Format => owner.CurrentAudioInputFormat;
@@ -622,7 +623,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
     {
         ArgumentNullException.ThrowIfNull(onAvailable);
         var session = new GpuBridgeSession(this, onAvailable);
-        IConsoleNativeConnection? currentNative = null;
+        IConsoleRdpSession? currentSession = null;
         bool openNow = false, reopenNow = false;
         lock (gate)
         {
@@ -635,12 +636,12 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 gpuSessions.Add(session);
                 bool wasForced = gpuCpuForced;
                 gpuCpuForced = false;
-                if (native is not null)
+                if (transport is not null)
                 {
-                    currentNative = native;
-                    if (!nativeGpuOpen)
+                    currentSession = transport;
+                    if (!gpuOpen)
                     {
-                        nativeGpuOpen = true;
+                        gpuOpen = true;
                         openNow = true;
                     }
                     else if (wasForced)
@@ -650,19 +651,19 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 }
             }
         }
-        if (reopenNow && currentNative is not null)
+        if (reopenNow && currentSession is not null)
         {
-            currentNative.CloseGpu();
-            currentNative.OpenGpu(OnNativeGpuAvailable);
+            currentSession.CloseGpu();
+            currentSession.OpenGpu(OnSessionGpuAvailable);
         }
-        else if (openNow && currentNative is not null)
+        else if (openNow && currentSession is not null)
         {
-            currentNative.OpenGpu(OnNativeGpuAvailable);
+            currentSession.OpenGpu(OnSessionGpuAvailable);
         }
         return (session.TakeLatest, session.RequestCpu, session.Dispose);
     }
 
-    private void OnNativeGpuAvailable()
+    private void OnSessionGpuAvailable()
     {
         Action? single = null;
         List<Action>? multiple = null;
@@ -688,7 +689,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         }
     }
 
-    private sealed class GpuBridgeSession(FreeRdpConsoleConnection owner, Action callback) : IDisposable
+    private sealed class GpuBridgeSession(HvRdpConsoleConnection owner, Action callback) : IDisposable
     {
         private bool disposed, detached, switchedToCpu;
         private ulong cpuEpoch;
@@ -699,28 +700,28 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
 
         internal void Detach()
         {
-            IConsoleNativeConnection? closeNative = null;
+            IConsoleRdpSession? closeSession = null;
             lock (owner.gate)
             {
                 if (detached || disposed) return;
                 detached = true;
-                if (owner.gpuSessions.Remove(this) && owner.gpuSessions.Count == 0 && owner.nativeGpuOpen)
+                if (owner.gpuSessions.Remove(this) && owner.gpuSessions.Count == 0 && owner.gpuOpen)
                 {
-                    owner.nativeGpuOpen = false;
-                    if (!owner.stopping) closeNative = owner.native;
+                    owner.gpuOpen = false;
+                    if (!owner.stopping) closeSession = owner.transport;
                 }
             }
-            closeNative?.CloseGpu();
+            closeSession?.CloseGpu();
         }
 
         internal (long Adapter, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Handle, ulong ReadKey, ulong ReturnKey)? TakeLatest()
         {
-            IConsoleNativeConnection? n;
+            IConsoleRdpSession? n;
             lock (owner.gate)
             {
                 if (disposed || detached || switchedToCpu || !owner.gpuSessions.Contains(this) || owner.stopping || owner.gpuCpuForced)
                     return null;
-                n = owner.native;
+                n = owner.transport;
             }
             var frame = n?.TakeGpuLatest();
             if (frame is { SlotDims: var dims })
@@ -746,7 +747,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
 
         internal ulong RequestCpu()
         {
-            IConsoleNativeConnection? n;
+            IConsoleRdpSession? n;
             lock (owner.gate)
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
@@ -754,34 +755,34 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 if (detached || owner.stopping) return owner.gpuEpochBump;
                 switchedToCpu = true;
                 owner.gpuCpuForced = true;
-                n = owner.native;
+                n = owner.transport;
             }
-            ulong nativeEpoch = n?.RequestGpuCpu() ?? 0;
+            ulong sessionEpoch = n?.RequestGpuCpu() ?? 0;
             lock (owner.gate)
             {
-                cpuEpoch = owner.gpuEpochBump = Math.Max(owner.gpuEpochBump + 1, nativeEpoch);
+                cpuEpoch = owner.gpuEpochBump = Math.Max(owner.gpuEpochBump + 1, sessionEpoch);
                 return cpuEpoch;
             }
         }
 
         public void Dispose()
         {
-            IConsoleNativeConnection? closeNative = null;
+            IConsoleRdpSession? closeSession = null;
             lock (owner.gate)
             {
                 if (disposed) return;
                 disposed = true;
-                if (owner.gpuSessions.Remove(this) && owner.gpuSessions.Count == 0 && owner.nativeGpuOpen)
+                if (owner.gpuSessions.Remove(this) && owner.gpuSessions.Count == 0 && owner.gpuOpen)
                 {
-                    owner.nativeGpuOpen = false;
-                    if (!owner.stopping) closeNative = owner.native;
+                    owner.gpuOpen = false;
+                    if (!owner.stopping) closeSession = owner.transport;
                 }
             }
-            closeNative?.CloseGpu();
+            closeSession?.CloseGpu();
         }
     }
 
-    // An observer exception must never unwind through a native FreeRDP callback.
+    // An observer exception must never unwind through an HvRDP callback.
     private static void Raise(Action? handlers)
     { if (handlers is not null) foreach (Action handler in handlers.GetInvocationList()) { try { handler(); } catch (Exception diagnosticError) { CoreDiagnostics.Report("ConsoleObserverFailed", error: diagnosticError); } } }
     private static void Raise<T>(Action<T>? handlers, T value)

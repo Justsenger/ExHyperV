@@ -40,9 +40,7 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj">
-      <AdditionalProperties Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
-    </ProjectReference>
+    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.9" />
   </ItemGroup>
   <ItemGroup>
@@ -53,7 +51,7 @@
     <InternalsVisibleTo Include="ExHyperV.Server.Tests" />
     <None Update="README.md;README_zh.md;LICENSE;THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../ExHyperV.Core/ThirdPartyNotices/SharpZipLib.txt" Link="licenses\SharpZipLib.txt" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../ExHyperV.Core/external/freerdp/LICENSE-IronRDP-MIT.txt" Link="licenses\LICENSE-IronRDP-MIT.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../ExHyperV.Core/ThirdPartyNotices/HvRDP.txt" Link="licenses\HvRDP.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="AddCoreDocumentationBrotliResource" AfterTargets="ResolveReferences" BeforeTargets="CompressDesktopResources;CollectCompressedDesktopResources;AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
     <ItemGroup>

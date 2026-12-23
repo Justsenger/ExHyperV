@@ -15,7 +15,7 @@ if (!$msbuild) { throw '请安装 VS 2026 MSBuild 和 .NET 11 SDK。' }
 $artifacts = Join-Path $repo ".cache/mcp/tests/$Runtime"
 New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
 & $msbuild (Join-Path $PSScriptRoot 'ExHyperV.Mcp.Tests.csproj') /restore /t:Build /nologo /nr:false `
-    /p:Configuration=Release "/p:RuntimeIdentifier=$Runtime" "/p:ExHyperVConsoleRuntime=$Runtime" /p:RestoreLockedMode=true `
+    /p:Configuration=Release "/p:RuntimeIdentifier=$Runtime" /p:RestoreLockedMode=true `
     /p:UseArtifactsOutput=true "/p:ArtifactsPath=$artifacts" "/flp:logfile=$artifacts/build.log;verbosity=normal" '/clp:ErrorsOnly;Summary'
 if ($LASTEXITCODE -ne 0) { throw "MCP 测试构建失败：$LASTEXITCODE" }
 $test = Join-Path $artifacts "bin/ExHyperV.Mcp.Tests/release_$Runtime/ExHyperV.Mcp.Tests.exe"

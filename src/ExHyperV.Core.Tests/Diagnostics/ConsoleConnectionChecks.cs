@@ -117,31 +117,28 @@ internal static class ConsoleConnectionChecks
     }
     internal static void CheckValidation(Action<bool, string> check)
     {
-        var descriptor = typeof(FreeRdpNative).GetNestedType("FrameDescriptor", BindingFlags.NonPublic)!;
-        check(Marshal.SizeOf(descriptor) == 64 && Marshal.OffsetOf(descriptor, "Pixels") == 24
-            && Marshal.OffsetOf(descriptor, "Sequence") == 32 && Marshal.OffsetOf(descriptor, "BaseSequence") == 40
-            && Marshal.OffsetOf(descriptor, "Left") == 48 && Marshal.OffsetOf(descriptor, "Bottom") == 60,
-            "Console retained-frame descriptor matches the 64-byte native ABI on the current architecture");
+        check(typeof(HvRDP.HvRdpFrame).GetProperty("PixelPointer")?.PropertyType == typeof(nint),
+            "Console frame exposes a pointer-sized pixel address");
         var backend = new FakeBackend();
-        check(Throws<ArgumentException>(() => new FreeRdpConsoleConnection(Options() with { VmId = Guid.Empty }, true, backend)),
+        check(Throws<ArgumentException>(() => new HvRdpConsoleConnection(Options() with { VmId = Guid.Empty }, true, backend)),
             "Console requires an explicit VM identity without starting native code");
-        check(Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { Width = int.MaxValue }, true, backend)) &&
-            Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { Width = 8192, Height = 8192 }, true, backend)) &&
-            Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { Height = 0 }, true, backend)),
+        check(Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { Width = int.MaxValue }, true, backend)) &&
+            Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { Width = 8192, Height = 8192 }, true, backend)) &&
+            Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { Height = 0 }, true, backend)),
             "Console rejects invalid and over-budget initial frame dimensions");
-        check(Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { DesktopScale = 99 }, true, backend)) &&
-            Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { DesktopScale = 501 }, true, backend)) &&
-            Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.Zero }, true, backend)) &&
-            Throws<ArgumentOutOfRangeException>(() => new FreeRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.FromMinutes(3) }, true, backend)),
+        check(Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { DesktopScale = 99 }, true, backend)) &&
+            Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { DesktopScale = 501 }, true, backend)) &&
+            Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.Zero }, true, backend)) &&
+            Throws<ArgumentOutOfRangeException>(() => new HvRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.FromMinutes(3) }, true, backend)),
             "Console validates DPI and finite connection timeout before allocating native resources");
         check(!ConsolePayload.IsFrame(new byte[16], 1, 1) && !ConsolePayload.IsFrame([], uint.MaxValue, uint.MaxValue) &&
             !ConsolePayload.IsFrame([], 8192, 8192) && !ConsolePayload.IsFrame([], 0, 1) && ConsolePayload.IsFrame(new byte[16], 2, 2),
             "Console frame admission requires exact bounded BGRA storage and checks multiplication before use");
-        using var allEnabled = new FreeRdpConsoleConnection(Options(), true, new FakeBackend());
-        using var noClip = new FreeRdpConsoleConnection(Options() with { RedirectClipboard = false }, true, new FakeBackend());
-        using var noAudioOut = new FreeRdpConsoleConnection(Options() with { RedirectAudioOutput = false }, true, new FakeBackend());
-        using var noAudioIn = new FreeRdpConsoleConnection(Options() with { RedirectAudioInput = false }, true, new FakeBackend());
-        using var basicDisabled = new FreeRdpConsoleConnection(Options(), false, new FakeBackend());
+        using var allEnabled = new HvRdpConsoleConnection(Options(), true, new FakeBackend());
+        using var noClip = new HvRdpConsoleConnection(Options() with { RedirectClipboard = false }, true, new FakeBackend());
+        using var noAudioOut = new HvRdpConsoleConnection(Options() with { RedirectAudioOutput = false }, true, new FakeBackend());
+        using var noAudioIn = new HvRdpConsoleConnection(Options() with { RedirectAudioInput = false }, true, new FakeBackend());
+        using var basicDisabled = new HvRdpConsoleConnection(Options(), false, new FakeBackend());
         check(allEnabled.Clipboard is not null && allEnabled.AudioOutput is not null && allEnabled.AudioInput is not null &&
             noClip.Clipboard is null && noClip.AudioOutput is not null && noClip.AudioInput is not null &&
             noAudioOut.Clipboard is not null && noAudioOut.AudioOutput is null && noAudioOut.AudioInput is not null &&
@@ -201,7 +198,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckAudioStreams(Action<bool, string> check)
     {
         var basicBackend = new FakeBackend();
-        using var basic = new FreeRdpConsoleConnection(Options(), false, basicBackend);
+        using var basic = new HvRdpConsoleConnection(Options(), false, basicBackend);
         check(basic.AudioOutput is null && basic.AudioInput is null,
             "RdpBasic connections expose neither AudioOutput nor AudioInput");
         await Start(basic, basicBackend);
@@ -213,7 +210,7 @@ internal static class ConsoleConnectionChecks
         await basic.DisconnectAsync().WaitAsync(Timeout);
 
         var backend = new FakeBackend();
-        using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         var output = connection.AudioOutput!;
         var input = connection.AudioInput!;
         check(output is not null && input is not null && !(output is IConsoleAudioInput) && !(input is IConsoleAudioOutput)
@@ -294,7 +291,7 @@ internal static class ConsoleConnectionChecks
             "DisconnectAsync resets AudioOutput and AudioInput availability and notifies listeners");
 
         var optOutBackend = new FakeBackend();
-        using var optOutConnection = new FreeRdpConsoleConnection(
+        using var optOutConnection = new HvRdpConsoleConnection(
             Options() with { RedirectClipboard = false, RedirectAudioOutput = false, RedirectAudioInput = false },
             true,
             optOutBackend);
@@ -359,8 +356,8 @@ internal static class ConsoleConnectionChecks
     {
         var aBackend = new FakeBackend();
         var bBackend = new FakeBackend();
-        await using var a = new FreeRdpConsoleConnection(Options(), true, aBackend);
-        await using var b = new FreeRdpConsoleConnection(Options(), true, bBackend);
+        await using var a = new HvRdpConsoleConnection(Options(), true, aBackend);
+        await using var b = new HvRdpConsoleConnection(Options(), true, bBackend);
         var aFrames = new List<ConsoleFrame>(); var bFrames = new List<ConsoleFrame>();
         var aClipboard = new List<ConsoleClipboardData>(); var bClipboard = new List<ConsoleClipboardData>();
         a.FrameReceived += frame => aFrames.Add(frame.Retain()); b.FrameReceived += frame => bFrames.Add(frame.Retain());
@@ -390,7 +387,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckFrameLeases(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         ConsoleFrame? borrowed = null, first = null, second = null;
         byte[]? snapshot = null;
         bool secondObserverRead = false;
@@ -436,7 +433,7 @@ internal static class ConsoleConnectionChecks
         finally { first?.Dispose(); second?.Dispose(); }
 
         var unobserved = new FakeBackend();
-        await using var noSubscriber = new FreeRdpConsoleConnection(Options(), true, unobserved);
+        await using var noSubscriber = new HvRdpConsoleConnection(Options(), true, unobserved);
         await Start(noSubscriber, unobserved);
         unobserved.Emit(3, [1, 2, 3, 255], 1, 1);
         unobserved.Emit(3, [1, 2, 3, 255], uint.MaxValue, 1);
@@ -493,7 +490,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckInput(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         check(!connection.SendKey(30, false, true) && !connection.SetClipboard(new([])), "Console rejects input before a connection exists");
         await Start(connection, backend);
         check(!connection.SendPointer(0, 0), "Console does not guess pointer coordinates before the first actual frame");
@@ -534,7 +531,7 @@ internal static class ConsoleConnectionChecks
         check(!connection.SetClipboard(new([])), "Console immediately refuses clipboard writes after guest channel closure");
 
         var basicBackend = new FakeBackend();
-        await using var basic = new FreeRdpConsoleConnection(Options(), false, basicBackend);
+        await using var basic = new HvRdpConsoleConnection(Options(), false, basicBackend);
         int received = 0; basic.ClipboardReceived += _ => received++;
         await Start(basic, basicBackend); basicBackend.Emit(5, [], 1, 0); basicBackend.Emit(4, new byte[4]);
         check(!basic.Resize(1280, 720) && !basic.SetClipboard(new([])) && received == 0,
@@ -544,7 +541,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckShutdown(Action<bool, string> check)
     {
         var backend = new FakeBackend { DelayExit = true };
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         int lateFrames = 0; connection.FrameReceived += _ => lateFrames++;
         var disconnected = NewSignal<bool>();
         connection.Disconnected += _ => disconnected.TrySetResult(backend.Native.Disposals == 1 && connection.State == ConsoleConnectionState.Disconnected);
@@ -565,7 +562,7 @@ internal static class ConsoleConnectionChecks
                 "Console disposal is idempotent and a stopped connection cannot silently reopen");
         }
         finally { backend.Native.Exit.Set(); }
-        using var unused = new FreeRdpConsoleConnection(Options(), true, new FakeBackend());
+        using var unused = new HvRdpConsoleConnection(Options(), true, new FakeBackend());
         await unused.DisposeAsync();
         check(unused.State == ConsoleConnectionState.Disconnected && Throws<InvalidOperationException>(unused.Start),
             "Console disposing before Start allocates no connection and permanently closes the object");
@@ -574,7 +571,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckStopDuringCreation(Action<bool, string> check)
     {
         var backend = new FakeBackend { DelayCreate = true };
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         connection.Start(); await backend.CreateEntered.Task.WaitAsync(Timeout);
         try
         {
@@ -592,19 +589,19 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckFailures(Action<bool, string> check)
     {
         var failed = new FakeBackend { CreateFailure = true };
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, failed);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, failed);
         var result = NewSignal<ConsoleDisconnectInfo>(); connection.Disconnected += r => result.TrySetResult(r);
         connection.Start(); var error = await result.Task.WaitAsync(Timeout);
         check(error.ErrorCode != 0 && error.Error?.Contains("expected create failure", StringComparison.Ordinal) == true &&
             connection.State == ConsoleConnectionState.Disconnected, "Console native-load failure becomes a completed connection error instead of a stranded connecting state");
         var backend = new FakeBackend { RunFailure = true };
-        await using var running = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var running = new HvRdpConsoleConnection(Options(), true, backend);
         var runResult = NewSignal<ConsoleDisconnectInfo>(); running.Disconnected += r => runResult.TrySetResult(r);
         running.Start(); var runError = await runResult.Task.WaitAsync(Timeout);
         check(runError.ErrorCode != 0 && backend.Native.Disposals == 1,
             "Console a transport exception still releases its native connection exactly once");
         var observers = new FakeBackend();
-        await using var observed = new FreeRdpConsoleConnection(Options(), true, observers);
+        await using var observed = new HvRdpConsoleConnection(Options(), true, observers);
         int connected = 0, loggedIn = 0, frames = 0, clipboards = 0;
         observed.Connected += () => throw new InvalidOperationException("observer"); observed.Connected += () => connected++;
         observed.LoginCompleted += () => loggedIn++;
@@ -619,20 +616,20 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckCallbackDisposal(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         var disposed = NewSignal<bool>();
         connection.Connected += () => { connection.Dispose(); disposed.TrySetResult(true); };
         connection.Start(); await backend.Native.RunEntered.Task.WaitAsync(Timeout);
         backend.Emit(1, []);
         check(await disposed.Task.WaitAsync(Timeout), "Console Dispose can request stop from an event callback without waiting on that callback thread");
         await connection.DisconnectAsync().WaitAsync(Timeout);
-        check(backend.Native.Disposals == 1, "Console callback-triggered stop still completes native cleanup");
+        check(backend.Native.Disposals == 1, "Console callback-triggered stop still completes session cleanup");
     }
 
     internal static async Task CheckSendShutdownRace(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         await Start(connection, backend);
         backend.Native.DelaySend = true;
         var sending = Task.Run(() => connection.SendKey(30, false, false));
@@ -653,7 +650,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckConnectTimeout(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.FromMilliseconds(50) }, true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.FromMilliseconds(50) }, true, backend);
         var disconnected = NewSignal<ConsoleDisconnectInfo>();
         connection.Disconnected += result => disconnected.TrySetResult(result);
         connection.Start();
@@ -661,9 +658,9 @@ internal static class ConsoleConnectionChecks
         check(result.ErrorCode == 0xfffffffe && result.Error?.Contains("timed out", StringComparison.OrdinalIgnoreCase) == true && backend.Native.Stops > 0,
             "Console a handshake that never reaches Connected is stopped by the Core connection deadline with a distinct timeout result");
         check(connection.State == ConsoleConnectionState.Disconnected && backend.Native.Disposals == 1 &&
-            connection.DisconnectAsync().IsCompleted, "Console deadline cancellation waits for native cleanup before completing disconnection");
+            connection.DisconnectAsync().IsCompleted, "Console deadline cancellation waits for session cleanup before completing disconnection");
         var connectedBackend = new FakeBackend { ConnectOnRun = true };
-        await using var connected = new FreeRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.FromMilliseconds(50) }, true, connectedBackend);
+        await using var connected = new HvRdpConsoleConnection(Options() with { ConnectTimeout = TimeSpan.FromMilliseconds(50) }, true, connectedBackend);
         await Start(connected, connectedBackend);
         await Task.Delay(150);
         check(connected.State == ConsoleConnectionState.Connected && connectedBackend.Native.Stops == 0 && connectedBackend.Native.Disposals == 0,
@@ -673,7 +670,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckResizeRejection(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         var rejections = new List<uint>();
         connection.ResizeRejected += _ => throw new InvalidOperationException("observer");
         connection.ResizeRejected += rejections.Add;
@@ -686,7 +683,7 @@ internal static class ConsoleConnectionChecks
         await connection.DisconnectAsync().WaitAsync(Timeout); backend.Emit(6, [], 3, 88);
         check(rejections.Count == 1, "Console stopped connections ignore late resize rejections from an old transport");
         var basicBackend = new FakeBackend();
-        await using var basic = new FreeRdpConsoleConnection(Options(), false, basicBackend);
+        await using var basic = new HvRdpConsoleConnection(Options(), false, basicBackend);
         int basicRejections = 0; basic.ResizeRejected += _ => basicRejections++;
         await Start(basic, basicBackend); basicBackend.Emit(6, [], 3, 87);
         check(basicRejections == 0, "Console basic mode never exposes an enhanced-only resize rejection");
@@ -695,7 +692,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckClipboardRevision(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         int received = 0; connection.ClipboardReceived += _ => received++;
         await Start(connection, backend); backend.Emit(5, [], 1, 0);
         var local = new ConsoleClipboardData([new(13, null, Encoding.Unicode.GetBytes("new local\0"))]);
@@ -728,7 +725,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckSpecialKeyboardInput(Action<bool, string> check)
     {
         var backend = new FakeBackend();
-        await using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         check(!connection.SendPause() && !connection.SynchronizeKeyboard(ConsoleKeyboardToggleState.NumLock) && backend.Native.Sent.IsEmpty,
             "Console Pause and lock-key synchronization are refused before a connection exists");
         await Start(connection, backend);
@@ -755,7 +752,7 @@ internal static class ConsoleConnectionChecks
     internal static async Task CheckGpuBridge(Action<bool, string> check)
     {
         var basicBackend = new FakeBackend();
-        using var basic = new FreeRdpConsoleConnection(Options(), false, basicBackend);
+        using var basic = new HvRdpConsoleConnection(Options(), false, basicBackend);
         check(((IServiceProvider)basic).GetService(typeof(NativeBinderDelegate)) is null
             && ((IServiceProvider)basic).GetService(typeof(string)) is null,
             "Basic session does not expose GPU delivery binder service");
@@ -765,7 +762,7 @@ internal static class ConsoleConnectionChecks
         using var frameGuard = new ConsoleFrame(4, 4, 16, new byte[64], 1, 0, new(0, 0, 4, 4), true, new FrameOwner(() => { }));
         backend.Native.FrameToCapture = frameGuard;
 
-        using var connection = new FreeRdpConsoleConnection(Options(), true, backend);
+        using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         check(((IServiceProvider)connection).GetService(typeof(string)) is null,
             "Enhanced session ignores unrelated IServiceProvider queries");
         var binder = ((IServiceProvider)connection).GetService(typeof(NativeBinderDelegate)) as NativeBinderDelegate;
@@ -778,7 +775,7 @@ internal static class ConsoleConnectionChecks
             "Pre-Start GPU bridge opening defers native OpenGpu until transport startup");
 
         await Start(connection, backend);
-        check(backend.Native.GpuOpens == 1, "FreeRdpConsoleConnection opens native GPU delivery when Run starts");
+        check(backend.Native.GpuOpens == 1, "HvRdpConsoleConnection opens native GPU delivery when Run starts");
 
         backend.Native.RaiseGpuAvailable();
         using var fakeHandle = new SafeFileHandle(nint.Zero, false);
@@ -823,14 +820,14 @@ internal static class ConsoleConnectionChecks
         check(backend.Native.GpuCloses == 2, "DisconnectAsync closes active GPU bridge session cleanly");
     }
 
-    private static async Task Start(FreeRdpConsoleConnection connection, FakeBackend backend)
+    private static async Task Start(HvRdpConsoleConnection connection, FakeBackend backend)
     {
         connection.Start(); await backend.Native.RunEntered.Task.WaitAsync(Timeout); backend.Emit(1, []);
     }
     private static bool Throws<T>(Action action) where T : Exception { try { action(); return false; } catch (T) { return true; } }
     private static TaskCompletionSource<T> NewSignal<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal sealed class FakeBackend : IConsoleNativeBackend
+    internal sealed class FakeBackend : IConsoleRdpBackend
     {
         internal readonly FakeNative Native;
         internal readonly ManualResetEventSlim CreateRelease = new();
@@ -841,13 +838,14 @@ internal static class ConsoleConnectionChecks
         private long frameSequence;
         internal int FramesCreated, FramesReleased;
         internal FakeBackend() => Native = new(this);
-        public IConsoleNativeConnection Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback)
+        public IConsoleRdpSession Create(ConsoleConnectionOptions options, Action<uint, byte[], uint, uint> callback, Action<ConsoleFrame> frameCallback)
         {
             this.callback = callback; this.frameCallback = frameCallback; CreateEntered.TrySetResult(true);
             if (DelayCreate && !CreateRelease.Wait(Timeout)) throw new TimeoutException("Create did not unblock");
             if (CreateFailure) throw new InvalidOperationException("expected create failure");
             return Native;
         }
+        internal void Deliver(ConsoleFrame frame) => frameCallback!(frame);
         internal void Emit(uint kind, byte[] bytes, uint a = 0, uint b = 0)
         {
             if (kind != 3) { callback!(kind, bytes, a, b); return; }
@@ -863,7 +861,7 @@ internal static class ConsoleConnectionChecks
 
     private sealed class FrameOwner(Action release) : IDisposable { public void Dispose() => release(); }
 
-    internal sealed class FakeNative(FakeBackend owner) : IConsoleNativeConnection
+    internal sealed class FakeNative(FakeBackend owner) : IConsoleRdpSession
     {
         internal readonly TaskCompletionSource<bool> RunEntered = NewSignal<bool>();
         internal readonly TaskCompletionSource<bool> SendEntered = NewSignal<bool>();

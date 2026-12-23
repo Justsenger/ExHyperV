@@ -144,8 +144,7 @@ foreach ($item in $Architecture) {
         & $msbuild $projectPath /restore /t:Publish /nologo /nr:false '/clp:ErrorsOnly;Summary' "/p:Configuration=Release" `
             "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$buildDirectory" "/p:Platform=$($definition.Platform)" `
             "/p:Version=$Version" "/p:RestoreLockedMode=true" "/p:GenerateSatelliteAssembliesForCore=true" `
-            "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
-            "/p:ExHyperVConsolePackageMode=directory" `
+            "/p:RuntimeIdentifier=$($definition.Runtime)" `
             @debugArgs "/p:PublishDir=$publishDirectory"
         if ($LASTEXITCODE -ne 0) {
             throw "Application publishing failed for $item"
@@ -156,11 +155,8 @@ foreach ($item in $Architecture) {
     if (-not (Test-Path -LiteralPath $sourceExe)) {
         throw "Published application was not found: $sourceExe"
     }
-    $consoleNativeDir = Join-Path $publishDirectory "native\freerdp"
-    foreach ($requiredNative in @("ExHyperV.FreeRdp.dll", "sha256.json")) {
-        if (-not (Test-Path -LiteralPath (Join-Path $consoleNativeDir $requiredNative))) {
-            throw "Published desktop application is missing console native file: native\freerdp\$requiredNative"
-        }
+    if (-not (Test-Path -LiteralPath (Join-Path $publishDirectory 'ThirdPartyNotices/HvRDP.txt'))) {
+        throw 'Missing HvRDP license in desktop output.'
     }
 
     if ($PublishOnly) {
@@ -201,8 +197,7 @@ foreach ($item in $Architecture) {
                 "/p:PublishAot=false" "/p:PublishTrimmed=false" "/p:GenerateSatelliteAssembliesForCore=true" `
                 "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$nonAotBuildDirectory" "/p:Platform=$($definition.Platform)" `
                 "/p:Version=$Version" `
-                "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
-                "/p:ExHyperVConsolePackageMode=directory" `
+                "/p:RuntimeIdentifier=$($definition.Runtime)" `
                 "/p:DebugType=portable" "/p:DebugSymbols=true" "/p:CopyOutputSymbolsToPublishDirectory=true" `
                 "/p:PublishDir=$nonAotPublishDirectory"
             if ($LASTEXITCODE -ne 0) {
@@ -250,18 +245,6 @@ foreach ($item in $Architecture) {
     if ($EnableSigning) {
         & $singleFileSigningScript -FilePath $sourceExe
         if ($LASTEXITCODE -ne 0) { throw "Application signing failed for $item" }
-
-        $nativeDlls = @(Get-ChildItem -LiteralPath $consoleNativeDir -File -Filter '*.dll' | Sort-Object Name)
-        if ($nativeDlls.Count -eq 0) {
-            throw "No console native DLLs found for signing in $consoleNativeDir"
-        }
-        $nativeHashes = [ordered]@{}
-        foreach ($dll in $nativeDlls) {
-            & $singleFileSigningScript -FilePath $dll.FullName
-            if ($LASTEXITCODE -ne 0) { throw "Console native signing failed for $($dll.FullName)" }
-            $nativeHashes[$dll.Name] = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll.FullName).Hash
-        }
-        [System.IO.File]::WriteAllText((Join-Path $consoleNativeDir 'sha256.json'), ($nativeHashes | ConvertTo-Json))
     }
     $brotliQuality = if ($FastCompression) { 6 } else { 11 }
     $portableParams = @{

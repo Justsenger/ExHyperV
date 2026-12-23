@@ -19,31 +19,8 @@ internal static class Compression
             Write(File.ReadAllBytes(input), destination);
             return;
         }
-        if (kind != "zip") throw new ArgumentException("Unknown resource format.", nameof(kind));
-        // Rebuild an uncompressed ZIP so the Brotli window can span native DLLs.
-        using var original = ZipFile.OpenRead(input);
-        using var stored = new MemoryStream();
-        using (var archive = new ZipArchive(stored, ZipArchiveMode.Create, leaveOpen: true))
-        foreach (var entry in original.Entries.OrderBy(e => NativeFamily(e.Name)).ThenByDescending(e => e.Length)
-            .ThenBy(e => e.FullName, StringComparer.Ordinal))
-        {
-            var copy = archive.CreateEntry(entry.FullName, CompressionLevel.NoCompression);
-            copy.LastWriteTime = new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
-            using var source = entry.Open();
-            using var target = copy.Open();
-            source.CopyTo(target);
-        }
-        Write(stored.GetBuffer().AsSpan(0, checked((int)stored.Length)), destination);
+        throw new ArgumentException("Unknown resource format.", nameof(kind));
     }
-
-    private static int NativeFamily(string name) => name switch
-    {
-        _ when name.StartsWith("libcrypto", StringComparison.Ordinal) => 1,
-        _ when name.StartsWith("libssl", StringComparison.Ordinal) => 2,
-        _ when name.StartsWith("libwinpr", StringComparison.Ordinal) => 3,
-        _ when name.StartsWith("libfreerdp", StringComparison.Ordinal) => 4,
-        _ => 0
-    };
 
     internal static void Write(ReadOnlySpan<byte> data, string destination)
     {
