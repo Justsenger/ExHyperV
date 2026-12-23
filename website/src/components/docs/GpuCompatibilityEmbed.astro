@@ -175,6 +175,8 @@ function formatDateFull(iso?: string | null) {
 }
 ---
 <div class="ex-doc-embed" data-docs-gpu-compat>
+  <p class="doc-probe-note">需先部署 GPU-PV 再在虚拟机内运行测试，在物理机运行仅记录原始能力</p>
+
   <div class="doc-telemetry-bar">
     <div class="doc-telemetry-stats">
       <div class="doc-stat-item">
@@ -193,7 +195,7 @@ function formatDateFull(iso?: string | null) {
       </div>
     </div>
     <div class="doc-telemetry-actions">
-      <span class="doc-stat-label">检测命令</span>
+      <span class="doc-stat-label">实测命令</span>
       <button
         type="button"
         class="doc-check-cmd"
@@ -207,8 +209,6 @@ function formatDateFull(iso?: string | null) {
     </div>
   </div>
 
-  <p class="doc-probe-note">在物理机运行记录原始能力，在虚拟机内运行记录 GPU-PV 能力</p>
-
   <div class="doc-compat-controls">
     <input
       type="search"
@@ -220,7 +220,7 @@ function formatDateFull(iso?: string | null) {
     <div class="doc-compat-toolbar">
       <div class="doc-compat-sort" role="group" aria-label="环境筛选">
         <button type="button" class="doc-sort-btn is-active" data-env-filter="all">全部</button>
-        <button type="button" class="doc-sort-btn" data-env-filter="vm">仅看虚拟机</button>
+        <button type="button" class="doc-sort-btn" data-env-filter="vm">只看虚拟机</button>
       </div>
       <div class="doc-compat-sort" role="group" aria-label="排序方式">
         <button type="button" class="doc-sort-btn is-active" data-sort-by="recent">最近更新</button>
@@ -300,7 +300,7 @@ function formatDateFull(iso?: string | null) {
                       {reports.length > 0 ? (
                         <>
                           {!hasVmReport && (
-                            <p class="doc-drawer-env-hint">当前仅有物理机原始能力记录，在已分配 GPU-PV 的虚拟机内运行检测命令可补充虚拟机实测</p>
+                            <p class="doc-drawer-env-hint">当前仅有物理机原始能力记录，部署 GPU-PV 后在虚拟机内运行实测命令可补充虚拟机实测</p>
                           )}
                           <div class="doc-inner-table-wrap">
                             <table class="doc-inner-table">
@@ -499,7 +499,7 @@ function formatDateFull(iso?: string | null) {
       const hasVmReport = reports.some((rep: any) => Boolean(rep && rep.is_gpupv));
       const hintHtml = hasVmReport
         ? ''
-        : '<p class="doc-drawer-env-hint">当前仅有物理机原始能力记录，在已分配 GPU-PV 的虚拟机内运行检测命令可补充虚拟机实测</p>';
+        : '<p class="doc-drawer-env-hint">当前仅有物理机原始能力记录，部署 GPU-PV 后在虚拟机内运行实测命令可补充虚拟机实测</p>';
       return `${hintHtml}<div class="doc-inner-table-wrap"><table class="doc-inner-table"><thead><tr><th>设备状态</th><th>测试环境</th><th>呈现适配器</th><th>驱动版本</th><th>WDDM</th><th>系统版本（架构）</th><th>DirectX</th><th>OpenGL</th><th>Vulkan</th><th>硬件解码</th><th>硬件编码</th><th>通用计算</th><th>样本</th><th>最近更新</th></tr></thead><tbody>${reports.map((rep: any) => {
         const code = typeof rep.device_status === 'number' ? rep.device_status : 0;
         const okCode = code === 0;
