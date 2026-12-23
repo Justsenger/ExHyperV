@@ -14,7 +14,7 @@
       "HvRDP": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "MEm0Hcsill2Q7jXM4STTWfe8Z92R+cvizuyJCVOpkDEoEepCNI28Nt72pnKvMjdYGzn1wFLZBUfC8BOsdbzb6g=="
+        "contentHash": "NwEToa1EHtQLw/xLBXAQTyWwdskW4+Ktr3e7cubSyfplwVyvF34lCdJEn3Y0++lNAx8g3yFchicBh778gX+RMw=="
       },
       "Microsoft.Win32.SystemEvents": {
         "type": "Transitive",
