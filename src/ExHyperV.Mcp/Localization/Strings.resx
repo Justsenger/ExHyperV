@@ -22,7 +22,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
 --version (-v, -V) prints the MCP version and CPU architecture, --help (-h) shows this message.
 --api-catalog exports the full Core API catalog, --contract-fingerprint prints the contract fingerprint, --verify-contracts checks it against the reviewed baseline.
 --doctor checks this host. --print-config prints client JSON. Both default to read-only access with --access read.
---access read permits inspection. --access manage enables changes. Find tools with capability_search. Use --tools for individual approvals, include @read for all permitted queries or filter groups with --toolsets core,host,vm,devices,console,utilities.
+--access read permits inspection. --access manage enables changes. Find tools with capability_search. Use --tools for individual approvals, include @read for all permitted queries or filter groups with --toolsets core,host,vm,devices,console,utilities,guest.
 Bare startup defaults to --access read. --profile selects full (all tools), computer-use (desktop and supporting operations), or vm-manage (management without console tools).
 --loading auto discovers tools on demand. Use all to list every permitted tool directly. Combine freely. Defaults are --profile full --access read --loading auto.
 --text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
@@ -377,7 +377,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>--profile must be full, computer-use, or vm-manage.</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
-    <value>--toolsets accepts comma-separated values from core, host, vm, devices, console, utilities.</value>
+    <value>--toolsets accepts comma-separated values from core, host, vm, devices, console, utilities, guest.</value>
   </data>
   <data name="Err_InvalidTransport" xml:space="preserve">
     <value>--transport must be stdio or http.</value>
@@ -3062,5 +3062,50 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="Scope_Write" xml:space="preserve">
     <value>This operation requires a permitted VM identifier.</value>
+  </data>
+  <data name="Guest_Credential" xml:space="preserve">
+    <value>The credential is unavailable to the current account.</value>
+  </data>
+  <data name="Guest_Timeout" xml:space="preserve">
+    <value>The operation timed out. Check the partial results.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Title" xml:space="preserve">
+    <value>Save guest credential</value>
+  </data>
+  <data name="Tool_guest_credential_set_Desc" xml:space="preserve">
+    <value>Encrypt a Windows credential for the current account. Supply the password through a trusted local client.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_userName" xml:space="preserve">
+    <value>Windows account name.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_password" xml:space="preserve">
+    <value>Password sent only when provisioning the credential.</value>
+  </data>
+  <data name="Tool_guest_credential_list_Title" xml:space="preserve">
+    <value>List credential names</value>
+  </data>
+  <data name="Tool_guest_credential_list_Desc" xml:space="preserve">
+    <value>List saved names without decrypting credentials.</value>
+  </data>
+  <data name="Tool_guest_credential_list_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Title" xml:space="preserve">
+    <value>Remove guest credential</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Desc" xml:space="preserve">
+    <value>Remove the named credential from this server.</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
   </data>
 </root>

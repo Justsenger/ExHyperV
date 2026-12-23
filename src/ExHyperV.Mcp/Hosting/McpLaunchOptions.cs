@@ -35,7 +35,7 @@ public sealed class McpLaunchOptions
     internal bool Discover => Loading == "auto";
     public bool TextOnlyVision { get; private init; }
     public string Language { get; private init; } = "auto";
-    public IReadOnlySet<string> Toolsets { get; private init; } = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
+    public IReadOnlySet<string> Toolsets { get; private init; } = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities", "guest"], StringComparer.Ordinal);
     public IReadOnlyList<string>? AllowedIsoPaths { get; private init; }
     public IReadOnlyList<string>? VmAllowlist { get; private init; }
     public IReadOnlyList<string>? VmWriteAllowlist { get; private init; }
@@ -56,7 +56,7 @@ public sealed class McpLaunchOptions
         string? langArg = null;
         string? allowedIsoArg = null;
         string? vmAllowlistArg = null, writeArg = null, vhdArg = null;
-        var toolsets = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
+        var toolsets = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities", "guest"], StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (int index = 0; index < args.Length; index++)
         {
@@ -102,7 +102,7 @@ public sealed class McpLaunchOptions
             else
             {
                 var selected = args[index].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-                if (selected.Length == 0 || selected.Any(value => !new[] { "core", "host", "vm", "devices", "console", "utilities" }.Contains(value)))
+                if (selected.Length == 0 || selected.Any(value => !new[] { "core", "host", "vm", "devices", "console", "utilities", "guest" }.Contains(value)))
                     throw new ArgumentException(L.Get("Err_InvalidToolsets"));
                 toolsets = new(selected, StringComparer.Ordinal);
             }

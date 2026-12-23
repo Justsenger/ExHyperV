@@ -71,6 +71,7 @@ public static class ToolRegistry
         [
             PublicMethods<ServerAndHostTools>(),
             PublicMethods<OsCatalogTools>(),
+            PublicMethods<GuestCredentialTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),
@@ -256,6 +257,9 @@ public static class ToolRegistry
 
     internal static string Group(string name) => name.StartsWith("server_", StringComparison.Ordinal) ? "server"
         : name.StartsWith("core_", StringComparison.Ordinal) ? "core"
+        : name.StartsWith("guest_", StringComparison.Ordinal) || name.StartsWith("vm_guest_", StringComparison.Ordinal)
+            || name is "vm_wait" or "console_record" || name.StartsWith("vhd_", StringComparison.Ordinal)
+            || name.StartsWith("vm_disk_", StringComparison.Ordinal) ? "guest"
         : name.StartsWith("console_", StringComparison.Ordinal) ? "console"
         : name.Contains("gpu", StringComparison.Ordinal) ? "devices"
         : name.StartsWith("vm_", StringComparison.Ordinal) || name.StartsWith("os_catalog_", StringComparison.Ordinal) ? "vm" : "host";
@@ -325,6 +329,9 @@ public static class ToolRegistry
                 if (protocol.Name is "vm_inspect" or "vm_set_cpu" or "vm_set_memory" or "vm_start" or "vm_create_checkpoint" && request.Params?.Arguments is { } supplied &&
                     supplied.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
                     throw new ArgumentException(L.Get("Resize_One"));
+                if (Group(protocol.Name) == "guest" && request.Params?.Arguments is { } fields &&
+                    fields.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
+                    throw new ArgumentException(L.Get("Access_InvalidArgs"));
                 ValidateArrayArguments(protocol.InputSchema, request.Params?.Arguments);
 
                 if (hasConsoleSessionId)

@@ -18,6 +18,8 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null,
         string? OwnerProcess = null, string? ResizeField = null);
 
+    // A process-local key supports duplicate detection without storing a reusable password verifier.
+    private static readonly byte[] CredentialKey = RandomNumberGenerator.GetBytes(32);
     private readonly AsyncLocal<Action<Guid, string>?> resizeBinding = new();
 
     private static readonly StoreJsonContext Json = new(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -123,7 +125,9 @@ public sealed class InvocationJournal : IHostedService, IDisposable
     {
         if (key?.Length > 128) throw new ArgumentException(L.Get("Journal_KeyTooLong"));
         string id = key == null ? Guid.NewGuid().ToString("N") : Hash(key);
-        string fingerprint = Hash(tool + "\n" + Canonical(arguments));
+        string fingerprint = tool == "guest_credential_set"
+            ? Convert.ToHexString(HMACSHA256.HashData(CredentialKey, Encoding.UTF8.GetBytes(Canonical(arguments))))
+            : Hash(tool + "\n" + Canonical(arguments));
 
         lock (gate)
         {
@@ -158,9 +162,9 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                     if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
                         throw new InvalidOperationException(L.Get("Journal_MaxReceipts"));
                 }
-                string? apiId = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
+                string? apiId = tool.StartsWith("core_", StringComparison.Ordinal) && arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
                 receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId,
-                    ResourceIds: IsNamedWrite(tool) ? null : ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
+                    ResourceIds: IsNamedWrite(tool) || tool.StartsWith("guest_credential_", StringComparison.Ordinal) ? null : ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
                 Write(file, receipt, overwrite: false);
                 running.Add(id, (fingerprint, completion.Task));
             }

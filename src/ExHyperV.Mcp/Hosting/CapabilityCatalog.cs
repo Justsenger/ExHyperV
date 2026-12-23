@@ -87,7 +87,7 @@ internal sealed class CapabilityCatalog
         }
         if (search)
         {
-            fields["group"]!["enum"] = new JsonArray("vm", "host", "devices", "console", "core", "server", "api");
+            fields["group"]!["enum"] = new JsonArray("vm", "host", "devices", "console", "core", "server", "guest", "api");
             fields["offset"]!["minimum"] = 0;
             fields["query"]!["maxLength"] = 160;
         }
@@ -132,7 +132,7 @@ internal sealed class CapabilityCatalog
 
     private CallToolResult Find(string query, string? group, int offset, IServiceProvider? services)
     {
-        if (query.Length > 160 || offset < 0 || group is not (null or "vm" or "host" or "devices" or "console" or "core" or "server" or "api"))
+        if (query.Length > 160 || offset < 0 || group is not (null or "vm" or "host" or "devices" or "console" or "core" or "server" or "guest" or "api"))
             return ToolReply.Error(L.Get("Access_InvalidSearch"));
         const int limit = 6;
         CallToolResult ApiPage()

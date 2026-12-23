@@ -22,13 +22,13 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
 --version（-v、-V）查看版本与 CPU 架构，--help（-h）查看本帮助。
 --api-catalog 导出当前 Core 的完整 API 目录，--contract-fingerprint 输出契约指纹，--verify-contracts 校验契约基线。
 --doctor 检查本机，--print-config 生成客户端配置。两者默认使用 --access read 只读接入。
---access read 只读，--access manage 允许管理。使用 capability_search 按需查找工具。--tools 按名称授权，清单加 @read 可保留允许范围内的全部查询，--toolsets core,host,vm,devices,console,utilities 按组筛选。
+--access read 只读，--access manage 允许管理。使用 capability_search 按需查找工具。--tools 按名称授权，清单加 @read 可保留允许范围内的全部查询，--toolsets core,host,vm,devices,console,utilities,guest 按组筛选。
 无参数启动与 --access read 一致。--profile 可选 full（全部工具）、computer-use（桌面操控及配套管理）、vm-manage（不含控制台的虚拟机管理）。
 --loading auto 按需发现，all 直接列出授权范围内的工具。默认 --profile full --access read --loading auto，三项可自由组合。
 --text-only-vision 省略截图像素并输出结构化编号与变化文本（也可设 EXHYPERV_MCP_TEXT_ONLY=1）。
 --allowed-iso-paths &lt;目录1,目录2&gt; 限制临时 ISO 可读取的宿主机目录（也可通过 EXHYPERV_MCP_ISO_ROOTS 设置）。
---vm-write-allowlist ?????????????EXHYPERV_MCP_VM_WRITE_ALLOWLIST??
---allowed-vhd-paths ???????????EXHYPERV_MCP_VHD_ROOTS??
+--vm-write-allowlist 限制写入和全部控制台操作（EXHYPERV_MCP_VM_WRITE_ALLOWLIST）。
+--allowed-vhd-paths 指定可操作的磁盘目录（EXHYPERV_MCP_VHD_ROOTS）。
 --vm-allowlist &lt;GUID或通配名,...&gt; 按 GUID 或名称通配符限制可访问的虚拟机范围（也可通过 EXHYPERV_MCP_VM_ALLOWLIST 设置）。</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -377,7 +377,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>--profile 请使用 full、computer-use 或 vm-manage。</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
-    <value>--toolsets 使用 core, host, vm, devices, console, utilities，可用逗号组合。</value>
+    <value>--toolsets 使用 core, host, vm, devices, console, utilities, guest，可用逗号组合。</value>
   </data>
   <data name="Err_InvalidTransport" xml:space="preserve">
     <value>--transport 可填写 stdio 或 http。</value>
@@ -3058,9 +3058,54 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>网卡,网络适配器</value>
   </data>
   <data name="Scope_VhdRoots" xml:space="preserve">
-    <value>?????????????? --allowed-vhd-paths ??</value>
+    <value>请使用专用磁盘工具，目录须经 --allowed-vhd-paths 授权</value>
   </data>
   <data name="Scope_Write" xml:space="preserve">
-    <value>??????????????</value>
+    <value>此操作需要已授权的虚拟机编号</value>
+  </data>
+  <data name="Guest_Credential" xml:space="preserve">
+    <value>当前账户无法使用此凭据</value>
+  </data>
+  <data name="Guest_Timeout" xml:space="preserve">
+    <value>操作超时，请检查已完成的部分</value>
+  </data>
+  <data name="Tool_guest_credential_set_Title" xml:space="preserve">
+    <value>保存虚拟机凭据</value>
+  </data>
+  <data name="Tool_guest_credential_set_Desc" xml:space="preserve">
+    <value>为当前账户加密保存 Windows 凭据，请通过可信本地客户端输入密码</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_userName" xml:space="preserve">
+    <value>Windows 账户名</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_password" xml:space="preserve">
+    <value>仅配置凭据时提供的密码</value>
+  </data>
+  <data name="Tool_guest_credential_list_Title" xml:space="preserve">
+    <value>列出凭据名</value>
+  </data>
+  <data name="Tool_guest_credential_list_Desc" xml:space="preserve">
+    <value>列出保存的名称，不解密凭据</value>
+  </data>
+  <data name="Tool_guest_credential_list_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Title" xml:space="preserve">
+    <value>移除虚拟机凭据</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Desc" xml:space="preserve">
+    <value>从当前服务移除指定凭据</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
   </data>
 </root>
