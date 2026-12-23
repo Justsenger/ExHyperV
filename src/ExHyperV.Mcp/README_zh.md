@@ -120,6 +120,31 @@ claude mcp add --scope local exhyperv -- "C:\Tools\ExHyperV\ExHyperV.Mcp.exe" --
 
 启用 `--vm-allowlist` 后，底层 Core 反射会拦截 `vm`、`devices`、`console`、`utilities` 工具组以及非只读或跨虚拟机的 `host`/`core` 反射接口，确保所有操作留在白名单范围内。
 
+### Windows 来宾与差分盘
+
+使用 `--access manage --loading all` 时，`full`、`vm-manage`、`computer-use` 分别列出 119、93、41 个工具。新增的 16 个工具都属于 `guest` 组，`computer-use` 不包含它们。下面的配置仅用于隔离测试机，请按实际情况替换目录与名称。
+
+```powershell
+.\ExHyperV.Mcp.exe --access manage --loading all --toolsets guest,vm --vm-write-allowlist "LabRun-*" --allowed-vhd-paths "D:\Lab\Disks" --allowed-iso-paths "D:\Lab\Share"
+```
+
+`--vm-write-allowlist`（`EXHYPERV_MCP_VM_WRITE_ALLOWLIST`）只限制写入。与 `--vm-allowlist` 同时配置时，写入目标须满足两份名单。所有 `console_*` 操作，包括截图、剪贴板和音频，都按写入检查。开启写入名单后，Core 反射只允许能核对单个虚拟机 GUID 的电源、内存和处理器修改。
+
+| 工具 | 范围与使用方式 |
+| --- | --- |
+| `guest_credential_set`、`guest_credential_list`、`guest_credential_remove` | 通过可信客户端本地配置，默认名 `admin`。当前 Windows 用户用 DPAPI 加密保存，列表只返回名称。凭据不可用时返回 `CredentialUnavailable`。 |
+| `vm_guest_exec` | 通过 PowerShell Direct 向 Windows 来宾传 `script` 或 `command` 与 `args`。默认 `service`，`interactive` 需要凭据用户已有唯一桌面会话，以最高权限运行交互计划任务。两个输出流各限 1 MiB。 |
+| `vm_guest_file_push`、`vm_guest_file_pull` | 宿主路径限于 `--allowed-iso-paths`，默认使用状态目录下的 `file-share`。目录需 `recursive=true`，覆盖需 `overwrite=true`。每次最多 4 GiB、10,000 项，逐文件核对两端 SHA-256。 |
+| `vm_guest_status`、`vm_wait` | 查看电源、心跳、系统版本、IP、合并进度与来宾状态。等待条件为 `off`、`running`、`heartbeat`、`exec-ready`、`desktop-ready`、`merge-done`。超时保留最后状态。`vm_power` 的 `Stop` 超时不强制断电。 |
+| `vhd_create_differencing`、`vhd_inspect`、`vhd_delete` | 创建时只读引用父盘。将全部差分盘放在 `--allowed-vhd-paths`（`EXHYPERV_MCP_VHD_ROOTS`）配置的专用目录中。删除须匹配创建收据和文件身份，并通过父链、注册引用与目录内子盘检查。不要在目录外另建依赖盘。 |
+| `vm_disk_attach`、`vm_disk_detach` | 指定 SCSI 位置与文件路径或已脱机且可直通的物理盘编号。嵌套时在第一层用来宾命令完成第二层挂接。 |
+| `console_record` | 指定现有 `sessionId` 或用 `vmId` 和 `backend` 临时连接。JSONL 逐帧记录序号、宿主高精度计数器时间和尺寸，结果含实际后端。`imageEvery` 默认 30，1 保存全部 PNG，0 仅写元数据。 |
+| `vhd_mount_offline`、`vhd_enable_features` | 前者只读检查分区，后者只对有创建收据且未被引用的差分盘离线启用功能。结束自动卸载，检查 `cleanup` 确认结果。 |
+
+命令与文件工具支持 `viaVmId` 和 `viaCredentialRef`。两层都要获得写权限，第二层请在名单中显式列出 GUID。来宾会话最多并发 16 个。`vm_processor_set` 的 `exposeVirtualizationExtensions` 可开启嵌套虚拟化，`vm_network_adapters` 用 `adapterId` 和 `macSpoofingAllowed` 修改 MAC 欺骗设置。
+
+写入重试请复用 `requestKey`。收据仅记录脚本 SHA-256。长任务通过 `core_operation_status` 查询、`core_operation_cancel` 取消、`core_operation_release` 释放。`background=false` 可同步等待。Linux 与 WinPE 沿用串口和 ISO。
+
 ### ISO 目录限制
 
 使用 `--allowed-iso-paths`（或设置环境变量 `EXHYPERV_MCP_ISO_ROOTS`）限制 `vm_iso_mount_files` 允许读取的宿主机目录：
