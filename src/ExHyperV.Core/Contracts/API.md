@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: df1963d07a0fb3ebbf48684b98745f902524169be5332a1208f10e2842557497 -->
+<!-- source-sha256: 4e580281e9de5c0a432b820cb33a2e00d8fb0b4297e298858394e6d7ee916014 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -47603,7 +47603,7 @@ VirtualizationBasedSecurityOptOut = 1
 | [` public bool IsServerCore { get; } `](#api-bb626438f7accefa) | 安装类型是否为无桌面体验的服务器。 |
 | [` public bool IsSingleLanguage { get; } `](#api-b229a10e6fc0ad94) | 映像是否属于单语言版本。 |
 | [` public IReadOnlyList<string> Languages { get; } `](#api-f6f7234e6def5ee7) | 此索引可选的界面语言。 |
-| [` public bool RequiresKeyWarning { get; } `](#api-2734c316b8c51f88) | 缺少已知的自动密钥策略，调用方应退回普通创建。 |
+| [` public bool RequiresKeyWarning { get; } `](#api-2734c316b8c51f88) | 此索引缺少可用的无人值守安装方式。 |
 | [` public bool RequiresPassword { get; } `](#api-c803c8a9933aeec2) | 服务器安装要求为本地管理员设置非空密码。 |
 | [` public Version Version { get; } `](#api-b08b4cfe8e613411) | WIM 元数据中的主次版本、内部版本和修订号。 |
 
@@ -47723,7 +47723,7 @@ public IReadOnlyList<string> Languages { get; }
 public bool RequiresKeyWarning { get; }
 ```
 
-缺少已知的自动密钥策略，调用方应退回普通创建。
+此索引缺少可用的无人值守安装方式。
 
 <a id="api-c803c8a9933aeec2"></a>
 

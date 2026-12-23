@@ -69,7 +69,7 @@ internal sealed partial class HostEnvironmentView : UserControl
             pendingToggle == PendingToggleKind.Disable &&
             diag?.Hypervisor is { State: HyperVCheckState.NotReady, DiagnosticKind: HyperVDiagnosticKind.NotRunning })
             pendingToggle = PendingToggleKind.None;
-        if (diag?.Hypervisor.State == HyperVCheckState.Passed)
+        if (diag?.Hypervisor.State == HyperVCheckState.Passed && diag.Vmms.DiagnosticKind != HyperVDiagnosticKind.NotFound)
             unsupportedReason = null;
 
         if (previous != null && prevPending == pendingToggle && !EnvironmentSnapshotChanged(previous, inventory))
@@ -133,10 +133,13 @@ internal sealed partial class HostEnvironmentView : UserControl
             return new(RowState.Unknown, L10n.Get("Host_Env_HvInfo_Unknown"));
         if (diag.IsReady)
             return new(RowState.Ok, L10n.Get("Host_Env_HvInfo_Ready"), HyperVActionKind.Disable);
+        if (BackendFailure.IsUnsupported(diag.FirstIssue))
+            return new(RowState.Fail, SanitizeDiagnosticText(diag.FirstIssue!.Message));
+        if (!string.IsNullOrWhiteSpace(unsupportedReason) &&
+            (diag.Hypervisor.State == HyperVCheckState.NotReady || diag.Vmms.DiagnosticKind == HyperVDiagnosticKind.NotFound))
+            return new(RowState.Fail, unsupportedReason);
         if (diag.Hypervisor.State == HyperVCheckState.NotReady)
-            return !string.IsNullOrWhiteSpace(unsupportedReason)
-                ? new(RowState.Fail, unsupportedReason)
-                : new(RowState.Fail, L10n.Get("Host_Env_HvInfo_Inactive"), HyperVActionKind.Enable);
+            return new(RowState.Fail, L10n.Get("Host_Env_HvInfo_Inactive"), HyperVActionKind.Enable);
         if (diag.Hypervisor.State != HyperVCheckState.Passed)
             return new(RowState.Unknown, SanitizeDiagnosticText(diag.Hypervisor.Message));
 

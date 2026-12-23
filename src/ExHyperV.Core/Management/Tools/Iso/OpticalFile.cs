@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 
 namespace ExHyperV.Services;
 
@@ -6,11 +7,35 @@ namespace ExHyperV.Services;
 // the logical file and the underlying ISO. WIM payloads can exceed 4 GiB.
 internal readonly record struct OpticalExtent(long Offset, long Length);
 
+internal sealed class OpticalFiles() : Dictionary<string, OpticalFile>(StringComparer.OrdinalIgnoreCase)
+{
+    internal bool StandardPeLayout { get; private set; } = true;
+
+    internal void Observe(string parent, string name, bool directory)
+    {
+        if (!StandardPeLayout) return;
+        if (parent.Equals("sources", StringComparison.OrdinalIgnoreCase))
+            StandardPeLayout = !directory && name.Equals("boot.wim", StringComparison.OrdinalIgnoreCase);
+        else if (parent.Length == 0)
+        {
+            if (!directory) StandardPeLayout = name.ToUpperInvariant() is "BOOTMGR" or "BOOTMGR.EFI";
+            else if (name.ToUpperInvariant() is not ("BOOT" or "EFI" or "SOURCES"))
+            {
+                StandardPeLayout = name.Length <= 85 && name.IndexOf('-') is 2 or 3;
+                if (StandardPeLayout)
+                    try { _ = CultureInfo.GetCultureInfo(name); }
+                    catch (CultureNotFoundException) { StandardPeLayout = false; }
+            }
+        }
+    }
+}
+
 internal sealed class OpticalFile
 {
     internal const int Sector = 2048;
     internal const int MaxExtents = 8192;
     internal const int MaxEntries = 32768;
+    internal const int MaxDirectories = 256;
     internal const int MaxDirectoryBytes = 8 << 20;
     private readonly Stream source;
     private readonly OpticalExtent[] extents;
@@ -88,8 +113,22 @@ internal sealed class OpticalFile
         if (!condition) throw new InvalidDataException("Invalid optical image structure.");
     }
 
-    internal static bool Wanted(string name, bool root, bool directory) => directory
-        ? root && name.Equals("sources", StringComparison.OrdinalIgnoreCase)
-        : root ? name.Equals("autounattend.xml", StringComparison.OrdinalIgnoreCase)
-        : name.ToUpperInvariant() is "BOOT.WIM" or "INSTALL.WIM" or "INSTALL.ESD" or "INSTALL.SWM" or "EI.CFG" or "PID.TXT" or "LANG.INI";
+    internal static bool Wanted(string name, string parent, bool directory) => parent.ToUpperInvariant() switch
+    {
+        "" => directory ? name.ToUpperInvariant() is "SOURCES" or "LANGPACKS" or "PRELOAD" or "EFI"
+            : name.ToUpperInvariant() is "AUTOUNATTEND.XML" or "VALIDATIONOS.WIM" or "SETUP.EXE",
+        "SOURCES" => !directory && (name.ToUpperInvariant() is "BOOT.WIM" or "INSTALL.WIM" or "INSTALL.ESD"
+            or "EI.CFG" or "PID.TXT" or "LANG.INI" or "PRODUCT.INI" || IsSplitPart(name, "install")),
+        "PRELOAD" => !directory && IsSplitPart(name, "base"),
+        "EFI" => directory && name.Equals("BOOT", StringComparison.OrdinalIgnoreCase),
+        "EFI/BOOT" => !directory && name.ToUpperInvariant() is "BOOTAA64.EFI" or "BOOTX64.EFI",
+        "LANGPACKS" => directory && name.Length is > 0 and <= 85 && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'),
+        _ => !directory && name.Equals("lp.cab", StringComparison.OrdinalIgnoreCase)
+    };
+
+    internal static string EntryPath(string parent, string name) =>
+        parent.Length == 0 || parent.Equals("sources", StringComparison.OrdinalIgnoreCase) ? name : parent + "/" + name;
+
+    internal static bool IsSplitPart(string name, string stem) => name.StartsWith(stem, StringComparison.OrdinalIgnoreCase)
+        && name.EndsWith(".swm", StringComparison.OrdinalIgnoreCase);
 }

@@ -1452,6 +1452,9 @@
   <data name="Infra_ZipPreviewDirectoryReparsePoint" xml:space="preserve">
     <value>ZIP preview working directory cannot traverse a reparse point: </value>
   </data>
+  <data name="Install_GuestStopCode" xml:space="preserve">
+    <value>The guest operating system stopped with code {0} (Hyper-V event 18590).</value>
+  </data>
   <data name="Install_InitialSetupTimedOut" xml:space="preserve">
     <value>Waiting for the OS to complete initial setup exceeded 2 hours. Please connect to the VM to check current progress.</value>
   </data>

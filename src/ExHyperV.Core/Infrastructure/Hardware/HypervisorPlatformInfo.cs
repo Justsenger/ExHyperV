@@ -4,19 +4,19 @@ using System.Runtime.InteropServices;
 namespace ExHyperV.Tools;
 
 // 查询本机 Windows Hypervisor Platform 的运行可用性，不读取下次启动的 BCD 配置。
-// ARM64 公开支持起点为 Windows 11 24H2 26100.3915，旧系统或缺少组件时保留未知。
+// ARM64 的 WHP 接口从 26100.3915 起受支持。较早的系统仍可查询 WMI。
 internal static class HypervisorPlatformInfo
 {
-    internal static bool? Read()
-    {
-        // 跨架构转译进程（如 ARM64 Windows 上运行 x64 进程）无法加载原生 WinHvPlatform.dll，直接回退 WMI。
-        if (RuntimeInformation.OSArchitecture != RuntimeInformation.ProcessArchitecture)
-            return TryReadWmiHypervisorPresent();
-        if (RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
-            !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915))
-            return null;
-        return Read(Query, TryReadWmiHypervisorPresent);
-    }
+    internal static bool LegacyArm64 => RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
+        !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915);
+
+    // 来宾也可能报告 HypervisorPresent。管理能力仍须由 VMMS 和 WMI 分别确认。
+    internal static bool? Read() => Read(
+        !LegacyArm64 && RuntimeInformation.OSArchitecture == RuntimeInformation.ProcessArchitecture,
+        Query, TryReadWmiHypervisorPresent);
+
+    internal static bool? Read(bool canUseWhp, Func<(int Status, uint Written, ulong Value)> query,
+        Func<bool?> fallback) => canUseWhp ? Read(query, fallback) : fallback();
 
     internal static bool? Read(Func<(int Status, uint Written, ulong Value)> query)
         => Read(query, fallback: null);

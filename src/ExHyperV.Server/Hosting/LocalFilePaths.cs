@@ -148,6 +148,7 @@ internal static class LocalFilePaths
         || (owner == typeof(HyperVHostSettingsService) && method == nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync))
         || (owner == typeof(VmStorageService) && method is nameof(VmStorageService.InspectDifferencingChainAsync)
             or nameof(VmStorageService.CompactDiskAsync)
+            or nameof(VmStorageService.CreateDifferencingDiskAsync)
             or nameof(VmStorageService.ReconnectParentDiskAsync)
             or nameof(VmStorageService.ExportDifferencingDiskAsync)
             or nameof(VmStorageService.MergeDifferencingDiskAsync))

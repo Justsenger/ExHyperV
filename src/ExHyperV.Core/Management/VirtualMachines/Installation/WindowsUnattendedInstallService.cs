@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using ExHyperV.Models;
 using ExHyperV.Tools;
@@ -71,7 +72,7 @@ public static class WindowsUnattendedInstallService
             journal.Save();
             try
             {
-                journal.BuildIso(xml);
+                journal.BuildIso(xml, edition.UseImageIndexDeployment);
                 if (HostDiskResource.Image(journal.IsoPath) != journal.IsoId) throw new IOException("Answer ISO changed.");
                 journal.Save();
                 cancellationToken.ThrowIfCancellationRequested();
@@ -123,8 +124,9 @@ public static class WindowsUnattendedInstallService
                     cancellationToken.ThrowIfCancellationRequested();
                     journal.ColdBootStarted = true;
                     journal.Phase = WindowsInstallPhase.OutcomeUnknown;
-                    journal.Save(); // Write-ahead fence. Recovery has no route back to this power request.
                     bootStartUtc = DateTime.UtcNow.AddSeconds(-1);
+                    journal.BootRequestedUtc = bootStartUtc;
+                    journal.Save(); // Write-ahead fence. Recovery has no route back to this power request.
                     var powerOn = await WmiApi.InvokeAsync($"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
                         "RequestStateChange", p => p["RequestedState"] = (ushort)2);
                     journal.PowerOnConfirmed = powerOn.Success;
@@ -139,9 +141,15 @@ public static class WindowsUnattendedInstallService
                 {
                     var (burstBytes, absoluteBytes) = ComputeBootReadThresholds(probe.ElToritoImageBytes, probe.BootWimBytes);
                     var boot = await AssistFirstBootAsync(journal, bootStartUtc, bootClock, burstBytes, absoluteBytes, cancellationToken);
-                    if (!string.IsNullOrWhiteSpace(boot.FailureReason))
+                    if (boot.FirmwareFailure != null)
+                    {
+                        if (ApplyBootObservation(journal, journal.RunToken, new(0, boot.FirmwareFailure), DateTime.UtcNow))
+                            journal.Save();
+                    }
+                    else if (!string.IsNullOrWhiteSpace(boot.FailureReason))
                     {
                         journal.LastError = NormalizeInstallError(boot.FailureReason);
+                        journal.CanRefineBootFailure = boot.CanRefine;
                         journal.Phase = WindowsInstallPhase.OutcomeUnknown;
                         journal.Save();
                     }
@@ -254,11 +262,12 @@ public static class WindowsUnattendedInstallService
         return byLeaf.Length == 1 ? byLeaf[0] : null;
     }
 
-    internal readonly record struct FirstBootOutcome(bool BootConfirmed, string? FailureReason)
+    internal readonly record struct FirstBootOutcome(bool BootConfirmed, string? FailureReason, bool CanRefine = false,
+        BootFailureEvent? FirmwareFailure = null)
     {
         public static FirstBootOutcome Confirmed => new(true, null);
         public static FirstBootOutcome Unverified => new(false, null);
-        public static FirstBootOutcome Failed(string reason) => new(false, reason);
+        public static FirstBootOutcome Failed(string reason, bool canRefine = false) => new(false, reason, canRefine);
     }
 
     internal static (ulong BurstBytes, ulong AbsoluteBytes) ComputeBootReadThresholds(ulong elToritoImageBytes, ulong bootWimBytes)
@@ -307,16 +316,22 @@ public static class WindowsUnattendedInstallService
             {
                 var rt = await WmiApi.QueryFirstAsync(
                     $"SELECT EnabledState, OnTimeInMilliseconds FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(j.VmId)}",
-                    o => (Running: Convert.ToUInt16(o["EnabledState"]) == 2, Uptime: Convert.ToUInt64(o["OnTimeInMilliseconds"])));
-                return rt.HasData ? rt.Data : null;
+                    o => (State: Convert.ToUInt16(o["EnabledState"]), Uptime: Convert.ToUInt64(o["OnTimeInMilliseconds"])));
+                return rt.HasData && rt.Data.State is 2 or 3 ? (rt.Data.State == 2, rt.Data.Uptime) : null;
             },
-            (minRecordId, _) => Task.FromResult(HyperVBootEventProbe.TryReadLatestBootFailure(j.VmId, bootStartUtc, minRecordId)),
-            async () => (await VmInputService.SendKeyAsync(j.VmId, 0x20)).Success,
+            (minRecordId, _) => Task.FromResult(HyperVBootEventProbe.TryReadBootEvents(j.VmId, bootStartUtc, minRecordId)),
+            async key => (await VmInputService.SendKeyAsync(j.VmId, key)).Success,
             async () => (await WmiApi.InvokeAsync(
                 $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(j.VmId)}",
                 "RequestStateChange", p => p["RequestedState"] = (ushort)11)).Success,
             ms => Task.Delay(ms, cancel),
-            cancel);
+            cancel, handled =>
+            {
+                // A completed reset consumes its triggering summary. Recovery and the observer
+                // must begin after that record, even if they attach from another process.
+                j.AcknowledgeBootEvent(handled);
+                j.Save();
+            });
     }
 
     internal static async Task<FirstBootOutcome> AssistFirstBootCoreAsync(
@@ -328,37 +343,51 @@ public static class WindowsUnattendedInstallService
         Func<CancellationToken, Task<ushort[]>> readHeartbeat,
         Func<CancellationToken, Task<IReadOnlyList<BootStoragePerfSample>>> readStoragePerf,
         Func<CancellationToken, Task<(bool Running, ulong Uptime)?>> readRuntime,
-        Func<ulong, CancellationToken, Task<BootFailureEvent?>> readBootFailure,
-        Func<Task<bool>> sendSpaceKey,
+        Func<ulong, CancellationToken, Task<BootEventObservation?>> readBootEvents,
+        Func<uint, Task<bool>> sendBootKey,
         Func<Task<bool>> resetVm,
         Func<int, Task> delayAsync,
-        CancellationToken cancel)
+        CancellationToken cancel,
+        Action<BootEventObservation>? recordHandled = null)
     {
         ulong? baselineIsoReadBytes = null;
         ulong lastEventRecordId = 0;
         int keysSent = 0;
         int resetRetries = 0;
         int consecutiveNotRunning = 0;
+        TimeSpan resetSettlingUntil = TimeSpan.Zero;
+        const uint Enter = 0x0D;
 
         while (!cancel.IsCancellationRequested && postPowerClock.Elapsed < TimeSpan.FromSeconds(25))
         {
             var runtime = await readRuntime(cancel);
             if (runtime == null)
             {
+                consecutiveNotRunning = 0;
                 await delayAsync(200);
                 continue;
             }
             if (!runtime.Value.Running)
             {
                 consecutiveNotRunning++;
-                if (consecutiveNotRunning >= 2)
-                    return FirstBootOutcome.Failed(SR.Install_VmStoppedFirstBoot);
+                if (consecutiveNotRunning >= 2 && postPowerClock.Elapsed >= resetSettlingUntil)
+                    return FirstBootOutcome.Failed(SR.Install_VmStoppedFirstBoot, canRefine: true);
                 await delayAsync(200);
                 continue;
             }
             consecutiveNotRunning = 0;
             var rt = runtime.Value;
 
+            var events = await readBootEvents(lastEventRecordId, cancel) ?? default;
+            var bootFail = events.Failure;
+            if (bootFail is { IsDefinitive: true })
+                return FirstBootOutcome.Failed(HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: false));
+            if (events.OsStartedRecordId != 0)
+            {
+                recordHandled?.Invoke(new(events.OsStartedRecordId, null));
+                return bootFail == null ? FirstBootOutcome.Confirmed :
+                    new(false, HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: true), true, bootFail);
+            }
             var heartbeat = await readHeartbeat(cancel);
             if (heartbeat.Contains((ushort)2)) return FirstBootOutcome.Confirmed;
 
@@ -377,29 +406,30 @@ public static class WindowsUnattendedInstallService
             }
 
             // 原生 Hyper-V 固件引导失败事件（Event ID 18603）：零图像猜测，直接区分安全启动拦截与引导超时。
-            var bootFail = await readBootFailure(lastEventRecordId, cancel);
             if (bootFail != null)
             {
                 lastEventRecordId = bootFail.RecordId;
-                if (bootFail.IsSecureBootViolation)
-                    return FirstBootOutcome.Failed(HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: false));
                 if (resetRetries == 0 && await resetVm())
                 {
+                    recordHandled?.Invoke(events);
                     resetRetries++;
+                    resetSettlingUntil = postPowerClock.Elapsed + TimeSpan.FromSeconds(5);
                     baselineIsoReadBytes = null;
                     keysSent = 0;
                     await delayAsync(250);
                     continue;
                 }
-                return FirstBootOutcome.Failed(HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: false));
+                // The firmware summary can precede a successful boot by another candidate.
+                // Give the background observer a chance to see that receipt.
+                return new(false, HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: false), true, bootFail);
             }
 
             if (isoPerf != null)
             {
-                // 系统 ISO 出现读取即表明固件已加载 cdboot.efi，此时再发空格避免开机黑屏空按。
+                // Enter answers the DVD prompt and also selects the default Windows Boot Manager entry.
                 if (isoPerf.ReadBytes > 0 && keysSent < 10)
                 {
-                    await sendSpaceKey();
+                    await sendBootKey(Enter);
                     keysSent++;
                     await delayAsync(400);
                 }
@@ -413,7 +443,7 @@ public static class WindowsUnattendedInstallService
                 // 存储性能计数器不可用时降级为运行时长节拍，同时仍保留 Event 18603 与心跳监控。
                 if (rt.Uptime >= 450 && keysSent < 10)
                 {
-                    await sendSpaceKey();
+                    await sendBootKey(Enter);
                     keysSent++;
                     await delayAsync(500);
                 }
@@ -433,51 +463,48 @@ public static class WindowsUnattendedInstallService
             try
             {
                 var elapsed = Stopwatch.StartNew();
-                var observeStartUtc = DateTime.UtcNow;
-                ulong lastBootFailRecordId = 0;
+                DateTime observeStartUtc = DateTime.UtcNow;
+                Guid observedToken = Guid.Empty;
                 int consecutiveOffPolls = 0;
                 while (true)
                 {
-                    bool overdue = elapsed.Elapsed >= TimeSpan.FromHours(2);
-                    await Task.Delay(TimeSpan.FromSeconds(overdue ? 30 : 5));
+                    await Task.Delay(TimeSpan.FromSeconds(elapsed.Elapsed >= TimeSpan.FromHours(2) ? 30 : 5));
                     try
                     {
-                        string? observedFailure = null;
-                        var current = GetStatus(vm);
-                        if (overdue)
+                        var current = InstallJournal.Load(vm);
+                        if (current == null) return;
+                        if (observedToken != current.RunToken)
                         {
-                            if (current?.Phase == WindowsInstallPhase.WaitingForGuest)
-                                observedFailure = SR.Install_InitialSetupTimedOut;
+                            observeStartUtc = current.BootRequestedUtc ?? (observedToken == Guid.Empty ? observeStartUtc : DateTime.UtcNow);
+                            observedToken = current.RunToken;
+                            consecutiveOffPolls = 0;
+                            elapsed.Restart();
                         }
-                        else if (current?.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon)
+                        BootEventObservation? events = null;
+                        string? fallback = null;
+                        if (CanObserveBootFailure(current))
                         {
-                            var power = await WmiApi.QueryFirstAsync(
-                                $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
-                                o => Convert.ToUInt16(o["EnabledState"]));
-                            if (power.HasData)
+                            // A guest can report its stop code immediately before powering off.
+                            events = HyperVBootEventProbe.TryReadBootEvents(vm, observeStartUtc, current.BootEventRecordId);
+                            if (events is { NewestRecordId: > 0 })
                             {
-                                if (power.Data == 3)
-                                {
-                                    consecutiveOffPolls++;
-                                    if (consecutiveOffPolls >= 6)
-                                        observedFailure = SR.Install_VmShutDownIncomplete;
-                                }
+                                consecutiveOffPolls = 0;
+                            }
+                            else if (current.Phase != WindowsInstallPhase.OutcomeUnknown)
+                            {
+                                if (elapsed.Elapsed >= TimeSpan.FromHours(2))
+                                    fallback = current.Phase == WindowsInstallPhase.WaitingForGuest ? SR.Install_InitialSetupTimedOut : null;
                                 else
                                 {
-                                    consecutiveOffPolls = 0;
-                                    if (power.Data == 2)
-                                    {
-                                        var bootFail = HyperVBootEventProbe.TryReadLatestBootFailure(vm, observeStartUtc, lastBootFailRecordId);
-                                        if (bootFail != null)
-                                        {
-                                            lastBootFailRecordId = bootFail.RecordId;
-                                            observedFailure = HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: true);
-                                        }
-                                    }
+                                    var power = await WmiApi.QueryFirstAsync(
+                                        $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
+                                        o => Convert.ToUInt16(o["EnabledState"]));
+                                    if (power.HasData) consecutiveOffPolls = power.Data == 3 ? consecutiveOffPolls + 1 : 0;
+                                    if (consecutiveOffPolls >= 6) fallback = SR.Install_VmShutDownIncomplete;
                                 }
                             }
                         }
-                        var status = await Refresh(vm, false, observedFailure).ConfigureAwait(false);
+                        var status = await Refresh(vm, false, observedToken, events, fallback).ConfigureAwait(false);
                         if (Terminal(status.Phase)) return;
                     }
                     catch (Exception error) when (error is IOException or System.Xml.XmlException or AbandonedMutexException)
@@ -491,7 +518,8 @@ public static class WindowsUnattendedInstallService
         });
     }
 
-    private static Task<WindowsInstallStatus> Refresh(Guid vm, bool exit, string? observedFailure = null) => HostResourceLock.RunAsync(Gate(vm), async () =>
+    private static Task<WindowsInstallStatus> Refresh(Guid vm, bool exit, Guid observedToken = default,
+        BootEventObservation? events = null, string? fallback = null) => HostResourceLock.RunAsync(Gate(vm), async () =>
     {
         var journal = InstallJournal.Load(vm) ?? throw new InvalidOperationException("Installation session not found.");
         var status = await RecoverAsync(journal, exit,
@@ -505,16 +533,96 @@ public static class WindowsUnattendedInstallService
                 var state = await VmConfigurationState.ReadAsync(vm);
                 return state.HasData && state.Data.IsPoweredOff;
             });
-        if (!string.IsNullOrWhiteSpace(observedFailure) && !journal.GuestReady && !journal.ExitRequested &&
-            journal.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon)
+        if (ApplyBootObservation(journal, observedToken, events, DateTime.UtcNow, fallback))
         {
-            journal.LastError = NormalizeInstallError(observedFailure);
-            journal.Phase = WindowsInstallPhase.OutcomeUnknown;
             journal.Save();
             return journal.Status;
         }
         return status;
     });
+
+    // An OutcomeUnknown journal may also describe an indeterminate power, firmware or
+    // storage operation. Only a previous nonspecific boot observation can be refined.
+    private static bool CanObserveBootFailure(InstallJournal journal) =>
+        journal.ColdBootStarted && journal.PowerOnConfirmed && !journal.PowerOnRejected && !journal.BootOrderPending &&
+        !journal.GuestReady && !journal.ExitRequested &&
+        (journal.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon ||
+         journal.Phase == WindowsInstallPhase.OutcomeUnknown && (journal.CanRefineBootFailure ??
+             (journal.LastError != null && LegacyGenericBootErrors.Contains(journal.LastError))));
+
+    private static HashSet<string> BootMessages(params string[] keys) =>
+        keys.SelectMany(key => new[] { SR.ResourceManager.GetString(key, CultureInfo.InvariantCulture),
+            SR.ResourceManager.GetString(key, CultureInfo.GetCultureInfo("zh-CN")) })
+        .OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+    private static readonly HashSet<string> FirmwareBootErrors =
+        BootMessages(nameof(SR.Install_MediaBootFailed), nameof(SR.Install_SystemDiskBootFailed));
+    private static readonly HashSet<string> LegacyGenericBootErrors =
+        [.. FirmwareBootErrors, .. BootMessages(nameof(SR.Install_VmShutDownIncomplete),
+            nameof(SR.Install_VmStoppedFirstBoot), nameof(SR.Install_InitialSetupTimedOut))];
+
+    // A single 18603 can describe a failed DVD prompt while another boot is already under way.
+    // The observer polls every five seconds. A later OS start cancels this provisional failure.
+    internal static readonly TimeSpan FirmwareFailureGrace = TimeSpan.FromSeconds(30);
+
+    internal static bool ApplyBootObservation(InstallJournal journal, Guid observedToken, BootEventObservation? events,
+        DateTime nowUtc, string? fallback = null)
+    {
+        if (observedToken != journal.RunToken || !CanObserveBootFailure(journal)) return false;
+        bool changed = false;
+        if (events is { } batch)
+        {
+            if (batch.OsStartedRecordId > journal.BootEventRecordId)
+            {
+                bool resume = journal.Phase == WindowsInstallPhase.OutcomeUnknown &&
+                    (journal.PendingFirmwareFailureUtc != null || FirmwareBootErrors.Contains(journal.LastError ?? ""));
+                journal.AcknowledgeBootEvent(new(batch.OsStartedRecordId, null));
+                journal.PendingFirmwareFailureUtc = null;
+                if (resume)
+                {
+                    journal.Phase = Waiting(journal);
+                    journal.LastError = null;
+                    journal.CanRefineBootFailure = null;
+                }
+                changed = true;
+            }
+            if (batch.Failure is { } failure && failure.RecordId > journal.BootEventRecordId)
+            {
+                journal.AcknowledgeBootEvent(batch);
+                changed = true;
+                if (failure.IsDefinitive)
+                {
+                    journal.PendingFirmwareFailureUtc = null;
+                    TryRecordBootFailure(journal, observedToken, failure);
+                    return true;
+                }
+                if (journal.Phase != WindowsInstallPhase.OutcomeUnknown)
+                    journal.PendingFirmwareFailureUtc ??= nowUtc;
+            }
+            if (journal.Phase != WindowsInstallPhase.OutcomeUnknown &&
+                journal.PendingFirmwareFailureUtc is { } firstSeen && nowUtc - firstSeen >= FirmwareFailureGrace)
+            {
+                return TryRecordBootFailure(journal, observedToken, new(journal.BootEventRecordId, []),
+                    afterInstallBoot: journal.OsStartedRecordId != 0) || changed;
+            }
+        }
+        if (!changed && journal.PendingFirmwareFailureUtc == null && fallback != null)
+            return TryRecordBootFailure(journal, observedToken, null, fallback);
+        return changed;
+    }
+
+    internal static bool TryRecordBootFailure(InstallJournal journal, Guid observedToken,
+        BootFailureEvent? failure, string? fallback = null, bool afterInstallBoot = true)
+    {
+        if (observedToken != journal.RunToken || !CanObserveBootFailure(journal) ||
+            (failure == null && string.IsNullOrWhiteSpace(fallback)) ||
+            (journal.Phase == WindowsInstallPhase.OutcomeUnknown && failure?.IsDefinitive != true)) return false;
+        journal.LastError = NormalizeInstallError(failure == null ? fallback :
+            HyperVBootEventProbe.FormatFailureReason(failure, afterInstallBoot));
+        journal.CanRefineBootFailure = failure?.IsDefinitive != true;
+        journal.Phase = WindowsInstallPhase.OutcomeUnknown;
+        return true;
+    }
 
     internal static async Task<WindowsInstallStatus> RecoverAsync(InstallJournal j, bool exit,
         Func<Guid, Task<bool>> ready, Action<InstallJournal> persist, Func<InstallJournal, Task> cleanup,

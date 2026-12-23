@@ -4210,6 +4210,14 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Wizard_AutoLogon" xml:space="preserve"><value>Auto sign-in to desktop</value></data>
   <data name="Wizard_AutoLogonInfo" xml:space="preserve"><value>Skip the lock screen and enter the desktop automatically after initial setup</value></data>
   <data name="Wizard_ServerPassword" xml:space="preserve"><value>A password is required for Server editions</value></data>
+  <data name="Wizard_X64PreviewOnly" xml:space="preserve"><value>Previewing x64 installation media. An x64 host is required to install this system.</value></data>
+  <data name="Wizard_MediaType" xml:space="preserve"><value>Media type</value></data>
+  <data name="Wizard_MediaArchitecture" xml:space="preserve"><value>Architecture</value></data>
+  <data name="Wizard_MediaVersion" xml:space="preserve"><value>Image version</value></data>
+  <data name="Wizard_WindowsPeType" xml:space="preserve"><value>Windows PE</value></data>
+  <data name="Wizard_ValidationOsType" xml:space="preserve"><value>Windows Validation OS</value></data>
+  <data name="Wizard_WindowsPeInfo" xml:space="preserve"><value>This disc boots to the Windows PE command line. To install a desktop system, use Windows installation media.</value></data>
+  <data name="Wizard_ValidationOsInfo" xml:space="preserve"><value>This disc contains a Windows Validation OS image. Deploy the image to a virtual disk to start its command-line environment.</value></data>
   <data name="Wizard_BlankPassword" xml:space="preserve"><value>Blank for no password</value></data>
   <data name="Wizard_SelectEdition" xml:space="preserve"><value>Select a compatible OS edition and language</value></data>
   <data name="Wizard_InvalidUser" xml:space="preserve"><value>Enter a valid local username of up to 20 characters. Avoid reserved names, invalid characters, and the computer name.</value></data>

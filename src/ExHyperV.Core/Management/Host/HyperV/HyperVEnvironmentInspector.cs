@@ -14,6 +14,7 @@ internal static class HyperVEnvironmentInspector
     private static readonly SingleFlight<bool?> HypervisorFlight = new();
     private static readonly SingleFlight<VmmsServiceInfo?> VmmsFlight = new();
     private static readonly SingleFlight<bool> WmiFlight = new();
+    private static readonly SingleFlight<string?> FeatureFlight = new();
 
     internal interface IBackend
     {
@@ -22,8 +23,35 @@ internal static class HyperVEnvironmentInspector
         Task<bool> ReadWmiAsync();
     }
 
-    internal static Task<HyperVEnvironmentStatus> GetAsync(Func<bool?> hypervisor)
-        => GetAsync(new WindowsBackend(hypervisor), DefaultTimeout);
+    internal static async Task<HyperVEnvironmentStatus> GetAsync(Func<bool?> hypervisor)
+    {
+        var status = await GetAsync(new WindowsBackend(hypervisor), DefaultTimeout).ConfigureAwait(false);
+        if (!HypervisorPlatformInfo.LegacyArm64) return status;
+        return await CheckEnableSupportAsync(status,
+            () => FeatureFlight.Run(HyperVFeatureInstaller.GetEnableBlockReasonAsync)).ConfigureAwait(false);
+    }
+
+    internal static async Task<HyperVEnvironmentStatus> CheckEnableSupportAsync(
+        HyperVEnvironmentStatus status, Func<Task<string?>> probe)
+    {
+        if (status.FirstIssue is not { State: HyperVCheckState.NotReady } issue ||
+            (issue.Stage, issue.DiagnosticKind) is not
+                ((HyperVCheckStage.Hypervisor, HyperVDiagnosticKind.NotRunning) or
+                 (HyperVCheckStage.Vmms, HyperVDiagnosticKind.NotFound)))
+            return status;
+
+        string? reason;
+        try { reason = await probe().WaitAsync(DefaultTimeout).ConfigureAwait(false); }
+        catch (Exception error)
+        {
+            CoreDiagnostics.Report("HyperVFeatureProbeUnavailable", error: error);
+            return status;
+        }
+        if (reason == null) return status;
+        var blocked = issue with { Message = reason, Failure = new ApiFailure(ApiErrorKind.Unsupported, 0, ApiErrorSource.None, reason) };
+        return new(issue.Stage == HyperVCheckStage.Hypervisor ? blocked : status.Hypervisor,
+            issue.Stage == HyperVCheckStage.Vmms ? blocked : status.Vmms, status.Wmi, status.VmmsService);
+    }
 
     internal static async Task<HyperVEnvironmentStatus> GetAsync(IBackend backend, TimeSpan timeout)
     {

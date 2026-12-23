@@ -4211,6 +4211,14 @@
   <data name="Wizard_AutoLogon" xml:space="preserve"><value>自动登录桌面</value></data>
   <data name="Wizard_AutoLogonInfo" xml:space="preserve"><value>首次配置完成后自动跳过锁屏并进入桌面</value></data>
   <data name="Wizard_ServerPassword" xml:space="preserve"><value>服务器版本必须设置登录密码</value></data>
+  <data name="Wizard_X64PreviewOnly" xml:space="preserve"><value>这是 x64 安装介质预览，安装此系统需要 x64 宿主机</value></data>
+  <data name="Wizard_MediaType" xml:space="preserve"><value>介质类型</value></data>
+  <data name="Wizard_MediaArchitecture" xml:space="preserve"><value>架构</value></data>
+  <data name="Wizard_MediaVersion" xml:space="preserve"><value>映像版本</value></data>
+  <data name="Wizard_WindowsPeType" xml:space="preserve"><value>Windows PE</value></data>
+  <data name="Wizard_ValidationOsType" xml:space="preserve"><value>Windows Validation OS</value></data>
+  <data name="Wizard_WindowsPeInfo" xml:space="preserve"><value>从此光盘启动后可进入 Windows PE 命令行环境，安装桌面系统需要 Windows 安装介质</value></data>
+  <data name="Wizard_ValidationOsInfo" xml:space="preserve"><value>此光盘包含 Windows Validation OS 映像，将映像部署到虚拟磁盘后可启动命令行环境</value></data>
   <data name="Wizard_BlankPassword" xml:space="preserve"><value>留空则免密登录</value></data>
   <data name="Wizard_SelectEdition" xml:space="preserve"><value>请选择兼容的系统版本和语言</value></data>
   <data name="Wizard_InvalidUser" xml:space="preserve"><value>请输入有效的本地用户名，最多 20 个字符。请避开保留名称、非法字符及计算机名。</value></data>

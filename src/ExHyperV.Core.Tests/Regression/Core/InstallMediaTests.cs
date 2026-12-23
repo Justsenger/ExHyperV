@@ -38,9 +38,10 @@ public sealed class InstallMediaTests
     }
 
     internal static byte[] Iso(bool joliet, string installName = "INSTALL.ESD", bool presets = false,
-        byte[]? bootImage = null, byte[]? installImage = null, string? langIni = null)
+        byte[]? bootImage = null, byte[]? installImage = null, string? langIni = null,
+        byte[]? secondPart = null, string? productIni = null, bool languagePack = false, bool preload = false)
     {
-        byte[] iso = new byte[40 * Sector];
+        byte[] iso = new byte[46 * Sector];
         byte[] Record(string name, int block, int length, int flags)
         {
             var n = name.Length == 0 ? new byte[1] : (joliet ? Encoding.BigEndianUnicode : Encoding.ASCII).GetBytes(name);
@@ -60,7 +61,14 @@ public sealed class InstallMediaTests
         Record("", 20, Sector * 2, 2).CopyTo(iso, vd + 156);
         iso[vd + Sector] = 255; "CD001"u8.CopyTo(iso.AsSpan(vd + Sector + 1));
         if (presets) Record("AUTOUNATTEND.XML;1", 37, 0, 0).CopyTo(iso, 20 * Sector);
-        Record("SOURCES", 23, Sector, 2).CopyTo(iso, 21 * Sector);
+        int rootNext = 21 * Sector;
+        void AddRootDirectory(string name, int sector)
+        {
+            var record = Record(name, sector, Sector, 2);
+            record.CopyTo(iso, rootNext);
+            rootNext += record.Length;
+        }
+        AddRootDirectory("SOURCES", 23);
         var boot = bootImage ?? Wim(true); var install = installImage ?? Wim();
         boot.CopyTo(iso, 24 * Sector);
         // The WIM header itself crosses nonadjacent extents.
@@ -69,14 +77,35 @@ public sealed class InstallMediaTests
         int p = 23 * Sector;
         void Emit(byte[] entry) { entry.CopyTo(iso, p); p += entry.Length; }
         Emit(Record("BOOT.WIM;1", 24, boot.Length, 0));
+        int sourceEnd = p;
+        if (preload) { AddRootDirectory("PRELOAD", 45); p = 45 * Sector; }
         Emit(Record(installName + ";1", 29, 100, 128));
         Emit(Record(installName + ";1", 33, install.Length - 100, 0));
+        if (secondPart != null)
+        {
+            secondPart.CopyTo(iso, 40 * Sector);
+            Emit(Record(preload ? "BASE2.SWM;1" : "INSTALL2.SWM;1", 40, secondPart.Length, 0));
+        }
+        if (preload) p = sourceEnd;
         if (presets) { Emit(Record("EI.CFG;1", 37, 0, 0)); Emit(Record("PID.TXT;1", 37, 0, 0)); }
         if (langIni != null)
         {
             var ini = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(langIni)).ToArray();
             ini.CopyTo(iso, 38 * Sector);
             Emit(Record("LANG.INI;1", 38, ini.Length, 0));
+        }
+        if (productIni != null)
+        {
+            byte[] ini = Encoding.UTF8.GetBytes(productIni);
+            ini.CopyTo(iso, 41 * Sector);
+            Emit(Record("PRODUCT.INI;1", 41, ini.Length, 0));
+        }
+        if (languagePack)
+        {
+            AddRootDirectory("LANGPACKS", 42);
+            Record("en-US", 43, Sector, 2).CopyTo(iso, 42 * Sector);
+            Record("lp.cab;1", 44, 36, 0).CopyTo(iso, 43 * Sector);
+            "MSCF"u8.CopyTo(iso.AsSpan(44 * Sector));
         }
         return iso;
     }
@@ -111,6 +140,31 @@ public sealed class InstallMediaTests
     internal static WindowsInstallMediaProbe Probe(byte[] iso, int gen = 2, Architecture arch = Architecture.X64)
         => WindowsInstallationMedia.Probe(new MemoryStream(iso), gen, arch, default);
 
+    [TestMethod]
+    public void Arm64CanPreviewTheQualifiedX64ChoicesWithoutEnablingInstallation()
+    {
+        byte[] iso = Iso(false);
+        var native = Probe(iso);
+        var arm = Probe(iso, 2, Architecture.Arm64);
+        Assert.IsFalse(arm.IsSupported);
+        Assert.AreEqual("NoCompatibleImage", arm.UnsupportedReason);
+        Assert.AreEqual(0, native.X64PreviewEditions.Count);
+        CollectionAssert.AreEqual(native.Editions.Where(e => e.IsCompatible && !e.RequiresKeyWarning && e.Languages.Count > 0)
+            .Select(e => e.Index).ToArray(), arm.X64PreviewEditions.Select(e => e.Index).ToArray());
+        Assert.IsTrue(arm.X64PreviewEditions.Count > 0);
+        foreach (var edition in arm.X64PreviewEditions)
+        {
+            Assert.IsFalse(edition.IsCompatible);
+            Assert.ThrowsExactly<ArgumentException>(() => UnattendAnswerBuilder.Build(Guid.NewGuid(), Guid.NewGuid(),
+                edition, 2, "testvm", "TestUser", "test value", edition.Languages[0], true, false, false));
+        }
+        Assert.AreEqual(0, Probe(iso, 1, Architecture.Arm64).X64PreviewEditions.Count);
+        Assert.AreEqual(0, Probe(Iso(false, presets: true), 2, Architecture.Arm64).X64PreviewEditions.Count);
+        Assert.AreEqual(0, Probe(IsoWithEiCfg("[EditionID]\nUnknownSku"), 2, Architecture.Arm64).X64PreviewEditions.Count);
+        CollectionAssert.AreEqual(new[] { "CoreSingleLanguage" },
+            Probe(IsoWithEiCfg("[EditionID]\nCoreSingleLanguage"), 2, Architecture.Arm64).X64PreviewEditions.Select(e => e.EditionId).ToArray());
+    }
+
     private const string ChineseSetup = "[Available UI Languages]\r\nzh-cn = 3\r\n[Fallback Languages]\r\nzh-cn = en-us";
 
     private static WindowsInstallMediaProbe ProbeSparseArmMedia(string? ini, string flags = "Professional",
@@ -133,6 +187,7 @@ public sealed class InstallMediaTests
         Assert.AreEqual("Professional", edition.EditionId);
         Assert.AreEqual("Client", edition.InstallationType);
         Assert.IsFalse(edition.RequiresKeyWarning);
+        Assert.IsTrue(edition.UseImageIndexDeployment);
         CollectionAssert.AreEqual(new[] { "zh-CN" }, edition.Languages.ToArray());
         Assert.AreEqual("PresetConflict", ProbeSparseArmMedia(ChineseSetup, presets: true).UnsupportedReason);
     }
@@ -176,7 +231,8 @@ public sealed class InstallMediaTests
         CollectionAssert.AreEqual(new[] { "zh-CN" }, result.Editions[1].Languages.ToArray());
         Assert.IsTrue(result.Editions[0].IsSingleLanguage);
         Assert.IsTrue(result.Editions[1].IsServerCore);
-        Assert.IsTrue(result.Editions[1].RequiresKeyWarning);
+        Assert.IsFalse(result.Editions[1].RequiresKeyWarning);
+        Assert.IsTrue(result.Editions[1].UseImageIndexDeployment);
         Assert.IsFalse(Probe(Iso(joliet), 1, Architecture.Arm64).IsSupported);
     }
 
@@ -195,6 +251,9 @@ public sealed class InstallMediaTests
         var editionLocked = Probe(IsoWithEiCfg("[EditionID]\r\nProfessional\r\n[Channel]\r\nRetail\r\n"));
         Assert.IsTrue(editionLocked.HasEiCfg);
         Assert.AreEqual("PresetConflict", editionLocked.UnsupportedReason);
+        var matching = Probe(IsoWithEiCfg("[EditionID]\r\ncoresinglelanguage\r\n[Channel]\r\nRetail\r\n"));
+        Assert.IsTrue(matching.IsSupported, matching.UnsupportedReason);
+        CollectionAssert.AreEqual(new[] { 2 }, matching.Editions.Select(e => e.Index).ToArray());
 
         Assert.AreEqual("SplitImage", Probe(Iso(false, "INSTALL.SWM")).UnsupportedReason);
         var corrupt = Iso(false);
@@ -202,6 +261,80 @@ public sealed class InstallMediaTests
         Assert.IsFalse(Probe(corrupt).IsSupported);
         W32(corrupt, 21 * Sector + 2, 20);
         Assert.IsFalse(Probe(corrupt).IsSupported);
+    }
+
+    [TestMethod]
+    public void SplitImagesRequireACompleteSingleSetWithSequentialHeaders()
+    {
+        var first = Wim();
+        var second = new byte[258];
+        var id = Guid.NewGuid();
+        W32(first, 16, 8);
+        W16(first, 42, 2);
+        W64(first, 48, (2UL << 56) | 50);
+        W64(first, 56, (ulong)first.Length);
+        W64(first, 64, 50);
+        Array.Resize(ref first, first.Length + 50);
+        id.TryWriteBytes(first.AsSpan(24, 16));
+        first.AsSpan(0, 208).CopyTo(second);
+        W16(second, 40, 2);
+        W64(second, 56, 208);
+        WindowsInstallMediaProbe Check(byte[]? next) => Probe(Iso(false, "INSTALL.SWM", installImage: first, secondPart: next));
+        var complete = Check(second);
+        Assert.IsTrue(complete.IsSupported, complete.UnsupportedReason);
+        Assert.IsTrue(complete.Editions.All(i => i.UseImageIndexDeployment));
+        Assert.IsFalse(complete.Editions.Any(i => i.UsesPreloadSplitImage));
+        var recovery = Probe(Iso(false, "BASE.SWM", installImage: first, secondPart: second, preload: true));
+        Assert.IsTrue(recovery.IsSupported, recovery.UnsupportedReason);
+        Assert.IsTrue(recovery.Editions.All(i => i.UseImageIndexDeployment && i.UsesPreloadSplitImage));
+        Assert.AreEqual("SplitImage", Check(null).UnsupportedReason);
+        Assert.AreEqual("SplitImage", Check(second[..208]).UnsupportedReason);
+        second[24] ^= 1;
+        Assert.AreEqual("SplitImage", Check(second).UnsupportedReason);
+        second[24] ^= 1;
+        W16(second, 40, 1);
+        Assert.AreEqual("SplitImage", Check(second).UnsupportedReason);
+    }
+
+    [TestMethod]
+    public void IndexedServerUsesOnlyItsOwnDistributionDefaultAtOobe()
+    {
+        const string key = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
+        const string other = "11111-22222-33333-44444-55555";
+        WindowsInstallEdition Server(string data) => Probe(Iso(false, productIni: data)).Editions.Single(e => e.IsServerCore);
+        var exact = Server("[cmi]\nSERVERSTANDARD=" + other + "\nserverstandardCore=" + key);
+        Assert.IsTrue(exact.UseImageIndexDeployment);
+        Assert.AreEqual(key, exact.MediaSetupKey);
+        Assert.AreEqual(other, Server("[cmi]\nServerStandard=" + other).MediaSetupKey);
+        Assert.IsNull(Server("[cmi]\nServerDataCenterCore=" + key).MediaSetupKey);
+        Assert.IsNull(Server("[other]\nServerStandardCore=" + key).MediaSetupKey);
+        Assert.IsNull(Server("[cmi]\nServerStandard=" + other + "\nServerStandardCore=0").MediaSetupKey);
+    }
+
+    [TestMethod]
+    public void FoundationRequiresADeclaredSkuItsMediaKeyAndDistributionPack()
+    {
+        const string v = "<ARCH>12</ARCH><VERSION><MAJOR>10</MAJOR><MINOR>0</MINOR><BUILD>10586</BUILD></VERSION>";
+        const string language = "[Available UI Languages]\nen-US=1\n[Fallback Languages]\nen-US=en-US";
+        const string key = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
+        const string cmi = "[cmi]\nServerARM64=" + key;
+        var boot = Wim(true, $"<WIM><IMAGE INDEX='1'><WINDOWS>{v}<EDITIONID>WindowsPE</EDITIONID><LANGUAGES><LANGUAGE>en-US</LANGUAGE></LANGUAGES></WINDOWS></IMAGE></WIM>");
+        string Image(int index, string editions) => $"<IMAGE INDEX='{index}'><FLAGS>Windows Foundation</FLAGS><DESCRIPTION>Windows Server EDITIONS:{editions}</DESCRIPTION><WINDOWS>{v}</WINDOWS></IMAGE>";
+        var install = Wim(false, "<WIM>" + Image(1, "SERVERARM64,SERVERWEB") + Image(2, "") + "</WIM>", 2);
+        WindowsInstallMediaProbe Check(string product, bool pack) => Probe(Iso(false, "INSTALL.WIM", bootImage: boot,
+            installImage: install, langIni: language, productIni: product, languagePack: pack), arch: Architecture.Arm64);
+        var complete = Check(cmi, true);
+        Assert.IsTrue(complete.IsSupported, complete.UnsupportedReason);
+        var first = complete.Editions[0];
+        Assert.AreEqual("ServerARM64", first.EditionId);
+        Assert.IsFalse(first.UseImageIndexDeployment);
+        Assert.AreEqual(key, UnattendAnswerBuilder.SetupKey(first));
+        CollectionAssert.AreEqual(new[] { "en-US" }, first.Languages.ToArray());
+        Assert.IsTrue(complete.Editions[1].RequiresKeyWarning);
+        Assert.AreEqual("NoUnattendedEdition", Check(cmi, false).UnsupportedReason);
+        Assert.AreEqual("NoUnattendedEdition", Check("[other]\nServerARM64=" + key, true).UnsupportedReason);
+        Assert.AreEqual("NoUnattendedEdition", Check(cmi + "\nServerARM64=" + key, true).UnsupportedReason);
+        Assert.AreEqual("NoUnattendedEdition", Check("[cmi]\nServerARM64=0", true).UnsupportedReason);
     }
 
     [TestMethod]

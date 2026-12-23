@@ -56,4 +56,23 @@ internal static unsafe class ImapiImage
         }
         finally { Marshal.FreeBSTR(path); }
     }
+
+    // IFsiDirectoryItem::AddFile retains its own reference to the input IStream.
+    internal static void AddFile(NativeComInterface parent, string name, byte[] data)
+    {
+        nint pointer;
+        fixed (byte* input = data) pointer = SHCreateMemStream(input, (uint)data.Length);
+        if (pointer == 0) throw new OutOfMemoryException();
+        using var stream = new NativeComInterface(pointer);
+        nint path = Marshal.StringToBSTR(name);
+        try
+        {
+            var addFile = (delegate* unmanaged[Stdcall]<nint, nint, nint, int>)parent.Slot(24);
+            Marshal.ThrowExceptionForHR(addFile(parent.Pointer, path, stream.Pointer));
+        }
+        finally { Marshal.FreeBSTR(path); }
+    }
+
+    [DllImport("shlwapi.dll", ExactSpelling = true)]
+    private static extern nint SHCreateMemStream(byte* initialData, uint bytes);
 }

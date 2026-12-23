@@ -54,7 +54,8 @@ namespace ExHyperV.Services
             Action<int>? progressPercent,
             bool forceUdfOnly,
             CancellationToken cancellationToken = default,
-            Action<string, string>? onTemporaryCreated = null, bool allowStaging = true, bool allowOverwrite = true)
+            Action<string, string>? onTemporaryCreated = null, bool allowStaging = true, bool allowOverwrite = true,
+            IReadOnlyDictionary<string, byte[]>? rootFiles = null)
         {
             if (sources == null || sources.Count == 0)
                 throw new ArgumentException(SR.Iso_SourceDirectoryRequired, nameof(sources));
@@ -65,6 +66,12 @@ namespace ExHyperV.Services
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 (long totalBytes, long maxFileBytes) = MeasureSources(sources, cancellationToken);
+                if (rootFiles != null)
+                    foreach (var data in rootFiles.Values)
+                    {
+                        totalBytes = checked(totalBytes + data.Length);
+                        maxFileBytes = Math.Max(maxFileBytes, data.Length);
+                    }
 
                 using var apartment = new NativeComApartment(sta: false);
                 using var image = ImapiImage.Create(SanitizeVolumeLabel(volumeLabel), forceUdfOnly || ShouldUseUdfOnly(totalBytes, maxFileBytes));
@@ -90,6 +97,12 @@ namespace ExHyperV.Services
                     finally { if (target != root) target.Dispose(); }
                 }
 
+                if (rootFiles != null)
+                    foreach (var (name, data) in rootFiles)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        ImapiImage.AddFile(root, name, data);
+                    }
                 cancellationToken.ThrowIfCancellationRequested();
                 string? targetDirPath = Path.GetDirectoryName(Path.GetFullPath(targetIsoPath));
                 if (!string.IsNullOrWhiteSpace(targetDirPath)) Directory.CreateDirectory(targetDirPath);

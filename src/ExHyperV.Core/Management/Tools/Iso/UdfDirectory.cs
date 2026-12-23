@@ -4,7 +4,7 @@ using static ExHyperV.Services.OpticalFile;
 namespace ExHyperV.Services;
 
 // ECMA-167 parts 3 and 4, with physical and UDF metadata partition maps.
-// Only the root and sources directory need to be traversed.
+// Only installation metadata and declared distribution language packs are traversed.
 internal sealed class UdfDirectory(Stream source, CancellationToken cancel)
 {
     private readonly record struct Address(uint Block, ushort Partition);
@@ -12,10 +12,10 @@ internal sealed class UdfDirectory(Stream source, CancellationToken cancel)
     private readonly List<ushort> maps = [];
     private readonly Dictionary<ushort, OpticalFile> metadata = [];
     private readonly HashSet<Address> directories = [];
-    private readonly Dictionary<string, OpticalFile> files = new(StringComparer.OrdinalIgnoreCase);
+    private readonly OpticalFiles files = new();
     private int entries;
 
-    internal static Dictionary<string, OpticalFile>? TryRead(Stream source, CancellationToken cancel)
+    internal static OpticalFiles? TryRead(Stream source, CancellationToken cancel)
     {
         long sectors = source.Length / Sector;
         bool recognized = false;
@@ -91,7 +91,7 @@ internal sealed class UdfDirectory(Stream source, CancellationToken cancel)
         var fs = LongAddress(logical!, 248);
         var fsd = Block(source, PhysicalBlock(fs));
         CheckTag(fsd, 256, fs.Block);
-        Visit(LongAddress(fsd, 400), true);
+        Visit(LongAddress(fsd, 400), "");
     }
 
     private static Address LongAddress(byte[] d, int p) => new(U32(d, p + 4), U16(d, p + 8));
@@ -113,9 +113,9 @@ internal sealed class UdfDirectory(Stream source, CancellationToken cancel)
         return block.Offset / Sector;
     }
 
-    private void Visit(Address address, bool root)
+    private void Visit(Address address, string parent)
     {
-        Require(directories.Count < 2 && directories.Add(address));
+        Require(directories.Count < MaxDirectories && directories.Add(address));
         var data = Open(address, 4).Directory();
         for (int p = 0; p < data.Length;)
         {
@@ -135,11 +135,13 @@ internal sealed class UdfDirectory(Stream source, CancellationToken cancel)
                     _ => throw new InvalidDataException()
                 };
                 bool dir = (flags & 2) != 0;
-                if (Wanted(name, root, dir))
+                files.Observe(parent, name, dir);
+                if (Wanted(name, parent, dir))
                 {
                     var child = LongAddress(data, p + 20);
-                    if (dir) Visit(child, false);
-                    else Require(files.TryAdd(name, Open(child, 5)));
+                    string path = EntryPath(parent, name);
+                    if (dir) Visit(child, path);
+                    else Require(files.TryAdd(path, Open(child, 5)));
                 }
             }
             p += size;

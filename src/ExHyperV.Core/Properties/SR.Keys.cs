@@ -967,6 +967,8 @@ internal static partial class SR
     internal static string Infra_ZipPreviewDirectoryNotFound => Get(nameof(Infra_ZipPreviewDirectoryNotFound));
     /// <summary>ZIP 预览工作目录不能经过重解析点：</summary>
     internal static string Infra_ZipPreviewDirectoryReparsePoint => Get(nameof(Infra_ZipPreviewDirectoryReparsePoint));
+    /// <summary>来宾操作系统报告停止代码 {0}（Hyper-V 事件 18590）。</summary>
+    internal static string Install_GuestStopCode(object? arg0) => Format(nameof(Install_GuestStopCode), arg0);
     /// <summary>等待系统完成首次配置已超过 2 小时，请连接虚拟机查看当前进度。</summary>
     internal static string Install_InitialSetupTimedOut => Get(nameof(Install_InitialSetupTimedOut));
     /// <summary>虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置。</summary>
