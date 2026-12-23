@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "f17ca025897d428cd54d471fe523d611e034bc5d8fa376c284e79deb7fe94dd0"
+    "contentSha256": "9f91eb6f3b67b3936adecac8e784d1adeb6649b7ca6ca872f9040f02728d1180"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -98493,7 +98493,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1118,
+          "order": 1119,
           "signature": "public static async Task\u003CApiResponse\u003Cbool\u003E\u003E GetCheckpointsEnabledAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; GetCheckpointsEnabledAsync(Guid vmId);",
           "presentation": {
@@ -98557,7 +98557,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1133,
+          "order": 1134,
           "signature": "public static VmModificationCondition GetCheckpointsEnabledModificationCondition(bool available, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetCheckpointsEnabledModificationCondition(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E available, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -98915,7 +98915,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1140,
+          "order": 1141,
           "signature": "public static Task\u003CApiResponse\u003E SetCheckpointsEnabledAsync(Guid vmId, bool enabled);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetCheckpointsEnabledAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
           "presentation": {
@@ -154793,14 +154793,15 @@
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
-      "source": "Management/VirtualMachines/Storage/VmStorageService.Inspection.cs",
+      "source": "Management/VirtualMachines/Storage/VmStorageService.Differencing.cs",
       "sources": [
-        "Management/VirtualMachines/Storage/VmStorageService.Inspection.cs",
+        "Management/VirtualMachines/Storage/VmStorageService.Differencing.cs",
         "Management/VirtualMachines/Storage/VmStorageService.cs",
         "Management/VirtualMachines/Storage/VmStorageService.Planning.cs",
         "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
         "Management/VirtualMachines/Storage/VmStorageService.Settings.cs",
-        "Management/VirtualMachines/Storage/VmStorageService.Slots.cs"
+        "Management/VirtualMachines/Storage/VmStorageService.Slots.cs",
+        "Management/VirtualMachines/Storage/VmStorageService.Inspection.cs"
       ],
       "summaryHtml": "\u8BFB\u53D6\u4E0E\u914D\u7F6E\u865A\u62DF\u673A\u5B58\u50A8\u6302\u63A5\uFF0C\u5904\u7406\u865A\u62DF\u78C1\u76D8\u3001\u5149\u9A71\u548C\u7269\u7406\u78C1\u76D8\u3002",
       "descriptionHtml": "",
@@ -155158,6 +155159,78 @@
           "instanceEntry": null,
           "summaryHtml": "\u8F6C\u6362\u5230\u540C\u76EE\u5F55\u7684\u65B0\u6587\u4EF6\u5E76\u5207\u6362\u539F\u69FD\u4F4D\u3002\u539F\u6587\u4EF6\u4FDD\u7559\uFF0C\u76EE\u6807\u5DF2\u5B58\u5728\u65F6\u505C\u6B62\u3002",
           "summaryText": "\u8F6C\u6362\u5230\u540C\u76EE\u5F55\u7684\u65B0\u6587\u4EF6\u5E76\u5207\u6362\u539F\u69FD\u4F4D\u3002\u539F\u6587\u4EF6\u4FDD\u7559\uFF0C\u76EE\u6807\u5DF2\u5B58\u5728\u65F6\u505C\u6B62\u3002"
+        },
+        {
+          "id": "api-45195eb87e60cd59",
+          "uid": "M:ExHyperV.Services.VmStorageService.CreateDifferencingDiskAsync(System.String,System.String,System.Threading.CancellationToken)",
+          "toolGroup": "vm",
+          "readOnly": false,
+          "name": "CreateDifferencingDiskAsync",
+          "displayName": "\u521B\u5EFA\u72EC\u7ACB\u5DEE\u5F02\u78C1\u76D8",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u865A\u62DF\u673A",
+            "\u4FEE\u6539",
+            "\u5B58\u50A8"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u865A\u62DF\u673A",
+              "\u4FEE\u6539",
+              "\u5B58\u50A8"
+            ]
+          ],
+          "source": "Management/VirtualMachines/Storage/VmStorageService.Differencing.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u9759\u6001\u65B9\u6CD5",
+          "order": 14,
+          "signature": "public static async Task\u003CApiResponse\u003E CreateDifferencingDiskAsync(string childPath, string parentPath, CancellationToken cancellationToken = default);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; CreateDifferencingDiskAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E childPath, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E parentPath, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
+          "presentation": {
+            "expression": "VmStorageService.CreateDifferencingDiskAsync",
+            "valueType": "Task\u003CApiResponse\u003E",
+            "valueTypeHtml": "Task\u0026lt;ApiResponse\u0026gt;",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4EE5\u73B0\u6709 VHDX \u4E3A\u53EA\u8BFB\u7236\u76D8\u521B\u5EFA\u65B0\u7684\u5DEE\u5F02\u78C1\u76D8\uFF0C\u4E0D\u6302\u63A5\u5230\u865A\u62DF\u673A\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EchildPath\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u65B0\u78C1\u76D8\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u6269\u5C55\u540D\u4E3A .vhdx\uFF0C\u6587\u4EF6\u4E0D\u5F97\u5DF2\u5B58\u5728\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EparentPath\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5DF2\u6709\u7236\u78C1\u76D8\u7684\u7EDD\u5BF9\u8DEF\u5F84\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EcancellationToken\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u63D0\u4EA4\u521B\u5EFA\u8BF7\u6C42\u524D\u68C0\u67E5\u7684\u53D6\u6D88\u4EE4\u724C\u3002\u63D0\u4EA4\u540E\u7B49\u5F85\u7CFB\u7EDF\u8FD4\u56DE\u5B9E\u9645\u7ED3\u679C\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u521B\u5EFA\u7ED3\u679C\u3002\u7ED3\u679C\u672A\u77E5\u65F6\u5E94\u5148\u6838\u9A8C\u76EE\u6807\u6587\u4EF6\u548C\u7236\u94FE\uFF0C\u4E0D\u80FD\u76F4\u63A5\u91CD\u8BD5\u6216\u5220\u9664\u3002\u003C/div\u003E",
+            "exceptionsHtml": "\u003Cdl class=\u0022exceptions\u0022\u003E\u003Cdt\u003E\u003Ccode\u003EOperationCanceledException\u003C/code\u003E\u003C/dt\u003E\u003Cdd\u003E\u63D0\u4EA4\u524D\u5DF2\u8BF7\u6C42\u53D6\u6D88\u3002\u003C/dd\u003E\u003C/dl\u003E",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [
+              {
+                "name": "childPath",
+                "types": []
+              },
+              {
+                "name": "parentPath",
+                "types": []
+              },
+              {
+                "name": "cancellationToken",
+                "types": []
+              }
+            ],
+            "returns": [
+              "api-422efc6c1478ebfe"
+            ],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u4EE5\u73B0\u6709 VHDX \u4E3A\u53EA\u8BFB\u7236\u76D8\u521B\u5EFA\u65B0\u7684\u5DEE\u5F02\u78C1\u76D8\uFF0C\u4E0D\u6302\u63A5\u5230\u865A\u62DF\u673A\u3002",
+          "summaryText": "\u4EE5\u73B0\u6709 VHDX \u4E3A\u53EA\u8BFB\u7236\u76D8\u521B\u5EFA\u65B0\u7684\u5DEE\u5F02\u78C1\u76D8\uFF0C\u4E0D\u6302\u63A5\u5230\u865A\u62DF\u673A\u3002"
         },
         {
           "id": "api-80b90a88faefac5a",

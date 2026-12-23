@@ -3252,4 +3252,91 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_vm_power_Param_credentialRef" xml:space="preserve">
     <value>正常关机诊断使用的凭据名</value>
   </data>
+  <data name="Disk_Unsafe" xml:space="preserve">
+    <value>无法确认磁盘归属、父链或独占状态</value>
+  </data>
+  <data name="Disk_Target" xml:space="preserve">
+    <value>请选择一个 VHDX 或允许直通的脱机物理盘，并指定匹配的 SCSI 槽位</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Title" xml:space="preserve">
+    <value>创建差异磁盘</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Desc" xml:space="preserve">
+    <value>在已授权目录创建 VHDX，不挂接到虚拟机</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_childPath" xml:space="preserve">
+    <value>新建 VHDX 的绝对路径</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_parentPath" xml:space="preserve">
+    <value>仅用于读取的父盘路径</value>
+  </data>
+  <data name="Tool_vhd_delete_Title" xml:space="preserve">
+    <value>删除托管差异磁盘</value>
+  </data>
+  <data name="Tool_vhd_delete_Desc" xml:space="preserve">
+    <value>只删除有匹配创建收据且未被引用的差异磁盘</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_inspect_Title" xml:space="preserve">
+    <value>检查虚拟磁盘</value>
+  </data>
+  <data name="Tool_vhd_inspect_Desc" xml:space="preserve">
+    <value>查询格式、父链和虚拟机引用情况</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Title" xml:space="preserve">
+    <value>挂接磁盘</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Desc" xml:space="preserve">
+    <value>按 SCSI 槽位挂接已有 VHDX 或物理盘</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_location" xml:space="preserve">
+    <value>SCSI 槽位，范围为 0 到 63</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>脱机物理盘编号，与路径互斥</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI 控制器编号，范围为 0 到 3</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Title" xml:space="preserve">
+    <value>移除磁盘</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Desc" xml:space="preserve">
+    <value>按 SCSI 槽位移除已有 VHDX 或物理盘</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_location" xml:space="preserve">
+    <value>SCSI 槽位，范围为 0 到 63</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>脱机物理盘编号，与路径互斥</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI 控制器编号，范围为 0 到 3</value>
+  </data>
 </root>

@@ -415,7 +415,8 @@ internal static class LocalFilePaths
         || (owner == typeof(HyperVHostSettingsService) && method == nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync))
         || (owner == typeof(VmStorageService) && (method == nameof(VmStorageService.InspectDifferencingChainAsync) && paramName == "diskPath"
             || method == nameof(VmStorageService.CompactDiskAsync) && paramName == "vhdPath"
-            || method is nameof(VmStorageService.ReconnectParentDiskAsync)
+            || method is nameof(VmStorageService.CreateDifferencingDiskAsync)
+                or nameof(VmStorageService.ReconnectParentDiskAsync)
                 or nameof(VmStorageService.ExportDifferencingDiskAsync)
                 or nameof(VmStorageService.MergeDifferencingDiskAsync)))
         || (owner == typeof(IsoBuilderService) && method == nameof(IsoBuilderService.BuildUdfIso)

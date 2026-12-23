@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: f17ca025897d428cd54d471fe523d611e034bc5d8fa376c284e79deb7fe94dd0 -->
+<!-- source-sha256: 9f91eb6f3b67b3936adecac8e784d1adeb6649b7ca6ca872f9040f02728d1180 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -45690,7 +45690,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / 存储 |
-| 源文件 | ` Management/VirtualMachines/Storage/VmStorageService.Inspection.cs ` |
+| 源文件 | ` Management/VirtualMachines/Storage/VmStorageService.Differencing.cs ` |
 
 #### 成员概览
 
@@ -45703,6 +45703,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | [` public static async Task<ApiResponse> CompactDiskAsync(Guid vmId, VmStorageAttachment drive) `](#api-10e921871a468a3f) | 压缩指定虚拟机挂接的虚拟硬盘文件。 |
 | [` public static async Task<ApiResponse> CompactDiskAsync(string vhdPath) `](#api-ad2ff3fe6a3fba22) | 请求以两阶段深度压缩（只读挂载感知文件系统 + 脱机全零扫描）回收虚拟磁盘文件占用的物理空间。 |
 | [` public static Task<ApiResponse> ConvertVirtualDiskTypeAsync(Guid vmId, VmStorageAttachment drive, string targetVhdType) `](#api-ee7ff3bfa422602f) | 转换到同目录的新文件并切换原槽位。 |
+| [` public static async Task<ApiResponse> CreateDifferencingDiskAsync(string childPath, string parentPath, CancellationToken cancellationToken = default) `](#api-45195eb87e60cd59) | 以现有 VHDX 为只读父盘创建新的差异磁盘，不挂接到虚拟机。 |
 | [` public static Task<ApiResponse> DeleteAttachedMediaFileAsync(Guid vmId, VmStorageAttachment drive) `](#api-80b90a88faefac5a) | 先移除已核实的挂接，再按文件身份删除介质。 |
 | [` public static async Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk) `](#api-3baa807ff7202cde) | 按物理磁盘查询结果核对身份，并从指定虚拟机移除其直通挂接。 |
 | [` public static Task<ApiResponse> ExportDifferencingDiskAsync(Guid vmId, VmStorageAttachment drive, string destinationPath, IProgress<(int StepIndex, int Percent, string Message)>? progress = null) `](#api-a168f4535ba8296b) | 将验证后的整条差异链导出为独立动态磁盘。 |
@@ -45839,6 +45840,28 @@ public static Task<ApiResponse> ConvertVirtualDiskTypeAsync(Guid vmId, VmStorage
 | `targetVhdType` | 目标分配类型，取 Fixed 或 Dynamic。 |
 
 返回：转换并恢复挂接后的结果。
+
+<a id="api-45195eb87e60cd59"></a>
+
+##### 创建独立差异磁盘（方法）
+
+```csharp
+public static async Task<ApiResponse> CreateDifferencingDiskAsync(string childPath, string parentPath, CancellationToken cancellationToken = default);
+```
+
+功能归属：管理层面 / 虚拟机 / 存储。
+
+以现有 VHDX 为只读父盘创建新的差异磁盘，不挂接到虚拟机。
+
+| 参数 | 说明 |
+| --- | --- |
+| `childPath` | 新磁盘的绝对路径，扩展名为 .vhdx，文件不得已存在。 |
+| `parentPath` | 已有父磁盘的绝对路径。 |
+| `cancellationToken` | 提交创建请求前检查的取消令牌。提交后等待系统返回实际结果。 |
+
+返回：创建结果。结果未知时应先核验目标文件和父链，不能直接重试或删除。
+
+- 异常 `OperationCanceledException`：提交前已请求取消。
 
 <a id="api-80b90a88faefac5a"></a>
 

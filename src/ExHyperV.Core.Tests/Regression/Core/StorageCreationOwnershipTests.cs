@@ -8,6 +8,23 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class StorageCreationOwnershipTests
 {
+    [TestMethod]
+    public async Task DifferencingCreationRejectsRelativePathsExistingTargetsAndPreCancellation()
+    {
+        string folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string target = Path.Combine(folder, "LabRun-target.vhdx");
+            File.WriteAllText(target, "original");
+            Assert.IsFalse((await VmStorageService.CreateDifferencingDiskAsync(target, target)).Success);
+            Assert.IsFalse((await VmStorageService.CreateDifferencingDiskAsync("relative.vhdx", target)).Success);
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                VmStorageService.CreateDifferencingDiskAsync(target, target, new CancellationToken(true)));
+            Assert.AreEqual("original", File.ReadAllText(target));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     private static VmCreatedStorageResource Resource(string id, int type = 17, string parent = "") =>
         new(id, $"Msvm_ResourceAllocationSettingData.InstanceID=\"{id}\"", type, parent);
 

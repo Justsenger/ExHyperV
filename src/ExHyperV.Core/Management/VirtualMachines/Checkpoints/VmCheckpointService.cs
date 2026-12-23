@@ -485,11 +485,12 @@ public static class VmCheckpointService
         bool createdTemporaryDisk = false;
         try
         {
-            var createResult = await CreateDifferencingDiskAsync(tmpDisk, renamedVhdx);
+            var createResult = await VmStorageService.CreateDifferencingDiskAsync(tmpDisk, renamedVhdx);
+            RequireHistoricalDiskCleanupSafety(createResult, tmpDisk, renamedVhdx);
             if (!createResult.Success)
             {
                 File.Move(renamedVhdx, originalAvhdx);
-                return (false, string.Format(Properties.Resources.VmCheckpointService_ErrCreateDiffDiskFailed, createResult.Message));
+                return (false, string.Format(Properties.Resources.VmCheckpointService_ErrCreateDiffDiskFailed, createResult.Error));
             }
             createdTemporaryDisk = true;
 
@@ -1368,45 +1369,6 @@ public static class VmCheckpointService
             }
         }
         return false;
-    }
-
-    private static async Task<(bool Success, string Message)> CreateDifferencingDiskAsync(
-        string newPath, string parentPath)
-    {
-        try
-        {
-            using var svcForScope = WmiApi.GetVirtualSystemManagementService();
-            using var settingClass = new ManagementClass(
-                svcForScope.Scope,
-                new ManagementPath("Msvm_VirtualHardDiskSettingData"),
-                null);
-            using var setting = settingClass.CreateInstance();
-            setting["Type"] = (ushort)4;
-            setting["Format"] = (ushort)3;
-            setting["Path"] = newPath;
-            setting["ParentPath"] = parentPath;
-            setting["BlockSize"] = 0u;
-            setting["LogicalSectorSize"] = 0u;
-            setting["PhysicalSectorSize"] = 0u;
-            setting["MaxInternalSize"] = 0ul;
-            string xml = setting.GetText(TextFormat.CimDtd20);
-
-            var result = await WmiApi.InvokeAsync(
-                "SELECT * FROM Msvm_ImageManagementService",
-                "CreateVirtualHardDisk",
-                p => p["VirtualDiskSettingData"] = xml,
-                WmiScope.HyperV);
-
-            RequireHistoricalDiskCleanupSafety(result, newPath, parentPath);
-            return result.Success
-                ? (true, string.Empty)
-                : (false, result.Error);
-        }
-        catch (CheckpointReadException) { throw; }
-        catch (Exception ex)
-        {
-            return (false, ex.Message);
-        }
     }
 
     private static void RequireHistoricalDiskCleanupSafety(ApiResponse response, string diskPath, string parentPath)

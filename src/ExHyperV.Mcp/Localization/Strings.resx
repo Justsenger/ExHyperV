@@ -3252,4 +3252,91 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_vm_power_Param_credentialRef" xml:space="preserve">
     <value>Optional credential for shutdown diagnostics.</value>
   </data>
+  <data name="Disk_Unsafe" xml:space="preserve">
+    <value>Disk ownership, parent chain or exclusive use could not be confirmed.</value>
+  </data>
+  <data name="Disk_Target" xml:space="preserve">
+    <value>Select one VHDX or an eligible offline physical disk and a matching SCSI slot.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Title" xml:space="preserve">
+    <value>Create a differencing disk</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Desc" xml:space="preserve">
+    <value>Create a VHDX in an authorized directory without attaching it.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_childPath" xml:space="preserve">
+    <value>New absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_parentPath" xml:space="preserve">
+    <value>Existing parent VHDX used for reading only.</value>
+  </data>
+  <data name="Tool_vhd_delete_Title" xml:space="preserve">
+    <value>Delete a managed disk</value>
+  </data>
+  <data name="Tool_vhd_delete_Desc" xml:space="preserve">
+    <value>Delete an unreferenced differencing disk with a matching creation receipt.</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_inspect_Title" xml:space="preserve">
+    <value>Inspect a disk</value>
+  </data>
+  <data name="Tool_vhd_inspect_Desc" xml:space="preserve">
+    <value>Read VHDX metadata, parent chain and registered VM references.</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Title" xml:space="preserve">
+    <value>Attach a disk</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Desc" xml:space="preserve">
+    <value>Attach an existing VHDX or physical disk by SCSI slot.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_location" xml:space="preserve">
+    <value>SCSI slot, from 0 to 63.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>Offline physical disk number instead of a path.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI controller number, from 0 to 3.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Title" xml:space="preserve">
+    <value>Detach a disk</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Desc" xml:space="preserve">
+    <value>Detach an existing VHDX or physical disk by SCSI slot.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_location" xml:space="preserve">
+    <value>SCSI slot, from 0 to 63.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>Offline physical disk number instead of a path.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI controller number, from 0 to 3.</value>
+  </data>
 </root>

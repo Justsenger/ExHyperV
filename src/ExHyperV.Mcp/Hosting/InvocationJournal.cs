@@ -16,7 +16,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
 {
     public sealed record Receipt(string Id, string Fingerprint, string Tool, string State, DateTimeOffset StartedAt,
         DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null,
-        string? OwnerProcess = null, string? ResizeField = null, string? ScriptSha256 = null);
+        string? OwnerProcess = null, string? ResizeField = null, string? ScriptSha256 = null, Vm.DiskOwnership? Disk = null);
 
     // A process-local key supports duplicate detection without storing a reusable password verifier.
     private static readonly byte[] CredentialKey = RandomNumberGenerator.GetBytes(32);
@@ -242,7 +242,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             }
             var updated = receipt with
             {
-                ResourceIds = identifiers,
+                ResourceIds = identifiers, Disk = Ownership(receipt, result),
                 State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation,
                 OwnerProcess = accepted && pending is null ? null : receipt.OwnerProcess
             };
@@ -282,13 +282,19 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         try
         {
             string state;
-            try { state = (await pending).IsError == true ? "RequiresVerification" : "Completed"; }
+            Vm.DiskOwnership? disk = null;
+            try
+            {
+                var result = await pending;
+                state = result.IsError == true ? "RequiresVerification" : "Completed";
+                disk = Ownership(receipt, result);
+            }
             catch { state = "RequiresVerification"; }
             using (AcquireDiskGateScope(finishing: true))
             {
                 lock (gate)
                 {
-                    TryUpdate(file, receipt, receipt with { State = state, EndedAt = DateTimeOffset.UtcNow });
+                    TryUpdate(file, receipt, receipt with { State = state, Disk = disk, EndedAt = DateTimeOffset.UtcNow });
                     FinishTracking();
                 }
             }
@@ -305,6 +311,21 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             if (isAnonymous) running.Remove(receipt.Id);
             operations.Remove(receipt.Id);
         }
+    }
+
+    private static Vm.DiskOwnership? Ownership(Receipt receipt, CallToolResult result)
+    {
+        if (receipt.Tool != "vhd_create_differencing" || result.IsError == true ||
+            result.StructuredContent is not { } body || !body.TryGetProperty("ownership", out var disk)) return null;
+        return new(disk.GetProperty("path").GetString()!, disk.GetProperty("identity").GetString()!,
+            disk.GetProperty("parent").GetString()!, disk.GetProperty("parentIdentity").GetString()!);
+    }
+
+    internal Vm.DiskOwnership[] DiskReceipts()
+    {
+        using (AcquireDiskGateScope())
+            return ReadAll().Where(r => r is { Tool: "vhd_create_differencing", State: "Completed", Disk: not null })
+                .Select(r => r.Disk!).ToArray();
     }
 
     private static bool IsNamedWrite(string tool) => IsResize(tool) || tool is "vm_start" or "vm_create_checkpoint";

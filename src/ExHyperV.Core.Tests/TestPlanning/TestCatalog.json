@@ -3736,6 +3736,22 @@
     "operation": "重连到同身份父盘副本"
   },
   {
+    "id": "contract.vmstorageservice.createdifferencingdiskasync",
+    "api": "VmStorageService.CreateDifferencingDiskAsync()",
+    "group": "管理层面 / 虚拟机 / 修改 / 存储",
+    "name": "创建独立差异磁盘",
+    "expected": "创建差异盘并确认父盘路径，虚拟机挂接清单不变",
+    "requirements": [
+      "vm",
+      "media"
+    ],
+    "recovery": [
+      "按归属记录清理专属虚拟机及工作文件。"
+    ],
+    "order": 1,
+    "operation": "创建独立差异磁盘"
+  },
+  {
     "id": "contract.vmstorageservice.exportdifferencingdiskasync",
     "api": "VmStorageService.ExportDifferencingDiskAsync()",
     "group": "管理层面 / 虚拟机 / 修改 / 存储",
