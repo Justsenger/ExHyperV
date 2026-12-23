@@ -219,7 +219,7 @@ public sealed class ToolRegistryTests
     {
         var defaults = McpLaunchOptions.Parse([]);
         Assert.AreEqual(("full", "read", "auto"), (defaults.Profile, defaults.Access, defaults.Loading));
-        foreach (var (profile, count) in new[] { ("full", 117), ("vm-manage", 91), ("computer-use", 41) })
+        foreach (var (profile, count) in new[] { ("full", 119), ("vm-manage", 93), ("computer-use", 41) })
         {
             var scope = McpLaunchOptions.Parse(["--profile", profile, "--access", "manage", "--loading", "all"]).Definitions;
             Assert.AreEqual(count, scope.Count);

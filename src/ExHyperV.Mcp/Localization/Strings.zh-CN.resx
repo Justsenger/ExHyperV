@@ -3375,4 +3375,34 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_console_record_Param_imageEvery" xml:space="preserve">
     <value>保存首帧后每隔指定帧数保存，1 为全量，0 为仅记录元数据</value>
   </data>
+  <data name="Offline_Failed" xml:space="preserve">
+    <value>离线操作失败，请检查挂载、功能和清理结果</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Title" xml:space="preserve">
+    <value>检查离线挂载</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Desc" xml:space="preserve">
+    <value>临时只读挂载 VHDX，识别 Windows 卷并卸载</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_path" xml:space="preserve">
+    <value>已授权的本地 VHDX 路径</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Title" xml:space="preserve">
+    <value>离线启用 Windows 功能</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Desc" xml:space="preserve">
+    <value>在未使用的托管差异磁盘上启用 Windows 功能，结束后卸载</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_path" xml:space="preserve">
+    <value>已授权的本地 VHDX 路径</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_features" xml:space="preserve">
+    <value>Windows 功能名，最多 32 项</value>
+  </data>
 </root>

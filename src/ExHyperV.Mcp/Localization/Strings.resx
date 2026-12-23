@@ -3375,4 +3375,34 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_console_record_Param_imageEvery" xml:space="preserve">
     <value>Save the first and then every Nth frame. Use 1 for all or 0 for metadata only.</value>
   </data>
+  <data name="Offline_Failed" xml:space="preserve">
+    <value>Offline servicing failed. Inspect mount, feature and cleanup results.</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Title" xml:space="preserve">
+    <value>Inspect an offline mount</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Desc" xml:space="preserve">
+    <value>Temporarily mount a VHDX read-only, identify Windows volumes and release the mount.</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_path" xml:space="preserve">
+    <value>Authorized local VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Title" xml:space="preserve">
+    <value>Enable offline Windows features</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Desc" xml:space="preserve">
+    <value>Enable features on an unused managed differencing disk and release the mount after servicing.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_path" xml:space="preserve">
+    <value>Authorized local VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_features" xml:space="preserve">
+    <value>Windows feature names, up to 32 entries.</value>
+  </data>
 </root>

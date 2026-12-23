@@ -77,6 +77,7 @@ public static class ToolRegistry
             PublicMethods<GuestStatusTools>(),
             PublicMethods<GuestDiskTools>(),
             PublicMethods<ConsoleRecordTools>(),
+            PublicMethods<GuestOfflineTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),

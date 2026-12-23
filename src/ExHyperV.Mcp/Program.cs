@@ -248,6 +248,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<GuestDisks>();
     builder.Services.AddSingleton<GuestDiskTools>();
     builder.Services.AddSingleton<ConsoleRecordTools>();
+    builder.Services.AddSingleton<GuestOfflineTools>();
     builder.Services.AddSingleton<VmTools>();
     builder.Services.AddSingleton<CompactVmTools>();
     builder.Services.AddSingleton<VmIsoTools>();

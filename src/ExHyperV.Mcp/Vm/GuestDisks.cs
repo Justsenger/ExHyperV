@@ -51,7 +51,7 @@ internal sealed class GuestDisks(McpLaunchOptions launch, InvocationJournal jour
     {
         var rows = await WmiApi.QueryAsync(
             "SELECT InstanceID,HostResource FROM Msvm_StorageAllocationSettingData WHERE ResourceSubType='Microsoft:Hyper-V:Virtual Hard Disk'",
-            row => (Id: (string)row["InstanceID"], Paths: row["HostResource"] as string[])).WaitAsync(token);
+            row => (Id: row["InstanceID"] as string ?? throw new InvalidDataException(L.Get("Disk_Unsafe")), Paths: row["HostResource"] as string[])).WaitAsync(token);
         if (!rows.HasData) throw new InvalidOperationException(L.Get("Disk_Unsafe"));
         return rows.Data.SelectMany(r => (r.Paths ?? []).Select(p => (r.Id, p.Trim('"')))).ToList();
     }
@@ -116,23 +116,27 @@ internal sealed class GuestDisks(McpLaunchOptions launch, InvocationJournal jour
         }
     }
 
-    internal async Task<CallToolResult> DeleteAsync(string path, CancellationToken token)
+    internal async Task DemandUnusedLeafAsync(string path, CancellationToken token)
     {
-        path = PathForWrite(path);
-        using var folder = LocalFilePaths.OpenIsoSource(Path.GetDirectoryName(path)!, launch.AllowedVhdPaths);
-        string identity = HostDiskResource.Image(path);
-        var receipts = journal.DiskReceipts();
-        if (!receipts.Any(r => r.Identity == identity)) throw new UnauthorizedAccessException(L.Get("Disk_Unsafe"));
         var chain = await VmStorageService.InspectDifferencingChainAsync(path).WaitAsync(token);
         if (!chain.HasData || !chain.Data.IsComplete || chain.Data.Nodes.Count < 2 || chain.Data.Nodes[0].VhdType != "Differencing")
             throw new UnauthorizedAccessException(L.Get("Disk_Unsafe"));
-        DemandOwned(receipts, path, identity, HostDiskResource.Image(chain.Data.Nodes[1].Path));
+        string identity = HostDiskResource.Image(path);
+        DemandOwned(journal.DiskReceipts(), path, identity, HostDiskResource.Image(chain.Data.Nodes[1].Path));
         DemandNoChildren(identity, token);
         foreach (var row in await Registered(token))
             if (string.Equals(path, row.Path, StringComparison.OrdinalIgnoreCase)
                 || File.Exists(row.Path) && HostDiskResource.Image(row.Path) == identity)
                 throw new UnauthorizedAccessException(L.Get("Disk_Unsafe"));
         token.ThrowIfCancellationRequested();
+    }
+
+    internal async Task<CallToolResult> DeleteAsync(string path, CancellationToken token)
+    {
+        path = PathForWrite(path);
+        using var folder = LocalFilePaths.OpenIsoSource(Path.GetDirectoryName(path)!, launch.AllowedVhdPaths);
+        string identity = HostDiskResource.Image(path);
+        await DemandUnusedLeafAsync(path, token);
         // Check and delete through the same exclusive handle, without following a replaced link.
         using var file = CreateFileW(path, 0x10080, 0, 0, 3, 0x00200000, 0);
         byte delete = 1;
