@@ -695,6 +695,9 @@ export function createServerClient(hooks = {}) {
       const body = payloadOrId && typeof payloadOrId === 'object' ? payloadOrId : { id: payloadOrId };
       return requestJson(`/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}/${action}`, 'POST', body);
     },
+    consoleGuestTools: (vmId, signal) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/guest-tools`, 'GET', undefined, {}, null, signal),
+    mountConsoleGuestTools: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/guest-tools/mount`, 'POST'),
+    ejectConsoleGuestTools: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/guest-tools/eject`, 'POST'),
     issueWsTicket,
     openWebSocket,
     clearStoredSession

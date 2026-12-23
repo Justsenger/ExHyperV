@@ -773,6 +773,15 @@ Non-loopback listening requires a configured token or password. Use HTTPS for re
   <data name="OpenApi_PostDeviceUsbRecover" xml:space="preserve">
     <value>Force-recover a USB device assigned to this VM that remained stranded.</value>
   </data>
+  <data name="OpenApi_GetConsoleGuestTools" xml:space="preserve">
+    <value>Inspect availability and mount status of the console extension guest tools ISO for this VM.</value>
+  </data>
+  <data name="OpenApi_PostConsoleGuestToolsMount" xml:space="preserve">
+    <value>Mount the console extension guest tools ISO into the VM DVD drive.</value>
+  </data>
+  <data name="OpenApi_PostConsoleGuestToolsEject" xml:space="preserve">
+    <value>Eject the console extension guest tools ISO from the VM DVD drive.</value>
+  </data>
   <data name="OpenApi_GetHostFs" xml:space="preserve">
     <value>Browse local host drives, directories, and files in controlled read-only mode.</value>
   </data>

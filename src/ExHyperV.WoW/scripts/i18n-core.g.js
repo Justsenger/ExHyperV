@@ -5,9 +5,9 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "f8ee444982924e6e53ba572b730fe48e31b17885dc241bf4a126d623687df8dc",
   "tokenGlyphCount": 37,
-  "resxEntryCount": 4696,
+  "resxEntryCount": 4703,
   "overrideEntryCount": 54,
-  "coreDictCount": 1360
+  "coreDictCount": 1364
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -508,7 +508,9 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5DF2\u5E94\u7528\u201C{0}\u201D\u7684 GPU \u914D\u989D": "Applied GPU quota for “{0}”",
   "\u5DF2\u5E94\u7528\u201C{0}\u201D\u7684{1}": "Applied {1} for “{0}”",
   "\u5DF2\u5EF6\u671F": "Deferred",
+  "\u5DF2\u5F39\u51FA\u9A71\u52A8\u5149\u76D8": "Driver ISO ejected",
   "\u5DF2\u6253\u5F00": "Open",
+  "\u5DF2\u6302\u8F7D\u9A71\u52A8\u5149\u76D8\uFF0C\u8BF7\u5728\u865A\u62DF\u673A\u4E2D\u8FD0\u884C\u5149\u9A71\u5185\u7684\u5B89\u88C5\u7A0B\u5E8F": "Driver ISO mounted. Run the installer inside the VM optical drive",
   "\u5DF2\u6388\u6743": "Authorized",
   "\u5DF2\u6388\u6743 {0} \u4E2A\u5BBF\u4E3B\u673A": "Authorized hosts: {0}",
   "\u5DF2\u65AD\u5F00": "Disconnected",
@@ -562,6 +564,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5F00\u673A\u81EA\u542F\u52A8": "Launch at sign-in",
   "\u5F15\u5BFC\u987A\u5E8F": "Boot Order",
   "\u5F39\u51FA ISO": "Eject ISO",
+  "\u5F39\u51FA\u9A71\u52A8\u5149\u76D8": "Eject driver ISO",
   "\u5F3A\u5236\u5173\u95ED": "Turn off",
   "\u5F3A\u5236\u65AD\u7535\u4F1A\u4E22\u5931\u865A\u62DF\u673A\u7CFB\u7EDF\u4E2D\u672A\u4FDD\u5B58\u7684\u6570\u636E": "Forcing power off will lose unsaved data in the VM",
   "\u5F3A\u5236\u8FDE\u63A5": "Force connect",
@@ -652,6 +655,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u62E6\u622A\u6765\u81EA\u8BE5\u865A\u62DF\u673A\u7684\u975E\u6CD5 IPv6 \u8DEF\u7531\u5668\u901A\u544A\u4E0E\u91CD\u5B9A\u5411\u62A5\u6587": "Drops unauthorized IPv6 router advertisement and redirection messages from this VM",
   "\u6302\u8F7D\u5149\u76D8": "Mount disc",
   "\u6302\u8F7D\u955C\u50CF": "Mount image",
+  "\u6302\u8F7D\u9A71\u52A8\u5149\u76D8": "Mount driver ISO",
   "\u6307\u4EE4\u6D41\u8DDF\u8E2A\uFF08IPT\uFF09": "Instruction trace (IPT)",
   "\u6307\u4EE4\u96C6\u80FD\u529B": "Instruction Set",
   "\u6309 NUMA \u8282\u70B9\u914D\u7F6E": "Per NUMA node",

@@ -58,6 +58,8 @@ export interface ConsoleSession {
   control?: { hasControl: boolean; generation: number; controller?: string }
   inputSequence?: number
   extension?: ConsoleExtension | null
+  guestTools?: { available: boolean; mounted: boolean; canChange: boolean } | null
+  guestToolsBusy?: boolean
   closing?: boolean
   remotePosition?: { x: number; y: number; visible: boolean; composited?: boolean; coordinateSpace?: string }
   remoteShape?: { visible: boolean; png: string; width: number; height: number; hotX: number; hotY: number }

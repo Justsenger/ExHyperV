@@ -85,6 +85,84 @@ public sealed class DeviceAndBrowseTests
     }
 
     [TestMethod]
+    public async Task GuestToolsEndpointsWorkWhenGuestMissingAndHonorReadOnly()
+    {
+        bool mounted = false;
+        ConsoleDeviceEndpoints.GuestToolsExecutor executor = (vm, action, _) =>
+        {
+            if (action == "mount") mounted = true;
+            else if (action == "eject") mounted = false;
+            return Task.FromResult(ExHyperV.Tools.ApiResponse<ConsoleGuestToolsStatus>.Ok(
+                new(Available: true, Mounted: mounted, IsoPath: @"C:\ProgramData\ExHyperV\Extensions\console\guest-tools.iso")));
+        };
+
+        var guestMissingProvider = new GuestMissingExtensionProvider();
+        await using var host = await SocketHost.Start(args: ["--toolsets", "console,host,vm,devices"], configure: services =>
+        {
+            services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+            services.AddSingleton<IConsoleExtensionProvider>(guestMissingProvider);
+            services.AddSingleton(executor);
+        }, root: Root);
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+
+        var vmId = Guid.NewGuid();
+        using (var res = await host.Http.GetAsync($"vms/{vmId}/console/guest-tools"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, res.StatusCode, await res.Content.ReadAsStringAsync());
+            var json = await res.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsTrue(json.GetProperty("available").GetBoolean());
+            Assert.IsFalse(json.GetProperty("mounted").GetBoolean());
+            Assert.IsTrue(json.GetProperty("canChange").GetBoolean());
+            Assert.IsFalse(json.TryGetProperty("isoPath", out _));
+        }
+        using (var res = await host.Http.PostAsync($"vms/{vmId}/console/guest-tools/mount", null))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, res.StatusCode, await res.Content.ReadAsStringAsync());
+            var json = await res.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsTrue(json.GetProperty("mounted").GetBoolean());
+        }
+        using (var res = await host.Http.PostAsync($"vms/{vmId}/console/guest-tools/eject", null))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, res.StatusCode, await res.Content.ReadAsStringAsync());
+            var json = await res.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsFalse(json.GetProperty("mounted").GetBoolean());
+        }
+
+        await using var readOnlyHost = await SocketHost.Start(args: ["--toolsets", "console", "--read-only"], configure: services =>
+        {
+            services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+            services.AddSingleton<IConsoleExtensionProvider>(guestMissingProvider);
+            services.AddSingleton(executor);
+        }, root: Root);
+        readOnlyHost.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+        using (var res = await readOnlyHost.Http.GetAsync($"vms/{vmId}/console/guest-tools"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, res.StatusCode);
+            var json = await res.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsTrue(json.GetProperty("available").GetBoolean());
+            Assert.IsFalse(json.GetProperty("canChange").GetBoolean());
+        }
+        using (var res = await readOnlyHost.Http.PostAsync($"vms/{vmId}/console/guest-tools/mount", null))
+            Assert.AreEqual(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    private sealed class GuestMissingExtensionProvider : IConsoleExtensionProvider
+    {
+        public string BackendId => ConsoleDirectory.ExtensionSlot;
+        public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer)
+        {
+            var ready = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Ready);
+            var missing = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Missing);
+            var snap = new ConsoleExtensionSnapshot(1, ready, ready, missing, missing,
+                ConsoleTransportKind.Unknown, 0, ConsoleCapabilities.Video | ConsoleCapabilities.Input,
+                ConsoleCapabilities.Video | ConsoleCapabilities.Input, new(true, true, 1), [], null, null);
+            return new(snap, [], null, null, CancellationToken.None);
+        }
+        public IConsoleConnection Connect(ConsoleConnectionOptions options, ExtensionAccess access) =>
+            throw new NotSupportedException();
+    }
+
+    [TestMethod]
     public async Task CameraStartFileOver128MiBMultipartHostPathAndUsbRecoverWorkViaIpc()
     {
         using var peer = new DeviceIpcPeer();

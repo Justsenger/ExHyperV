@@ -186,6 +186,32 @@ internal static unsafe class ExtensionTrust
         return Roots.Value.Any(root => root.Length > 0 && full.StartsWith(Path.TrimEndingDirectorySeparator(root) + "\\", StringComparison.OrdinalIgnoreCase));
     }
 
+    private static readonly Lazy<string> GuestToolsProtectedRoot = new(() =>
+        Path.TrimEndingDirectorySeparator(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "ExHyperV", "Extensions")) + "\\");
+
+    internal static bool IsProtectedGuestIsoPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Length is <= 4 or > 1024) return false;
+        if (!char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\') return false;
+        if (path.AsSpan(2).Contains(':') || path.Any(char.IsControl) || path.Contains('/')) return false;
+        if (!path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)) return false;
+        string full = Path.GetFullPath(path);
+        if (!full.Equals(path, StringComparison.OrdinalIgnoreCase)) return false;
+        return full.StartsWith(GuestToolsProtectedRoot.Value, StringComparison.OrdinalIgnoreCase) || IsProtected(full);
+    }
+
+    internal static bool VerifyProtectedFileFinalPath(SafeFileHandle handle, string expectedPath)
+    {
+        char* buffer = stackalloc char[32768];
+        uint length = GetFinalPathNameByHandleW(handle, buffer, 32768, 0);
+        if (length is 0 or >= 32768) return false;
+        string resolved = new(buffer, 0, (int)length);
+        return resolved.StartsWith(@"\\?\", StringComparison.Ordinal) &&
+               expectedPath.Equals(resolved[4..], StringComparison.OrdinalIgnoreCase);
+    }
+
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("shell32.dll", ExactSpelling = true)] private static extern int SHGetKnownFolderPath(in Guid id, uint flags, nint token, out nint path);
 

@@ -7,13 +7,13 @@ export function bindConsoleEvents(context) {
   const { runtime } = context;
   const {
     screenSurface, dragSpacer, viewport, switcherBtn, closeBtn, minBtn, fsCustomizeMenu, win, maxBtn,
-    maxIcon, resBtn, scaleBtn, scaleFlyout, modeBtn, modeFlyout, fsModeBtn, powerMainBtn,
+    maxIcon, resBtn, scaleBtn, scaleFlyout, modeBtn, modeFlyout, guestToolsBtn, fsModeBtn, powerMainBtn,
     powerDropBtn, powerFlyout, turnOffOkBtn, turnOffCancelBtn, fpsBtn, fsFpsBtn, fsSwitcherBtn,
     fsPowerBtn, fsResBtn, fsZoomBtn, fsMicBtn, micBtn, fsAudioBtn, audioBtn, fsShotBtn, fsBar,
     primaryActionBtn, cadBtn, fsCadBtn, shotBtn, fullscreenBtn, fsExitBtn, fsPinBtn, turnOffModal,
     titleBar
   } = context.elements;
-  const { isHostedInWinOnWeb } = context.options;
+  const { isHostedInWinOnWeb, toggleConsoleGuestTools } = context.options;
   const { consoleState, FS_BAR_ITEMS } = context;
 
   void isH264WebCodecsSupported().then((supported) => {
@@ -115,6 +115,29 @@ export function bindConsoleEvents(context) {
         context.sessionTabs.applySessionMode(targetMode);
       }
     });
+  });
+  guestToolsBtn?.addEventListener('click', async () => {
+    if ((/** @type {HTMLButtonElement} */ (guestToolsBtn)).disabled) return;
+    const session = context.sessionTabs.activeSession();
+    if (!session || session.guestToolsBusy || typeof toggleConsoleGuestTools !== 'function') return;
+    context.flyoutMenus.closeAllFlyouts();
+    const vmId = session.vm?.id;
+    if (!vmId) return;
+    const wasMounted = Boolean(session.guestTools?.mounted);
+    session.guestToolsBusy = true;
+    context.viewRender.render();
+    try {
+      const next = await toggleConsoleGuestTools(vmId, wasMounted);
+      if (context.sessionTabs.activeSession()?.vm?.id === vmId && next) {
+        session.guestTools = next;
+      }
+      context.viewRender.showToast(t(wasMounted ? '已弹出驱动光盘' : '已挂载驱动光盘，请在虚拟机中运行光驱内的安装程序'));
+    } catch (err) {
+      context.viewRender.showToast(err instanceof Error && err.message ? err.message : t('扩展不可用'), 'error');
+    } finally {
+      session.guestToolsBusy = false;
+      context.viewRender.render();
+    }
   });
   fsModeBtn?.addEventListener('click', (e) => {
     if ((/** @type {HTMLButtonElement} */ (fsModeBtn)).disabled) return;

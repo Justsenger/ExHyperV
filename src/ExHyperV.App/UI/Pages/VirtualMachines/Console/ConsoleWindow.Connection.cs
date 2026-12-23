@@ -37,6 +37,7 @@ public sealed partial class ConsoleWindow
     private bool? hostEnhancedEnabled;
     private VmQueryRow? cachedSettingsRow;
     private bool extensionStatus;
+    private bool extensionGuestNotReady;
     private string? extensionFailureReason;
     private readonly DispatcherTimer firstFrameTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private long externalRecoveryUntil;
@@ -172,6 +173,9 @@ public sealed partial class ConsoleWindow
         openedPreferenceRevision = consolePreferenceRevision;
         sessionState.Preference = PreferredMode(vm.Id);
         extensionStatus = false;
+        extensionGuestNotReady = false;
+        guestToolsMountedHint = false;
+        guestToolsBusy = false;
         reconnect = true;
         retryPending = false;
         sessionState.ResetFallback();
@@ -187,6 +191,7 @@ public sealed partial class ConsoleWindow
         retriedExtension = false;
         ConsoleBackend.ExtensionChanged += ExtensionChanged;
         if (Appearance.Settings.ShowsConsole) _ = ConsoleBackend.InspectExtension(vm.Id);
+        if (AppBackend.Current.Extensions.HasConsoleGuestToolsIso) _ = RefreshGuestToolsHintAsync(vm.Id, pollLifetime.Token);
         monitor = MonitorAsync(vm.Id, pollLifetime.Token);
     }
 
@@ -872,7 +877,7 @@ public sealed partial class ConsoleWindow
     {
         if (value != View.Connecting) manualHandshake.Stop();
         if (value != View.WaitingForFrame) firstFrameTimer.Stop();
-        if (value != View.Disconnected) { disconnectHint = null; extensionFailureReason = null; }
+        if (value != View.Disconnected) { disconnectHint = null; extensionFailureReason = null; extensionGuestNotReady = false; }
         if (value is View.Disconnected or View.Stopped or View.Disabled) ClearSwitchFreeze();
         bool keepSurface = value is View.Connected or View.WaitingForFrame;
         if (!keepSurface) StopInput();
@@ -886,6 +891,10 @@ public sealed partial class ConsoleWindow
     private void ShowExternalFailure(ConsoleExtensionSnapshot snapshot, string? hint = null)
     {
         extensionStatus = true;
+        extensionGuestNotReady =
+            snapshot.Host.Code == ConsoleExtensionStateCode.Ready &&
+            snapshot.Authorization.Code == ConsoleExtensionStateCode.Ready &&
+            snapshot.Guest.Code != ConsoleExtensionStateCode.Ready;
         extensionFailureReason = ConsoleBackendIds.IsExtensionReady(snapshot) ? null : snapshot.Reason;
         bool denied = snapshot.Authorization.Code == ConsoleExtensionStateCode.AccessDenied ||
             snapshot.Host.Code == ConsoleExtensionStateCode.AccessDenied;

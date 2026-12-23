@@ -4033,6 +4033,10 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Console_AudioDisabledInSettings" xml:space="preserve"><value>Audio output is disabled in Advanced console settings for this VM</value></data>
   <data name="Settings_Extensions" xml:space="preserve"><value>Extensions</value></data>
   <data name="Settings_SuperSession" xml:space="preserve"><value>Extreme session</value></data>
+  <data name="Console_MountGuestTools" xml:space="preserve"><value>Mount driver ISO</value></data>
+  <data name="Console_EjectGuestTools" xml:space="preserve"><value>Eject driver ISO</value></data>
+  <data name="Console_GuestToolsMounted" xml:space="preserve"><value>Driver ISO mounted. Run the installer inside the VM optical drive</value></data>
+  <data name="Console_GuestToolsEjected" xml:space="preserve"><value>Driver ISO ejected</value></data>
   <data name="Extension_Service" xml:space="preserve"><value>Extension service</value></data>
   <data name="Extension_Offline" xml:space="preserve"><value>Not connected</value></data>
   <data name="Extension_Unverified" xml:space="preserve"><value>Unverified</value></data>

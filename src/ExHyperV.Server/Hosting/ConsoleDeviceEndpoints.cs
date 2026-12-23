@@ -1,6 +1,10 @@
 using System.Text.Json;
 using ExHyperV.ConsoleIpc;
+using ExHyperV.Extensions;
+using ExHyperV.Models;
 using ExHyperV.Server.Localization;
+using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
@@ -61,6 +65,8 @@ internal static class ConsoleDeviceEndpoints
 
     internal sealed record Selection(string Id);
     internal sealed record CameraFilePathRequest(string? Path);
+    internal sealed record GuestToolsReply(bool Available, bool Mounted, bool CanChange);
+    internal delegate Task<ApiResponse<ConsoleGuestToolsStatus>> GuestToolsExecutor(Guid vmId, string action, CancellationToken token);
 
     internal static ConsoleRights ChangeRight(IpcMessage operation) =>
         operation is IpcMessage.DisplayApply or IpcMessage.DisplayModes or IpcMessage.TransportApply or IpcMessage.TransportModes or IpcMessage.DisplayRefresh
@@ -218,5 +224,93 @@ internal static class ConsoleDeviceEndpoints
                 Device(vmId, ctx, directory, op, selection.Id));
         api.MapPost(path + "camera/startFile", (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
             Authorized(vmId, ctx, directory, IpcMessage.CameraStartFile, request => StartCameraFile(vmId, ctx, request)));
+
+        async Task<GuestToolsReply> GuestToolsAsync(Guid vmId, string action, HttpContext context, ConsoleDirectory directory)
+        {
+            if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Endpoints_ValidVmIdRequired"));
+            var grant = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
+            bool query = action == "status";
+            if (grant.Subject == "loopback" || grant.Scoped || !options.Toolsets.Contains("console") ||
+                !HttpAccess.SecureConsole(context) || (!query && options.ReadOnly))
+                throw new UnauthorizedAccessException(L.Get("Device_Unauthorized"));
+
+            bool canChange = !options.ReadOnly && grant.Rights.HasFlag(ConsoleRights.Control);
+            if (!query && !canChange)
+                throw new UnauthorizedAccessException(L.Get("Device_Unauthorized"));
+
+            var vm = await directory.InspectVm(vmId, context.RequestAborted);
+            if (!vm.ExtensionAllowed)
+                throw new UnauthorizedAccessException(L.Get("Device_ExtensionUnavailable"));
+
+            string backendId;
+            try { backendId = directory.DeviceBackend(IpcMessage.DisplayModes); }
+            catch (UnauthorizedAccessException)
+            {
+                if (query) return new(false, false, false);
+                throw;
+            }
+
+            var access = directory.Inspect(backendId, vmId, grant);
+            if (access.Snapshot.Host.Code == ConsoleExtensionStateCode.AccessDenied ||
+                access.Snapshot.Authorization.Code == ConsoleExtensionStateCode.AccessDenied)
+                throw new UnauthorizedAccessException(L.Get("Device_ExtensionUnavailable"));
+
+            if (access.Revoked.IsCancellationRequested ||
+                access.Snapshot.Host.Code != ConsoleExtensionStateCode.Ready ||
+                access.Snapshot.Authorization.Code != ConsoleExtensionStateCode.Ready)
+            {
+                if (query) return new(false, false, false);
+                throw new UnauthorizedAccessException(L.Get("Device_ExtensionUnavailable"));
+            }
+
+            var executor = context.RequestServices.GetService<GuestToolsExecutor>();
+            ApiResponse<ConsoleGuestToolsStatus> result;
+            if (executor != null)
+            {
+                result = await executor(vmId, action, context.RequestAborted);
+            }
+            else
+            {
+                var discovery = context.RequestServices.GetService<ExtensionSlotDiscovery>();
+                if (action == "mount")
+                {
+                    var mounted = await ExtensionGuestToolsService.MountAsync(vmId, discovery);
+                    if (!mounted.Success)
+                        throw MapGuestToolsError(mounted.ErrorKind, mounted.Error);
+                }
+                else if (action == "eject")
+                {
+                    var ejected = await ExtensionGuestToolsService.EjectAsync(vmId, discovery);
+                    if (!ejected.Success)
+                        throw MapGuestToolsError(ejected.ErrorKind, ejected.Error);
+                }
+                result = await ExtensionGuestToolsService.GetStatusAsync(vmId, discovery);
+            }
+
+            if (!result.HasData)
+                throw MapGuestToolsError(result.ErrorKind, result.Error);
+
+            return new(result.Data.Available, result.Data.Mounted, canChange && result.Data.Available);
+        }
+
+        const string guestToolsPath = "/vms/{vmId:guid}/console/guest-tools";
+        api.MapGet(guestToolsPath, (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
+            GuestToolsAsync(vmId, "status", ctx, directory));
+        api.MapPost(guestToolsPath + "/mount", (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
+            GuestToolsAsync(vmId, "mount", ctx, directory));
+        api.MapPost(guestToolsPath + "/eject", (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
+            GuestToolsAsync(vmId, "eject", ctx, directory));
+    }
+
+    private static Exception MapGuestToolsError(ApiErrorKind kind, string? message)
+    {
+        string text = string.IsNullOrWhiteSpace(message) ? L.Get("Device_ExtensionUnavailable") : message;
+        return kind switch
+        {
+            ApiErrorKind.NotFound => new KeyNotFoundException(text),
+            ApiErrorKind.InvalidArgument => new ArgumentException(text),
+            ApiErrorKind.AccessDenied => new UnauthorizedAccessException(text),
+            _ => new InvalidOperationException(text)
+        };
     }
 }

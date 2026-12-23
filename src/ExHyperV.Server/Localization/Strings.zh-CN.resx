@@ -773,6 +773,15 @@ EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
   <data name="OpenApi_PostDeviceUsbRecover" xml:space="preserve">
     <value>强制收回曾分配给此虚拟机但异常滞留的 USB 设备。</value>
   </data>
+  <data name="OpenApi_GetConsoleGuestTools" xml:space="preserve">
+    <value>查询控制台扩展配套来宾驱动光盘的可用性与挂载状态。</value>
+  </data>
+  <data name="OpenApi_PostConsoleGuestToolsMount" xml:space="preserve">
+    <value>将控制台扩展配套来宾驱动光盘挂载至虚拟机光驱。</value>
+  </data>
+  <data name="OpenApi_PostConsoleGuestToolsEject" xml:space="preserve">
+    <value>从虚拟机光驱弹出控制台扩展配套来宾驱动光盘。</value>
+  </data>
   <data name="OpenApi_GetHostFs" xml:space="preserve">
     <value>受控只读浏览宿主机本地盘符、目录和文件列表。</value>
   </data>

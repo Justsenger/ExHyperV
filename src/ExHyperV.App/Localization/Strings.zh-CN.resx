@@ -4034,6 +4034,10 @@
   <data name="Console_AudioDisabledInSettings" xml:space="preserve"><value>已在“高级 / 控制台”中关闭该虚拟机的声音输出</value></data>
   <data name="Settings_Extensions" xml:space="preserve"><value>扩展</value></data>
   <data name="Settings_SuperSession" xml:space="preserve"><value>极致会话</value></data>
+  <data name="Console_MountGuestTools" xml:space="preserve"><value>挂载驱动光盘</value></data>
+  <data name="Console_EjectGuestTools" xml:space="preserve"><value>弹出驱动光盘</value></data>
+  <data name="Console_GuestToolsMounted" xml:space="preserve"><value>已挂载驱动光盘，请在虚拟机中运行光驱内的安装程序</value></data>
+  <data name="Console_GuestToolsEjected" xml:space="preserve"><value>已弹出驱动光盘</value></data>
   <data name="Extension_Service" xml:space="preserve"><value>扩展服务</value></data>
   <data name="Extension_Offline" xml:space="preserve"><value>未连接</value></data>
   <data name="Extension_Unverified" xml:space="preserve"><value>未证实</value></data>

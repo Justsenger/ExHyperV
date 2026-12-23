@@ -373,6 +373,8 @@ export interface ConsoleControllerOptions {
   getShowExtensionEntries?: () => boolean
   getExtensionReason?: () => string
   isExternalExtensionAvailable?: () => boolean
+  getConsoleGuestTools?: (vmId: string) => Promise<{ available: boolean; mounted: boolean; canChange: boolean }>
+  toggleConsoleGuestTools?: (vmId: string, mounted: boolean) => Promise<{ available: boolean; mounted: boolean; canChange: boolean }>
   getOpenVmIds?: () => Set<string>
   getDefaultPowerAction?: () => string
   getServerConnection?: (vm: ConsoleVm, mode: ConsoleMode, watchOnly?: boolean, ceiling?: string[]) => Promise<ConsoleConnection | null>
