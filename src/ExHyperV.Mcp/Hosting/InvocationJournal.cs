@@ -16,7 +16,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
 {
     public sealed record Receipt(string Id, string Fingerprint, string Tool, string State, DateTimeOffset StartedAt,
         DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null,
-        string? OwnerProcess = null, string? ResizeField = null);
+        string? OwnerProcess = null, string? ResizeField = null, string? ScriptSha256 = null);
 
     // A process-local key supports duplicate detection without storing a reusable password verifier.
     private static readonly byte[] CredentialKey = RandomNumberGenerator.GetBytes(32);
@@ -164,6 +164,8 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 }
                 string? apiId = tool.StartsWith("core_", StringComparison.Ordinal) && arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
                 receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId,
+                    ScriptSha256: tool == "vm_guest_exec" && arguments.TryGetProperty("script", out var script)
+                        && script.ValueKind == JsonValueKind.String ? Hash(script.GetString()!) : null,
                     ResourceIds: IsNamedWrite(tool) || tool.StartsWith("guest_credential_", StringComparison.Ordinal) ? null : ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
                 Write(file, receipt, overwrite: false);
                 running.Add(id, (fingerprint, completion.Task));
@@ -341,7 +343,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 var records = ReadAll(lookupKey is null ? "*.json" : Hash(lookupKey) + ".json")
                     .OrderByDescending(record => record.StartedAt).ToArray();
                 return new { total = records.Length, offset, entries = records.Skip(offset).Take(limit).Select(Reconcile)
-                    .Select(record => new { record.Id, record.Tool, record.ApiId, record.ResizeField, record.ResourceIds, record.State, record.StartedAt, record.EndedAt, record.OperationId,
+                    .Select(record => new { record.Id, record.Tool, record.ApiId, record.ResizeField, record.ScriptSha256, record.ResourceIds, record.State, record.StartedAt, record.EndedAt, record.OperationId,
                         retryAllowed = false,
                         nextAction = record.State switch
                         {

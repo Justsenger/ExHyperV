@@ -237,8 +237,10 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<CoreResources>();
     builder.Services.AddSingleton<ServerAndHostTools>();
     builder.Services.AddSingleton<OsCatalogTools>();
+    builder.Services.AddSingleton<GuestSessions>();
     builder.Services.AddSingleton<GuestCredentials>();
     builder.Services.AddSingleton<GuestCredentialTools>();
+    builder.Services.AddSingleton<GuestExecutionTools>();
     builder.Services.AddSingleton<VmTools>();
     builder.Services.AddSingleton<CompactVmTools>();
     builder.Services.AddSingleton<VmIsoTools>();

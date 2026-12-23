@@ -47,6 +47,7 @@
   <ItemGroup>
     <BrotliResource Include="../ExHyperV.Core/Contracts/API.md" LogicalName="Core.API.md.br" Kind="raw" />
     <BrotliResource Include="../ExHyperV.Core/Contracts/API.json" LogicalName="Core.API.json.br" Kind="json" />
+    <EmbeddedResource Include="Vm/PowerShell/*.ps1" LogicalName="Guest.%(Filename).ps1" />
     <EmbeddedResource Include="Api/Contracts.sha256" LogicalName="Core.Contracts.sha256" Condition="Exists('Api/Contracts.sha256')" />
     <InternalsVisibleTo Include="ExHyperV.Mcp.Tests" />
     <None Update="README.md;README_zh.md;LICENSE;THIRD-PARTY-NOTICES.txt;licenses/**/*" CopyToPublishDirectory="PreserveNewest" />

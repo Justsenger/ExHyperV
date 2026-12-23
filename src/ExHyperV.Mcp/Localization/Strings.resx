@@ -3108,4 +3108,49 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_guest_credential_remove_Param_timeoutSeconds" xml:space="preserve">
     <value>Time limit in seconds, from 1 to 3600.</value>
   </data>
+  <data name="Guest_Failed" xml:space="preserve">
+    <value>Windows guest operation failed. Check availability and the selected account.</value>
+  </data>
+  <data name="Guest_Desktop" xml:space="preserve">
+    <value>No matching interactive Windows session is available.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Title" xml:space="preserve">
+    <value>Run a Windows guest command</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Desc" xml:space="preserve">
+    <value>Run a PowerShell script or a command using PowerShell Direct. Interactive mode requires the selected user to be signed in.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaVmId" xml:space="preserve">
+    <value>Optional intermediate VM GUID for a nested Windows VM.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaCredentialRef" xml:space="preserve">
+    <value>Credential name for the intermediate VM.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_script" xml:space="preserve">
+    <value>PowerShell script, mutually exclusive with command.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_command" xml:space="preserve">
+    <value>Executable to run in the guest.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_args" xml:space="preserve">
+    <value>Literal command arguments.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_workingDirectory" xml:space="preserve">
+    <value>Guest working directory.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_environment" xml:space="preserve">
+    <value>Process environment variables.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_outputFormat" xml:space="preserve">
+    <value>Return text or parse stdout as json.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_session" xml:space="preserve">
+    <value>Use service or interactive execution.</value>
+  </data>
 </root>

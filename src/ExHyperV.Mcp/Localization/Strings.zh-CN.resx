@@ -3108,4 +3108,49 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_guest_credential_remove_Param_timeoutSeconds" xml:space="preserve">
     <value>超时秒数，范围为 1 到 3600</value>
   </data>
+  <data name="Guest_Failed" xml:space="preserve">
+    <value>Windows 虚拟机操作失败，请检查连接和指定账户</value>
+  </data>
+  <data name="Guest_Desktop" xml:space="preserve">
+    <value>没有与指定账户匹配的 Windows 交互会话</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Title" xml:space="preserve">
+    <value>在 Windows 虚拟机内执行命令</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Desc" xml:space="preserve">
+    <value>通过 PowerShell Direct 执行脚本或程序，交互模式要求指定账户已登录</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaVmId" xml:space="preserve">
+    <value>访问嵌套虚拟机时指定中间虚拟机编号</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaCredentialRef" xml:space="preserve">
+    <value>中间虚拟机的凭据名</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_script" xml:space="preserve">
+    <value>PowerShell 脚本，不能与 command 同时提供</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_command" xml:space="preserve">
+    <value>虚拟机内的可执行程序</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_args" xml:space="preserve">
+    <value>程序参数数组</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_workingDirectory" xml:space="preserve">
+    <value>虚拟机内的工作目录</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_environment" xml:space="preserve">
+    <value>进程环境变量</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_outputFormat" xml:space="preserve">
+    <value>返回 text 文本或将标准输出解析为 json</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_session" xml:space="preserve">
+    <value>选择 service 服务会话或 interactive 交互会话</value>
+  </data>
 </root>

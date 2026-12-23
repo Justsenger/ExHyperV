@@ -90,13 +90,34 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     private readonly ConcurrentDictionary<Guid, Subscription> subscriptions = new();
     private readonly object lifecycle = new();
     private readonly SemaphoreSlim concurrency = new(8);
+    private readonly SemaphoreSlim guestConcurrency = new(16);
     private readonly SemaphoreSlim stopGate = new(1, 1);
     private bool stopping;
     private bool stopCompleted;
     private sealed record Subscription(EventInfo Event, ApiObjects.Lease? Lease, Delegate Handler, ApiFeed Feed);
     internal IReadOnlyList<string>? AllowedIsoPaths => launch?.AllowedIsoPaths;
 
-    public ApiOperation Start(Func<ApiOperation, Task<object?>> action, bool retainResult = false, string? apiId = null)
+    internal async Task<CallToolResult> RunToolAsync(string name, bool background, int seconds, CancellationToken token,
+        Func<CancellationToken, Task<CallToolResult>> work)
+    {
+        if (seconds is < 1 or > 3600) return ToolReply.Error(L.Get("Access_InvalidArgs"));
+        var op = Start(async current =>
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(current.Cancellation.Token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
+            try { return await work(deadline.Token); }
+            catch (Vm.CredentialUnavailableException) { return Vm.GuestCredentials.Unavailable(); }
+            catch (OperationCanceledException) when (!current.Cancellation.IsCancellationRequested)
+            {
+                return ToolReply.Result(new { timedOut = true, errorKind = "Timeout", error = L.Get("Guest_Timeout") }, true);
+            }
+        }, apiId: name, guest: true);
+        if (background) return ToolReply.Result(new { accepted = true, operationId = op.Id, nextTool = "core_operation_status" });
+        using var registration = token.Register(() => CancelIfRunning(op.Id));
+        return await op.Task;
+    }
+
+    public ApiOperation Start(Func<ApiOperation, Task<object?>> action, bool retainResult = false, string? apiId = null, bool guest = false)
     {
         lock (lifecycle)
         {
@@ -113,11 +134,12 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                     bool entered = false;
                     try
                     {
-                        await concurrency.WaitAsync(operation.Cancellation.Token);
+                        await (guest ? guestConcurrency : concurrency).WaitAsync(operation.Cancellation.Token);
                         entered = true;
                         operation.Started = true;
                         operation.Cancellation.Token.ThrowIfCancellationRequested();
                         object? rawResult = await action(operation);
+                        if (rawResult is CallToolResult direct) return direct;
                         var byRef = rawResult as ByRefResult;
                         object? value = byRef is null ? rawResult : byRef.Value;
                         bool failed = ApiCodec.Failed(value);
@@ -202,7 +224,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                     finally
                     {
                         lock (operation) objects.Return(operation.Held);
-                        if (entered) concurrency.Release();
+                        if (entered) (guest ? guestConcurrency : concurrency).Release();
                         operation.CompletedAt = DateTimeOffset.UtcNow;
                     }
                     });

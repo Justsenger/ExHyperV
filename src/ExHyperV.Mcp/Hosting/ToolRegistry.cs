@@ -72,6 +72,7 @@ public static class ToolRegistry
             PublicMethods<ServerAndHostTools>(),
             PublicMethods<OsCatalogTools>(),
             PublicMethods<GuestCredentialTools>(),
+            PublicMethods<GuestExecutionTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),
@@ -88,7 +89,8 @@ public static class ToolRegistry
         bool Allowed(Definition definition)
         {
             string group = Group(definition.Name);
-            return (group == "server" || launch.Toolsets.Contains(group))
+            return (group == "server" || launch.Toolsets.Contains(group)
+                    || launch.Toolsets.Contains("guest") && IsOperationTool(definition.Name))
                 && launch.Preset.Allows(definition.Name, group)
                 && (!launch.ReadOnly || definition.ReadOnly || IsCleanup(definition.Name));
         }
@@ -112,6 +114,8 @@ public static class ToolRegistry
         if (names.Overlaps(["core_api_call", "core_api_query", "core_api_get", "core_api_set"]))
             names.UnionWith(["core_operation_status", "core_operation_release", "core_object_release"]);
         if (names.Overlaps(["vm_resize", "vm_set_memory", "vm_set_cpu", "vm_start", "vm_create_checkpoint"])) names.Add("vm_inspect");
+        if (names.Any(name => Group(name) == "guest"))
+            names.UnionWith(available.Where(t => IsOperationTool(t.Name)).Select(t => t.Name));
         if (names.Contains("console_connect")) names.Add("console_disconnect");
         if (names.Contains("console_serial_connect")) names.Add("console_serial_disconnect");
         return available.Where(t => names.Contains(t.Name)).ToArray();
@@ -265,6 +269,9 @@ public static class ToolRegistry
         : name.StartsWith("vm_", StringComparison.Ordinal) || name.StartsWith("os_catalog_", StringComparison.Ordinal) ? "vm" : "host";
 
     // A read-only server still needs to cancel its queries and release their records/resources.
+    private static bool IsOperationTool(string name) =>
+        name is "core_operation_status" or "core_operation_cancel" or "core_operation_release";
+
     internal static bool IsCleanup(string name) => name is "core_operation_release" or "core_object_release" or "core_operation_cancel" or "server_task_release";
 
     // High-frequency interactive console I/O bypasses disk-fsync InvocationJournal to avoid 1024-entry lockup and latency amplification.
