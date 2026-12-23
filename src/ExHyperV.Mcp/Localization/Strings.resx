@@ -27,6 +27,8 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
 --loading auto discovers tools on demand. Use all to list every permitted tool directly. Combine freely. Defaults are --profile full --access read --loading auto.
 --text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
 --allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).
+--vm-write-allowlist restricts changes and all console access (EXHYPERV_MCP_VM_WRITE_ALLOWLIST).
+--allowed-vhd-paths authorizes local disk directories (EXHYPERV_MCP_VHD_ROOTS).
 --vm-allowlist &lt;idOrPattern,...&gt; restricts accessible VMs by GUID or wildcard name (or set EXHYPERV_MCP_VM_ALLOWLIST).</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -3054,5 +3056,11 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="Intent_Network" xml:space="preserve">
     <value>network adapters,network adapter</value>
+  </data>
+  <data name="Scope_VhdRoots" xml:space="preserve">
+    <value>Use a dedicated disk tool with a local directory authorized by --allowed-vhd-paths.</value>
+  </data>
+  <data name="Scope_Write" xml:space="preserve">
+    <value>This operation requires a permitted VM identifier.</value>
   </data>
 </root>

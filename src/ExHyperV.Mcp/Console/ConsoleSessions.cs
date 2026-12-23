@@ -332,7 +332,7 @@ public sealed class ConsoleSessions
         var lease = Use(sessionId);
         try
         {
-            await (scopeGuard ?? ScopeGuard).DemandVmIdAsync(((ManagedConsoleSession)lease.Value).VmId, cancellationToken);
+            await (scopeGuard ?? ScopeGuard).DemandWriteAsync(((ManagedConsoleSession)lease.Value).VmId, cancellationToken);
             return lease;
         }
         catch
@@ -345,7 +345,7 @@ public sealed class ConsoleSessions
     public async Task<bool> DisconnectAsync(Guid sessionId, CancellationToken cancellationToken = default, VmScopeGuard? scopeGuard = null)
     {
         var session = Get(sessionId);
-        await (scopeGuard ?? ScopeGuard).DemandVmIdAsync(session.VmId, cancellationToken);
+        await (scopeGuard ?? ScopeGuard).DemandWriteAsync(session.VmId, cancellationToken);
         await ReleaseSessionAsync(session);
         return true;
     }

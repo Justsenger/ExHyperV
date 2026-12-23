@@ -50,7 +50,7 @@ public sealed class CompactVmTools(VmTools vm, VmCheckpointCoordinator checkpoin
     {
         string label = checkpointName.Trim();
         if (label.Length is 0 or > 100) throw new ArgumentException(L.Get("Cp_NameLengthRange"));
-        await scope.DemandVmIdAsync(id);
+        await scope.DemandWriteAsync(id);
         journal.BindTarget(id, "checkpoint");
         return await VmCheckpointTools.CreateVerifiedAsync(checkpoints, id, label, requireUniqueName: true);
     }
@@ -97,9 +97,10 @@ public sealed class CompactVmTools(VmTools vm, VmCheckpointCoordinator checkpoin
         if (matches.Length != 1) return ToolReply.Error(L.Get("Resize_Unique"));
 
         var target = matches[0];
-        await scope.DemandVmIdAsync(target.vmId, cancellationToken);
+        if (!write) await scope.DemandVmIdAsync(target.vmId, cancellationToken);
         if (write)
         {
+            await scope.DemandWriteAsync(target.vmId, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (checkpointName != null) return await SaveCheckpoint(target.vmId, checkpointName);
             if (target.powerState != VmState.PoweredOff)

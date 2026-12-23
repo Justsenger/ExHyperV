@@ -80,7 +80,7 @@ public sealed class ApiFeed(ApiCodec codec) : IDisposable
     public void Dispose() { lock (gate) { disposed = true; while (packets.TryDequeue(out var packet)) DisposePacket(packet); } }
 }
 
-public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ILogger<ApiExecution> logger, McpLaunchOptions? launch = null) : IHostedService
+public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ILogger<ApiExecution> logger, McpLaunchOptions? launch = null, VmScopeGuard? guard = null) : IHostedService
 {
     private const int MaxOperations = 256;
     private const int MaxRetainedCompletedOperations = 128;
@@ -256,6 +256,8 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                 if (!parameters[i].IsOut && parameters[i].ParameterType != typeof(CancellationToken) && !ApiCatalog.IsCallback(parameters[i].ParameterType))
                     values[i] = LocalFilePaths.NormalizeArgument(parameters[i], values[i], launch?.AllowedIsoPaths);
             }
+            if (launch?.HasVmWriteAllowlist == true)
+                await new ApiPolicy(catalog, launch, guard).DemandCallAsync(definition, arguments, operation.Cancellation.Token);
             using var gpuProgress = target is GpuDeploymentSession gpuSession &&
                 callable.Name is nameof(GpuDeploymentSession.SubmitDecisionAsync)
                     or nameof(GpuDeploymentSession.CancelAsync)

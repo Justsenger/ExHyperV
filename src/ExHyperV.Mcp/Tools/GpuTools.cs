@@ -22,11 +22,11 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
 
     private async Task DemandSessionVmScopeAsync(Guid sessionId, GpuDeploymentSession session, CancellationToken cancellationToken)
     {
-        if (!scopeGuard.IsRestricted) return;
+        if (!scopeGuard.IsWriteRestricted) return;
         if (sessionVmIds.TryGetValue(sessionId, out Guid vmId)
             || (session.GetStatus().Recovery?.VmId is Guid recoveryVmId && (vmId = recoveryVmId) != Guid.Empty))
         {
-            await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+            await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
             return;
         }
         throw new UnauthorizedAccessException(L.Get("Scope_VmNotAllowed"));
@@ -61,7 +61,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         Guid valid = ToolReply.VmId(vmId);
-        await scopeGuard.DemandVmIdAsync(valid, cancellationToken);
+        await scopeGuard.DemandWriteAsync(valid, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         string requested = adapterId?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(requested))
@@ -86,7 +86,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         ToolReply.VmId(vmId);
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var devices = await HostGpuService.GetHostGpusAsync();
         if (!devices.HasData) return ToolReply.From(devices);

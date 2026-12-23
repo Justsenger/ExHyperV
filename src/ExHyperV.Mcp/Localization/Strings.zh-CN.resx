@@ -27,6 +27,8 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
 --loading auto 按需发现，all 直接列出授权范围内的工具。默认 --profile full --access read --loading auto，三项可自由组合。
 --text-only-vision 省略截图像素并输出结构化编号与变化文本（也可设 EXHYPERV_MCP_TEXT_ONLY=1）。
 --allowed-iso-paths &lt;目录1,目录2&gt; 限制临时 ISO 可读取的宿主机目录（也可通过 EXHYPERV_MCP_ISO_ROOTS 设置）。
+--vm-write-allowlist ?????????????EXHYPERV_MCP_VM_WRITE_ALLOWLIST??
+--allowed-vhd-paths ???????????EXHYPERV_MCP_VHD_ROOTS??
 --vm-allowlist &lt;GUID或通配名,...&gt; 按 GUID 或名称通配符限制可访问的虚拟机范围（也可通过 EXHYPERV_MCP_VM_ALLOWLIST 设置）。</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -3054,5 +3056,11 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Intent_Network" xml:space="preserve">
     <value>网卡,网络适配器</value>
+  </data>
+  <data name="Scope_VhdRoots" xml:space="preserve">
+    <value>?????????????? --allowed-vhd-paths ??</value>
+  </data>
+  <data name="Scope_Write" xml:space="preserve">
+    <value>??????????????</value>
   </data>
 </root>

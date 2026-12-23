@@ -355,9 +355,7 @@ public sealed class ToolRegistryTests
         Assert.IsFalse(consoleOnly.Any(tool => tool.ProtocolTool.Name is "vm_power" or "host_gpus" or "vm_iso_mount_files" or "vm_kvp_read" or "vm_checkpoint_create"));
 
         var readOnlyConsole = ToolRegistry.Create(McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--toolsets", "console"]));
-        foreach (string allowed in new[] { "console_sessions", "console_trace", "console_screenshot", "console_ocr", "console_wait", "console_clipboard_get", "console_audio_capture", "console_serial_read", "console_serial_wait" })
-            Assert.IsTrue(readOnlyConsole.Any(tool => tool.ProtocolTool.Name == allowed), allowed);
-        foreach (string blocked in new[] { "console_connect", "console_disconnect", "console_reconnect", "console_rollback", "console_batch", "console_capture_scroll", "console_click_text", "console_resize", "console_mouse", "console_key", "console_type", "console_clipboard_set", "console_audio_send", "console_serial_connect", "console_serial_disconnect", "console_serial_send" })
+        foreach (string blocked in expectedConsole)
             Assert.IsFalse(readOnlyConsole.Any(tool => tool.ProtocolTool.Name == blocked), blocked);
 
         var vmOnly = ToolRegistry.Create(McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--toolsets", "vm"]));

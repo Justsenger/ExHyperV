@@ -461,7 +461,7 @@ public sealed class SerialConsoleSessions
         var lease = Use(id);
         try
         {
-            await scopeGuard.DemandVmIdAsync(((ManagedSerialSession)lease.Value).VmId, cancellationToken);
+            await scopeGuard.DemandWriteAsync(((ManagedSerialSession)lease.Value).VmId, cancellationToken);
             return lease;
         }
         catch
@@ -474,7 +474,7 @@ public sealed class SerialConsoleSessions
     public async Task<bool> DisconnectAsync(Guid id, VmScopeGuard? scopeGuard = null, CancellationToken cancellationToken = default)
     {
         var session = Get(id);
-        if (scopeGuard is not null) await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
+        if (scopeGuard is not null) await scopeGuard.DemandWriteAsync(session.VmId, cancellationToken);
         await objects.ReleaseAsync(id);
         return true;
     }

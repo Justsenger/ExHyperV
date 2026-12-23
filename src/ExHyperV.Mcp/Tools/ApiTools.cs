@@ -188,7 +188,7 @@ public sealed class ApiTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         var member = catalog.Find(apiId);
-        policy.Demand(member);
+        await policy.DemandCallAsync(member, arguments ?? default, cancellationToken);
         if (member is MethodBase && catalog.Group(member) is "host" or "vm" or "devices" or "console" or "utilities"
             && !IsUnprivilegedReadOnlyMethod(member))
             requireAdministrator();

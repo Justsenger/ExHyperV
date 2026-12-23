@@ -102,7 +102,7 @@ public sealed class ConsoleSessionTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
         if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
         ConsoleGeometry.ValidateImageOptions(imageFormat, imageQuality, maxImageWidth);
@@ -324,16 +324,16 @@ public sealed class ConsoleSessionTools
         }
     });
 
-    [McpServerTool(Name = "console_sessions", Title = "List Active Console and Media Sessions", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_sessions", Title = "List Active Console and Media Sessions", ReadOnly = false, OpenWorld = false)]
     [Description("List active video console sessions, COM serial console sessions, and temporary ISO deliveries in this MCP process so handles can be recovered after context compaction.")]
     public Task<CallToolResult> ListSessions(CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         var video = sessions.List();
         var serial = serialSessions?.List() ?? [];
         var iso = isoDeliveries?.List() ?? [];
-        if (scopeGuard.IsRestricted)
+        if (scopeGuard.IsWriteRestricted)
         {
-            var allowed = await scopeGuard.AllowedVmIdsAsync(
+            var allowed = await scopeGuard.WritableVmIdsAsync(
                 video.Select(s => s.VmId).Concat(serial.Select(s => s.VmId)).Concat(iso.Select(d => d.VmId)), cancellationToken);
             video = video.Where(s => allowed.Contains(s.VmId)).ToArray();
             serial = serial.Where(s => allowed.Contains(s.VmId)).ToArray();
@@ -343,7 +343,7 @@ public sealed class ConsoleSessionTools
         return ToolReply.Result(new { sessions = video, serialSessions = serial, isoDeliveries = iso });
     });
 
-    [McpServerTool(Name = "console_trace", Title = "Inspect Console Action Trace", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_trace", Title = "Inspect Console Action Trace", ReadOnly = false, OpenWorld = false)]
     [Description("Read recent in-memory action trace entries for a console session (timestamp, action, coordinates, visual change flag, and frame sequence) without disk writes.")]
     public Task<CallToolResult> Trace(
         [Description("sessionId returned by console_connect.")] Guid sessionId,

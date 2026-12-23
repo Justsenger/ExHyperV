@@ -359,7 +359,7 @@ static bool TryParseUtilityCommand(string[] args, out string? command, out strin
 
         sawNonUtilityArg = true;
         firstNonUtilityArg ??= arg;
-        if (arg is "--transport" or "--url" or "--toolsets" or "--tools" or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist")
+        if (arg is "--transport" or "--url" or "--toolsets" or "--tools" or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist" or "--vm-write-allowlist" or "--allowed-vhd-paths")
         {
             if (i + 1 < args.Length) i++;
         }

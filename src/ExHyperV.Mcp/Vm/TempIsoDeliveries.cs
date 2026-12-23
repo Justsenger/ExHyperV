@@ -536,7 +536,7 @@ public sealed class TempIsoDeliveries
     {
         if (objects.Get(deliveryId) is not ManagedTempIsoDelivery delivery)
             throw new ArgumentException(L.Get("Iso_InvalidDeliveryId"));
-        if (scopeGuard is not null) await scopeGuard.DemandVmIdAsync(delivery.VmId, cancellationToken);
+        if (scopeGuard is not null) await scopeGuard.DemandWriteAsync(delivery.VmId, cancellationToken);
         await objects.ReleaseAsync(deliveryId);
         return true;
     }

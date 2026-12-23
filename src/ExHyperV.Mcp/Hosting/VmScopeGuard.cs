@@ -18,16 +18,20 @@ public sealed class VmScopeGuard
     private readonly string[] allowedNamePatterns;
     private readonly Func<Guid, CancellationToken, Task<string?>> resolveVmName;
 
+    private readonly VmScopeGuard? writeScope;
+    public bool IsWriteRestricted => IsRestricted || writeScope is not null;
     public bool IsRestricted { get; }
 
     public VmScopeGuard(McpLaunchOptions launch, VmQueryService queryService)
-        : this(launch.VmAllowlist, (vmId, ct) => QueryVmNameCoreAsync(queryService, vmId, ct))
+        : this(launch.VmAllowlist, (vmId, ct) => QueryVmNameCoreAsync(queryService, vmId, ct), launch.VmWriteAllowlist)
     { }
 
     internal VmScopeGuard(
         IReadOnlyList<string>? rules,
-        Func<Guid, CancellationToken, Task<string?>>? resolveVmName = null)
+        Func<Guid, CancellationToken, Task<string?>>? resolveVmName = null,
+        IReadOnlyList<string>? writeRules = null)
     {
+        if (writeRules is { Count: > 0 }) writeScope = new VmScopeGuard(writeRules, resolveVmName);
         allowedIds = [];
         var patterns = new List<string>();
         if (rules is { Count: > 0 })
@@ -113,6 +117,24 @@ public sealed class VmScopeGuard
                 return true;
         }
         return false;
+    }
+
+    public async Task DemandWriteAsync(Guid vmId, CancellationToken cancellationToken = default)
+    {
+        await DemandVmIdAsync(vmId, cancellationToken);
+        if (writeScope != null) await writeScope.DemandVmIdAsync(vmId, cancellationToken);
+    }
+
+    public void DemandWriteName(string? name)
+    {
+        DemandVmName(name);
+        writeScope?.DemandVmName(name);
+    }
+
+    internal async Task<HashSet<Guid>> WritableVmIdsAsync(IEnumerable<Guid> ids, CancellationToken token)
+    {
+        var readable = await AllowedVmIdsAsync(ids, token);
+        return writeScope == null ? readable : await writeScope.AllowedVmIdsAsync(readable, token);
     }
 
     public async Task DemandVmIdAsync(Guid vmId, CancellationToken cancellationToken = default)
