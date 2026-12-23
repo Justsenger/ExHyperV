@@ -88,7 +88,8 @@ public sealed partial class ConsoleFanoutTests
                     string profile = TestStorage.CreatePath();
                     var start = new ProcessStartInfo(browser!) { UseShellExecute = false, CreateNoWindow = true };
                     foreach (string argument in new[] { "--headless", "--remote-debugging-port=0", "--no-first-run", "--disable-background-networking",
-                        "--disable-background-timer-throttling", "--user-data-dir=" + profile, url })
+                        "--disable-background-timer-throttling", "--disable-crashpad-for-testing", "--disable-breakpad",
+                    "--disable-default-apps", "--user-data-dir=" + profile, url })
                         start.ArgumentList.Add(argument);
                     profiles.Add((Process.Start(start)!, profile));
                 }

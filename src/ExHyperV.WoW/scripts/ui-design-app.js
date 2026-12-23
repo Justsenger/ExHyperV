@@ -266,6 +266,7 @@ export function initUiDesignWorkbench() {
     }
     const id = String(vmId);
     state.vmConsolePrefs = { ...(state.vmConsolePrefs || {}), [id]: { ...(state.vmConsolePrefs?.[id] || {}), enhancedQuality: safeQuality } };
+    consoleCtrl?.setQuality?.(id, safeQuality);
     persistVmConsolePrefs();
   }
 

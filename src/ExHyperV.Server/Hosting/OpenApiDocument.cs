@@ -205,7 +205,7 @@ internal static class OpenApiDocument
             byteOrder = "little-endian", requiredFeatures = 0, legacyVideoHeader = 34, audioHeader = 18,
             regions = "EX type=4 flags:u8 format=0 version=2 total:u32 seq:i64 base:i64 w:u16 h:u16 dirty:u16 moves:u16 header:u32 required:u16",
             records = "Dirty x,y,w,h and move sx,sy,x,y,w,h are u16. Copy all move sources from the base before applying dirty BGRA rows.",
-            commands = new[] { "displayed(sequence)", "takeControl(generation)", "setMode(id)", "setEncoding(encoding)", "captureFrame",
+            commands = new[] { "displayed(sequence)", "takeControl(generation)", "setMode(id)", "setQuality(quality)", "setEncoding(encoding)", "captureFrame",
                 "key", "keys", "pause", "releaseAllInputs", "syncKeyboard", "pointer", "click", "resize", "clipboard" },
             input = "Mutating commands require generation and increasing inputSequence. Microphone packets prefix the v1 packet with two i64 values in that order.",
             messages = new[] { "state", "control(hasControl,canTake,generation)", "capabilities(modes)", "cursor", "cursorState(state)",

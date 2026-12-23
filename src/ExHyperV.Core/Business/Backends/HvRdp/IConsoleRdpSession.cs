@@ -5,6 +5,7 @@ namespace ExHyperV.Services;
 internal interface IConsoleRdpSession : IDisposable
 {
     uint Run();
+    bool SetEnhancedQuality(ConsoleEnhancedQuality quality) => false;
     void Stop();
     bool Send(uint kind, ReadOnlySpan<byte> payload);
     bool SetClipboard(byte[] packet) => Send(4, packet);

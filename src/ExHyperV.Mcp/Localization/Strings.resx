@@ -1199,7 +1199,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Drag button up</value>
   </data>
   <data name="Inp_WheelDeltaRange" xml:space="preserve">
-    <value>wheelDelta must be between -12000 and 12000 and cannot be 0.</value>
+    <value>For wheel, specify one nonzero delta from -12000 to 12000 in wheelDelta or horizontalWheel.</value>
   </data>
   <data name="Inp_TypeBothXYRequired" xml:space="preserve">
     <value>Provide both x and y coordinates together when clicking before typing, or omit both.</value>
@@ -1325,7 +1325,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Position pointer</value>
   </data>
   <data name="Inp_ButtonRequired" xml:space="preserve">
-    <value>This mouse action requires Left, Right, or Middle button.</value>
+    <value>This mouse action requires Left, Right, Middle, XButton1 or XButton2 button.</value>
   </data>
   <data name="Inp_RejectedDisconnected" xml:space="preserve">
     <value>{0} failed because console disconnected (0x{1:X8}: {2}), call console_reconnect or console_rollback.</value>
@@ -1554,6 +1554,9 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="BatchStep_steps" xml:space="preserve">
     <value>Drag steps (1..60).</value>
+  </data>
+  <data name="BatchStep_horizontalWheel" xml:space="preserve">
+    <value>Horizontal wheel delta, positive right and negative left. Supply one axis per action.</value>
   </data>
   <data name="BatchStep_wheelDelta" xml:space="preserve">
     <value>Wheel delta (+ up, - down).</value>
@@ -2234,7 +2237,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Space: image (default), guest, normalized.</value>
   </data>
   <data name="Tool_console_mouse_Param_button" xml:space="preserve">
-    <value>Mouse button: Left (default), Right, or Middle.</value>
+    <value>Mouse button: Left (default), Right, Middle, XButton1 or XButton2.</value>
   </data>
   <data name="Tool_console_mouse_Param_toX" xml:space="preserve">
     <value>Destination X coordinate for drag.</value>
@@ -2244,6 +2247,9 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="Tool_console_mouse_Param_steps" xml:space="preserve">
     <value>Interpolation steps for drag (1 to 60), default 10.</value>
+  </data>
+  <data name="Tool_console_mouse_Param_horizontalWheel" xml:space="preserve">
+    <value>Horizontal wheel delta, positive right and negative left. Supply one axis per action.</value>
   </data>
   <data name="Tool_console_mouse_Param_wheelDelta" xml:space="preserve">
     <value>Wheel delta (+ up, - down).</value>
@@ -2267,7 +2273,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Double-click instead of single click (set true for desktop icons), default false.</value>
   </data>
   <data name="Tool_console_click_text_Param_button" xml:space="preserve">
-    <value>Mouse button: Left (default), Right, or Middle.</value>
+    <value>Mouse button: Left (default), Right, Middle, XButton1 or XButton2.</value>
   </data>
   <data name="Tool_console_click_text_Param_exact" xml:space="preserve">
     <value>Exact segment/line match, default false (substring).</value>

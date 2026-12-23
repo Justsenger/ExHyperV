@@ -226,15 +226,17 @@ internal sealed class FakeConsoleConnection :
     public bool SendPause() { PauseCount++; return true; }
     public bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags) { LastToggleState = flags; return true; }
 
-    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0)
+    public List<short> HorizontalWheelEvents { get; } = [];
+    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0)
     {
         if (State != ConsoleConnectionState.Connected) return false;
+        if (horizontalWheel != 0) HorizontalWheelEvents.Add(horizontalWheel);
         PointerEvents.Add((x, y, button, down, wheel));
         OnPointer?.Invoke(this, x, y, button, down, wheel);
         return true;
     }
 
-    public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left)
+    public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left, short horizontalWheel = 0)
     {
         if (State != ConsoleConnectionState.Connected) return false;
         Clicks.Add((x, y, button));

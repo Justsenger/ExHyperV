@@ -1,5 +1,5 @@
 import {
-  decodeClipboardTextMessage,
+  decodeClipboardMessage,
   isValidCursorPng,
   parseConsoleBinaryPacket,
   selectInitialConsoleEncoding,
@@ -58,7 +58,7 @@ export function createSocketStream(context) {
   function sendSocketJson(session, payload) {
     const ws = session?.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    if (ws.bufferedAmount > 65536 && payload.type === 'pointer' && !payload.button && !payload.wheel) return false;
+    if (ws.bufferedAmount > 65536 && payload.type === 'pointer' && !payload.button && !payload.wheel && !payload.horizontalWheel) return false;
     if (payload.type === 'clipboard' && ws.bufferedAmount > 65536) return false;
     try {
       if (session.protocol === 2) {
@@ -350,15 +350,27 @@ export function createSocketStream(context) {
               context.displayScale.refreshSessionCursorStyle(session, msg);
             } else if (msg.type === 'clipboard') {
               if (!canReceiveGuestClipboard(session)) return;
-              const text = decodeClipboardTextMessage(msg);
-              if (text !== null) {
-                session.lastGuestClipboardText = text;
-                if (session === context.sessionTabs.activeSession() && typeof document !== 'undefined' && document.hasFocus?.() && navigator.clipboard?.writeText) {
-                  void navigator.clipboard.writeText(text).catch(() => {});
+              const { text, html, png } = decodeClipboardMessage(msg);
+              if (text !== null || html || png) {
+                session.lastGuestClipboardText = text ?? '';
+                if (session === context.sessionTabs.activeSession() && typeof document !== 'undefined' && document.hasFocus?.() && navigator.clipboard) {
+                  const fallback = () => {
+                    if (text !== null && session === context.sessionTabs.activeSession() && document.hasFocus?.()) {
+                      void navigator.clipboard.writeText?.(text).catch(() => {});
+                    }
+                  };
+                  if ((html || png) && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+                    const data = {};
+                    if (png) data['image/png'] = new Blob([png], { type: 'image/png' });
+                    if (html) data['text/html'] = new Blob([html], { type: 'text/html' });
+                    if (text !== null) data['text/plain'] = new Blob([text], { type: 'text/plain' });
+                    try { void navigator.clipboard.write([new ClipboardItem(data)]).catch(fallback); }
+                    catch { fallback(); }
+                  } else fallback();
                 }
                 context.viewRender.render();
               }
-            } else if (msg.type === 'resizeRejected') {
+              } else if (msg.type === 'resizeRejected') {
               context.viewRender.showToast(t('虚拟机未应用新的分辨率'), 'error');
             } else if (msg.type === 'error') {
               if (session._takeoverInFlight && !session.control?.hasControl) {

@@ -466,7 +466,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             return;
         }
         long order = V2 ? msg.GetProperty("inputSequence").GetInt64() : 0;
-        source.Controller.Input(this, type switch { "resize" or "setMode" => ConsoleRights.DisplayMode,
+        source.Controller.Input(this, type switch { "resize" or "setMode" or "setQuality" => ConsoleRights.DisplayMode,
             "clipboard" => ConsoleRights.Clipboard, _ => ConsoleRights.Control }, generation, order, () => Submit(msg));
     }
 
@@ -502,11 +502,14 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 accepted = flags <= 15 && input?.SynchronizeKeyboard((ConsoleKeyboardToggleState)flags) == true;
                 break;
             case "pointer": case "click":
-                var button = Optional("button", type == "click" ? ConsolePointerButton.Left : ConsolePointerButton.None);
-                if (!Enum.IsDefined(button)) throw new ArgumentException(L.Get("Console_InvalidPointerButton"));
+                short horizontalWheel = Optional<short>("horizontalWheel", 0);
+                short wheel = Optional<short>("wheel", 0);
+                var button = Optional("button", type == "click" && horizontalWheel == 0 ? ConsolePointerButton.Left : ConsolePointerButton.None);
+                if (!Enum.IsDefined(button) || (wheel != 0 && (horizontalWheel != 0 || type == "click")) ||
+                    ((wheel != 0 || horizontalWheel != 0) && (button != ConsolePointerButton.None || Optional("down", false)))) throw new ArgumentException(L.Get("Console_InvalidPointerButton"));
                 ushort x = Get("x").GetUInt16(), y = Get("y").GetUInt16();
-                accepted = type == "click" ? input?.SendClick(x, y, button)
-                    : input?.SendPointer(x, y, button, Optional("down", false), Optional<short>("wheel", 0));
+                accepted = type == "click" ? input?.SendClick(x, y, button, horizontalWheel)
+                    : input?.SendPointer(x, y, button, Optional("down", false), wheel, horizontalWheel);
                 if (accepted == true && type == "pointer")
                 {
                     (lastX, lastY) = (x, y);
@@ -516,6 +519,10 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                     }
                 }
                 break;
+            case "setQuality":
+                accepted = Enum.TryParse<ConsoleEnhancedQuality>(Get("quality").GetString(), true, out var quality)
+                    && Enum.IsDefined(quality) && connection.Video?.SetEnhancedQuality(quality) == true;
+                break;
             case "resize":
                 int width = Get("width").GetInt32(), height = Get("height").GetInt32();
                 uint scale = Optional("desktopScale", 100u);
@@ -524,7 +531,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 return Task.CompletedTask;
             case "clipboard":
                 var formats = Get("formats");
-                if (formats.GetArrayLength() > 3) throw new ArgumentException(L.Get("Console_TooManyClipboardFormats"));
+                if (formats.GetArrayLength() > 6) throw new ArgumentException(L.Get("Console_TooManyClipboardFormats"));
                 var clipboard = new ConsoleClipboardData(formats.Deserialize(ServerSocketJsonContext.Default.ConsoleClipboardFormatArray)!);
                 accepted = ConsolePayload.TryWriteClipboard(clipboard, out _) && connection.Clipboard?.SetClipboard(clipboard) == true;
                 break;

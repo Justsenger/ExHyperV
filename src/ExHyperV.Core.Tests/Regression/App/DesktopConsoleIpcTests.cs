@@ -538,7 +538,12 @@ public sealed class DesktopConsoleIpcTests
         { w.Write(1); w.Write(13u); w.Text(null); w.Write(content.Length); w.Write(content); });
         var data = await clipboard.Task.WaitAsync(Timeout);
         Assert.AreEqual(new ConsoleClipboardProviderInfo("test-provider", vm, "guest", true, true, true), session.ProviderInfo);
-        Assert.IsTrue(session.SetClipboard(data));
+        Assert.IsFalse(session.SendPointer(1, 1, ConsolePointerButton.XButton2, true, 0));
+        Assert.IsFalse(session.SendPointer(1, 1, ConsolePointerButton.None, false, 0, horizontalWheel: 120));
+        var rtf = new ConsoleClipboardFormat(0xc001, "Rich Text Format", content);
+        var v5 = new ConsoleClipboardFormat(17, null, content);
+        Assert.IsFalse(session.SetClipboard(new([rtf, v5])));
+        Assert.IsTrue(session.SetClipboard(new([rtf, .. data.Formats, v5])));
         using (var r = await peer.Receive(IpcMessage.SetClipboard))
         {
             Assert.AreEqual(5UL, r.ReadUInt64()); Assert.AreEqual(1, r.ReadInt32()); Assert.AreEqual(13u, r.ReadUInt32());

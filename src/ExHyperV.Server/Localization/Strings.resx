@@ -433,7 +433,7 @@ Non-loopback listening requires a configured token or password. Use HTTPS for re
     <value>Invalid mouse button.</value>
   </data>
   <data name="Console_TooManyClipboardFormats" xml:space="preserve">
-    <value>Clipboard accepts at most three formats.</value>
+    <value>Clipboard accepts at most six formats.</value>
   </data>
   <data name="Console_InvalidOrFrequentMode" xml:space="preserve">
     <value>Display mode is invalid or switched too frequently.</value>

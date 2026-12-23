@@ -9908,6 +9908,30 @@
       "group": "console",
       "readOnly": false
     },
+    "F:ExHyperV.Services.ConsolePointerButton.XButton1": {
+      "title": "XButton1",
+      "paths": [
+        [
+          "业务层面",
+          "控制",
+          "鼠标"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.ConsolePointerButton.XButton2": {
+      "title": "XButton2",
+      "paths": [
+        [
+          "业务层面",
+          "控制",
+          "鼠标"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
     "F:ExHyperV.Services.ConsolePointerButton.None": {
       "title": "None",
       "paths": [
@@ -18460,7 +18484,7 @@
       "group": "console",
       "readOnly": false
     },
-    "M:ExHyperV.Services.IConsoleInput.SendClick(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton)": {
+    "M:ExHyperV.Services.IConsoleInput.SendClick(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton,System.Int16)": {
       "title": "发送鼠标单击",
       "paths": [
         [
@@ -18520,7 +18544,7 @@
       "group": "console",
       "readOnly": false
     },
-    "M:ExHyperV.Services.IConsoleInput.SendRelativePointer(System.Int16,System.Int16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16)": {
+    "M:ExHyperV.Services.IConsoleInput.SendRelativePointer(System.Int16,System.Int16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16,System.Int16)": {
       "title": "发送相对鼠标事件",
       "paths": [
         [
@@ -18544,7 +18568,7 @@
       "group": "console",
       "readOnly": false
     },
-    "M:ExHyperV.Services.IConsoleInput.SendPointer(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16)": {
+    "M:ExHyperV.Services.IConsoleInput.SendPointer(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16,System.Int16)": {
       "title": "发送鼠标事件",
       "paths": [
         [
@@ -18581,6 +18605,17 @@
     },
     "M:ExHyperV.Services.IConsoleVideoSource.Resize(System.Int32,System.Int32,System.UInt32)": {
       "title": "调整画面分辨率",
+      "paths": [
+        [
+          "业务层面",
+          "视频"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.IConsoleVideoSource.SetEnhancedQuality(ExHyperV.Services.ConsoleEnhancedQuality)": {
+      "title": "切换增强会话画质",
       "paths": [
         [
           "业务层面",

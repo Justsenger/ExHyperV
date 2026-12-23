@@ -101,6 +101,7 @@ public sealed record ConsoleBatchStep
     public int? Steps { get; init; }
     [Description("Vertical scroll delta for wheel, positive scrolls up and negative scrolls down.")]
     public int? WheelDelta { get; init; }
+    public int? HorizontalWheel { get; init; }
     [Description("Array of key names or chords for key action.")]
     public string[]? Keys { get; init; }
     [Description("Release all held inputs before key action.")]

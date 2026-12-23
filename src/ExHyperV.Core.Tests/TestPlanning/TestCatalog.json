@@ -10086,6 +10086,22 @@
     "operation": "请求改变桌面尺寸"
   },
   {
+    "id": "api.console-enhanced-quality",
+    "api": "IConsoleVideoSource.SetEnhancedQuality()",
+    "group": "业务层面 / 视频",
+    "name": "连接前拒绝并在连接后依次切换三档画质",
+    "expected": "增强连接转发有效画质并拒绝无效枚举",
+    "requirements": [
+      "inputs",
+      "lifecycle"
+    ],
+    "recovery": [
+      "使用内存传输，释放连接和全部订阅。"
+    ],
+    "order": 28,
+    "operation": "切换增强会话画质"
+  },
+  {
     "id": "T-wininstall-7",
     "api": "VmInputService.SendKeyAsync()",
     "group": "业务层面 / 控制 / 键盘",

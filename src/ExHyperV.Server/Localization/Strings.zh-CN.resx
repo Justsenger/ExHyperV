@@ -433,7 +433,7 @@ EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
     <value>无效的鼠标按键。</value>
   </data>
   <data name="Console_TooManyClipboardFormats" xml:space="preserve">
-    <value>剪贴板最多接受三种格式。</value>
+    <value>剪贴板最多接受六种格式。</value>
   </data>
   <data name="Console_InvalidOrFrequentMode" xml:space="preserve">
     <value>显示模式无效或切换过于频繁。</value>

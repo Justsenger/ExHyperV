@@ -869,6 +869,8 @@ internal static class ConsoleConnectionChecks
         internal readonly ManualResetEventSlim SendRelease = new();
         internal readonly ConcurrentQueue<(uint Kind, byte[] Bytes)> Sent = new();
         internal int Disposals, Stops;
+        internal ConsoleEnhancedQuality LastQuality;
+        public bool SetEnhancedQuality(ConsoleEnhancedQuality quality) { LastQuality = quality; return true; }
         internal ConsoleFrame? FrameToCapture;
         public ConsoleFrame? CaptureFrame() => FrameToCapture?.Retain();
         internal bool AcceptInput = true, DelaySend, SendAfterDisposal, SimulateGpu;

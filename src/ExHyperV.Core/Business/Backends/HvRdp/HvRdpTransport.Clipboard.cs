@@ -38,22 +38,23 @@ internal sealed partial class HvRdpTransport
 
     internal static ConsoleClipboardData FromSnapshot(HvRdpClipboardSnapshot snapshot)
     {
-        var formats = new List<ConsoleClipboardFormat>(3);
-        if (snapshot.Text is { } text)
-            formats.Add(new(13, null, Encoding.Unicode.GetBytes(text + "\0")));
-        if (snapshot.DibBytes is { Length: > 0 } dib)
-            formats.Add(new(8, null, dib));
-        if (snapshot.HtmlBytes is { Length: > 0 } html)
-        {
-            if (html.Span[^1] != 0)
-            {
-                var terminated = new byte[html.Length + 1];
-                html.Span.CopyTo(terminated);
-                html = terminated;
-            }
-            formats.Add(new(0xc001, "HTML Format", html));
-        }
+        var formats = new List<ConsoleClipboardFormat>(6);
+        if (snapshot.PngBytes is { Length: > 0 } png) formats.Add(new(0xc004, "PNG", png));
+        if (snapshot.DibV5Bytes is { Length: > 0 } v5) formats.Add(new(17, null, v5));
+        if (snapshot.Text is { } text) formats.Add(new(13, null, Encoding.Unicode.GetBytes(text.TrimEnd('\0') + "\0")));
+        if (snapshot.DibBytes is { Length: > 0 } dib) formats.Add(new(8, null, dib));
+        if (snapshot.HtmlBytes is { Length: > 0 } html) formats.Add(new(0xc001, "HTML Format", Terminate(html)));
+        if (snapshot.RtfBytes is { Length: > 0 } rtf) formats.Add(new(0xc005, "Rich Text Format", Terminate(rtf)));
         return new(formats);
+    }
+
+    private static ReadOnlyMemory<byte> Terminate(ReadOnlyMemory<byte> data)
+    {
+        int count = data.Span.TrimEnd((byte)0).Length;
+        if (count < data.Length) return data[..(count + 1)];
+        byte[] result = new byte[count + 1];
+        data.Span.CopyTo(result);
+        return result;
     }
 
     public bool SetClipboard(byte[] packet)
@@ -61,14 +62,18 @@ internal sealed partial class HvRdpTransport
         if (session.Clipboard is not { } endpoint || !ConsolePayload.TryReadClipboard(packet, out var data))
             return false;
         string? text = null;
-        ReadOnlyMemory<byte>? dib = null, html = null;
+        ReadOnlyMemory<byte>? dib = null, html = null, v5 = null, png = null, rtf = null;
         foreach (var item in data.Formats)
         {
             if (item.Id == 13) text = Encoding.Unicode.GetString(item.Data.Span[..^2]);
             else if (item.Id == 8) dib = item.Data;
-            else html = item.Data;
+            else if (item.Id == 17) v5 = item.Data;
+            else if (item.Name == "PNG") png = item.Data;
+            else if (item.Name == "Rich Text Format") rtf = Terminate(item.Data);
+            else if (item.Name == "HTML Format") html = Terminate(item.Data);
+            else return false;
         }
-        if (!endpoint.SetClipboard(new(text, dib, html))) return false;
+        if (!endpoint.SetClipboard(new(text, dib, html, v5, png, rtf))) return false;
         revision++;
         return true;
     }

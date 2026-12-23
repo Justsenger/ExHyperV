@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "1b190a71d05b3211af3e394f91ce4fa94965ff95ca188455564af4f8b7f999fb"
+    "contentSha256": "f0bf4b8ab6bc95d5b2a03bc967d5b231d87d475e305b31bc9cabbdd887c93dca"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -57825,7 +57825,7 @@
             "valueTypeHtml": "IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-30176205ed3087ed\u0022\u003EConsoleClipboardFormat\u003C/a\u003E\u0026gt;",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E0\uFF5E4 \u79CD\u53D7\u652F\u6301\u4E14\u4E0D\u91CD\u590D\u7684\u683C\u5F0F\u3002\u6BCF\u79CD\u6570\u636E\u6700\u591A 16 MiB\uFF0C\u8FDE\u540C\u7F16\u53F7\u3001\u540D\u79F0\u3001\u957F\u5EA6\u4FE1\u606F\u7684\u4F20\u8F93\u603B\u91CF\u6700\u591A 32 MiB\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E0\uFF5E6 \u79CD\u53D7\u652F\u6301\u4E14\u4E0D\u91CD\u590D\u7684\u683C\u5F0F\u3002\u6BCF\u79CD\u6570\u636E\u6700\u591A 16 MiB\uFF0C\u8FDE\u540C\u7F16\u53F7\u3001\u540D\u79F0\u3001\u957F\u5EA6\u4FE1\u606F\u7684\u4F20\u8F93\u603B\u91CF\u6700\u591A 32 MiB\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u540C\u4E00\u4EFD\u526A\u8D34\u677F\u5185\u5BB9\u63D0\u4F9B\u7684\u683C\u5F0F\u5217\u8868\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -57879,7 +57879,7 @@
         "Business/Clipboard/ConsoleClipboardFormat.cs"
       ],
       "summaryHtml": "\u526A\u8D34\u677F\u5185\u5BB9\u7684\u4E00\u79CD\u8868\u793A\u65B9\u5F0F\uFF0C\u7531\u683C\u5F0F\u7F16\u53F7\u3001\u540D\u79F0\u548C\u539F\u59CB\u5B57\u8282\u7EC4\u6210\u3002",
-      "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECF_DIB \u5305\u542B\u4F4D\u56FE\u4FE1\u606F\u5934\u548C\u50CF\u7D20\u6570\u636E\uFF0C\u4E0D\u542B BMP \u6587\u4EF6\u5934\u3002CF_HTML \u5305\u542B\u7247\u6BB5\u8303\u56F4\u5934\u548C UTF-8 \u5185\u5BB9\uFF0C\u5934\u4E2D\u7684\u504F\u79FB\u91CF\u6309\u5B57\u8282\u8BA1\u7B97\u3002 HTML \u5E03\u5C40\u89C1 \u003Ca href=\u0022https://learn.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format\u0022\u003EHTML Clipboard Format\u003C/a\u003E\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003ESetClipboard \u590D\u5236\u6570\u636E\uFF0C\u6821\u9A8C\u683C\u5F0F\u7F16\u53F7\u3001\u540D\u79F0\u3001\u957F\u5EA6\u548C\u6587\u672C\u7ED3\u675F\u7B26\uFF1BDIB \u4E0E HTML \u7684\u5185\u90E8\u7ED3\u6784\u7531\u8C03\u7528\u65B9\u51C6\u5907\u3002 \u8C03\u7528\u65B9\u5E94\u63D0\u4F9B\u7531\u5BF9\u5E94\u683C\u5F0F\u751F\u6210\u5668\u6216\u7CFB\u7EDF\u526A\u8D34\u677F\u53D6\u5F97\u7684\u5408\u6CD5\u6570\u636E\u3002\u003C/div\u003E\u003C/div\u003E",
+      "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECF_DIB \u5305\u542B\u4F4D\u56FE\u4FE1\u606F\u5934\u548C\u50CF\u7D20\u6570\u636E\uFF0C\u4E0D\u542B BMP \u6587\u4EF6\u5934\u3002CF_HTML \u5305\u542B\u7247\u6BB5\u8303\u56F4\u5934\u548C UTF-8 \u5185\u5BB9\uFF0C\u5934\u4E2D\u7684\u504F\u79FB\u91CF\u6309\u5B57\u8282\u8BA1\u7B97\u3002 HTML \u5E03\u5C40\u89C1 \u003Ca href=\u0022https://learn.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format\u0022\u003EHTML Clipboard Format\u003C/a\u003E\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003ESetClipboard \u590D\u5236\u6570\u636E\uFF0C\u6821\u9A8C\u683C\u5F0F\u7F16\u53F7\u3001\u540D\u79F0\u3001\u957F\u5EA6\u548C\u6587\u672C\u7ED3\u675F\u7B26\uFF0CDIB \u4E0E HTML \u7684\u5185\u90E8\u7ED3\u6784\u7531\u8C03\u7528\u65B9\u51C6\u5907\u3002 \u8C03\u7528\u65B9\u5E94\u63D0\u4F9B\u7531\u5BF9\u5E94\u683C\u5F0F\u751F\u6210\u5668\u6216\u7CFB\u7EDF\u526A\u8D34\u677F\u53D6\u5F97\u7684\u5408\u6CD5\u6570\u636E\u3002\u003C/div\u003E\u003C/div\u003E",
       "examplesHtml": "",
       "members": [
         {
@@ -57965,7 +57965,7 @@
             "valueTypeHtml": "ReadOnlyMemory\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E\u0026gt;",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EUnicode \u6587\u672C\u4F7F\u7528 UTF-16LE \u5E76\u4EE5\u4E24\u4E2A\u96F6\u5B57\u8282\u7ED3\u675F\uFF1B\u4F4D\u56FE\u4F7F\u7528 CF_DIB \u5E03\u5C40\uFF1BHTML \u4F7F\u7528\u542B\u5934\u90E8\u7684 CF_HTML \u5E03\u5C40\u3002\u5355\u79CD\u6570\u636E\u6700\u591A 16 MiB\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EUnicode \u6587\u672C\u4F7F\u7528 UTF-16LE \u5E76\u4EE5\u4E24\u4E2A\u96F6\u5B57\u8282\u7ED3\u675F\uFF0C\u4F4D\u56FE\u4F7F\u7528 CF_DIB \u6216 CF_DIBV5 \u5E03\u5C40\uFF0CHTML \u4F7F\u7528\u542B\u5934\u90E8\u7684 CF_HTML \u5E03\u5C40\u3002HTML \u4E0E RTF \u4EE5\u96F6\u5B57\u8282\u7ED3\u5C3E\u3002\u5355\u79CD\u6570\u636E\u6700\u591A 16 MiB\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BE5\u683C\u5F0F\u7684\u539F\u59CB\u5B57\u8282\uFF0C\u53EA\u8BFB\u89C6\u56FE\u4FDD\u7559\u8C03\u7528\u65B9\u63D0\u4F9B\u7684\u5185\u5B58\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -58018,7 +58018,7 @@
             "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E13\uFF1AUnicode \u6587\u672C\uFF1B8\uFF1ADIB \u4F4D\u56FE\uFF1B0xC000\uFF5E0xFFFF\uFF1AHTML \u6216 PNG \u4F7F\u7528\u7684\u6CE8\u518C\u683C\u5F0F\u7F16\u53F7\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E13\uFF1AUnicode \u6587\u672C\uFF0C8\uFF1ADIB \u4F4D\u56FE\uFF0C17\uFF1ADIBV5 \u4F4D\u56FE\uFF0C0xC000\uFF5E0xFFFF\uFF1AHTML\u3001RTF \u6216 PNG \u4F7F\u7528\u7684\u6CE8\u518C\u683C\u5F0F\u7F16\u53F7\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u526A\u8D34\u677F\u683C\u5F0F\u7684\u7F16\u53F7\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -58071,7 +58071,7 @@
             "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E?",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EHTML \u4F7F\u7528 \u003Ccode\u003EHTML Format\u003C/code\u003E\uFF0CPNG \u4F7F\u7528 \u003Ccode\u003EPNG\u003C/code\u003E\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u6587\u672C\u548C DIB \u4F7F\u7528 null \u6216\u7A7A\u5B57\u7B26\u4E32\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EHTML \u4F7F\u7528 \u003Ccode\u003EHTML Format\u003C/code\u003E\uFF0CRTF \u4F7F\u7528 \u003Ccode\u003ERich Text Format\u003C/code\u003E\uFF0CPNG \u4F7F\u7528 \u003Ccode\u003EPNG\u003C/code\u003E\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF0C\u6587\u672C\u548C\u4E24\u79CD\u4F4D\u56FE\u4F7F\u7528 null \u6216\u7A7A\u5B57\u7B26\u4E32\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6CE8\u518C\u526A\u8D34\u677F\u683C\u5F0F\u7684\u540D\u79F0\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -66658,7 +66658,7 @@
         "Business/Pointer/ConsolePointerButton.cs"
       ],
       "summaryHtml": "\u9F20\u6807\u8F93\u5165\u4E2D\u8981\u6309\u4E0B\u6216\u91CA\u653E\u7684\u4E00\u4E2A\u6309\u952E\u3002",
-      "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ESendPointer \u6BCF\u6B21\u63A5\u6536\u4E00\u4E2A\u6309\u952E\uFF1B\u79FB\u52A8\u548C\u6EDA\u8F6E\u4E8B\u4EF6\u4F7F\u7528 None\u3002\u003C/div\u003E",
+      "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ESendPointer \u6BCF\u6B21\u63A5\u6536\u4E00\u4E2A\u6309\u952E\uFF0C\u79FB\u52A8\u548C\u6EDA\u8F6E\u4E8B\u4EF6\u4F7F\u7528 None\u3002\u003C/div\u003E",
       "examplesHtml": "",
       "members": [
         {
@@ -66888,6 +66888,120 @@
           "instanceEntry": null,
           "summaryHtml": "\u9F20\u6807\u53F3\u952E\u3002",
           "summaryText": "\u9F20\u6807\u53F3\u952E\u3002"
+        },
+        {
+          "id": "api-e85b3e9a5fc1b745",
+          "uid": "F:ExHyperV.Services.ConsolePointerButton.XButton1",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "XButton1",
+          "displayName": "XButton1",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u63A7\u5236",
+            "\u9F20\u6807"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u63A7\u5236",
+              "\u9F20\u6807"
+            ]
+          ],
+          "source": "Business/Pointer/ConsolePointerButton.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 17,
+          "signature": "XButton1 = 8",
+          "signatureHtml": "XButton1 = \u003Cspan class=\u0022literal\u0022\u003E8\u003C/span\u003E",
+          "presentation": {
+            "expression": "ConsolePointerButton.XButton1",
+            "valueType": "ConsolePointerButton",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E",
+            "enumTypeId": "api-ed483ee678cf01e1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u7B2C\u4E00\u4FA7\u952E\uFF0C\u901A\u5E38\u7528\u4E8E\u540E\u9000\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-ed483ee678cf01e1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u9F20\u6807\u7B2C\u4E00\u4FA7\u952E\uFF0C\u901A\u5E38\u7528\u4E8E\u540E\u9000\u3002",
+          "summaryText": "\u9F20\u6807\u7B2C\u4E00\u4FA7\u952E\uFF0C\u901A\u5E38\u7528\u4E8E\u540E\u9000\u3002"
+        },
+        {
+          "id": "api-10bea92a34f5c230",
+          "uid": "F:ExHyperV.Services.ConsolePointerButton.XButton2",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "XButton2",
+          "displayName": "XButton2",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u63A7\u5236",
+            "\u9F20\u6807"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u63A7\u5236",
+              "\u9F20\u6807"
+            ]
+          ],
+          "source": "Business/Pointer/ConsolePointerButton.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 20,
+          "signature": "XButton2 = 16",
+          "signatureHtml": "XButton2 = \u003Cspan class=\u0022literal\u0022\u003E16\u003C/span\u003E",
+          "presentation": {
+            "expression": "ConsolePointerButton.XButton2",
+            "valueType": "ConsolePointerButton",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E",
+            "enumTypeId": "api-ed483ee678cf01e1",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u7B2C\u4E8C\u4FA7\u952E\uFF0C\u901A\u5E38\u7528\u4E8E\u524D\u8FDB\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-ed483ee678cf01e1"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u9F20\u6807\u7B2C\u4E8C\u4FA7\u952E\uFF0C\u901A\u5E38\u7528\u4E8E\u524D\u8FDB\u3002",
+          "summaryText": "\u9F20\u6807\u7B2C\u4E8C\u4FA7\u952E\uFF0C\u901A\u5E38\u7528\u4E8E\u524D\u8FDB\u3002"
         }
       ]
     },
@@ -90702,8 +90816,8 @@
           "summaryText": "\u91CA\u653E\u672C\u8FDE\u63A5\u8BB0\u5F55\u7684\u5168\u90E8\u6309\u952E\u548C\u9F20\u6807\u6309\u4F4F\u72B6\u6001\uFF0C\u7528\u4E8E\u5931\u7126\u6216\u7ED3\u675F\u8F93\u5165\u3002"
         },
         {
-          "id": "api-373036b38bdb9c13",
-          "uid": "M:ExHyperV.Services.IConsoleInput.SendClick(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton)",
+          "id": "api-370ce1ac6951ed80",
+          "uid": "M:ExHyperV.Services.IConsoleInput.SendClick(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton,System.Int16)",
           "toolGroup": "console",
           "readOnly": false,
           "name": "SendClick",
@@ -90724,9 +90838,9 @@
           "source": "Business/Pointer/IConsoleInput.Pointer.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 40,
-          "signature": "bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SendClick(\u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E x, \u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E y, \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E button = \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E.Left);",
+          "order": 42,
+          "signature": "bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left, short horizontalWheel = 0);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SendClick(\u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E x, \u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E y, \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E button = \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E.Left, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E horizontalWheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E);",
           "presentation": {
             "expression": "IConsoleInput.SendClick",
             "valueType": "bool",
@@ -90736,8 +90850,8 @@
             "valuesHtml": "",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4E00\u6B21\u63D0\u4EA4\u4E00\u4E2A\u9F20\u6807\u6309\u952E\u7684\u6309\u4E0B\u548C\u91CA\u653E\uFF0C\u4E24\u9879\u4E00\u8D77\u8FDB\u5165 Core \u961F\u5217\u3002\u003C/div\u003E",
             "notesHtml": "",
-            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ex\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6700\u8FD1\u684C\u9762\u8303\u56F4\u5185\u7684\u6A2A\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ey\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6700\u8FD1\u684C\u9762\u8303\u56F4\u5185\u7684\u7EB5\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ebutton\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003ELeft\u3001Right \u6216 Middle\uFF0C\u9ED8\u8BA4\u5DE6\u952E\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
-            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003Etrue \u8868\u793A\u5DF2\u63A5\u53D7\u5B8C\u6574\u70B9\u51FB\uFF1Bfalse \u65F6\u672C\u6B21\u6309\u4E0B\u4E0E\u91CA\u653E\u5747\u672A\u5165\u961F\u3002\u5E95\u5C42\u62E5\u585E\u65F6 Core \u7EE7\u7EED\u53D1\u9001\uFF1B\u65AD\u8FDE\u4ECD\u53EF\u80FD\u4E2D\u6B62\u5C1A\u672A\u53D1\u51FA\u7684\u4E8B\u4EF6\u3002\u003C/div\u003E",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ex\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6700\u8FD1\u684C\u9762\u8303\u56F4\u5185\u7684\u6A2A\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ey\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6700\u8FD1\u684C\u9762\u8303\u56F4\u5185\u7684\u7EB5\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ebutton\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003ELeft\u3001Right\u3001Middle\u3001XButton1 \u6216 XButton2\uFF0C\u9ED8\u8BA4\u5DE6\u952E\u3002\u6C34\u5E73\u6EDA\u52A8\u65F6\u4F7F\u7528 None\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EhorizontalWheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6C34\u5E73\u6EDA\u52A8\u589E\u91CF\uFF0C\u8303\u56F4 -255 \u81F3 255\uFF0C\u6B63\u503C\u5411\u53F3\u3002\u4E0D\u80FD\u4E0E\u6309\u952E\u6216\u5782\u76F4\u6EDA\u52A8\u540C\u65F6\u53D1\u9001\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003Etrue \u8868\u793A\u5DF2\u63A5\u53D7\u5B8C\u6574\u70B9\u51FB\uFF0Cfalse \u65F6\u672C\u6B21\u6309\u4E0B\u4E0E\u91CA\u653E\u5747\u672A\u5165\u961F\u3002\u5E95\u5C42\u62E5\u585E\u65F6 Core \u7EE7\u7EED\u53D1\u9001\uFF0C\u65AD\u8FDE\u4ECD\u53EF\u80FD\u4E2D\u6B62\u5C1A\u672A\u53D1\u51FA\u7684\u4E8B\u4EF6\u3002\u003C/div\u003E",
             "exceptionsHtml": "",
             "examplesHtml": ""
           },
@@ -90756,6 +90870,10 @@
                 "types": [
                   "api-ed483ee678cf01e1"
                 ]
+              },
+              {
+                "name": "horizontalWheel",
+                "types": []
               }
             ],
             "returns": [],
@@ -90957,8 +91075,8 @@
           "summaryText": "\u53D1\u9001 Pause \u952E\u6240\u9700\u7684\u7279\u6B8A\u626B\u63CF\u7801\u5E8F\u5217\u3002"
         },
         {
-          "id": "api-34b94c2751265ca5",
-          "uid": "M:ExHyperV.Services.IConsoleInput.SendPointer(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16)",
+          "id": "api-3ddd58f8b07afe48",
+          "uid": "M:ExHyperV.Services.IConsoleInput.SendPointer(System.UInt16,System.UInt16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16,System.Int16)",
           "toolGroup": "console",
           "readOnly": false,
           "name": "SendPointer",
@@ -90979,9 +91097,9 @@
           "source": "Business/Pointer/IConsoleInput.Pointer.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 33,
-          "signature": "bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SendPointer(\u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E x, \u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E y, \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E button = \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E.None, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E down = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E wheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E);",
+          "order": 34,
+          "signature": "bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SendPointer(\u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E x, \u003Cspan class=\u0022keyword\u0022\u003Eushort\u003C/span\u003E y, \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E button = \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E.None, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E down = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E wheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E horizontalWheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E);",
           "presentation": {
             "expression": "IConsoleInput.SendPointer",
             "valueType": "bool",
@@ -90989,12 +91107,12 @@
             "enumTypeId": null,
             "callable": true,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u53D1\u9001\u4E00\u6B21\u9F20\u6807\u79FB\u52A8\u3001\u6309\u4E0B\u3001\u91CA\u653E\u6216\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002\u003C/div\u003E",
-            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u79FB\u52A8\u65F6\u53EA\u4F20 x\u3001y\uFF1B\u70B9\u51FB\u65F6\u5728\u540C\u4E00\u4F4D\u7F6E\u5148 down=true \u518D down=false\uFF1B\u62D6\u52A8\u65F6\u5148\u6309\u4E0B\uFF0C\u518D\u8FDE\u7EED\u53D1\u9001\u79FB\u52A8\uFF0C\u6700\u540E\u91CA\u653E\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u91CA\u653E\u5750\u6807\u8D8A\u754C\u65F6\u81EA\u52A8\u9650\u5236\u5230\u6700\u65B0\u684C\u9762\u8FB9\u754C\uFF0C\u5206\u8FA8\u7387\u7F29\u5C0F\u4E0D\u4F1A\u4E22\u6389\u91CA\u653E\uFF1B\u5176\u4ED6\u4E8B\u4EF6\u4ECD\u9700\u63D0\u4EA4\u6709\u6548\u5750\u6807\u3002\u5931\u7126\u4F7F\u7528 ReleaseAllInputs\uFF0C\u666E\u901A\u70B9\u51FB\u53EF\u7528 SendClick \u4E00\u6B21\u63D0\u4EA4\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u663E\u793A\u533A\u57DF\u7ECF\u8FC7\u7F29\u653E\u65F6\uFF0C\u5148\u51CF\u53BB\u753B\u9762\u7684\u663E\u793A\u8D77\u70B9\uFF0C\u518D\u6309\u6765\u5BBE\u5C3A\u5BF8\u4E0E\u663E\u793A\u5C3A\u5BF8\u7684\u6BD4\u4F8B\u6362\u7B97\u5750\u6807\u3002 \u9ED1\u8FB9\u548C\u753B\u9762\u5916\u7684\u8F93\u5165\u4E0D\u5E94\u53D1\u9001\u3002\u6EDA\u8F6E\u4E8B\u4EF6\u4E5F\u9700\u8981\u5408\u6CD5\u7684 x\u3001y\uFF1B\u8F83\u5927\u7684\u7D2F\u8BA1\u589E\u91CF\u62C6\u6210\u591A\u6B21\u53D1\u9001\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6EDA\u8F6E\u5355\u4F4D\u6CBF\u7528 Windows \u7684 WHEEL_DELTA\uFF0C120 \u901A\u5E38\u8868\u793A\u4E00\u683C\u3002 \u6765\u5BBE\u5E94\u7528\u51B3\u5B9A\u5B9E\u9645\u6EDA\u52A8\u591A\u5C11\u5185\u5BB9\u3002\u53C2\u89C1 \u003Ca href=\u0022https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel\u0022\u003EWM_MOUSEWHEEL\u003C/a\u003E\u3002\u003C/div\u003E\u003C/div\u003E",
-            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ex\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u76F8\u5BF9\u6765\u5BBE\u684C\u9762\u5DE6\u4E0A\u89D2\u7684\u6A2A\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\uFF0C\u5FC5\u987B\u5C0F\u4E8E\u6700\u8FD1\u4E00\u5E27\u7684 Width\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ey\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u76F8\u5BF9\u6765\u5BBE\u684C\u9762\u5DE6\u4E0A\u89D2\u7684\u7EB5\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\uFF0C\u5FC5\u987B\u5C0F\u4E8E\u6700\u8FD1\u4E00\u5E27\u7684 Height\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ebutton\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u672C\u6B21\u6309\u4E0B\u6216\u91CA\u653E\u7684\u4E00\u4E2A\u6309\u952E\uFF1B\u79FB\u52A8\u548C\u6EDA\u8F6E\u4F7F\u7528 None\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edown\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003Etrue \u4E3A\u6309\u4E0B\uFF0Cfalse \u4E3A\u91CA\u653E\uFF1Bbutton \u4E3A None \u65F6\u5FC5\u987B\u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ewheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5782\u76F4\u6EDA\u8F6E\u589E\u91CF\uFF0C-255\uFF5E255\u3002\u901A\u5E38\u4E00\u683C\u4E3A 120\uFF0C\u6B63\u503C\u5411\u524D\u6EDA\u3001\u8D1F\u503C\u5411\u540E\u6EDA\uFF1B\u975E\u96F6\u65F6 button \u5FC5\u987B\u4E3A None\uFF0Cdown \u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u53D1\u9001\u4E00\u6B21\u9F20\u6807\u79FB\u52A8\u3001\u6309\u4E0B\u3001\u91CA\u653E\u6216\u53CC\u8F74\u6EDA\u8F6E\u8F93\u5165\u3002\u003C/div\u003E",
+            "notesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u79FB\u52A8\u65F6\u53EA\u4F20 x\u3001y\uFF0C\u70B9\u51FB\u65F6\u5728\u540C\u4E00\u4F4D\u7F6E\u5148 down=true \u518D down=false\uFF0C\u62D6\u52A8\u65F6\u5148\u6309\u4E0B\uFF0C\u518D\u8FDE\u7EED\u53D1\u9001\u79FB\u52A8\uFF0C\u6700\u540E\u91CA\u653E\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u91CA\u653E\u5750\u6807\u8D8A\u754C\u65F6\u81EA\u52A8\u9650\u5236\u5230\u6700\u65B0\u684C\u9762\u8FB9\u754C\uFF0C\u5206\u8FA8\u7387\u7F29\u5C0F\u4E0D\u4F1A\u4E22\u6389\u91CA\u653E\uFF0C\u5176\u4ED6\u4E8B\u4EF6\u4ECD\u9700\u63D0\u4EA4\u6709\u6548\u5750\u6807\u3002\u5931\u7126\u4F7F\u7528 ReleaseAllInputs\uFF0C\u666E\u901A\u70B9\u51FB\u53EF\u7528 SendClick \u4E00\u6B21\u63D0\u4EA4\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u663E\u793A\u533A\u57DF\u7ECF\u8FC7\u7F29\u653E\u65F6\uFF0C\u5148\u51CF\u53BB\u753B\u9762\u7684\u663E\u793A\u8D77\u70B9\uFF0C\u518D\u6309\u865A\u62DF\u673A\u5C3A\u5BF8\u4E0E\u663E\u793A\u5C3A\u5BF8\u7684\u6BD4\u4F8B\u6362\u7B97\u5750\u6807\u3002 \u9ED1\u8FB9\u548C\u753B\u9762\u5916\u7684\u8F93\u5165\u4E0D\u5E94\u53D1\u9001\u3002\u6EDA\u8F6E\u4E8B\u4EF6\u4E5F\u9700\u8981\u5408\u6CD5\u7684 x\u3001y\uFF0C\u8F83\u5927\u7684\u7D2F\u8BA1\u589E\u91CF\u62C6\u6210\u591A\u6B21\u53D1\u9001\u3002\u003C/div\u003E \u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6EDA\u8F6E\u5355\u4F4D\u6CBF\u7528 Windows \u7684 WHEEL_DELTA\uFF0C120 \u901A\u5E38\u8868\u793A\u4E00\u683C\u3002 \u865A\u62DF\u673A\u5E94\u7528\u51B3\u5B9A\u5B9E\u9645\u6EDA\u52A8\u591A\u5C11\u5185\u5BB9\u3002\u53C2\u89C1 \u003Ca href=\u0022https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel\u0022\u003EWM_MOUSEWHEEL\u003C/a\u003E\u3002\u003C/div\u003E\u003C/div\u003E",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ex\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u76F8\u5BF9\u865A\u62DF\u673A\u684C\u9762\u5DE6\u4E0A\u89D2\u7684\u6A2A\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\uFF0C\u5FC5\u987B\u5C0F\u4E8E\u6700\u8FD1\u4E00\u5E27\u7684 Width\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ey\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u76F8\u5BF9\u865A\u62DF\u673A\u684C\u9762\u5DE6\u4E0A\u89D2\u7684\u7EB5\u5750\u6807\uFF0C\u5355\u4F4D\u4E3A\u50CF\u7D20\uFF0C\u5FC5\u987B\u5C0F\u4E8E\u6700\u8FD1\u4E00\u5E27\u7684 Height\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ebutton\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u672C\u6B21\u6309\u4E0B\u6216\u91CA\u653E\u7684\u4E00\u4E2A\u6309\u952E\uFF0C\u79FB\u52A8\u548C\u6EDA\u8F6E\u4F7F\u7528 None\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edown\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003Etrue \u4E3A\u6309\u4E0B\uFF0Cfalse \u4E3A\u91CA\u653E\uFF0Cbutton \u4E3A None \u65F6\u5FC5\u987B\u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ewheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5782\u76F4\u6EDA\u8F6E\u589E\u91CF\uFF0C-255\uFF5E255\u3002\u901A\u5E38\u4E00\u683C\u4E3A 120\uFF0C\u6B63\u503C\u5411\u524D\u6EDA\u3001\u8D1F\u503C\u5411\u540E\u6EDA\uFF0C\u975E\u96F6\u65F6 button \u5FC5\u987B\u4E3A None\uFF0Cdown \u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EhorizontalWheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6C34\u5E73\u6EDA\u52A8\u589E\u91CF\uFF0C\u8303\u56F4 -255 \u81F3 255\uFF0C\u6B63\u503C\u5411\u53F3\u3002\u4E0D\u80FD\u4E0E\u6309\u952E\u6216\u5782\u76F4\u6EDA\u52A8\u540C\u65F6\u53D1\u9001\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
             "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECore \u63A5\u53D7\u8F93\u5165\u65F6\u4E3A true\u3002\u5C1A\u672A\u6536\u5230\u9996\u5E27\u3001\u6309\u4E0B\u6216\u79FB\u52A8\u5750\u6807\u8D8A\u754C\u3001\u53C2\u6570\u7EC4\u5408\u65E0\u6548\u3001\u672A\u8FDE\u63A5\u6216\u6682\u4E0D\u80FD\u63A5\u53D7\u65B0\u8F93\u5165\u65F6\u4E3A false\u3002\u6709\u6548\u91CA\u653E\u4E8B\u4EF6\u5728\u5E95\u5C42\u62D2\u7EDD\u65F6\u4FDD\u7559\u91CD\u8BD5\u3002\u003C/div\u003E",
             "exceptionsHtml": "",
-            "examplesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5728\u4E00\u4E2A\u5DF2\u7ECF\u6362\u7B97\u597D\u7684\u6765\u5BBE\u5750\u6807\u4E0A\u70B9\u51FB\u5DE6\u952E\u3002\u003C/div\u003E \u003Cpre\u003E\u003Ccode\u003Eusing ExHyperV.Services;\npublic static class PointerExample\n{\n    public static bool Click(IConsoleInput input, ushort guestX, ushort guestY)\n    {\n        return input.SendClick(guestX, guestY);\n    }\n}\u003C/code\u003E\u003C/pre\u003E\u003C/div\u003E"
+            "examplesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5728\u4E00\u4E2A\u5DF2\u7ECF\u6362\u7B97\u597D\u7684\u865A\u62DF\u673A\u5750\u6807\u4E0A\u70B9\u51FB\u5DE6\u952E\u3002\u003C/div\u003E \u003Cpre\u003E\u003Ccode\u003Eusing ExHyperV.Services;\npublic static class PointerExample\n{\n    public static bool Click(IConsoleInput input, ushort guestX, ushort guestY)\n    {\n        return input.SendClick(guestX, guestY);\n    }\n}\u003C/code\u003E\u003C/pre\u003E\u003C/div\u003E"
           },
           "usage": {
             "parameters": [
@@ -91019,6 +91137,10 @@
               {
                 "name": "wheel",
                 "types": []
+              },
+              {
+                "name": "horizontalWheel",
+                "types": []
               }
             ],
             "returns": [],
@@ -91031,12 +91153,12 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "\u53D1\u9001\u4E00\u6B21\u9F20\u6807\u79FB\u52A8\u3001\u6309\u4E0B\u3001\u91CA\u653E\u6216\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002",
-          "summaryText": "\u53D1\u9001\u4E00\u6B21\u9F20\u6807\u79FB\u52A8\u3001\u6309\u4E0B\u3001\u91CA\u653E\u6216\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002"
+          "summaryHtml": "\u53D1\u9001\u4E00\u6B21\u9F20\u6807\u79FB\u52A8\u3001\u6309\u4E0B\u3001\u91CA\u653E\u6216\u53CC\u8F74\u6EDA\u8F6E\u8F93\u5165\u3002",
+          "summaryText": "\u53D1\u9001\u4E00\u6B21\u9F20\u6807\u79FB\u52A8\u3001\u6309\u4E0B\u3001\u91CA\u653E\u6216\u53CC\u8F74\u6EDA\u8F6E\u8F93\u5165\u3002"
         },
         {
-          "id": "api-23b96dbf432fe5c4",
-          "uid": "M:ExHyperV.Services.IConsoleInput.SendRelativePointer(System.Int16,System.Int16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16)",
+          "id": "api-0e4c17f8ee99fb5f",
+          "uid": "M:ExHyperV.Services.IConsoleInput.SendRelativePointer(System.Int16,System.Int16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16,System.Int16)",
           "toolGroup": "console",
           "readOnly": false,
           "name": "SendRelativePointer",
@@ -91057,9 +91179,9 @@
           "source": "Business/Pointer/IConsoleInput.Pointer.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 50,
-          "signature": "bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SendRelativePointer(\u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E dx, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E dy, \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E button = \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E.None, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E down = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E wheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E);",
+          "order": 53,
+          "signature": "bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SendRelativePointer(\u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E dx, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E dy, \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E button = \u003Ca href=\u0022#api-ed483ee678cf01e1\u0022\u003EConsolePointerButton\u003C/a\u003E.None, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E down = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E wheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eshort\u003C/span\u003E horizontalWheel = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E);",
           "presentation": {
             "expression": "IConsoleInput.SendRelativePointer",
             "valueType": "bool",
@@ -91067,10 +91189,10 @@
             "enumTypeId": null,
             "callable": true,
             "valuesHtml": "",
-            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u53D1\u9001\u4E00\u6B21\u76F8\u5BF9\u9F20\u6807\u4F4D\u79FB\u3001\u6309\u952E\u6216\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u53D1\u9001\u4E00\u6B21\u76F8\u5BF9\u9F20\u6807\u4F4D\u79FB\u3001\u6309\u952E\u6216\u53CC\u8F74\u6EDA\u8F6E\u8F93\u5165\u3002\u003C/div\u003E",
             "notesHtml": "",
-            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edx\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6C34\u5E73\u76F8\u5BF9\u4F4D\u79FB\u589E\u91CF\uFF08\u6709\u7B26\u53F7\u50CF\u7D20\u503C\uFF09\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edy\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5782\u76F4\u76F8\u5BF9\u4F4D\u79FB\u589E\u91CF\uFF08\u6709\u7B26\u53F7\u50CF\u7D20\u503C\uFF09\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ebutton\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u672C\u6B21\u6309\u4E0B\u6216\u91CA\u653E\u7684\u4E00\u4E2A\u6309\u952E\uFF1B\u79FB\u52A8\u548C\u6EDA\u8F6E\u4F7F\u7528 None\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edown\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003Etrue \u4E3A\u6309\u4E0B\uFF0Cfalse \u4E3A\u91CA\u653E\uFF1Bbutton \u4E3A None \u65F6\u5FC5\u987B\u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ewheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5782\u76F4\u6EDA\u8F6E\u589E\u91CF\uFF0C-255\uFF5E255\uFF1B\u975E\u96F6\u65F6 button \u5FC5\u987B\u4E3A None\uFF0Cdown \u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
-            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECore \u63A5\u53D7\u8F93\u5165\u65F6\u4E3A true\uFF1B\u8FDE\u63A5\u4E0D\u652F\u6301\u76F8\u5BF9\u9F20\u6807\u6216\u53C2\u6570\u4E0D\u5408\u6CD5\u65F6\u4E3A false\u3002\u003C/div\u003E",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edx\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6C34\u5E73\u76F8\u5BF9\u4F4D\u79FB\u589E\u91CF\uFF08\u6709\u7B26\u53F7\u50CF\u7D20\u503C\uFF09\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edy\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5782\u76F4\u76F8\u5BF9\u4F4D\u79FB\u589E\u91CF\uFF08\u6709\u7B26\u53F7\u50CF\u7D20\u503C\uFF09\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ebutton\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u672C\u6B21\u6309\u4E0B\u6216\u91CA\u653E\u7684\u4E00\u4E2A\u6309\u952E\uFF0C\u79FB\u52A8\u548C\u6EDA\u8F6E\u4F7F\u7528 None\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Edown\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003Etrue \u4E3A\u6309\u4E0B\uFF0Cfalse \u4E3A\u91CA\u653E\uFF0Cbutton \u4E3A None \u65F6\u5FC5\u987B\u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Ewheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5782\u76F4\u6EDA\u8F6E\u589E\u91CF\uFF0C-255\uFF5E255\uFF0C\u975E\u96F6\u65F6 button \u5FC5\u987B\u4E3A None\uFF0Cdown \u4E3A false\u3002\u003C/td\u003E\u003C/tr\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003EhorizontalWheel\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u6C34\u5E73\u6EDA\u52A8\u589E\u91CF\uFF0C\u8303\u56F4 -255 \u81F3 255\uFF0C\u6B63\u503C\u5411\u53F3\u3002\u4E0D\u80FD\u4E0E\u6309\u952E\u6216\u5782\u76F4\u6EDA\u52A8\u540C\u65F6\u53D1\u9001\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003ECore \u63A5\u53D7\u8F93\u5165\u65F6\u4E3A true\uFF0C\u8FDE\u63A5\u4E0D\u652F\u6301\u76F8\u5BF9\u9F20\u6807\u6216\u53C2\u6570\u4E0D\u5408\u6CD5\u65F6\u4E3A false\u3002\u003C/div\u003E",
             "exceptionsHtml": "",
             "examplesHtml": ""
           },
@@ -91097,6 +91219,10 @@
               {
                 "name": "wheel",
                 "types": []
+              },
+              {
+                "name": "horizontalWheel",
+                "types": []
               }
             ],
             "returns": [],
@@ -91109,8 +91235,8 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "\u53D1\u9001\u4E00\u6B21\u76F8\u5BF9\u9F20\u6807\u4F4D\u79FB\u3001\u6309\u952E\u6216\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002",
-          "summaryText": "\u53D1\u9001\u4E00\u6B21\u76F8\u5BF9\u9F20\u6807\u4F4D\u79FB\u3001\u6309\u952E\u6216\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002"
+          "summaryHtml": "\u53D1\u9001\u4E00\u6B21\u76F8\u5BF9\u9F20\u6807\u4F4D\u79FB\u3001\u6309\u952E\u6216\u53CC\u8F74\u6EDA\u8F6E\u8F93\u5165\u3002",
+          "summaryText": "\u53D1\u9001\u4E00\u6B21\u76F8\u5BF9\u9F20\u6807\u4F4D\u79FB\u3001\u6309\u952E\u6216\u53CC\u8F74\u6EDA\u8F6E\u8F93\u5165\u3002"
         },
         {
           "id": "api-28c2c9a5838aab9d",
@@ -91261,7 +91387,7 @@
           "source": "Business/Pointer/IConsoleInput.Pointer.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 42,
+          "order": 44,
           "signature": " bool SupportsRelativePointer { get; }",
           "signatureHtml": " \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SupportsRelativePointer { get; }",
           "presentation": {
@@ -91346,7 +91472,7 @@
           "source": "Business/Video/IConsoleVideoSource.cs",
           "kind": "\u4E8B\u4EF6",
           "group": "\u4E8B\u4EF6",
-          "order": 59,
+          "order": 64,
           "signature": " event Action\u003CConsoleCursor?\u003E? CursorChanged;",
           "signatureHtml": " \u003Cspan class=\u0022keyword\u0022\u003Eevent\u003C/span\u003E Action\u0026lt;\u003Ca href=\u0022#api-0c62e497891907a6\u0022\u003EConsoleCursor\u003C/a\u003E?\u0026gt;? CursorChanged;",
           "presentation": {
@@ -91401,7 +91527,7 @@
           "source": "Business/Video/IConsoleVideoSource.cs",
           "kind": "\u4E8B\u4EF6",
           "group": "\u4E8B\u4EF6",
-          "order": 56,
+          "order": 61,
           "signature": " event Action\u003CConsoleFrame\u003E? FrameReceived;",
           "signatureHtml": " \u003Cspan class=\u0022keyword\u0022\u003Eevent\u003C/span\u003E Action\u0026lt;\u003Ca href=\u0022#api-972d5767e28038af\u0022\u003EConsoleFrame\u003C/a\u003E\u0026gt;? FrameReceived;",
           "presentation": {
@@ -91456,7 +91582,7 @@
           "source": "Business/Video/IConsoleVideoSource.cs",
           "kind": "\u4E8B\u4EF6",
           "group": "\u4E8B\u4EF6",
-          "order": 71,
+          "order": 76,
           "signature": " event Action\u003Cuint\u003E? ResizeRejected;",
           "signatureHtml": " \u003Cspan class=\u0022keyword\u0022\u003Eevent\u003C/span\u003E Action\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E\u0026gt;? ResizeRejected;",
           "presentation": {
@@ -91509,7 +91635,7 @@
           "source": "Business/Video/IConsoleVideoSource.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 51,
+          "order": 56,
           "signature": "ConsoleFrame? CaptureFrame();",
           "signatureHtml": "\u003Ca href=\u0022#api-972d5767e28038af\u0022\u003EConsoleFrame\u003C/a\u003E? CaptureFrame();",
           "presentation": {
@@ -91564,7 +91690,7 @@
           "source": "Business/Video/IConsoleVideoSource.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 82,
+          "order": 87,
           "signature": "bool Resize(int width, int height, uint desktopScale = 100);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Resize(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E width, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E height, \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E desktopScale = \u003Cspan class=\u0022literal\u0022\u003E100\u003C/span\u003E);",
           "presentation": {
@@ -91610,6 +91736,66 @@
           "summaryText": "\u8BF7\u6C42\u8C03\u6574\u6765\u5BBE\u684C\u9762\u7684\u5206\u8FA8\u7387\u548C\u7F29\u653E\u6BD4\u4F8B\u3002"
         },
         {
+          "id": "api-c214a0e6cbc1b5a1",
+          "uid": "M:ExHyperV.Services.IConsoleVideoSource.SetEnhancedQuality(ExHyperV.Services.ConsoleEnhancedQuality)",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "SetEnhancedQuality",
+          "displayName": "\u5207\u6362\u589E\u5F3A\u4F1A\u8BDD\u753B\u8D28",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u89C6\u9891"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u89C6\u9891"
+            ]
+          ],
+          "source": "Business/Video/IConsoleVideoSource.cs",
+          "kind": "\u65B9\u6CD5",
+          "group": "\u65B9\u6CD5",
+          "order": 46,
+          "signature": "bool SetEnhancedQuality(ConsoleEnhancedQuality quality);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SetEnhancedQuality(\u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E quality);",
+          "presentation": {
+            "expression": "IConsoleVideoSource.SetEnhancedQuality",
+            "valueType": "bool",
+            "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E",
+            "enumTypeId": null,
+            "callable": true,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8BF7\u6C42\u5207\u6362\u5F53\u524D\u589E\u5F3A\u4F1A\u8BDD\u7684\u753B\u8D28\u504F\u597D\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "\u003Ctable class=\u0022parameter-table\u0022\u003E\u003Cthead\u003E\u003Ctr\u003E\u003Cth\u003E\u53C2\u6570\u003C/th\u003E\u003Cth\u003E\u8BF4\u660E\u003C/th\u003E\u003C/tr\u003E\u003C/thead\u003E\u003Ctbody\u003E\u003Ctr\u003E\u003Ctd\u003E\u003Ccode\u003Equality\u003C/code\u003E\u003C/td\u003E\u003Ctd\u003E\u5E27\u7387\u4F18\u5148\u3001\u5E73\u8861\u6216\u753B\u8D28\u4F18\u5148\u3002\u003C/td\u003E\u003C/tr\u003E\u003C/tbody\u003E\u003C/table\u003E",
+            "returnsHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5DF2\u63A5\u53D7\u5207\u6362\u8BF7\u6C42\u65F6\u8FD4\u56DE true\uFF0C\u672A\u8FDE\u63A5\u6216\u540E\u7AEF\u4E0D\u652F\u6301\u65F6\u8FD4\u56DE false\u3002\u003C/div\u003E",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [
+              {
+                "name": "quality",
+                "types": [
+                  "api-eb9353826e006f0f"
+                ]
+              }
+            ],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u8BF7\u6C42\u5207\u6362\u5F53\u524D\u589E\u5F3A\u4F1A\u8BDD\u7684\u753B\u8D28\u504F\u597D\u3002",
+          "summaryText": "\u8BF7\u6C42\u5207\u6362\u5F53\u524D\u589E\u5F3A\u4F1A\u8BDD\u7684\u753B\u8D28\u504F\u597D\u3002"
+        },
+        {
           "id": "api-d113bc976ef6bc1b",
           "uid": "P:ExHyperV.Services.IConsoleVideoSource.SupportsResize",
           "toolGroup": "console",
@@ -91630,7 +91816,7 @@
           "source": "Business/Video/IConsoleVideoSource.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 66,
+          "order": 71,
           "signature": " bool SupportsResize { get; }",
           "signatureHtml": " \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SupportsResize { get; }",
           "presentation": {
@@ -176538,7 +176724,7 @@
     },
     {
       "category": "\u63A7\u5236",
-      "html": "\u003Cp class=\u0022lead\u0022\u003E\u5411\u6765\u5BBE\u53D1\u9001\u952E\u76D8\u548C\u9F20\u6807\u8F93\u5165\uFF0C\u4E24\u8005\u5171\u7528\u8FDE\u63A5\u7684 Input \u63A5\u53E3\u3002\u003C/p\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u952E\u76D8\uFF1A\u53D1\u9001\u6309\u952E\u7684\u6309\u4E0B\u3001\u91CA\u653E\u4E8B\u4EF6\uFF0C\u5E76\u540C\u6B65 Caps Lock\u3001Num Lock \u7B49\u9501\u5B9A\u72B6\u6001\u3002\u8F93\u5165\u4F7F\u7528 PC \u626B\u63CF\u7801\uFF0C \u5177\u4F53\u4F8B\u5B50\u89C1 \u003Ca href=\u0022#api-c68d794c15be61cb\u0022\u003E\u003Ccode\u003EIConsoleInput.SendKey\u003C/code\u003E\u003C/a\u003E\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u9700\u8981 Ctrl\u002BAlt\u002BDel \u65F6\uFF0C\u4E5F\u53EF\u6309\u865A\u62DF\u673A GUID \u8C03\u7528 \u003Ca href=\u0022#api-4f4575475f490453\u0022\u003E\u003Ccode\u003EVmInputService.SendCtrlAltDelAsync\u003C/code\u003E\u003C/a\u003E\uFF0C\u65E0\u9700\u5EFA\u7ACB RDP \u8FDE\u63A5\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u9F20\u6807\uFF1A\u4F7F\u7528 \u003Ca href=\u0022#api-34b94c2751265ca5\u0022\u003E\u003Ccode\u003EIConsoleInput.SendPointer\u003C/code\u003E\u003C/a\u003E \u53D1\u9001\u79FB\u52A8\u3001\u5DE6\u4E2D\u53F3\u952E\u548C\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002\u5750\u6807\u4EE5\u6536\u5230\u7684\u684C\u9762\u5E27\u4E3A\u51C6\uFF1B \u5982\u679C\u753B\u9762\u5728\u754C\u9762\u4E2D\u88AB\u7F29\u653E\u6216\u7559\u6709\u9ED1\u8FB9\uFF0C\u5148\u6362\u7B97\u4E3A\u6765\u5BBE\u50CF\u7D20\u5750\u6807\uFF0C\u518D\u53D1\u9001\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4E00\u6B21\u70B9\u51FB\u7531\u6309\u4E0B\u3001\u91CA\u653E\u4E24\u4E2A\u4E8B\u4EF6\u7EC4\u6210\uFF1B\u62D6\u52A8\u5219\u662F\u5728\u4E24\u8005\u4E4B\u95F4\u53D1\u9001\u79FB\u52A8\u3002\u6EDA\u8F6E\u6BCF\u683C\u901A\u5E38\u4E3A 120\uFF0C\u6B63\u8D1F\u503C\u8868\u793A\u65B9\u5411\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8F93\u5165\u8FD4\u56DE true \u8868\u793A\u8BF7\u6C42\u5DF2\u5165\u961F\u3002\u5931\u53BB\u7126\u70B9\u65F6\u8C03\u7528 \u003Ca href=\u0022#api-c8aa9f0307a29a7d\u0022\u003E\u003Ccode\u003EIConsoleInput.ReleaseAllInputs\u003C/code\u003E\u003C/a\u003E \u91CA\u653E\u952E\u9F20\u72B6\u6001\u3002\u003C/div\u003E"
+      "html": "\u003Cp class=\u0022lead\u0022\u003E\u5411\u6765\u5BBE\u53D1\u9001\u952E\u76D8\u548C\u9F20\u6807\u8F93\u5165\uFF0C\u4E24\u8005\u5171\u7528\u8FDE\u63A5\u7684 Input \u63A5\u53E3\u3002\u003C/p\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u952E\u76D8\uFF1A\u53D1\u9001\u6309\u952E\u7684\u6309\u4E0B\u3001\u91CA\u653E\u4E8B\u4EF6\uFF0C\u5E76\u540C\u6B65 Caps Lock\u3001Num Lock \u7B49\u9501\u5B9A\u72B6\u6001\u3002\u8F93\u5165\u4F7F\u7528 PC \u626B\u63CF\u7801\uFF0C \u5177\u4F53\u4F8B\u5B50\u89C1 \u003Ca href=\u0022#api-c68d794c15be61cb\u0022\u003E\u003Ccode\u003EIConsoleInput.SendKey\u003C/code\u003E\u003C/a\u003E\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u9700\u8981 Ctrl\u002BAlt\u002BDel \u65F6\uFF0C\u4E5F\u53EF\u6309\u865A\u62DF\u673A GUID \u8C03\u7528 \u003Ca href=\u0022#api-4f4575475f490453\u0022\u003E\u003Ccode\u003EVmInputService.SendCtrlAltDelAsync\u003C/code\u003E\u003C/a\u003E\uFF0C\u65E0\u9700\u5EFA\u7ACB RDP \u8FDE\u63A5\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u9F20\u6807\uFF1A\u4F7F\u7528 \u003Ca href=\u0022#api-3ddd58f8b07afe48\u0022\u003E\u003Ccode\u003EIConsoleInput.SendPointer\u003C/code\u003E\u003C/a\u003E \u53D1\u9001\u79FB\u52A8\u3001\u5DE6\u4E2D\u53F3\u952E\u548C\u5782\u76F4\u6EDA\u8F6E\u8F93\u5165\u3002\u5750\u6807\u4EE5\u6536\u5230\u7684\u684C\u9762\u5E27\u4E3A\u51C6\uFF1B \u5982\u679C\u753B\u9762\u5728\u754C\u9762\u4E2D\u88AB\u7F29\u653E\u6216\u7559\u6709\u9ED1\u8FB9\uFF0C\u5148\u6362\u7B97\u4E3A\u6765\u5BBE\u50CF\u7D20\u5750\u6807\uFF0C\u518D\u53D1\u9001\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4E00\u6B21\u70B9\u51FB\u7531\u6309\u4E0B\u3001\u91CA\u653E\u4E24\u4E2A\u4E8B\u4EF6\u7EC4\u6210\uFF1B\u62D6\u52A8\u5219\u662F\u5728\u4E24\u8005\u4E4B\u95F4\u53D1\u9001\u79FB\u52A8\u3002\u6EDA\u8F6E\u6BCF\u683C\u901A\u5E38\u4E3A 120\uFF0C\u6B63\u8D1F\u503C\u8868\u793A\u65B9\u5411\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u8F93\u5165\u8FD4\u56DE true \u8868\u793A\u8BF7\u6C42\u5DF2\u5165\u961F\u3002\u5931\u53BB\u7126\u70B9\u65F6\u8C03\u7528 \u003Ca href=\u0022#api-c8aa9f0307a29a7d\u0022\u003E\u003Ccode\u003EIConsoleInput.ReleaseAllInputs\u003C/code\u003E\u003C/a\u003E \u91CA\u653E\u952E\u9F20\u72B6\u6001\u3002\u003C/div\u003E"
     },
     {
       "category": "\u89C6\u9891",

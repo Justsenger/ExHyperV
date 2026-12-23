@@ -40,8 +40,11 @@ public sealed class ConsoleInputExecutor
         int wheelDelta,
         int holdMs,
         IReadOnlyList<string>? modifiers,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int horizontalWheel = 0)
     {
+        if (horizontalWheel != 0 && (op != "wheel" || wheelDelta != 0 || horizontalWheel is < -12000 or > 12000))
+            throw new ArgumentException(L.Get("Inp_WheelDeltaRange"));
         var input = session.Connection.Input ?? throw new InvalidOperationException(L.Get("Inp_NoInputChannel"));
         var (guestW, guestH) = session.GuestSize;
         if (guestW <= 0 || guestH <= 0)
@@ -121,15 +124,16 @@ public sealed class ConsoleInputExecutor
                     }
                     break;
                 case "wheel":
-                    if (wheelDelta is 0 or < -12000 or > 12000)
+                    if (horizontalWheel == 0 && (wheelDelta is 0 or < -12000 or > 12000))
                         throw new ArgumentException(L.Get("Inp_WheelDeltaRange"));
                     EnsureAccepted(input.SendPointer(px, py, ConsolePointerButton.None, false, 0), L.Get("Inp_OpWheelMove"), session);
                     await Task.Delay(20, cancellationToken);
-                    int remaining = wheelDelta;
+                    int remaining = horizontalWheel == 0 ? wheelDelta : horizontalWheel;
                     while (remaining != 0)
                     {
                         short chunk = (short)Math.Clamp(remaining, -120, 120);
-                        await EnsureAcceptedWithRetryAsync(session, () => input.SendPointer(px, py, ConsolePointerButton.None, false, chunk), L.Get("Inp_OpMouseWheel"), cancellationToken);
+                        await EnsureAcceptedWithRetryAsync(session, () => input.SendPointer(px, py, ConsolePointerButton.None, false,
+                            horizontalWheel == 0 ? chunk : (short)0, horizontalWheel == 0 ? (short)0 : chunk), L.Get("Inp_OpMouseWheel"), cancellationToken);
                         remaining -= chunk;
                         if (remaining != 0) await Task.Delay(25, cancellationToken);
                     }
@@ -546,7 +550,7 @@ public sealed class ConsoleInputExecutor
                     session, op, xVal, yVal, space,
                     step.Button ?? ConsolePointerButton.Left,
                     step.ToX, step.ToY, step.Steps ?? 10, step.WheelDelta ?? 0, hold,
-                    step.Modifiers, cancellationToken);
+                    step.Modifiers, cancellationToken, step.HorizontalWheel ?? 0);
                 break;
 
             case "key":
@@ -793,7 +797,7 @@ public sealed class ConsoleInputExecutor
 
     private static void RequireButton(ConsolePointerButton button)
     {
-        if (button == ConsolePointerButton.None)
+        if (button == ConsolePointerButton.None || !Enum.IsDefined(button))
             throw new ArgumentException(L.Get("Inp_ButtonRequired"));
     }
 

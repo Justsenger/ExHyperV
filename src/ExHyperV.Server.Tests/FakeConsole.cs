@@ -117,8 +117,9 @@ internal class FakeConsole : IConsoleConnection, IConsoleVideoSource, IConsoleIn
     public bool SendPause() => Log("pause");
     public bool ReleaseAllInputs() => Log("release");
     public bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags) => Log($"sync {(uint)flags}");
-    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button, bool down, short wheel) => Log($"pointer {x} {y} {button} {down} {wheel}");
-    public bool SendClick(ushort x, ushort y, ConsolePointerButton button) => Log($"click {x} {y} {button}");
+    public bool SetEnhancedQuality(ConsoleEnhancedQuality quality) => Log($"quality {quality}");
+    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button, bool down, short wheel, short horizontalWheel = 0) => Log(horizontalWheel == 0 ? $"pointer {x} {y} {button} {down} {wheel}" : $"horizontal {x} {y} {horizontalWheel}");
+    public bool SendClick(ushort x, ushort y, ConsolePointerButton button, short horizontalWheel = 0) => Log($"click {x} {y} {button}");
     public bool Resize(int width, int height, uint scale)
     { if (OnResize != null) OnResize(width, height); else resizeRejected?.Invoke(123); return Log($"resize {width} {height} {scale}"); }
     public bool SetClipboard(ConsoleClipboardData clipboard)

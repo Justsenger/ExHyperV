@@ -1426,3 +1426,62 @@ export function encodeConsoleAudioInputPacket(format, channelSamples, inputSampl
   }
   return new Uint8Array(buffer);
 }
+
+const MAX_CLIP_FORMAT = 16 * 1024 * 1024;
+const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+
+function encodeHtmlClipboard(fragment) {
+  const encoder = new TextEncoder();
+  const prefix = '<html><body><!--StartFragment-->';
+  const suffix = '<!--EndFragment--></body></html>';
+  const header = (start, end, from, to) => 'Version:1.0\r\n' +
+    ['StartHTML', 'EndHTML', 'StartFragment', 'EndFragment'].map((name, i) =>
+      name + ':' + String([start, end, from, to][i]).padStart(10, '0') + '\r\n').join('');
+  const start = header(0, 0, 0, 0).length;
+  const from = start + prefix.length;
+  const to = from + encoder.encode(fragment).length;
+  return encoder.encode(header(start, to + suffix.length, from, to) + prefix + fragment + suffix + '\0');
+}
+
+export function encodeClipboardMessage(text, html, png) {
+  const formats = [];
+  let remaining = MAX_CLIPBOARD_BYTES - 128;
+  if (png?.length <= MAX_CLIP_FORMAT && pngSignature.every((b, i) => png[i] === b)) {
+    formats.push({ id: 0xc004, name: 'PNG', data: encodeBytesBase64(png) });
+    remaining -= png.length;
+  }
+  if (html && !html.includes('\0') && html.length < MAX_CLIP_FORMAT) {
+    const bytes = encodeHtmlClipboard(html);
+    if (bytes.length <= Math.min(remaining, MAX_CLIP_FORMAT)) {
+      formats.push({ id: 0xc001, name: 'HTML Format', data: encodeBytesBase64(bytes) });
+      remaining -= bytes.length;
+    }
+  }
+  if (text && !text.includes('\0') && (text.replace(/\r?\n/g, '\r\n').length + 1) * 2 <= Math.min(remaining, MAX_CLIP_FORMAT)) {
+    formats.push(...encodeClipboardTextMessage(text).formats);
+  }
+  return { type: 'clipboard', formats };
+}
+
+export function decodeClipboardMessage(msg) {
+  const result = { text: decodeClipboardTextMessage(msg), html: '', png: null };
+  if (!Array.isArray(msg?.formats) || msg.formats.length > 6) return result;
+  for (const f of msg.formats) {
+    if (!(f?.id >= 0xc000 && f.id <= 0xffff) || !['PNG', 'HTML Format'].includes(f.name) ||
+        typeof f.data !== 'string' || f.data.length > 4 * Math.ceil(MAX_CLIP_FORMAT / 3)) continue;
+    try {
+      const bytes = decodeBase64Bytes(f.data);
+      if (bytes.length > MAX_CLIP_FORMAT) continue;
+      if (f.name === 'PNG') {
+        if (pngSignature.every((b, i) => bytes[i] === b)) result.png = bytes;
+        continue;
+      }
+      const decoder = new TextDecoder('utf-8', { fatal: true });
+      const header = new TextDecoder().decode(bytes.subarray(0, 1024));
+      const from = Number(/^StartFragment:\s*(\d+)/mi.exec(header)?.[1]);
+      const to = Number(/^EndFragment:\s*(\d+)/mi.exec(header)?.[1]);
+      if (from >= 0 && to > from && to <= bytes.length) result.html = decoder.decode(bytes.subarray(from, to));
+    } catch { /* Keep the other formats when a representation is malformed. */ }
+  }
+  return result;
+}

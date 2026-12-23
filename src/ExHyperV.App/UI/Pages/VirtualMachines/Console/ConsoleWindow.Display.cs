@@ -104,11 +104,12 @@ public sealed partial class ConsoleWindow
         internal ushort UpX { get; set; } = downX;
         internal ushort UpY { get; set; } = downY;
     }
-    private sealed class PendingTakeoverWheel(ushort x, ushort y, int delta) : PendingTakeoverInput
+    private sealed class PendingTakeoverWheel(ushort x, ushort y, int delta, bool horizontal) : PendingTakeoverInput
     {
         internal ushort X => x;
         internal ushort Y => y;
         internal int Delta => delta;
+        internal bool Horizontal => horizontal;
     }
 
     private readonly List<PendingTakeoverInput> pendingTakeoverInputs = [];
@@ -172,7 +173,7 @@ public sealed partial class ConsoleWindow
                             while (rem != 0)
                             {
                                 short step = (short)Math.Clamp(rem, -120, 120);
-                                if (!liveInput.SendPointer(w.X, w.Y, wheel: step)) break;
+                                if (!liveInput.SendPointer(w.X, w.Y, wheel: w.Horizontal ? (short)0 : step, horizontalWheel: w.Horizontal ? step : (short)0)) break;
                                 rem -= step;
                             }
                             break;

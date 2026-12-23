@@ -1,6 +1,30 @@
-import { CTRL_ALT_DEL_SEQUENCE, encodeClipboardTextMessage } from '../console-wire.js';
+import { CTRL_ALT_DEL_SEQUENCE, encodeClipboardMessage } from '../console-wire.js';
 import { canReceiveGuestClipboard, isSessionDisplayReady } from './session-helpers.js';
 import { t } from '../i18n.js';
+
+export function mapPointerButton(buttonIdx) {
+  if (buttonIdx === 0) return 'Left';
+  if (buttonIdx === 2) return 'Right';
+  if (buttonIdx === 1) return 'Middle';
+  if (buttonIdx === 3) return 'XButton1';
+  if (buttonIdx === 4) return 'XButton2';
+  return 'None';
+}
+
+/** @param {number} deltaX @param {number} deltaY @param {number} mode */
+export function* wheelSteps(deltaX, deltaY, mode) {
+  const scale = mode === 1 ? 40 : mode === 2 ? 120 : 1;
+  for (const horizontal of [false, true]) {
+    const delta = horizontal ? deltaX : -deltaY;
+    if (!Number.isFinite(delta) || !delta) continue;
+    let remaining = Math.sign(delta) * Math.min(12000, Math.max(1, Math.round(Math.abs(delta) * scale)));
+    while (remaining) {
+      const step = Math.max(-120, Math.min(120, remaining));
+      yield horizontal ? { horizontalWheel: step } : { wheel: step };
+      remaining -= step;
+    }
+  }
+}
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createInputClipboard(context) {
@@ -115,13 +139,35 @@ export function createInputClipboard(context) {
     return session.control?.hasControl !== false;
   }
 
-  function sendHostClipboardTextSilent(session, text) {
-    if (typeof text !== 'string' || !text || !canSendHostClipboard(session)) return;
-    if (text === session._lastSyncedHostClipboardText || text === session.lastGuestClipboardText) return;
-    const payload = encodeClipboardTextMessage(text);
-    if (context.socketStream.sendSocketJson(session, payload)) {
-      session._lastSyncedHostClipboardText = text;
+  function sendHostClipboardTextSilent(session, text, html = '', png = null) {
+    if (!canSendHostClipboard(session) || session !== context.sessionTabs.activeSession()) return;
+    if (!html && !png && (!text || text === session._lastSyncedHostClipboardText || text === session.lastGuestClipboardText)) return;
+    const payload = encodeClipboardMessage(text, html, png);
+    if (payload.formats.length && context.socketStream.sendSocketJson(session, payload)) {
+      session._lastSyncedHostClipboardText = text || '';
     }
+  }
+
+  async function syncHostClipboard(session, transfer) {
+    const clipboard = navigator.clipboard;
+    let text = '', html = '', image;
+    if (transfer) {
+      text = transfer.getData('text/plain');
+      html = transfer.getData('text/html');
+      image = Array.from(transfer.files || []).find(file => file.type === 'image/png');
+    } else {
+      try {
+        const [item] = await clipboard.read();
+        if (!item) return;
+        if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+        if (item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+        if (item.types.includes('image/png')) image = await item.getType('image/png');
+      } catch {
+        text = await clipboard.readText();
+      }
+    }
+    const png = image && image.size <= 16 * 1024 * 1024 ? new Uint8Array(await image.arrayBuffer()) : null;
+    if (document.hasFocus?.() !== false) sendHostClipboardTextSilent(session, text, html, png);
   }
 
   function sendCad() {
@@ -167,13 +213,6 @@ export function createInputClipboard(context) {
     };
   }
 
-  function mapPointerButton(buttonIdx) {
-    if (buttonIdx === 0) return 'Left';
-    if (buttonIdx === 2) return 'Right';
-    if (buttonIdx === 1) return 'Middle';
-    return 'None';
-  }
-
   function isEditableKeyboardTarget(target) {
     return Boolean(
       target &&
@@ -184,7 +223,7 @@ export function createInputClipboard(context) {
   return {
     clearPendingPointerMove, flushTakeoverQueue, clearTakeoverQueue, canOperateControl,
     canTakeControl, requestImplicitTakeover, sendCad, canSendHostClipboard,
-    sendHostClipboardTextSilent, isEditableKeyboardTarget, mapPointerButton, mapPointerCoords,
+    syncHostClipboard, sendHostClipboardTextSilent, isEditableKeyboardTarget, mapPointerButton, mapPointerCoords,
     flushPendingPointerMove
   };
 }

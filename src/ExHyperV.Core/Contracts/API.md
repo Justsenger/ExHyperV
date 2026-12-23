@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 1b190a71d05b3211af3e394f91ce4fa94965ff95ca188455564af4f8b7f999fb -->
+<!-- source-sha256: f0bf4b8ab6bc95d5b2a03bc967d5b231d87d475e305b31bc9cabbdd887c93dca -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -16968,7 +16968,7 @@ public IReadOnlyList<ConsoleClipboardFormat> Formats { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 同一份剪贴板内容提供的格式列表。 |
-| 取值与默认 | 0～4 种受支持且不重复的格式。每种数据最多 16 MiB，连同编号、名称、长度信息的传输总量最多 32 MiB。 |
+| 取值与默认 | 0～6 种受支持且不重复的格式。每种数据最多 16 MiB，连同编号、名称、长度信息的传输总量最多 32 MiB。 |
 
 <a id="api-30176205ed3087ed"></a>
 
@@ -17016,7 +17016,7 @@ public sealed record ConsoleClipboardFormat(uint Id, string? Name, ReadOnlyMemor
 
 
 
-SetClipboard 复制数据，校验格式编号、名称、长度和文本结束符；DIB 与 HTML 的内部结构由调用方准备。 调用方应提供由对应格式生成器或系统剪贴板取得的合法数据。
+SetClipboard 复制数据，校验格式编号、名称、长度和文本结束符，DIB 与 HTML 的内部结构由调用方准备。 调用方应提供由对应格式生成器或系统剪贴板取得的合法数据。
 
 #### 构造函数说明
 
@@ -17051,7 +17051,7 @@ public ReadOnlyMemory<byte> Data { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 该格式的原始字节，只读视图保留调用方提供的内存。 |
-| 取值与默认 | Unicode 文本使用 UTF-16LE 并以两个零字节结束；位图使用 CF_DIB 布局；HTML 使用含头部的 CF_HTML 布局。单种数据最多 16 MiB。 |
+| 取值与默认 | Unicode 文本使用 UTF-16LE 并以两个零字节结束，位图使用 CF_DIB 或 CF_DIBV5 布局，HTML 使用含头部的 CF_HTML 布局。HTML 与 RTF 以零字节结尾。单种数据最多 16 MiB。 |
 
 <a id="api-bdb8a6ee908a44c5"></a>
 
@@ -17068,7 +17068,7 @@ public uint Id { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 剪贴板格式的编号。 |
-| 取值与默认 | 13：Unicode 文本；8：DIB 位图；0xC000～0xFFFF：HTML 或 PNG 使用的注册格式编号。 |
+| 取值与默认 | 13：Unicode 文本，8：DIB 位图，17：DIBV5 位图，0xC000～0xFFFF：HTML、RTF 或 PNG 使用的注册格式编号。 |
 
 <a id="api-30821a3c68534000"></a>
 
@@ -17085,7 +17085,7 @@ public string? Name { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 注册剪贴板格式的名称。 |
-| 取值与默认 | HTML 使用 `HTML Format`，PNG 使用 `PNG`，区分大小写；文本和 DIB 使用 null 或空字符串。 |
+| 取值与默认 | HTML 使用 `HTML Format`，RTF 使用 `Rich Text Format`，PNG 使用 `PNG`，区分大小写，文本和两种位图使用 null 或空字符串。 |
 
 <a id="api-f8d862d37070c023"></a>
 
@@ -20360,6 +20360,8 @@ Scroll Lock 开启。
 | [` Middle = 4 `](#api-7dee1fcca80261e6) | 鼠标中键。 |
 | [` None = 0 `](#api-65443b8d47d780ae) | 没有鼠标按键，用于移动或滚轮事件。 |
 | [` Right = 2 `](#api-b1cd3a8e9cc3272e) | 鼠标右键。 |
+| [` XButton1 = 8 `](#api-e85b3e9a5fc1b745) | 鼠标第一侧键，通常用于后退。 |
+| [` XButton2 = 16 `](#api-10bea92a34f5c230) | 鼠标第二侧键，通常用于前进。 |
 
 #### 详细说明
 
@@ -20367,7 +20369,7 @@ Scroll Lock 开启。
 public enum ConsolePointerButton
 ```
 
-调用约定：SendPointer 每次接收一个按键；移动和滚轮事件使用 None。
+调用约定：SendPointer 每次接收一个按键，移动和滚轮事件使用 None。
 
 #### 枚举值说明
 
@@ -20410,6 +20412,26 @@ Right = 2
 ```
 
 鼠标右键。
+
+<a id="api-e85b3e9a5fc1b745"></a>
+
+##### XButton1（枚举值）
+
+```csharp
+XButton1 = 8
+```
+
+鼠标第一侧键，通常用于后退。
+
+<a id="api-10bea92a34f5c230"></a>
+
+##### XButton2（枚举值）
+
+```csharp
+XButton2 = 16
+```
+
+鼠标第二侧键，通常用于前进。
 
 <a id="api-78a7a0c2e5b1433b"></a>
 
@@ -27860,12 +27882,12 @@ ConsoleDisplayModeResult SetMode(string id);
 | 成员 | 说明 |
 | --- | --- |
 | [` bool ReleaseAllInputs() `](#api-c8aa9f0307a29a7d) | 释放本连接记录的全部按键和鼠标按住状态，用于失焦或结束输入。 |
-| [` bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left) `](#api-373036b38bdb9c13) | 一次提交一个鼠标按键的按下和释放，两项一起进入 Core 队列。 |
+| [` bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left, short horizontalWheel = 0) `](#api-370ce1ac6951ed80) | 一次提交一个鼠标按键的按下和释放，两项一起进入 Core 队列。 |
 | [` bool SendKey(ushort scanCode, bool extended, bool down) `](#api-c68d794c15be61cb) | 发送一个按键的按下或释放事件。 |
 | [` bool SendKeys(IReadOnlyList<ConsoleKeyEvent> events) `](#api-639a7aa82964b0c0) | 一次提交整组按键事件，按顺序发送。 |
 | [` bool SendPause() `](#api-0a7414405be7d2d5) | 发送 Pause 键所需的特殊扫描码序列。 |
-| [` bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0) `](#api-34b94c2751265ca5) | 发送一次鼠标移动、按下、释放或垂直滚轮输入。 |
-| [` bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0) `](#api-23b96dbf432fe5c4) | 发送一次相对鼠标位移、按键或垂直滚轮输入。 |
+| [` bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0) `](#api-3ddd58f8b07afe48) | 发送一次鼠标移动、按下、释放或双轴滚轮输入。 |
+| [` bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0) `](#api-0e4c17f8ee99fb5f) | 发送一次相对鼠标位移、按键或双轴滚轮输入。 |
 | [` bool SendUnicodeKey(ushort unicodeCode, bool down) `](#api-28c2c9a5838aab9d) | 发送一个 Unicode UTF-16 字符按键的按下或释放事件，独立于来宾键盘布局。 |
 | [` bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags) `](#api-b63d7c0166496c27) | 让来宾的键盘锁定状态与调用方提供的状态一致。 |
 
@@ -27913,12 +27935,12 @@ bool ReleaseAllInputs();
 
 调用约定：清空托管待重试队列，为底层已接受的按下安排释放；底层拒绝释放时保留重试。 已进入底层队列的输入不会撤回，仍可能先于释放到达来宾。重复调用安全，只依据本连接记录的按住状态发送释放， 断连可能中断释放事件的发送。
 
-<a id="api-373036b38bdb9c13"></a>
+<a id="api-370ce1ac6951ed80"></a>
 
 ##### 发送鼠标单击（方法）
 
 ```csharp
-bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left);
+bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left, short horizontalWheel = 0);
 ```
 
 功能归属：业务层面 / 控制 / 鼠标。
@@ -27929,9 +27951,10 @@ bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerB
 | --- | --- |
 | `x` | 最近桌面范围内的横坐标，单位为像素。 |
 | `y` | 最近桌面范围内的纵坐标，单位为像素。 |
-| `button` | Left、Right 或 Middle，默认左键。 |
+| `button` | Left、Right、Middle、XButton1 或 XButton2，默认左键。水平滚动时使用 None。 |
+| `horizontalWheel` | 水平滚动增量，范围 -255 至 255，正值向右。不能与按键或垂直滚动同时发送。 |
 
-返回：true 表示已接受完整点击；false 时本次按下与释放均未入队。底层拥塞时 Core 继续发送；断连仍可能中止尚未发出的事件。
+返回：true 表示已接受完整点击，false 时本次按下与释放均未入队。底层拥塞时 Core 继续发送，断连仍可能中止尚未发出的事件。
 
 <a id="api-c68d794c15be61cb"></a>
 
@@ -28010,45 +28033,46 @@ bool SendPause();
 
 调用约定：一次调用发送完整的 Pause 特殊扫描码序列。
 
-<a id="api-34b94c2751265ca5"></a>
+<a id="api-3ddd58f8b07afe48"></a>
 
 ##### 发送鼠标事件（方法）
 
 ```csharp
-bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0);
+bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0);
 ```
 
 功能归属：业务层面 / 控制 / 鼠标。
 
-发送一次鼠标移动、按下、释放或垂直滚轮输入。
+发送一次鼠标移动、按下、释放或双轴滚轮输入。
 
 | 参数 | 说明 |
 | --- | --- |
-| `x` | 相对来宾桌面左上角的横坐标，单位为像素，必须小于最近一帧的 Width。 |
-| `y` | 相对来宾桌面左上角的纵坐标，单位为像素，必须小于最近一帧的 Height。 |
-| `button` | 本次按下或释放的一个按键；移动和滚轮使用 None。 |
-| `down` | true 为按下，false 为释放；button 为 None 时必须为 false。 |
-| `wheel` | 垂直滚轮增量，-255～255。通常一格为 120，正值向前滚、负值向后滚；非零时 button 必须为 None，down 为 false。 |
+| `x` | 相对虚拟机桌面左上角的横坐标，单位为像素，必须小于最近一帧的 Width。 |
+| `y` | 相对虚拟机桌面左上角的纵坐标，单位为像素，必须小于最近一帧的 Height。 |
+| `button` | 本次按下或释放的一个按键，移动和滚轮使用 None。 |
+| `down` | true 为按下，false 为释放，button 为 None 时必须为 false。 |
+| `wheel` | 垂直滚轮增量，-255～255。通常一格为 120，正值向前滚、负值向后滚，非零时 button 必须为 None，down 为 false。 |
+| `horizontalWheel` | 水平滚动增量，范围 -255 至 255，正值向右。不能与按键或垂直滚动同时发送。 |
 
 返回：Core 接受输入时为 true。尚未收到首帧、按下或移动坐标越界、参数组合无效、未连接或暂不能接受新输入时为 false。有效释放事件在底层拒绝时保留重试。
 
-调用约定：移动时只传 x、y；点击时在同一位置先 down=true 再 down=false；拖动时先按下，再连续发送移动，最后释放。
+调用约定：移动时只传 x、y，点击时在同一位置先 down=true 再 down=false，拖动时先按下，再连续发送移动，最后释放。
 
 
 
-释放坐标越界时自动限制到最新桌面边界，分辨率缩小不会丢掉释放；其他事件仍需提交有效坐标。失焦使用 ReleaseAllInputs，普通点击可用 SendClick 一次提交。
+释放坐标越界时自动限制到最新桌面边界，分辨率缩小不会丢掉释放，其他事件仍需提交有效坐标。失焦使用 ReleaseAllInputs，普通点击可用 SendClick 一次提交。
 
 
 
-显示区域经过缩放时，先减去画面的显示起点，再按来宾尺寸与显示尺寸的比例换算坐标。 黑边和画面外的输入不应发送。滚轮事件也需要合法的 x、y；较大的累计增量拆成多次发送。
+显示区域经过缩放时，先减去画面的显示起点，再按虚拟机尺寸与显示尺寸的比例换算坐标。 黑边和画面外的输入不应发送。滚轮事件也需要合法的 x、y，较大的累计增量拆成多次发送。
 
 
 
-滚轮单位沿用 Windows 的 WHEEL_DELTA，120 通常表示一格。 来宾应用决定实际滚动多少内容。参见 [WM_MOUSEWHEEL](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel)。
+滚轮单位沿用 Windows 的 WHEEL_DELTA，120 通常表示一格。 虚拟机应用决定实际滚动多少内容。参见 [WM_MOUSEWHEEL](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel)。
 
 示例：
 
-在一个已经换算好的来宾坐标上点击左键。
+在一个已经换算好的虚拟机坐标上点击左键。
 
 
 
@@ -28063,27 +28087,28 @@ public static class PointerExample
 }
 ```
 
-<a id="api-23b96dbf432fe5c4"></a>
+<a id="api-0e4c17f8ee99fb5f"></a>
 
 ##### 发送相对鼠标事件（方法）
 
 ```csharp
-bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0);
+bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0);
 ```
 
 功能归属：业务层面 / 控制 / 鼠标。
 
-发送一次相对鼠标位移、按键或垂直滚轮输入。
+发送一次相对鼠标位移、按键或双轴滚轮输入。
 
 | 参数 | 说明 |
 | --- | --- |
 | `dx` | 水平相对位移增量（有符号像素值）。 |
 | `dy` | 垂直相对位移增量（有符号像素值）。 |
-| `button` | 本次按下或释放的一个按键；移动和滚轮使用 None。 |
-| `down` | true 为按下，false 为释放；button 为 None 时必须为 false。 |
-| `wheel` | 垂直滚轮增量，-255～255；非零时 button 必须为 None，down 为 false。 |
+| `button` | 本次按下或释放的一个按键，移动和滚轮使用 None。 |
+| `down` | true 为按下，false 为释放，button 为 None 时必须为 false。 |
+| `wheel` | 垂直滚轮增量，-255～255，非零时 button 必须为 None，down 为 false。 |
+| `horizontalWheel` | 水平滚动增量，范围 -255 至 255，正值向右。不能与按键或垂直滚动同时发送。 |
 
-返回：Core 接受输入时为 true；连接不支持相对鼠标或参数不合法时为 false。
+返回：Core 接受输入时为 true，连接不支持相对鼠标或参数不合法时为 false。
 
 <a id="api-28c2c9a5838aab9d"></a>
 
@@ -28162,6 +28187,7 @@ bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags);
 | --- | --- |
 | [` ConsoleFrame? CaptureFrame() `](#api-af19990c766a5aa8) | 取得此连接最近生成的完整画面，返回一份由调用方负责释放的帧租约。 |
 | [` bool Resize(int width, int height, uint desktopScale = 100) `](#api-d3b8251b0e40130c) | 请求调整来宾桌面的分辨率和缩放比例。 |
+| [` bool SetEnhancedQuality(ConsoleEnhancedQuality quality) `](#api-c214a0e6cbc1b5a1) | 请求切换当前增强会话的画质偏好。 |
 
 #### 详细说明
 
@@ -28310,6 +28336,22 @@ bool Resize(int width, int height, uint desktopScale = 100);
 
 
 显示通道发送失败时触发 ResizeRejected。 显示端应按后续 ConsoleFrame 的实际尺寸创建或调整图像。
+
+<a id="api-c214a0e6cbc1b5a1"></a>
+
+##### 切换增强会话画质（方法）
+
+```csharp
+bool SetEnhancedQuality(ConsoleEnhancedQuality quality);
+```
+
+请求切换当前增强会话的画质偏好。
+
+| 参数 | 说明 |
+| --- | --- |
+| `quality` | 帧率优先、平衡或画质优先。 |
+
+返回：已接受切换请求时返回 true，未连接或后端不支持时返回 false。
 
 <a id="api-b3d6436c4464b7b7"></a>
 

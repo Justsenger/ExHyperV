@@ -148,10 +148,15 @@ public sealed class ConsoleSocketTests
             new { type = "keys", events = new[] { new { scanCode = 40, down = false } } }, new { type = "pause" },
             new { type = "syncKeyboard", flags = 3 }, new { type = "releaseAllInputs" },
             new { type = "pointer", x = 4, y = 5, wheel = -120 }, new { type = "click", x = 3, y = 7 },
+            new { type = "pointer", x = 4, y = 5, horizontalWheel = -87 },
+            new { type = "click", x = 3, y = 7, button = "XButton1" },
+            new { type = "click", x = 3, y = 7, button = "XButton2" },
+            new { type = "setQuality", quality = "Balanced" },
             new { type = "resize", width = 1200, height = 900, desktopScale = 150 } }) await ws.Send(cmd);
         Assert.AreEqual(123, (await ws.Json("resizeRejected")).GetProperty("errorCode").GetInt32());
         CollectionAssert.AreEqual(new[] { "key 34 True True", "keys 1 40", "pause", "sync 3", "release",
-            "pointer 4 5 None False -120", "click 3 7 Left", "resize 1200 900 150" }, console.Inputs);
+            "pointer 4 5 None False -120", "click 3 7 Left", "horizontal 4 5 -87", "click 3 7 XButton1",
+            "click 3 7 XButton2", "quality Balanced", "resize 1200 900 150" }, console.Inputs);
         console.End();
         var state = await ws.Json("state");
         Assert.AreEqual("Disconnected", state.GetProperty("state").GetString());

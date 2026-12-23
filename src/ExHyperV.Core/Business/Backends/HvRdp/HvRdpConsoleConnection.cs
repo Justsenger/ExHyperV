@@ -405,18 +405,19 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
     }
 
     /// <summary>提交桌面坐标中的移动、单个按键或滚轮事件。</summary>
-    /// <param name="x">来宾桌面横坐标，单位为物理像素，须小于最近收到的桌面宽度。</param>
-    /// <param name="y">来宾桌面纵坐标，单位为物理像素，须小于最近收到的桌面高度。</param>
-    /// <param name="button">单个按键；移动或滚轮使用 None，不能按位组合。</param>
-    /// <param name="down">按键是否按下；button 为 None 时必须为 false。</param>
-    /// <param name="wheel">滚轮增量，范围 -255 至 255；非零时 button 必须为 None。</param>
-    /// <returns>是否已入队；首帧前没有桌面尺寸，越界、参数不合法或连接不可发送时均为 false。</returns>
-    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0)
+    /// <param name="x">虚拟机桌面横坐标，单位为物理像素，须小于最近收到的桌面宽度。</param>
+    /// <param name="y">虚拟机桌面纵坐标，单位为物理像素，须小于最近收到的桌面高度。</param>
+    /// <param name="button">单个按键，移动或滚轮使用 None，不能按位组合。</param>
+    /// <param name="down">按键是否按下，button 为 None 时必须为 false。</param>
+    /// <param name="wheel">滚轮增量，范围 -255 至 255，非零时 button 必须为 None。</param>
+    /// <param name="horizontalWheel">水平滚动增量，正值向右，负值向左。</param>
+    /// <returns>是否已入队，首帧前没有桌面尺寸，越界、参数不合法或连接不可发送时均为 false。</returns>
+    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0)
     {
         lock (gate)
         {
             if (!CanSendInput) return false;
-            bool accepted = inputs.Pointer(x, y, button, down, wheel);
+            bool accepted = inputs.Pointer(x, y, button, down, wheel, horizontalWheel);
             ScheduleInputRetry();
             return accepted;
         }
@@ -427,12 +428,12 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
         get { lock (gate) return CanSendInput && relativePointerSupported; }
     }
 
-    public bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0)
+    public bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0)
     {
         lock (gate)
         {
             if (!CanSendInput || !relativePointerSupported) return false;
-            bool accepted = inputs.RelativePointer(dx, dy, button, down, wheel);
+            bool accepted = inputs.RelativePointer(dx, dy, button, down, wheel, horizontalWheel);
             ScheduleInputRetry();
             return accepted;
         }
@@ -481,12 +482,13 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
         }
     }
 
-    public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left)
+    public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left, short horizontalWheel = 0)
     {
         lock (gate)
         {
             if (!CanSendInput) return false;
-            bool accepted = inputs.Click(x, y, button);
+            bool accepted = horizontalWheel == 0 ? inputs.Click(x, y, button)
+                : inputs.Pointer(x, y, button, false, 0, horizontalWheel);
             ScheduleInputRetry();
             return accepted;
         }
@@ -501,6 +503,11 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
             ScheduleInputRetry();
             return true;
         }
+    }
+
+    public bool SetEnhancedQuality(ConsoleEnhancedQuality quality)
+    {
+        lock (gate) return enhanced && CanSendInput && Enum.IsDefined(quality) && transport!.SetEnhancedQuality(quality);
     }
 
     private bool CanSendInput => !stopping && state == ConsoleConnectionState.Connected && transport is not null;
@@ -549,6 +556,7 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
         {
             if (!stopping)
             {
+                if (CanSendInput) inputs.ReleaseAll();
                 stopping = true;
                 ClearFileState();
                 if (!started) completion.TrySetResult();

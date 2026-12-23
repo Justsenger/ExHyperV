@@ -215,7 +215,7 @@ export function createVmSettingsConsole({ appCtx }) {
           <div class="isa-card-row">
             ${appCtx.renderSettingLabelHtml(
               t('画质偏好'),
-              t('在流畅度与文字锐度之间权衡，切换后重连生效'),
+              t('在线调整流畅度和文字清晰度，部分连接需要重连。'),
               enhancedEffectiveReason,
               enhancedTone
             )}

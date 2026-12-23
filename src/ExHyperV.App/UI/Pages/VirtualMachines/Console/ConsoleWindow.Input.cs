@@ -256,7 +256,8 @@ public sealed partial class ConsoleWindow
         var kind = point.Properties.PointerUpdateKind;
         if (PointerButton(kind) != ConsolePointerButton.None)
         {
-            PointerButtonChanged(e, kind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.RightButtonPressed);
+            PointerButtonChanged(e, kind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.RightButtonPressed
+            or PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton2Pressed);
             return;
         }
         if (relativeMouseActive)
@@ -285,6 +286,8 @@ public sealed partial class ConsoleWindow
     {
         PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => ConsolePointerButton.Left,
         PointerUpdateKind.RightButtonPressed or PointerUpdateKind.RightButtonReleased => ConsolePointerButton.Right,
+        PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton1Released => ConsolePointerButton.XButton1,
+        PointerUpdateKind.XButton2Pressed or PointerUpdateKind.XButton2Released => ConsolePointerButton.XButton2,
         PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.MiddleButtonReleased => ConsolePointerButton.Middle,
         _ => ConsolePointerButton.None
     };
@@ -495,7 +498,8 @@ public sealed partial class ConsoleWindow
                         }
                     }
                 }
-                if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && !properties.IsMiddleButtonPressed && capturedPointer != null)
+                if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && !properties.IsMiddleButtonPressed
+            && !properties.IsXButton1Pressed && !properties.IsXButton2Pressed && capturedPointer != null)
                 {
                     capturedPointer = null;
                     Surface.ReleasePointerCapture(e.Pointer);
@@ -540,7 +544,8 @@ public sealed partial class ConsoleWindow
             pressedButtons = ConsolePointerButton.None;
             Input?.ReleaseAllInputs();
         }
-        if (!down && !properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && !properties.IsMiddleButtonPressed)
+        if (!down && !properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && !properties.IsMiddleButtonPressed
+            && !properties.IsXButton1Pressed && !properties.IsXButton2Pressed)
         {
             if (capturedPointer != null)
             {
@@ -581,14 +586,15 @@ public sealed partial class ConsoleWindow
     private void OnWheel(object sender, PointerRoutedEventArgs e)
     {
         var properties = e.GetCurrentPoint(Surface).Properties;
-        if (properties.IsHorizontalMouseWheel || !PointOnScreen(e, out var x, out var y, allowStandby: true)) return;
+        bool horizontal = properties.IsHorizontalMouseWheel;
+        if (!PointOnScreen(e, out var x, out var y, allowStandby: true)) return;
         int delta = properties.MouseWheelDelta;
         if (delta == 0) return;
         if (Input == null)
         {
             if (!CanRequestTakeover) return;
             if (pendingTakeoverInputs.Count < 16)
-                pendingTakeoverInputs.Add(new PendingTakeoverWheel(x, y, delta));
+                pendingTakeoverInputs.Add(new PendingTakeoverWheel(x, y, delta, horizontal));
             _ = TryAcquireInputControlAsync();
             e.Handled = true;
             return;
@@ -601,8 +607,8 @@ public sealed partial class ConsoleWindow
         {
             short step = (short)Math.Clamp(delta, -120, 120);
             bool sent = relativeMouseActive && Input is { SupportsRelativePointer: true } rel
-                ? rel.SendRelativePointer(0, 0, wheel: step)
-                : Input?.SendPointer(x, y, wheel: step) == true;
+                ? rel.SendRelativePointer(0, 0, wheel: horizontal ? (short)0 : step, horizontalWheel: horizontal ? step : (short)0)
+                : Input?.SendPointer(x, y, wheel: horizontal ? (short)0 : step, horizontalWheel: horizontal ? step : (short)0) == true;
             if (!sent) break;
             delta -= step;
         }

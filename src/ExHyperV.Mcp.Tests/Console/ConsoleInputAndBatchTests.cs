@@ -46,6 +46,26 @@ public sealed class ConsoleInputAndBatchTests
         fake.PointerEvents.Clear();
         Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "wheel", 300, 200, wheelDelta: -300)).IsError == true);
         CollectionAssert.AreEqual(new short[] { 0, -120, -120, -60 }, fake.PointerEvents.Select(e => e.Wheel).ToArray());
+        await suite.Session.Disconnect(sessionId);
+    }
+
+    [TestMethod]
+    public async Task HorizontalWheelSplitsNotchesAndRejectsMixedAxes()
+    {
+        var objects = new ApiObjects();
+        var fake = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: true)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(1000, 500, 1); }
+        };
+        var suite = new ConsoleToolSuite(new ConsoleSessions(objects, (_, _) => fake));
+
+        var connectReply = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), includeScreenshot: false));
+        Guid sessionId = connectReply.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "wheel", 300, 200, horizontalWheel: 245)).IsError == true);
+        CollectionAssert.AreEqual(new short[] { 120, 120, 5 }, fake.HorizontalWheelEvents);
+        Assert.IsTrue(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "wheel", 300, 200, wheelDelta: 1, horizontalWheel: 1)).IsError == true);
+        Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", 300, 200, button: ConsolePointerButton.XButton2)).IsError == true);
 
         await suite.Session.Disconnect(sessionId);
     }

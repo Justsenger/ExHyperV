@@ -92,6 +92,19 @@ public partial class App : Microsoft.UI.Xaml.Application
     {
         // Application.Current's resource projection is available once application construction has finished.
         string[] commandLineArgs = Environment.GetCommandLineArgs();
+        if (commandLineArgs.Contains("--verify-window", StringComparer.Ordinal))
+        {
+            // Exercise the real WinUI resource, window and dispatcher path before starting inventory.
+            var content = new Microsoft.UI.Xaml.Controls.TextBlock { Text = L10n.Get("Advanced_EnhancedQualityHelp") };
+            var probe = new Microsoft.UI.Xaml.Window { Title = "ExHyperV", Content = content };
+            content.Loaded += (_, _) => content.DispatcherQueue.TryEnqueue(() =>
+            {
+                probe.Close();
+                Exit();
+            });
+            probe.Activate();
+            return;
+        }
         bool login = commandLineArgs.Contains(StartupRegistration.LoginArgument, StringComparer.Ordinal);
         bool isConsoleLaunch = ConsoleAppShortcutService.TryParseConsoleLaunchArguments(commandLineArgs, out var consoleLaunchRequest);
         if (login && !isConsoleLaunch && settings.AutoStart == StartupMode.Off) { Shutdown(); return; }

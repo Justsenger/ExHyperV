@@ -1,3 +1,5 @@
+using NativeBinderDelegate = System.Func<System.Action, (System.Func<(long Adapter, ulong Epoch, long Sequence, ulong SlotDims, Microsoft.Win32.SafeHandles.SafeFileHandle Handle, ulong ReadKey, ulong ReturnKey)?> TakeLatest, System.Func<ulong> RequestCpu, System.Action Dispose)>;
+using System.Diagnostics;
 using System.Text;
 using ExHyperV.Services;
 using HvRDP;
@@ -11,6 +13,49 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("OperationResource")]
 public sealed class HvRdpTransportTests
 {
+    [TestMethod, DoNotParallelize]
+    public async Task TwoHundredReconnectsReleaseFramesTimersAndGpuBridges()
+    {
+        using var process = Process.GetCurrentProcess();
+        var samples = new List<int>();
+        for (int i = -14; i <= 200; ++i)
+        {
+            var backend = new ConsoleConnectionChecks.FakeBackend();
+            backend.Native.SimulateGpu = true;
+            await using (var conn = new HvRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, backend))
+            {
+                var binder = (NativeBinderDelegate)((IServiceProvider)conn).GetService(typeof(NativeBinderDelegate))!;
+                var bridge = binder(() => { });
+                conn.Start();
+                await backend.Native.RunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                backend.Emit(1, [], 1);
+                backend.Emit(3, new byte[64], 4, 4);
+                Assert.IsTrue(conn.SetEnhancedQuality(ConsoleEnhancedQuality.Balanced));
+                Assert.IsTrue(conn.SendClick(1, 1, ConsolePointerButton.XButton1));
+                Assert.IsTrue(conn.SendRelativePointer(0, 0, horizontalWheel: -120));
+                backend.Native.AcceptInput = false;
+                conn.SendPointer(1, 1, ConsolePointerButton.XButton2, true);
+                await conn.DisconnectAsync();
+                bridge.Dispose();
+            }
+            Assert.AreEqual(1, backend.FramesReleased);
+            Assert.AreEqual(1, backend.Native.Disposals);
+            Assert.AreEqual(1, backend.Native.GpuOpens);
+            Assert.AreEqual(1, backend.Native.GpuCloses);
+            Assert.IsFalse(backend.Native.SendAfterDisposal);
+            if (i % 20 != 0) continue;
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            process.Refresh();
+            if (i > 0) samples.Add(process.HandleCount);
+        }
+        string series = string.Join(", ", samples);
+        Console.WriteLine(series);
+        double slope = samples.Select((n, i) => (i - 4.5) * n).Sum() / (82.5 * 20);
+        Assert.IsTrue(samples[^1] - samples[0] <= 4 && slope <= 0.04, series);
+    }
+
     [TestMethod]
     public void OnlyLocalVmmsMayOwnTheConnection()
     {
@@ -64,6 +109,29 @@ public sealed class HvRdpTransportTests
         Assert.AreEqual((5120, 1440), Fit(0xb0200, 5120, 1440, hevc: true));
         var square = Fit(0xa0100, 4000, 4000, fallback2k: true);
         Assert.IsTrue(square.Width == square.Height && square.Width * square.Height <= 2560 * 1440);
+    }
+
+    [TestMethod]
+    public void SixClipboardFormatsKeepAlphaAndIndependentTerminators()
+    {
+        byte[] png = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0];
+        byte[] v5 = new byte[128];
+        v5[0] = 124;
+        v5[^1] = 127;
+        var data = HvRdpTransport.FromSnapshot(new("hello", new byte[] { 40 }, "abc\0\0"u8.ToArray(),
+            v5, png, "{\\rtf1 test}"u8.ToArray()));
+        Assert.AreEqual(6, data.Formats.Count);
+        Assert.IsTrue(ConsolePayload.TryWriteClipboard(data, out var wire));
+        Assert.IsTrue(ConsolePayload.TryReadClipboard(wire, out var result));
+        var formats = result.Formats;
+        Assert.AreEqual("PNG", formats[0].Name);
+        CollectionAssert.AreEqual(png, formats.Single(f => f.Name == "PNG").Data.ToArray());
+        CollectionAssert.AreEqual(v5, formats.Single(f => f.Id == 17).Data.ToArray());
+        CollectionAssert.AreEqual("abc\0"u8.ToArray(), formats.Single(f => f.Name == "HTML Format").Data.ToArray());
+        CollectionAssert.AreEqual("{\\rtf1 test}\0"u8.ToArray(), formats.Single(f => f.Name == "Rich Text Format").Data.ToArray());
+        Assert.IsFalse(ConsolePayload.TryWriteClipboard(new([.. formats, formats[0]]), out _));
+        Assert.IsFalse(ConsolePayload.TryWriteClipboard(new([new(17, "PNG", png)]), out _));
+        Assert.IsFalse(ConsolePayload.TryWriteClipboard(new([new(0xbfff, "Rich Text Format", png)]), out _));
     }
 
     [TestMethod]

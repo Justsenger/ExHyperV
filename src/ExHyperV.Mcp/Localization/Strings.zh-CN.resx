@@ -1199,7 +1199,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>拖拽释放</value>
   </data>
   <data name="Inp_WheelDeltaRange" xml:space="preserve">
-    <value>wheel 动作的 wheelDelta 需在 -12000 至 12000 之间且不能为 0。</value>
+    <value>滚动时仅指定 wheelDelta 或 horizontalWheel，取值为 -12000 到 12000 之间的非零整数。</value>
   </data>
   <data name="Inp_TypeBothXYRequired" xml:space="preserve">
     <value>点打一体模式需同时提供 x 与 y 坐标，或同时省略。</value>
@@ -1325,7 +1325,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>鼠标定位</value>
   </data>
   <data name="Inp_ButtonRequired" xml:space="preserve">
-    <value>该鼠标动作需要指定 Left、Right 或 Middle 按键。</value>
+    <value>该鼠标动作需要指定 Left、Right、Middle、XButton1 或 XButton2 按键。</value>
   </data>
   <data name="Inp_RejectedDisconnected" xml:space="preserve">
     <value>{0}失败，控制台已断开（0x{1:X8}：{2}），请调用 console_reconnect 或 console_rollback 恢复。</value>
@@ -1554,6 +1554,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="BatchStep_steps" xml:space="preserve">
     <value>拖拽步数（1..60）。</value>
+  </data>
+  <data name="BatchStep_horizontalWheel" xml:space="preserve">
+    <value>水平滚动增量，正值向右，负值向左。每次只传一个方向的增量。</value>
   </data>
   <data name="BatchStep_wheelDelta" xml:space="preserve">
     <value>滚轮增量（正上负下）。</value>
@@ -2234,7 +2237,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>坐标空间：image（默认）/guest/normalized。</value>
   </data>
   <data name="Tool_console_mouse_Param_button" xml:space="preserve">
-    <value>鼠标按键：Left（默认）、Right 或 Middle。move 和 wheel 可省略。</value>
+    <value>鼠标按键：Left（默认）、Right、Middle、XButton1 或 XButton2。move 和 wheel 可省略。</value>
   </data>
   <data name="Tool_console_mouse_Param_toX" xml:space="preserve">
     <value>drag 动作的终点横坐标。</value>
@@ -2244,6 +2247,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Tool_console_mouse_Param_steps" xml:space="preserve">
     <value>drag 动作插值步数（1 至 60），默认 10。</value>
+  </data>
+  <data name="Tool_console_mouse_Param_horizontalWheel" xml:space="preserve">
+    <value>水平滚动增量，正值向右，负值向左。每次只传一个方向的增量。</value>
   </data>
   <data name="Tool_console_mouse_Param_wheelDelta" xml:space="preserve">
     <value>滚轮增量（正上负下）。</value>
@@ -2267,7 +2273,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>是否双击（点击桌面图标时请设为 true），默认 false。</value>
   </data>
   <data name="Tool_console_click_text_Param_button" xml:space="preserve">
-    <value>鼠标按键：Left（默认）、Right 或 Middle。</value>
+    <value>鼠标按键：Left（默认）、Right、Middle、XButton1 或 XButton2。</value>
   </data>
   <data name="Tool_console_click_text_Param_exact" xml:space="preserve">
     <value>要求精确片段或整行匹配，默认 false（子串）。</value>

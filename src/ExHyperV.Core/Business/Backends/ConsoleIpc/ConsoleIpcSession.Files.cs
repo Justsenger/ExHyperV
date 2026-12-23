@@ -395,7 +395,7 @@ internal sealed partial class ConsoleIpcSession
 
     private bool SetExtendedClipboardLocked(ConsoleClipboardData clipboard)
     {
-        if (!ExtendedFileChannelUsableLocked || clipboard?.Formats == null || clipboard.Formats.Count > 4)
+        if (!ExtendedFileChannelUsableLocked || clipboard?.Formats == null || clipboard.Formats.Count > 6)
             return false;
 
         var accepted = new List<(uint LocalId, uint WireId, string? Name, ReadOnlyMemory<byte> Data)>(clipboard.Formats.Count);

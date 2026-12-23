@@ -92,6 +92,13 @@ export function createConsoleController(options) {
     open: context.sessionTabs.open,
     openTab: context.sessionTabs.openTab,
     hasOpenVm: (id) => sessions.has(id),
+    setQuality: (id, quality) => {
+      const session = sessions.get(id);
+      if (session?.mode === 'enhanced' && session.connState === 'connected') {
+        return context.socketStream.sendSocketJson(session, { type: 'setQuality', quality });
+      }
+      return false;
+    },
     close: context.sessionTabs.close,
     setFullscreen: context.viewRender.setFullscreen,
     getActiveEncoding: () => context.sessionTabs.activeSession()?.activeEncoding || '',

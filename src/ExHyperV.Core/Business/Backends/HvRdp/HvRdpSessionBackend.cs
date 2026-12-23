@@ -90,6 +90,7 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
 
     private static uint Pack(int low, int high) => (uint)low | ((uint)high << 16);
     private static uint PackAudio(HvRdpAudioFormat format) => format.Channels | ((uint)format.SampleFormat << 8);
+    public bool SetEnhancedQuality(ConsoleEnhancedQuality quality) => session.SetQualityMode((HvRdpQualityMode)quality);
     public uint GfxCodecMask => session.ObservedGfxCodecMask;
     public string? DisconnectMessage { get; private set; }
 
@@ -143,11 +144,13 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
             case 2 or 10 when payload.Length == 8:
                 ushort x = BinaryPrimitives.ReadUInt16LittleEndian(payload);
                 ushort y = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
-                var button = (HvRdpPointerButton)(payload[4] & 7);
+                var button = (HvRdpPointerButton)((payload[4] & 7) | ((payload[5] & 3) << 3));
                 bool down = (payload[4] & 8) != 0;
                 short wheel = BinaryPrimitives.ReadInt16LittleEndian(payload[6..]);
-                return kind == 2 ? input.SendPointer(x, y, button, down, wheel)
-                    : input.SendRelativePointer(unchecked((short)x), unchecked((short)y), button, down, wheel);
+                short horizontal = (payload[5] & 128) != 0 ? wheel : (short)0;
+                if (horizontal != 0) wheel = 0;
+                return kind == 2 ? input.SendPointer(x, y, button, down, wheel, horizontal)
+                    : input.SendRelativePointer(unchecked((short)x), unchecked((short)y), button, down, wheel, horizontal);
             case 3 when payload.Length == 12:
                 return RequestDisplay(BinaryPrimitives.ReadInt32LittleEndian(payload),
                     BinaryPrimitives.ReadInt32LittleEndian(payload[4..]), BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]));

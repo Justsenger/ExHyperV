@@ -40,6 +40,11 @@ namespace ExHyperV.Services;
 /// </example>
 public interface IConsoleVideoSource
 {
+    /// <summary>请求切换当前增强会话的画质偏好。</summary>
+    /// <param name="quality">帧率优先、平衡或画质优先。</param>
+    /// <returns>已接受切换请求时返回 true，未连接或后端不支持时返回 false。</returns>
+    bool SetEnhancedQuality(ConsoleEnhancedQuality quality) => false;
+
     /// <summary>取得此连接最近生成的完整画面，返回一份由调用方负责释放的帧租约。</summary>
     /// <returns>完整 BGRA32 画面的独立租约，包含远端光标；尚未连接、尚无画面或已请求断开时返回 null。</returns>
     /// <remarks>

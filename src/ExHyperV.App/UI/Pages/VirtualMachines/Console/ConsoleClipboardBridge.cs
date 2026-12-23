@@ -18,7 +18,8 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     private static readonly uint Html = RegisterClipboardFormatW("HTML Format");
     private static readonly uint Png = RegisterClipboardFormatW("PNG");
     private static readonly uint FileGroupDescriptorW = RegisterClipboardFormatW("FileGroupDescriptorW");
-    private bool AllowPng => channel is IConsoleClipboardProvider;
+    private const uint CfDibV5 = 17;
+    private static readonly uint Rtf = RegisterClipboardFormatW("Rich Text Format");
     private readonly IConsoleClipboard channel;
     private readonly DispatcherQueue dispatcher;
     private readonly Guid vmId;
@@ -114,7 +115,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                         else
                         {
                             if (!OwnsFileClipboard) ReleaseFileObject();
-                            var data = Read(AllowPng);
+                            var data = Read(includePng: true);
                             if (data == null)
                             {
                                 fileChannel?.RevokeFiles();
@@ -293,6 +294,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     {
         "HTML Format" => 0x48544D01u,
         "PNG" => 0x504E4701u,
+        "Rich Text Format" => 0x52544601u,
         _ => f.Id
     };
 
@@ -314,7 +316,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     {
         var formats = new List<ConsoleClipboardFormat>();
         int total = 4;
-        uint[] order = includePng ? [13u, 8u, Html, Png] : [13u, 8u, Html];
+        uint[] order = includePng ? [Png, CfDibV5, 8u, Html, Rtf, 13u] : [CfDibV5, 8u, Html, Rtf, 13u];
         foreach (uint id in order)
         {
             if (id == 0 || IsClipboardFormatAvailable(id) == 0) continue;
@@ -334,8 +336,18 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                     if (end < 0) continue;
                     length = (end + 1) * 2;
                 }
-                string? name = id == Html ? "HTML Format" : id == Png ? "PNG" : null;
-                int nameBytes = id == Html ? 11 : id == Png ? 3 : 0;
+                else if (id == Html || id == Rtf)
+                {
+                    int end = Array.IndexOf(bytes, (byte)0);
+                    if (end < 0)
+                    {
+                        if (length == FormatLimit) continue;
+                        Array.Resize(ref bytes, ++length);
+                    }
+                    else length = end + 1;
+                }
+                string? name = id == Html ? "HTML Format" : id == Png ? "PNG" : id == Rtf ? "Rich Text Format" : null;
+                int nameBytes = name?.Length ?? 0;
                 total += length + 12 + nameBytes;
                 if (total > TotalLimit) break;
                 formats.Add(new(id, name, bytes.AsMemory(0, length)));
@@ -347,27 +359,30 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
 
     private static ConsoleClipboardData? ValidateForWrite(ConsoleClipboardData data)
     {
-        var accepted = new List<ConsoleClipboardFormat>(4);
+        var accepted = new List<ConsoleClipboardFormat>(6);
         int total = 4;
         int seen = 0;
-        foreach (var format in data.Formats)
+        // Publish the original alpha-bearing formats before Win32 can synthesize a bitmap.
+        foreach (var format in data.Formats.OrderBy(f => f.Name == "PNG" ? 0 :
+            f.Id == CfDibV5 ? 1 : f.Id == 8 ? 2 : f.Name == "HTML Format" ? 3 :
+            f.Name == "Rich Text Format" ? 4 : 5))
         {
-            uint id = format.Name == "HTML Format" ? Html : format.Name == "PNG" ? Png : format.Id;
-            if (id == 0 || (id != Html && id != Png && id is not (8 or 13))) continue;
-            int bit = id == 13 ? 1 : id == 8 ? 2 : id == Html ? 4 : 8;
+            uint id = format.Name == "HTML Format" ? Html : format.Name == "PNG" ? Png : format.Name == "Rich Text Format" ? Rtf : format.Id;
+            if (id == 0 || (id != Html && id != Png && id != Rtf && id is not (8 or 13 or CfDibV5))) continue;
+            int bit = id == 13 ? 1 : id == 8 ? 2 : id == Html ? 4 : id == Png ? 8 : id == Rtf ? 16 : 32;
             if ((seen & bit) != 0) continue;
             var bytes = format.Data.Span;
             if (bytes.Length is 0 or > FormatLimit ||
                 (id == 13 && ((bytes.Length & 1) != 0 || bytes[^2] != 0 || bytes[^1] != 0)))
                 continue;
-            string? name = id == Html ? "HTML Format" : id == Png ? "PNG" : null;
-            int nameBytes = id == Html ? 11 : id == Png ? 3 : 0;
+            string? name = id == Html ? "HTML Format" : id == Png ? "PNG" : id == Rtf ? "Rich Text Format" : null;
+            int nameBytes = name?.Length ?? 0;
             int size = bytes.Length + 12 + nameBytes;
             if (size > TotalLimit - total) continue;
             seen |= bit;
             total += size;
             accepted.Add(new(id, name, format.Data));
-            if (accepted.Count == 4) break;
+            if (accepted.Count == 6) break;
         }
         return accepted.Count == 0 && data.Formats.Count != 0 ? null : new(accepted);
     }

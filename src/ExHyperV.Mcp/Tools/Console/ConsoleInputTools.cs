@@ -47,7 +47,7 @@ public sealed class ConsoleInputTools
         [Description("X coordinate (guest pixel, image pixel, or 0 to 1000 normalized), optional when markId is set.")] double? x = null,
         [Description("Y coordinate, optional when markId is set.")] double? y = null,
         [Description("Coordinate space: image (default, 1:1 with latest returned screenshot, falls back to guest if none), guest, or normalized (0 to 1000).")] string? coordinateSpace = null,
-        [Description("Mouse button: Left (default), Right, or Middle. Ignored for move and wheel.")] ConsolePointerButton button = ConsolePointerButton.Left,
+        [Description("Mouse button: Left (default), Right, Middle, XButton1 or XButton2. Ignored for move and wheel.")] ConsolePointerButton button = ConsolePointerButton.Left,
         [Description("Destination X coordinate for drag.")] double? toX = null,
         [Description("Destination Y coordinate for drag.")] double? toY = null,
         [Description("Interpolation step count for drag (1 to 60), default 10.")] int steps = 10,
@@ -69,6 +69,7 @@ public sealed class ConsoleInputTools
         [Description("Optional modifier keys held during the mouse action, such as [\"Ctrl\"], [\"Shift\"], or [\"Alt\"].")] string[]? modifiers = null,
         [Description("Allow clicking a markId whose surrounding screen region changed since annotation, default false.")] bool allowStaleMark = false,
         [Description("Overlay a red crosshair at the clicked position on the attached screenshot, default false.")] bool showLastAction = false,
+        [Description("Horizontal scroll for wheel action. Positive moves right, negative moves left. Use one axis per action.")] int horizontalWheel = 0,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
@@ -109,7 +110,7 @@ public sealed class ConsoleInputTools
             effectiveY = y!.Value;
             effectiveSpace = ConsoleGeometry.ResolveEffectiveSpace(coordinateSpace);
         }
-        var (px, py, endX, endY) = await executor.ExecuteMouseAsync(session, op, effectiveX, effectiveY, effectiveSpace, button, toX, toY, steps, wheelDelta, holdMs, modifiers, cancellationToken);
+        var (px, py, endX, endY) = await executor.ExecuteMouseAsync(session, op, effectiveX, effectiveY, effectiveSpace, button, toX, toY, steps, wheelDelta, holdMs, modifiers, cancellationToken, horizontalWheel);
 
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, minWaitMs, minChangedArea,
@@ -159,7 +160,7 @@ public sealed class ConsoleInputTools
         [Description("sessionId returned by console_connect.")] Guid sessionId,
         [Description("Target literal text to locate and click (supports \"a||b\" alternatives).")] string? text = null,
         [Description("Perform a double-click instead of a single click, default false.")] bool doubleClick = false,
-        [Description("Mouse button: Left (default), Right, or Middle.")] ConsolePointerButton button = ConsolePointerButton.Left,
+        [Description("Mouse button: Left (default), Right, Middle, XButton1 or XButton2.")] ConsolePointerButton button = ConsolePointerButton.Left,
         [Description("Button press hold duration in milliseconds (0 to 2000), default 30.")] int holdMs = 30,
         [Description("Require exact segment or full-line match instead of substring match, default false.")] bool exact = false,
         [Description("Ignore whitespace differences when matching OCR text, default true.")] bool ignoreSpaces = true,

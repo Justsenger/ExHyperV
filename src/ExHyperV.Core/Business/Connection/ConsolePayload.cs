@@ -25,7 +25,7 @@ internal static class ConsolePayload
     internal static bool TryWriteClipboard(ConsoleClipboardData clipboard, out byte[] payload)
     {
         payload = [];
-        if (clipboard?.Formats is not { Count: <= 3 } formats) return false;
+        if (clipboard?.Formats is not { Count: <= 6 } formats) return false;
         var entries = new List<(ConsoleClipboardFormat Format, byte[] Name)>();
         var identities = new HashSet<string>(StringComparer.Ordinal);
         long total = 4;
@@ -60,7 +60,7 @@ internal static class ConsolePayload
         clipboard = new(Array.Empty<ConsoleClipboardFormat>());
         if (payload.Length is < 4 or > MaxClipboardBytes) return false;
         uint count = BinaryPrimitives.ReadUInt32LittleEndian(payload);
-        if (count > 3) return false;
+        if (count > 6) return false;
         var formats = new List<ConsoleClipboardFormat>();
         var identities = new HashSet<string>(StringComparer.Ordinal);
         int offset = 4;
@@ -88,9 +88,9 @@ internal static class ConsolePayload
     private static bool AllowedFormat(uint id, string? name, out string identity)
     {
         identity = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        if (id is 8 or 13) return string.IsNullOrEmpty(name);
-        identity = "HTML Format";
-        return id is >= 0xc000 and <= 0xffff && name == identity;
+        if (id is 8 or 13 or 17) return string.IsNullOrEmpty(name);
+        identity = name ?? "";
+        return id is >= 0xc000 and <= 0xffff && identity is "HTML Format" or "PNG" or "Rich Text Format";
     }
 
     internal static bool IsSupportedAudioFormat(ConsoleAudioFormat? format) =>

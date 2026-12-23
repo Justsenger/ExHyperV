@@ -137,7 +137,12 @@ public sealed partial class ConsoleWindow
         {
             if (window.closing || window.vm.Id != id || window.powerState != VmState.Running) return;
             if (window.IsEnhanced && window.view is View.Connected or View.WaitingForFrame or View.Connecting)
+            {
+                var nextQuality = Appearance.Settings.GetEnhancedQuality(id);
+                if (window.connection is { State: ConsoleConnectionState.Connected } active &&
+                    active.Video?.SetEnhancedQuality(nextQuality) == true) return;
                 window.SwitchSessionMode(ConsoleSessionMode.RdpEnhanced, forceReconnect: true);
+            }
         });
     }
 

@@ -98,6 +98,18 @@ internal static class ConsoleApiCases
             c.Require(!c.Call(() => conn.SendKey(30, false, true)), "连接前拒绝"); await StartAsync(conn, backend);
             foreach (ushort code in new ushort[] { 0, 256, ushort.MaxValue }) c.Require(!c.Call(() => conn.SendKey(code, false, true)), "扫描码边界拒绝：" + code); c.Equal(0, backend.Native.Sent.Count, "无效输入未进入原生端"); return;
         }
+        if (p.Api == "IConsoleVideoSource.SetEnhancedQuality()")
+        {
+            c.Require(!c.Call(() => conn.SetEnhancedQuality(ConsoleEnhancedQuality.Quality)), "连接前拒绝画质请求");
+            await StartAsync(conn, backend);
+            foreach (var quality in Enum.GetValues<ConsoleEnhancedQuality>())
+            {
+                c.Require(c.Call(() => conn.SetEnhancedQuality(quality)), "在线切换画质");
+                c.Equal(quality, backend.Native.LastQuality, "画质请求到达传输层");
+            }
+            c.Require(!c.Call(() => conn.SetEnhancedQuality((ConsoleEnhancedQuality)99)), "拒绝非法画质");
+            return;
+        }
         if (p.Api == "IConsoleVideoSource.Resize()")
         {
             c.Require(!c.Call(() => conn.Resize(1280, 720)), "连接前拒绝尺寸请求"); await StartAsync(conn, backend);
@@ -130,7 +142,8 @@ internal static class ConsoleApiCases
                     c.Require(c.Call(() => relConn.SendRelativePointer(12, -6, ConsolePointerButton.Left, true)), "接受相对位移与按键");
                     c.Require(c.Call(() => relConn.SendRelativePointer(0, 0, wheel: 120)), "接受相对指针滚轮");
                     c.Require(!c.Call(() => relConn.SendRelativePointer(4, 4, ConsolePointerButton.Left, true, 120)), "按键与滚轮同帧组合被拒绝");
-                    c.Equal(2, relBackend.Native.Sent.Count, "两条相对指针指令已提交");
+                    c.Require(c.Call(() => relConn.SendRelativePointer(0, 0, horizontalWheel: -120)), "相对指针水平滚轮");
+                    c.Equal(3, relBackend.Native.Sent.Count, "三条相对指针指令已提交");
                 }
                 break;
             case "IConsoleInput.SynchronizeKeyboard()":
@@ -138,14 +151,19 @@ internal static class ConsoleApiCases
                 c.Sequence(Enumerable.Range(0, 16).Select(v => (uint)v), backend.Native.Sent.Select(v => BinaryPrimitives.ReadUInt32LittleEndian(v.Bytes)), "锁键位图"); break;
             case "IConsoleInput.SendPointer()":
                 foreach (var (x, y) in new[] { (0, 0), (15, 0), (0, 11), (15, 11) }) c.Require(c.Call(() => conn.SendPointer((ushort)x, (ushort)y)), "四角坐标");
-                foreach (var button in new[] { ConsolePointerButton.Left, ConsolePointerButton.Middle, ConsolePointerButton.Right }) foreach (bool down in new[] { true, false }) c.Require(c.Call(() => conn.SendPointer(3, 4, button, down)), "按键边界");
-                foreach (short wheel in new short[] { 120, -120 }) c.Require(c.Call(() => conn.SendPointer(3, 4, wheel: wheel)), "滚轮方向"); c.Require(!c.Call(() => conn.SendPointer(16, 12)), "越界拒绝");
-                c.Sequence(new short[] { 120, -120 }, backend.Native.Sent.TakeLast(2).Select(v => BinaryPrimitives.ReadInt16LittleEndian(v.Bytes.AsSpan(6))), "滚轮编码"); break;
+                foreach (var button in new[] { ConsolePointerButton.Left, ConsolePointerButton.Middle, ConsolePointerButton.Right, ConsolePointerButton.XButton1, ConsolePointerButton.XButton2 }) foreach (bool down in new[] { true, false }) c.Require(c.Call(() => conn.SendPointer(3, 4, button, down)), "按键边界");
+                foreach (short wheel in new short[] { 120, -120 }) c.Require(c.Call(() => conn.SendPointer(3, 4, wheel: wheel)), "滚轮方向");
+                c.Require(c.Call(() => conn.SendPointer(3, 4, horizontalWheel: -120)), "水平滚轮");
+                c.Require(!c.Call(() => conn.SendPointer(3, 4, wheel: 1, horizontalWheel: 1)), "单次只发送一轴");
+                c.Require(!c.Call(() => conn.SendPointer(16, 12)), "越界拒绝");
+                c.Sequence(new short[] { 120, -120, -120 }, backend.Native.Sent.TakeLast(3).Select(v => BinaryPrimitives.ReadInt16LittleEndian(v.Bytes.AsSpan(6))), "滚轮编码");
+                c.Sequence(new byte[] { 0, 0, 128 }, backend.Native.Sent.TakeLast(3).Select(v => v.Bytes[5]), "双轴编码"); break;
             case "IConsoleInput.SendKeys()":
                 c.Require(c.Call(() => conn.SendKeys([new(30, false, true), new(30, false, false)])), "完整序列接受"); c.Equal(2, backend.Native.Sent.Count, "完整序列传递");
                 backend.Native.AcceptInput = false; var oversized = Enumerable.Range(0, 10000).Select(i => new ConsoleKeyEvent(31, false, i % 2 == 0)).ToArray(); c.Require(!c.Call(() => conn.SendKeys(oversized)), "超容量序列整体拒绝"); c.Equal(2, backend.Native.Sent.Count, "拒绝时原生队列保持原内容"); await conn.DisconnectAsync(); c.Require(!c.Call(() => conn.SendKeys([new(30, false, true)])), "断开后拒绝序列"); break;
             case "IConsoleInput.SendClick()":
-                c.Require(c.Call(() => conn.SendClick(3, 4)), "完整点击接受"); c.Equal(2, backend.Native.Sent.Count, "一次点击包含按下与释放"); c.Require(!c.Call(() => conn.SendClick(16, 12)), "点击坐标越界");
+                c.Require(c.Call(() => conn.SendClick(3, 4)), "完整点击接受"); c.Equal(2, backend.Native.Sent.Count, "一次点击包含按下与释放");
+                c.Require(c.Call(() => conn.SendClick(3, 4, ConsolePointerButton.XButton2)), "前进键单击"); c.Require(!c.Call(() => conn.SendClick(16, 12)), "点击坐标越界");
                 backend.Native.AcceptInput = false; bool rejected = false; for (int i = 0; i < 10000 && !rejected; i++) rejected = !c.Call(() => conn.SendClick(3, 4)); c.Require(rejected, "有限队列最终拒绝完整点击"); break;
             case "IConsoleInput.ReleaseAllInputs()":
                 conn.SendKey(30, false, true); conn.SendPointer(3, 4, ConsolePointerButton.Left, true); c.Require(c.Call(conn.ReleaseAllInputs), "释放已按下输入");

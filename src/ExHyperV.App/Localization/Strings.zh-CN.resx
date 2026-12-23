@@ -4014,7 +4014,7 @@
   <data name="Advanced_EnhancedClipboard" xml:space="preserve"><value>增强会话剪贴板共享</value></data>
   <data name="Advanced_EnhancedClipboardHelp" xml:space="preserve"><value>允许在增强会话中与虚拟机同步剪贴板内容，修改将在下次连接或重连增强会话时生效</value></data>
   <data name="Advanced_EnhancedQuality" xml:space="preserve"><value>画质偏好</value></data>
-  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>在流畅度与文字锐度之间权衡，切换后重连生效</value></data>
+  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>在线调整流畅度和文字清晰度，部分连接需要重连。</value></data>
   <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>帧率优先</value></data>
   <data name="Advanced_EnhancedQualityBalanced" xml:space="preserve"><value>平衡</value></data>
   <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>画质优先</value></data>

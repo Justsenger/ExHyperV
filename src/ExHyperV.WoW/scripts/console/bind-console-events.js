@@ -1,3 +1,4 @@
+import { wheelSteps } from './input-clipboard.js';
 import { isH264WebCodecsSupported, mapKeyEventToScanCode } from '../console-wire.js';
 import { isSessionDisplayReady } from './session-helpers.js';
 import { applyStaticI18n, onLanguageChange, t } from '../i18n.js';
@@ -241,22 +242,18 @@ export function bindConsoleEvents(context) {
     }
   });
 
-  // Automatic background host -> guest clipboard text sync (matching WinUI 3 ConsoleClipboardBridge)
   window?.addEventListener?.('focus', () => {
     const session = context.sessionTabs.activeSession();
-    if (!consoleState.isOpen || !context.inputClipboard.canSendHostClipboard(session) || typeof navigator?.clipboard?.readText !== 'function') return;
-    void navigator.clipboard.readText()
-      .then((text) => {
-        if (session === context.sessionTabs.activeSession()) context.inputClipboard.sendHostClipboardTextSilent(session, text);
-      })
-      .catch(() => {});
+    if (consoleState.isOpen && context.inputClipboard.canSendHostClipboard(session) && navigator?.clipboard) {
+      void context.inputClipboard.syncHostClipboard(session).catch(() => {});
+    }
   });
   document.addEventListener('paste', (e) => {
-    if (!consoleState.isOpen || context.inputClipboard.isEditableKeyboardTarget(e.target)) return;
+    if (!consoleState.isOpen || !e.clipboardData || context.inputClipboard.isEditableKeyboardTarget(e.target)) return;
     const session = context.sessionTabs.activeSession();
-    if (!context.inputClipboard.canSendHostClipboard(session)) return;
-    const text = e.clipboardData?.getData?.('text/plain');
-    if (text) context.inputClipboard.sendHostClipboardTextSilent(session, text);
+    if (context.inputClipboard.canSendHostClipboard(session)) {
+      void context.inputClipboard.syncHostClipboard(session, e.clipboardData).catch(() => {});
+    }
   });
   fullscreenBtn?.addEventListener('click', () => {
     if ((/** @type {HTMLButtonElement} */ (fullscreenBtn)).disabled) return;
@@ -300,12 +297,17 @@ export function bindConsoleEvents(context) {
     context.viewRender.render();
   });
 
+  screenSurface?.addEventListener('auxclick', (e) => {
+    if ((e.button === 3 || e.button === 4) && isSessionDisplayReady(context.sessionTabs.activeSession())) e.preventDefault();
+  });
+
   screenSurface?.addEventListener('mousedown', (e) => {
     const session = context.sessionTabs.activeSession();
     if (!session || session.connState !== 'connected') return;
     if (context.sessionTabs.isSessionLive(session) && !isSessionDisplayReady(session)) return;
     context.inputClipboard.clearPendingPointerMove();
     const button = context.inputClipboard.mapPointerButton(e.button);
+    if (e.button === 3 || e.button === 4) e.preventDefault();
     if (context.inputClipboard.canTakeControl(session)) {
       if (e.button === 2) e.preventDefault();
       screenSurface.focus({ preventScroll: true });
@@ -348,6 +350,7 @@ export function bindConsoleEvents(context) {
     if (!isSessionDisplayReady(session)) return;
     context.inputClipboard.clearPendingPointerMove();
     const button = context.inputClipboard.mapPointerButton(e.button);
+    if (e.button === 3 || e.button === 4) e.preventDefault();
     if (button === 'None') return;
     const coords = context.inputClipboard.mapPointerCoords(session, e.clientX, e.clientY);
     if (session._takeoverInFlight && session._pendingTakeoverButton && session._pendingTakeoverButton.button === button) {
@@ -395,31 +398,18 @@ export function bindConsoleEvents(context) {
       if (!isSessionDisplayReady(session)) return;
       context.inputClipboard.clearPendingPointerMove();
       e.preventDefault();
-      if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       const coords = context.inputClipboard.mapPointerCoords(session, e.clientX, e.clientY);
-      if (!coords) return;
-      const wheelDelta = Math.max(-120, Math.min(120, Math.round((e.deltaY < 0 ? 1 : -1) * 120)));
+      if (!coords || (!e.deltaX && !e.deltaY)) return;
+      const scroll = () => {
+        for (const step of wheelSteps(e.deltaX, e.deltaY, e.deltaMode)) {
+          if (!context.socketStream.sendSocketJson(session, {
+            type: 'pointer', x: coords.x, y: coords.y, button: 'None', down: false, ...step
+          })) return;
+        }
+      };
       if (context.inputClipboard.canTakeControl(session)) {
-        context.inputClipboard.requestImplicitTakeover(session, () => {
-          context.socketStream.sendSocketJson(session, {
-            type: 'pointer',
-            x: coords.x,
-            y: coords.y,
-            button: 'None',
-            down: false,
-            wheel: wheelDelta
-          });
-        }, { captureInput: true });
-        return;
-      }
-      context.socketStream.sendSocketJson(session, {
-        type: 'pointer',
-        x: coords.x,
-        y: coords.y,
-        button: 'None',
-        down: false,
-        wheel: wheelDelta
-      });
+        context.inputClipboard.requestImplicitTakeover(session, scroll, { captureInput: true });
+      } else scroll();
     },
     { passive: false }
   );

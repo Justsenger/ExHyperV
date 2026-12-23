@@ -112,10 +112,12 @@ internal sealed partial class ConsoleIpcSession
     public bool SendUnicodeKey(ushort unicodeCode, bool down) => false;
     public bool ReleaseAllInputs() => InputMessage(IpcMessage.ReleaseAllInputs);
     public bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags) => InputMessage(IpcMessage.InputSyncLocks, w => w.Write((uint)flags));
-    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0) =>
+    public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0, short horizontalWheel = 0) =>
+        horizontalWheel == 0 && button is ConsolePointerButton.None or ConsolePointerButton.Left or ConsolePointerButton.Right or ConsolePointerButton.Middle &&
         InputMessage(IpcMessage.InputPointer, w => { w.Write(x); w.Write(y); w.Write((int)button); w.Write(down); w.Write(wheel); });
-    public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left)
+    public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left, short horizontalWheel = 0)
     {
+        if (horizontalWheel != 0 || button == ConsolePointerButton.None) return false;
         lock (gate) return SendPointer(x, y, button, true) && SendPointer(x, y, button, false);
     }
 
@@ -129,6 +131,11 @@ internal sealed partial class ConsoleIpcSession
         {
             if (!CanWrite(ConsoleCapabilities.Clipboard) || !ProviderInfo.IsReady || !ProviderInfo.CanWrite) return false;
             if (extendedClipboardReady) return SetExtendedClipboardLocked(clipboard);
+            if (clipboard.Formats.Any(f => f.Id == 17 || f.Name == "Rich Text Format"))
+            {
+                clipboard = new(clipboard.Formats.Where(f => f.Id != 17 && f.Name != "Rich Text Format").ToArray());
+                if (clipboard.Formats.Count == 0) return false;
+            }
             if (clipboard.Formats.Count > 256 || clipboard.Formats.Sum(f => (long)f.Data.Length + 12 + ConsoleIpcWire.Utf8.GetByteCount(f.Name ?? "")) > ConsoleIpcWire.Limit - 64) return false;
             ulong generation = control.Generation;
             return Queue(IpcMessage.SetClipboard, w =>
