@@ -190,7 +190,7 @@ public sealed class ToolRegistryTests
         var all = Names("full");
         var desktop = Names("computer-use");
         var management = Names("vm-manage");
-        Assert.IsTrue(all.SetEquals(desktop.Union(management)));
+        Assert.IsTrue(all.SetEquals(desktop.Union(management).Append("console_record")));
         Assert.IsTrue(all.Except(management).ToHashSet().SetEquals(all.Where(n => n.StartsWith("console_", StringComparison.Ordinal))));
         CollectionAssert.AreEquivalent(new[] { "server_info", "server_requests", "host_hyperv_status",
             "vm_query", "vm_query_fields", "vm_power", "vm_checkpoint_apply", "vm_checkpoint_create",
@@ -219,7 +219,7 @@ public sealed class ToolRegistryTests
     {
         var defaults = McpLaunchOptions.Parse([]);
         Assert.AreEqual(("full", "read", "auto"), (defaults.Profile, defaults.Access, defaults.Loading));
-        foreach (var (profile, count) in new[] { ("full", 116), ("vm-manage", 91), ("computer-use", 41) })
+        foreach (var (profile, count) in new[] { ("full", 117), ("vm-manage", 91), ("computer-use", 41) })
         {
             var scope = McpLaunchOptions.Parse(["--profile", profile, "--access", "manage", "--loading", "all"]).Definitions;
             Assert.AreEqual(count, scope.Count);

@@ -76,6 +76,7 @@ public static class ToolRegistry
             PublicMethods<GuestFileTools>(),
             PublicMethods<GuestStatusTools>(),
             PublicMethods<GuestDiskTools>(),
+            PublicMethods<ConsoleRecordTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),
@@ -100,6 +101,7 @@ public static class ToolRegistry
             return (group == "server" || launch.Toolsets.Contains(group)
                     || launch.Toolsets.Contains("guest") && IsOperationTool(definition.Name))
                 && launch.Preset.Allows(definition.Name, group)
+                && !(launch.Preset.ExcludesConsole && definition.Name == "console_record")
                 && (!launch.ReadOnly || definition.ReadOnly || IsCleanup(definition.Name));
         }
         var available = methods.SelectMany(group => group)
@@ -240,7 +242,7 @@ public static class ToolRegistry
                 ["description"] = L.Get("Schema_RequestKeyDesc")
             };
         }
-        bool hasConsoleSessionId = name.StartsWith("console_", StringComparison.Ordinal)
+        bool hasConsoleSessionId = name != "console_record" && name.StartsWith("console_", StringComparison.Ordinal)
             && input["properties"] is JsonObject propsObj && propsObj.ContainsKey("sessionId");
         protocol.InputSchema = McpJson.Element(input, SchemaJson);
         return new RegisteredTool(inner, protocol, journaled, hasConsoleSessionId,
@@ -284,7 +286,7 @@ public static class ToolRegistry
 
     // High-frequency interactive console I/O bypasses disk-fsync InvocationJournal to avoid 1024-entry lockup and latency amplification.
     internal static bool IsInteractiveIo(string name) => name.StartsWith("console_", StringComparison.Ordinal)
-        && name is not ("console_connect" or "console_rollback");
+        && name is not ("console_connect" or "console_rollback" or "console_record");
 
     // Keep a compact uniform v2 envelope schema so tools/list stays token-efficient across all profiles.
     public static JsonObject OutputSchema(string name) => new()

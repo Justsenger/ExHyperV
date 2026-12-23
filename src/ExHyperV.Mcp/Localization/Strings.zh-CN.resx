@@ -3348,4 +3348,31 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_vm_network_adapters_Param_timeoutSeconds" xml:space="preserve">
     <value>超时秒数，范围为 1 到 3600</value>
   </data>
+  <data name="Record_Backend" xml:space="preserve">
+    <value>会话不可用或后端不匹配</value>
+  </data>
+  <data name="Record_Stopped" xml:space="preserve">
+    <value>录制提前结束，请检查已保存的帧和停止原因</value>
+  </data>
+  <data name="Tool_console_record_Title" xml:space="preserve">
+    <value>录制控制台画面事件</value>
+  </data>
+  <data name="Tool_console_record_Desc" xml:space="preserve">
+    <value>指定会话或临时连接虚拟机，以 JSONL 记录逐帧时间并按间隔保存 PNG</value>
+  </data>
+  <data name="Tool_console_record_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_console_record_Param_sessionId" xml:space="preserve">
+    <value>已有控制台会话编号，与 vmId 互斥</value>
+  </data>
+  <data name="Tool_console_record_Param_backend" xml:space="preserve">
+    <value>新连接的后端或已有会话必须匹配的后端</value>
+  </data>
+  <data name="Tool_console_record_Param_durationSeconds" xml:space="preserve">
+    <value>录制时长，单位为秒</value>
+  </data>
+  <data name="Tool_console_record_Param_imageEvery" xml:space="preserve">
+    <value>保存首帧后每隔指定帧数保存，1 为全量，0 为仅记录元数据</value>
+  </data>
 </root>

@@ -3348,4 +3348,31 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Tool_vm_network_adapters_Param_timeoutSeconds" xml:space="preserve">
     <value>Time limit in seconds, from 1 to 3600.</value>
   </data>
+  <data name="Record_Backend" xml:space="preserve">
+    <value>The session is unavailable or uses a different backend.</value>
+  </data>
+  <data name="Record_Stopped" xml:space="preserve">
+    <value>Recording stopped early. Check the saved frames and stop reason.</value>
+  </data>
+  <data name="Tool_console_record_Title" xml:space="preserve">
+    <value>Record console frame events</value>
+  </data>
+  <data name="Tool_console_record_Desc" xml:space="preserve">
+    <value>Record a session or open a temporary VM connection. Save frame timing as JSONL and selected images as PNG.</value>
+  </data>
+  <data name="Tool_console_record_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_console_record_Param_sessionId" xml:space="preserve">
+    <value>Existing console session, exclusive with vmId.</value>
+  </data>
+  <data name="Tool_console_record_Param_backend" xml:space="preserve">
+    <value>Backend for a new connection or required backend for an existing session.</value>
+  </data>
+  <data name="Tool_console_record_Param_durationSeconds" xml:space="preserve">
+    <value>Recording length in seconds.</value>
+  </data>
+  <data name="Tool_console_record_Param_imageEvery" xml:space="preserve">
+    <value>Save the first and then every Nth frame. Use 1 for all or 0 for metadata only.</value>
+  </data>
 </root>
