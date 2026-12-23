@@ -49,16 +49,20 @@ public sealed class HvRdpTransportTests
     [TestMethod]
     public void DisplayFallbackIsLimitedToTheAffectedEncoder()
     {
-        Assert.AreEqual((2560, 720), HvRdpTransport.FitDesktop(0xa0100, 5120, 1440));
-        Assert.AreEqual((2560, 1440), HvRdpTransport.FitDesktop(0xa0100, 3840, 2160));
-        Assert.AreEqual((1364, 769), HvRdpTransport.FitDesktop(0xa0100, 1364, 769));
-        Assert.AreEqual((5120, 1440), HvRdpTransport.FitDesktop(0xa0200, 5120, 1440));
-        Assert.AreEqual((5120, 1440), HvRdpTransport.FitDesktop(0xb0200, 5120, 1440));
-        Assert.AreEqual((4096, 1152), HvRdpTransport.FitDesktop(0xa0400, 5120, 1440, 0x40));
-        Assert.AreEqual((4096, 1152), HvRdpTransport.FitDesktop(0xb0101, 5120, 1440, 0x20));
-        Assert.AreEqual((5120, 1440), HvRdpTransport.FitDesktop(0xa0400, 5120, 1440, 0x06));
-        Assert.AreEqual((5120, 1440), HvRdpTransport.FitDesktop(0xb0200, 5120, 1440, 0x40));
-        var square = HvRdpTransport.FitDesktop(0xa0100, 4000, 4000);
+        static (int Width, int Height) Fit(uint version, int width, int height, bool hevc = false)
+            => HvRDP.Channels.DispChannel.FitDesktop(version, width, height, hevc);
+
+        Assert.AreEqual((2560, 720), Fit(0xa0100, 5120, 1440));
+        Assert.AreEqual((2560, 1440), Fit(0xa0100, 3840, 2160));
+        Assert.AreEqual((1364, 769), Fit(0xa0100, 1364, 769));
+        foreach (uint version in new uint[] { 0xa0200, 0xa0400, 0xa0502, 0xa0600, 0xa0701, 0xb0101, 0xb0200, 0xb0500 })
+        {
+            Assert.AreEqual((4096, 1152), Fit(version, 5120, 1440));
+            Assert.AreEqual((3840, 2160), Fit(version, 3840, 2160));
+            Assert.AreEqual((1440, 900), Fit(version, 1440, 900));
+        }
+        Assert.AreEqual((5120, 1440), Fit(0xb0200, 5120, 1440, hevc: true));
+        var square = Fit(0xa0100, 4000, 4000);
         Assert.IsTrue(square.Width == square.Height && square.Width * square.Height <= 2560 * 1440);
     }
 

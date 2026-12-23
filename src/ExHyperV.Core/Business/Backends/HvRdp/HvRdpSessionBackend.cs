@@ -176,8 +176,8 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
     {
         lock (displayGate)
         {
-            var size = FitDesktop(session.NegotiatedGfxVersion, width, height, session.ObservedGfxCodecMask);
-            if (!session.Input.RequestResize(size.Width, size.Height, scale)) return false;
+            // DISP applies the current encoder limits when sending, including on a readiness retry.
+            if (!session.Input.RequestResize(width, height, scale)) return false;
             requestedDisplay = (width, height, scale);
             retryDisplay = false;
             return true;
@@ -193,25 +193,6 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
             if (retryDisplay && requestedDisplay is { } size)
                 RequestDisplay(size.Width, size.Height, size.Scale);
         }
-    }
-
-    internal static (int Width, int Height) FitDesktop(uint version, int width, int height, uint codecs = 0)
-    {
-        // On 10.1, large layout changes can disconnect with 0x1112F.
-        // Limit the aligned pixel count to the last stable size on that encoder.
-        bool legacy = version == 0x000a0100;
-        const uint avc = 0x20 | 0x40;
-        if (!legacy && (version is < 0x000a0301 or >= 0x000b0200 || (codecs & avc) == 0))
-            return (width, height);
-        int maxEdge = legacy ? 2560 : 4096;
-        int maxPixels = legacy ? 2560 * 1440 : 4096 * 2304;
-        static long AlignedPixels(int w, int h) => (long)((w + 15) & ~15) * ((h + 15) & ~15);
-        if (width <= maxEdge && height <= maxEdge && AlignedPixels(width, height) <= maxPixels)
-            return (width, height);
-
-        double factor = Math.Min((double)maxEdge / Math.Max(width, height),
-            Math.Sqrt((double)maxPixels / AlignedPixels(width, height)));
-        return (Math.Max(200, (int)(width * factor) & ~15), Math.Max(200, (int)(height * factor) & ~15));
     }
 
     public ConsoleFrame? CaptureFrame()
