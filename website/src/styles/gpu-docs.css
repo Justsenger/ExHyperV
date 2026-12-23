@@ -324,10 +324,11 @@
 }
 
 .doc-probe-note {
-  margin: 9px 0 0;
+  margin: 0 0 6px !important;
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 1.5;
   color: #93b0d2;
+  text-align: right;
 }
 
 .doc-compat-controls {
@@ -350,6 +351,8 @@
   color: #eef5ff;
   font-size: 13px;
   outline: none;
+  margin: 0 !important;
+  box-sizing: border-box;
 }
 
 .doc-compat-search:focus {
@@ -372,22 +375,29 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 36px;
   padding: 3px;
+  margin: 0 !important;
+  box-sizing: border-box;
   border: 1px solid rgba(138, 198, 255, 0.16);
   border-radius: 9px;
   background: rgba(10, 22, 44, 0.52);
 }
 
 .doc-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
   margin: 0 !important;
-  padding: 4px 10px;
+  padding: 0 10px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: #93b0d2;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1;
+  cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
@@ -1563,6 +1573,9 @@
 }
 
 @media (max-width: 900px) {
+  .doc-probe-note {
+    text-align: left;
+  }
   .doc-layout {
     grid-template-columns: 1fr;
     gap: 24px;

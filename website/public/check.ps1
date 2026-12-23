@@ -1852,8 +1852,8 @@ foreach ($item in $results) {
 $hasGpuPvAdapter = @($results | Where-Object { $_.isGpuPv }).Count -gt 0
 if (-not $hasGpuPvAdapter) {
   Write-Host "--------------------------------------------------------------" -ForegroundColor DarkGray
-  Write-Host "  Note: Running on a physical host records native GPU capabilities." -ForegroundColor Yellow
-  Write-Host "  To test GPU-PV capabilities, run this command inside a GPU-PV enabled VM." -ForegroundColor Gray
+  Write-Host "  Note: Running on a physical host only records native GPU capabilities." -ForegroundColor Yellow
+  Write-Host "  Deploy GPU-PV first, then run this command inside the VM to test GPU-PV capabilities." -ForegroundColor Gray
 }
 
 Write-Host "==============================================================" -ForegroundColor DarkCyan
