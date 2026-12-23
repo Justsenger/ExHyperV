@@ -38,7 +38,7 @@
       "HvRDP": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "NwEToa1EHtQLw/xLBXAQTyWwdskW4+Ktr3e7cubSyfplwVyvF34lCdJEn3Y0++lNAx8g3yFchicBh778gX+RMw=="
+        "contentHash": "cl46g4ZqJxbXjBEMjSmNQWgw0hnWW7nHQXbuGkRgNk90jOZXdtZHbkfPoG3SY03iIUR2yzq/2HxtWoZbmEte4A=="
       },
       "Microsoft.Extensions.AI.Abstractions": {
         "type": "Transitive",
