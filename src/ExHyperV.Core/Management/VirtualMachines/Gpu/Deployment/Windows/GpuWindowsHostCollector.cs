@@ -60,6 +60,19 @@ internal static class GpuWindowsHostCollector
             }
         }
 
+        GpuIntelNpuRuntimeSpec? intelNpuRuntime = null;
+        if (packagePlan.IsComputeAccelerator && packagePlan.Vendor == GpuDriverVendor.Intel)
+        {
+            try
+            {
+                intelNpuRuntime = ReadIntelNpuRuntimeSpec(packagePlan);
+            }
+            catch (Exception ex)
+            {
+                Tools.CoreDiagnostics.Report("IntelNpuRuntimeSpecReadFailed", error: ex);
+            }
+        }
+
         IReadOnlyList<GpuMftRegistrationSpec> mfts;
         try
         {
@@ -87,7 +100,8 @@ internal static class GpuWindowsHostCollector
         }
 
         IReadOnlyList<GpuVgpuDriverMetadataSpec> vgpuMetadata = CollectVgpuDriverMetadata(packagePlan);
-        return new GpuWindowsHostSnapshot(regRules, nvidiaService, intelRuntime, mfts, vulkan, openCl, disabledKhronos, vgpuMetadata);
+        return new GpuWindowsHostSnapshot(regRules, nvidiaService, intelRuntime, mfts, vulkan, openCl,
+            disabledKhronos, vgpuMetadata, IntelNpuRuntimeSpec: intelNpuRuntime);
     }
 
     private static IReadOnlyList<GpuVgpuDriverMetadataSpec> CollectVgpuDriverMetadata(GpuDriverPackagePlan packagePlan)
@@ -1357,6 +1371,115 @@ internal static class GpuWindowsHostCollector
         }
 
         return false;
+    }
+
+    internal static GpuIntelNpuRuntimeSpec? ReadIntelNpuRuntimeSpec(GpuDriverPackagePlan packagePlan)
+    {
+        const string staged = "LevelZeroStagedDriverPath";
+        const string legacy = "LevelZeroDriverPath";
+        string package = packagePlan.PrimaryPackageName;
+        string slot = packagePlan.DisplayClassSubKeyName;
+
+        GpuIntelNpuRuntimeSpec? Verify(VerifiedPackageFile file) =>
+            file.PackageName.Equals(package, StringComparison.OrdinalIgnoreCase) &&
+            file.Architecture is not (PeBinaryArchitecture.Unknown or PeBinaryArchitecture.Arm32) &&
+            !PeArchitectureInspector.IsX86Compatible(file.Architecture)
+                ? new(slot, package, file.GuestRuntimePath, file.Architecture)
+                : null;
+
+        GpuIntelNpuRuntimeSpec? ResolvePath(string? raw) =>
+            TryResolveVerifiedPackageFile(raw, packagePlan, requirePeBinary: true, out var file) ? Verify(file) : null;
+
+        if (!string.IsNullOrWhiteSpace(slot))
+        {
+            try
+            {
+                using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+                using var key = machine.OpenSubKey(
+                    $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPackageResolver.ComputeAcceleratorClassGuid}\{slot}",
+                    writable: false);
+                foreach (string name in new[] { staged, legacy })
+                {
+                    string? raw = key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+                    if (ResolvePath(raw) is { } spec) return spec;
+                }
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                Tools.CoreDiagnostics.Report("IntelNpuRuntimeSpecReadFailed", error: ex);
+            }
+        }
+
+        string? relativeInf = packagePlan.PrimaryInfRelativePath;
+        if (string.IsNullOrWhiteSpace(relativeInf))
+        {
+            var root = new DirectoryInfo(Path.Combine(packagePlan.HostFileRepository, package));
+            if (!root.Exists || root.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            string path = GpuDriverClosureResolver.FindPrimaryInf(root, package);
+            if (path.Length == 0) return null;
+            relativeInf = Path.GetRelativePath(root.FullName, path);
+        }
+        if (!TryResolvePackageRelativeFile(package, relativeInf, packagePlan, requirePeBinary: false, out var inf))
+            return null;
+
+        GpuIntelNpuRuntimeSpec? ResolveRelative(string relative) =>
+            TryResolvePackageRelativeFile(package, relative, packagePlan, requirePeBinary: true, out var file)
+                ? Verify(file) : null;
+
+        GpuIntelNpuRuntimeSpec? ResolveInfValue(string value)
+        {
+            string raw = value.Trim().Trim('"').Replace('/', '\\');
+            // SetupAPI expands DIRID 13 to ".\" when reading an unstaged INF.
+            const string dirId = @"%13%\";
+            string suffix;
+            if (raw.StartsWith(dirId, StringComparison.OrdinalIgnoreCase)) suffix = raw[dirId.Length..];
+            else if (raw.StartsWith(@".\", StringComparison.Ordinal)) suffix = raw[2..];
+            else return ResolvePath(raw);
+            string? directory = Path.GetDirectoryName(inf.PackageRelativePath);
+            if (!string.IsNullOrEmpty(directory) && ResolveRelative(Path.Combine(directory, suffix)) is { } nested)
+                return nested;
+            return ResolveRelative(suffix);
+        }
+
+        using var doc = new Tools.DriverInfFile(new FileInfo(inf.HostFullPath));
+        bool bound = !string.IsNullOrWhiteSpace(packagePlan.PrimaryInfSection);
+        IEnumerable<string[]> directives;
+        if (bound)
+        {
+            var roots = GpuDriverPackageResolver.ResolveActiveInfSections(doc.ReadSectionNames(),
+                packagePlan.PrimaryInfSection, packagePlan.PrimaryInfSectionExt, package);
+            var active = GpuDriverPackageResolver.ExpandSectionsWithLocalNeeds(doc, roots, package, packagePlan.PrimaryInfSectionExt);
+            directives = active.SelectMany(doc.ReadKeyValueSection)
+                .Where(row => row.Key.Equals("AddReg", StringComparison.OrdinalIgnoreCase))
+                .Select(row => row.Fields);
+        }
+        else
+        {
+            directives = doc.ReadAllFields("AddReg");
+        }
+
+        // Without a device binding even staged and legacy declarations must agree across models.
+        var targets = directives.SelectMany(fields => fields).Select(name => name.Trim())
+            .Where(name => name.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase);
+        var candidates = new List<(bool Staged, GpuIntelNpuRuntimeSpec Spec)>();
+        foreach (string target in targets)
+        {
+            foreach (string[] row in doc.ReadListSection(target))
+            {
+                if (row.Length < 5 || !row[0].Equals("HKR", StringComparison.OrdinalIgnoreCase) ||
+                    !string.IsNullOrWhiteSpace(row[1])) continue;
+                bool isStaged = row[2].Equals(staged, StringComparison.OrdinalIgnoreCase);
+                if (!isStaged && !row[2].Equals(legacy, StringComparison.OrdinalIgnoreCase)) continue;
+                if (ResolveInfValue(row[4]) is { } spec) candidates.Add((isStaged, spec));
+            }
+        }
+
+        bool preferStaged = bound && candidates.Any(c => c.Staged);
+        var paths = candidates.Where(c => !preferStaged || c.Staged).Select(c => c.Spec)
+            .DistinctBy(spec => spec.LevelZeroDriverPath, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (paths.Length <= 1) return paths.SingleOrDefault();
+        Tools.CoreDiagnostics.Report("IntelNpuRuntimePathAmbiguous");
+        return null;
     }
 
     internal static GpuIntelRuntimeSpec? ReadIntelRuntimeSpec(GpuDriverPackagePlan packagePlan)

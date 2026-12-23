@@ -63,12 +63,54 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsHostDriverStoreIntelNpuDriver(string path, IReadOnlySet<string> targetFileNames)
+    {
+        string fileName = Path.GetFileName(path);
+        return (@"\" + path.Replace('/', '\\')).Contains(@"\HostDriverStore\FileRepository\", StringComparison.OrdinalIgnoreCase) &&
+               fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+               (fileName.StartsWith("npu_level_zero_umd", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("ze_intel_vpu", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("ze_intel_npu", StringComparison.OrdinalIgnoreCase) ||
+                targetFileNames.Contains(fileName));
+    }
+
+    private static bool IsLevelZeroComputeTarget(string driverDesc, string providerName, string infPath, string matchingDeviceId) =>
+        infPath.Equals("vca.inf", StringComparison.OrdinalIgnoreCase) ||
+        matchingDeviceId.Equals(@"PCI\VEN_1414&DEV_008A", StringComparison.OrdinalIgnoreCase) ||
+        matchingDeviceId.StartsWith(@"PCI\VEN_1414&DEV_008A&", StringComparison.OrdinalIgnoreCase) ||
+        (providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
+         driverDesc.Contains("Virtual Compute", StringComparison.OrdinalIgnoreCase));
+
+    private static void WriteLevelZeroComputePaths(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string computeClassRoot,
+        IReadOnlyList<GpuIntelNpuRuntimeSpec> specs,
+        string primaryPath) =>
+        WriteLevelZeroPaths(mountedSystemRoot, mountKeyName, computeClassRoot, primaryPath, IsLevelZeroComputeTarget,
+            slot => specs.FirstOrDefault(spec =>
+                slot.Equals(spec.DisplayClassSubKeyName, StringComparison.OrdinalIgnoreCase))?.LevelZeroDriverPath,
+            writeStagedPath: true);
+
     private static void WriteLevelZeroDisplayPaths(
         RegistryKey mountedSystemRoot,
         string mountKeyName,
         string classRoot,
         IReadOnlyList<GpuIntelRuntimeSpec> specs,
-        string primaryPath)
+        string primaryPath) =>
+        WriteLevelZeroPaths(mountedSystemRoot, mountKeyName, classRoot, primaryPath, IsLevelZeroDisplayTarget,
+            slot => specs.FirstOrDefault(spec =>
+                slot.Equals(spec.DisplayClassSubKeyName, StringComparison.OrdinalIgnoreCase))?.LevelZeroDriverPath,
+            writeStagedPath: false);
+
+    private static void WriteLevelZeroPaths(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string classRoot,
+        string primaryPath,
+        Func<string, string, string, string, bool> isTarget,
+        Func<string, string?> pathForSlot,
+        bool writeStagedPath)
     {
         using var classKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, classRoot, writable: false);
         if (classKey == null) return;
@@ -99,13 +141,14 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 string infPath = candidate.GetValue("InfPath")?.ToString() ?? string.Empty;
 
                 string matchingDeviceId = candidate.GetValue("MatchingDeviceId")?.ToString() ?? string.Empty;
-                if (!IsLevelZeroDisplayTarget(driverDesc, providerName, infPath, matchingDeviceId) ||
+                if (!isTarget(driverDesc, providerName, infPath, matchingDeviceId) ||
                     HasForeignPciVendor(matchingDeviceId)) continue;
 
-                string? matchingPath = specs.FirstOrDefault(spec =>
-                    subKeyName.Equals(spec.DisplayClassSubKeyName, StringComparison.OrdinalIgnoreCase))?.LevelZeroDriverPath;
-                candidate.SetValue("LevelZeroDriverPath", string.IsNullOrWhiteSpace(matchingPath) ? primaryPath : matchingPath.Trim(),
-                    RegistryValueKind.String);
+                string? matchingPath = pathForSlot(subKeyName);
+                string resolvedPath = string.IsNullOrWhiteSpace(matchingPath) ? primaryPath : matchingPath.Trim();
+                if (writeStagedPath)
+                    candidate.SetValue("LevelZeroStagedDriverPath", resolvedPath, RegistryValueKind.String);
+                candidate.SetValue("LevelZeroDriverPath", resolvedPath, RegistryValueKind.String);
             }
         }
     }

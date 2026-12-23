@@ -85,74 +85,88 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             }
         }
 
-        if (plan.IntelRuntimeSpecs.Count > 0)
+        var intelNpuSpecs = plan.IntelNpuRuntimeSpecsOrEmpty;
+        if (plan.IntelRuntimeSpecs.Count > 0 || intelNpuSpecs.Count > 0)
         {
-        var driverPaths = plan.IntelRuntimeSpecs
-            .Select(spec => spec.LevelZeroDriverPath?.Trim())
-            .OfType<string>()
-            .Where(path => path.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var existingControlSets = mountedSystemRoot.GetSubKeyNames()
-            .Where(name => name.Length == "ControlSet000".Length &&
-                name.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase) && name.TakeLast(3).All(char.IsAsciiDigit));
-        foreach (string cs in controlSets.Union(existingControlSets, StringComparer.OrdinalIgnoreCase))
-        {
-            bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
-            string classRoot = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}";
-            if (driverPaths.Length > 0)
-            {
-                using var environment = SafeOfflineRegistry.CreateVerifiedSubKey(
-                    mountedSystemRoot, mountKeyName, $@"{cs}\Control\Session Manager\Environment");
-                const string variable = "ZE_ENABLE_ALT_DRIVERS";
-                string existing = environment.GetValue(variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
-                var customPaths = existing.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                    .Where(path => !IsHostDriverStoreIntelDriver(path));
-                environment.SetValue(variable, string.Join(",", customPaths.Union(driverPaths, StringComparer.OrdinalIgnoreCase)), RegistryValueKind.String);
-                WriteLevelZeroDisplayPaths(mountedSystemRoot, mountKeyName, classRoot, plan.IntelRuntimeSpecs, driverPaths[0]);
-            }
+            static string[] DriverPaths(IEnumerable<string?> paths) => paths
+                .OfType<string>().Select(path => path.Trim()).Where(path => path.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-            // The compute runtime reads the host-projected display-class slot even in a headless guest.
-            // Never overwrite UserModeDriverName* / UserModeDriverCompiler* on synthetic Hyper-V Video or RdpIdd slots.
-            foreach (GpuIntelRuntimeSpec intelSpec in plan.IntelRuntimeSpecs)
+            var gpuDriverPaths = DriverPaths(plan.IntelRuntimeSpecs.Select(spec => spec.LevelZeroDriverPath));
+            var npuDriverPaths = DriverPaths(intelNpuSpecs.Select(spec => spec.LevelZeroDriverPath));
+            var npuFileNames = npuDriverPaths.Select(Path.GetFileName).OfType<string>()
+                .Where(name => name.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var existingControlSets = mountedSystemRoot.GetSubKeyNames()
+                .Where(name => name.Length == "ControlSet000".Length &&
+                    name.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase) && name.TakeLast(3).All(char.IsAsciiDigit));
+            foreach (string cs in controlSets.Union(existingControlSets, StringComparer.OrdinalIgnoreCase))
             {
-                bool skipSyntheticDisplayUmd = false;
-                using (var existingRuntimeKey = SafeOfflineRegistry.OpenVerifiedSubKey(
-                    mountedSystemRoot,
-                    mountKeyName,
-                    $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}",
-                    writable: false))
+                bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
+                string classRoot = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}";
+                if (gpuDriverPaths.Length > 0 || npuDriverPaths.Length > 0)
                 {
-                    if (existingRuntimeKey != null)
+                    using var environment = SafeOfflineRegistry.CreateVerifiedSubKey(
+                        mountedSystemRoot, mountKeyName, $@"{cs}\Control\Session Manager\Environment");
+                    const string variable = "ZE_ENABLE_ALT_DRIVERS";
+                    string existing = environment.GetValue(variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
+                    // A partial sync owns only the family it is updating.
+                    var preserved = existing.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                        .Where(path => !(gpuDriverPaths.Length > 0 && IsHostDriverStoreIntelDriver(path)) &&
+                                       !(npuDriverPaths.Length > 0 && IsHostDriverStoreIntelNpuDriver(path, npuFileNames)));
+                    var updated = preserved.Union(gpuDriverPaths, StringComparer.OrdinalIgnoreCase)
+                        .Union(npuDriverPaths, StringComparer.OrdinalIgnoreCase);
+                    environment.SetValue(variable, string.Join(",", updated), RegistryValueKind.String);
+                }
+
+                if (gpuDriverPaths.Length > 0)
+                    WriteLevelZeroDisplayPaths(mountedSystemRoot, mountKeyName, classRoot, plan.IntelRuntimeSpecs, gpuDriverPaths[0]);
+                if (npuDriverPaths.Length > 0)
+                {
+                    string computeClassRoot = $@"{cs}\Control\Class\{GpuDriverPackageResolver.ComputeAcceleratorClassGuid}";
+                    WriteLevelZeroComputePaths(mountedSystemRoot, mountKeyName, computeClassRoot, intelNpuSpecs, npuDriverPaths[0]);
+                }
+
+                // The compute runtime reads the host-projected display-class slot even in a headless guest.
+                // Never overwrite UserModeDriverName* / UserModeDriverCompiler* on synthetic Hyper-V Video or RdpIdd slots.
+                foreach (GpuIntelRuntimeSpec intelSpec in plan.IntelRuntimeSpecs)
+                {
+                    bool skipSyntheticDisplayUmd = false;
+                    using (var existingRuntimeKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                        mountedSystemRoot,
+                        mountKeyName,
+                        $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}",
+                        writable: false))
                     {
-                        if (!IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
+                        if (existingRuntimeKey != null)
                         {
-                            string conflictMsg = SR.Gpu_IntelDisplaySubkeyOwnedByOtherDriver(cs,intelSpec.DisplayClassSubKeyName);
-                            if (isCurrentCs)
-                                HandleVendorSystemWarning(conflictMsg);
-                            else
-                                onWarning?.Invoke(SR.Gpu_RegistryEnhancementWarning(conflictMsg));
-                            continue;
+                            if (!IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
+                            {
+                                string conflictMsg = SR.Gpu_IntelDisplaySubkeyOwnedByOtherDriver(cs,intelSpec.DisplayClassSubKeyName);
+                                if (isCurrentCs)
+                                    HandleVendorSystemWarning(conflictMsg);
+                                else
+                                    onWarning?.Invoke(SR.Gpu_RegistryEnhancementWarning(conflictMsg));
+                                continue;
+                            }
+
+                            skipSyntheticDisplayUmd = IsSyntheticNonRenderDisplaySlot(existingRuntimeKey);
                         }
-
-                        skipSyntheticDisplayUmd = IsSyntheticNonRenderDisplaySlot(existingRuntimeKey);
                     }
-                }
 
-                using (var runtimeKey = SafeOfflineRegistry.CreateVerifiedSubKey(
-                    mountedSystemRoot,
-                    mountKeyName,
-                    $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}"))
-                {
-                    foreach (GpuRegistryValueSpec val in intelSpec.RuntimeValues)
+                    using (var runtimeKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                        mountedSystemRoot,
+                        mountKeyName,
+                        $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}"))
                     {
-                        if (skipSyntheticDisplayUmd && IsIntelUserModeDriverEntryValueName(val.Name))
-                            continue;
-                        runtimeKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                        foreach (GpuRegistryValueSpec val in intelSpec.RuntimeValues)
+                        {
+                            if (skipSyntheticDisplayUmd && IsIntelUserModeDriverEntryValueName(val.Name))
+                                continue;
+                            runtimeKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                        }
                     }
                 }
             }
-        }
         }
 
         ApplyVgpuDriverMetadata(mountedSystemRoot, mountKeyName, controlSets, currentControlSet, plan.VgpuMetadataSpecs, onWarning, ref vgpuMetadataUpdatedSlots, guestBuildNumber);
@@ -162,6 +176,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
     internal static bool HasSystemCustomizations(GpuWindowsMergedPlan plan) =>
         plan.NvidiaServiceSpec != null ||
         plan.IntelRuntimeSpecs.Count > 0 ||
+        plan.IntelNpuRuntimeSpecsOrEmpty.Count > 0 ||
         (plan.VgpuMetadataSpecs?.Count ?? 0) > 0;
 
     private static IReadOnlyCollection<string> GetExistingOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)
