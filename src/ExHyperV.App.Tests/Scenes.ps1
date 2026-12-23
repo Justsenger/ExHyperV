@@ -18,21 +18,32 @@ Record-Scene 'vm-search-cleared' '清除筛选后回到虚拟机列表' {
 }
 Record-Scene 'host-overview' '宿主页显示总览与环境就绪项' {
     Select-Page 'NavHost' 'HostOverviewSubNav'
-    $null = Get-Control 'HostEnvGroupsPanel'
+    # WinUI layout panels may have no automation peer. Wait for the populated service row.
+    $null = Get-Control 'HostEnvHyperVActionButton'
+}
+function Wait-AppearanceControls {
+    $combo = [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ComboBox)
+    $null = Wait-Until {
+        $visible = @($root.FindAll('Descendants', $combo) | Where-Object { !$_.Current.IsOffscreen })
+        $visible.Count -ge 2 -and (Find-Control 'CustomColor')
+    } 'language and theme selectors and custom color'
 }
 Record-Scene 'settings-appearance' '应用设置显示语言与外观选项' {
-    Select-Page 'NavSettings' 'ThemePicker'
+    Select-Page 'NavSettings' 'CustomColor'
+    Wait-AppearanceControls
 }
 Record-Scene 'settings-color-picker' '自定义选色浮层显示取消和应用按钮' {
-    $button = Get-Control 'CustomColorButton'
+    $button = Get-Control 'CustomColor'
     $null = [AppTestWindow]::SetForegroundWindow($handle)
     $button.SetFocus()
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $null = Get-Control 'CancelColorButton'
+    $null = Get-Control 'CancelColor'
+    $null = Get-Control 'ApplyColor'
 }
 Record-Scene 'settings-color-cancelled' '取消后选色浮层关闭，返回设置页' {
-    (Get-Control 'CancelColorButton').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $null = Wait-Until { !(Find-Control 'CancelColorButton') } 'closed color picker'
+    (Get-Control 'CancelColor').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-Until { !(Find-Control 'CancelColor') -and !(Find-Control 'ApplyColor') } 'closed color picker'
 }
 
 $original = [AppTestWindow+Rect]::new()
@@ -47,7 +58,7 @@ try {
             $actual = [AppTestWindow+Rect]::new()
             [AppTestWindow]::GetWindowRect($handle, [ref]$actual) -and ($actual.Right - $actual.Left -eq $targetWidth)
         } 'narrow window size'
-        $null = Get-Control 'ThemePicker'
+        Wait-AppearanceControls
     }
 } finally {
     $null = [AppTestWindow]::SetWindowPos($handle, [IntPtr]::Zero, 0, 0, $originalWidth, $height, 22)
