@@ -7,6 +7,21 @@ namespace ExHyperV.Mcp.Tests.Vm;
 public sealed class GuestDiskTests
 {
     [TestMethod]
+    public void RegisteredCheckpointOutsideRootsCanReferenceManagedAncestor()
+    {
+        const string target = @"C:\LabRun\child.vhdx";
+        const string external = @"D:\Other\checkpoint.avhdx";
+        const string middle = @"D:\Other\guest.vhdx";
+        static string Key(string file) => file == "alias" ? "leaf" : file;
+        Assert.Throws<UnauthorizedAccessException>(() => GuestDisks.DemandNoRegisteredReference(target, "leaf",
+            [external], Key, file => file == external ? middle : "alias", default));
+        Assert.Throws<UnauthorizedAccessException>(() => GuestDisks.DemandNoRegisteredReference(target, "leaf",
+            [external], Key, _ => external, default));
+        GuestDisks.DemandNoRegisteredReference(target, "leaf", [external, middle], Key,
+            file => file == external ? middle : null, default);
+    }
+
+    [TestMethod]
     public async Task DeleteRequiresDurableMatchingLeafAndAllowedRoot()
     {
         string root = Directory.CreateTempSubdirectory().FullName;

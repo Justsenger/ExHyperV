@@ -54,7 +54,7 @@ internal sealed class GuestFiles(GuestSessions sessions, IReadOnlyList<string>? 
         string guest = LocalFilePaths.Normalize(guestPath);
         try
         {
-            await sessions.InvokeAsync(target, "Files", new { transfer = true }, token, async (process, ct) =>
+            await sessions.InvokeAsync(target, GuestCommands.Files, new { transfer = true }, token, async (process, ct) =>
             {
                 async Task<JsonElement> Send(object request)
                 {
@@ -138,7 +138,7 @@ internal sealed class GuestFiles(GuestSessions sessions, IReadOnlyList<string>? 
         if (!overwrite && File.Exists(local)) throw new GuestFileException();
         string folder = Path.GetDirectoryName(local)!;
         Directory.CreateDirectory(folder);
-        using var parent = LocalFilePaths.OpenIsoSource(folder, allowed);
+        using var parent = LocalFilePaths.OpenIsoSource(folder, allowed, destinationDirectory: true);
         string temp = Path.Combine(parent.Path, Guid.NewGuid().ToString("N") + ".partial");
         try
         {

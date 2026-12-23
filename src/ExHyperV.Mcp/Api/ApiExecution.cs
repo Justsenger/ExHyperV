@@ -105,7 +105,12 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(current.Cancellation.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
-            try { return await work(deadline.Token); }
+            try
+            {
+                var result = await work(deadline.Token);
+                if (result.IsError == true) current.Cancellation.Token.ThrowIfCancellationRequested();
+                return result;
+            }
             catch (Vm.CredentialUnavailableException) { return Vm.GuestCredentials.Unavailable(); }
             catch (OperationCanceledException) when (!current.Cancellation.IsCancellationRequested)
             {

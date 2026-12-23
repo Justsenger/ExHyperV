@@ -9,7 +9,7 @@ using ModelContextProtocol.Protocol;
 namespace ExHyperV.Mcp.Vm;
 
 internal sealed record GuestState(Guid VmId, VmState PowerState, bool? Heartbeat = null, bool? Merging = null,
-    int? MergePercent = null, string? OsVersion = null, string? IpAddresses = null,
+    int? MergePercent = null, string? OsVersion = null, string[]? IpAddresses = null,
     bool? ExecReady = null, JsonElement? Guest = null, string? ProbeError = null)
 {
     internal bool Matches(string condition) => condition switch
@@ -57,8 +57,20 @@ public sealed class GuestConditions
             catch (Exception e) when (e is not OperationCanceledException) { }
         }
         string? Get(string key) => data?.GetValueOrDefault(key);
+        string[]? addresses = null;
+        if (state.Data.Power == VmState.Running)
+        {
+            var raw = new[] { Get("NetworkAddressIPv4"), Get("NetworkAddressIPv6") };
+            addresses = raw.OfType<string>().SelectMany(v => v.Split([';', ',', ' ']))
+                .Where(v => System.Net.IPAddress.TryParse(v, out _)).Distinct().ToArray();
+            if (addresses.Length == 0)
+            {
+                var adapters = await VmNetworkService.GetNetworkAdaptersAsync(vm).WaitAsync(token);
+                addresses = adapters.Data?.SelectMany(a => a.IpAddresses).Distinct().ToArray();
+            }
+        }
         return new(vm, state.Data.Power, hb.HasData ? hb.Data : null, merging, progress,
-            Get("OSVersion") ?? Get("OSName"), Get("NetworkAddressIPv4") ?? Get("NetworkAddressIPv6"));
+            Get("OSVersion") ?? Get("OSName"), addresses);
     }
 
     internal async Task<GuestState> ReadAsync(Guid vm, string credential, bool probe, CancellationToken token)
@@ -69,7 +81,7 @@ public sealed class GuestConditions
         attempt.CancelAfter(TimeSpan.FromSeconds(12));
         try
         {
-            var guest = await sessions.InvokeAsync(new(vm, credential), "Status", new { probe = true }, attempt.Token);
+            var guest = await sessions.InvokeAsync(new(vm, credential), GuestCommands.Status, new { probe = true }, attempt.Token);
             return host with { ExecReady = true, Guest = guest };
         }
         catch (CredentialUnavailableException) { return host with { ProbeError = "CredentialUnavailable" }; }

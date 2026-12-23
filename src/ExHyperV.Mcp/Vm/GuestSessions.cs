@@ -12,12 +12,6 @@ internal sealed record GuestTarget(Guid VmId, string CredentialRef, Guid? ViaVmI
 internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
 {
     private static readonly SemaphoreSlim Sessions = new(16, 16);
-    internal static string Script(string name)
-    {
-        using var reader = new StreamReader(typeof(GuestSessions).Assembly.GetManifestResourceStream($"Guest.{name}.ps1")!);
-        return reader.ReadToEnd();
-    }
-
     internal static ProcessStartInfo StartInfo()
     {
         var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
@@ -26,7 +20,7 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
             RedirectStandardOutput = true, RedirectStandardError = true, StandardInputEncoding = new UTF8Encoding(false),
             StandardOutputEncoding = Encoding.UTF8
         };
-        foreach (string arg in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", Script("Direct") })
+        foreach (string arg in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", GuestCommands.Direct })
             info.ArgumentList.Add(arg);
         foreach (string key in info.Environment.Keys.Where(k => k.StartsWith("EXHYPERV_", StringComparison.OrdinalIgnoreCase)).ToArray())
             info.Environment.Remove(key);
@@ -52,7 +46,7 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
             JsonElement? via = target.ViaVmId.HasValue ? await store.ReadAsync(target.ViaCredentialRef, token) : null;
             string id = Guid.NewGuid().ToString("N");
             var input = new { vm = target.VmId, via = target.ViaVmId, credential, viaCredential = via, id,
-                worker = Script(worker), payload, runner = worker == "Execute" ? Script("Runner") : null };
+                worker = worker, payload, runner = worker == GuestCommands.Execute ? GuestCommands.Runner : null };
             using var process = Process.Start(StartInfo())!;
             try
             {
@@ -70,7 +64,8 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
                         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));
                     }
                     catch { }
-                    throw;
+                    // A stopped runner can still report its bounded output before the host releases the session.
+                    if (worker != GuestCommands.Execute || !process.HasExited || process.ExitCode != 0) throw;
                 }
                 await errors;
                 string? line = await output;
@@ -93,7 +88,7 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
     internal async Task<CallToolResult> ExecuteAsync(GuestTarget target, object payload, string format, CancellationToken token)
     {
         var watch = Stopwatch.StartNew();
-        var reply = await InvokeAsync(target, "Execute", payload, token);
+        var reply = await InvokeAsync(target, GuestCommands.Execute, payload, token);
         if (reply.TryGetProperty("noSession", out _))
             return ToolReply.Result(new { errorKind = "NoInteractiveSession", error = L.Get("Guest_Desktop") }, true);
         object stdout = reply.GetProperty("stdout").GetString() ?? "";

@@ -8,7 +8,7 @@ using ModelContextProtocol.Server;
 namespace ExHyperV.Mcp.Tools;
 
 [McpServerToolType]
-internal sealed class GuestExecutionTools(GuestSessions sessions, ApiExecution operations)
+internal sealed class GuestExecutionTools(GuestSessions sessions, VmScopeGuard scope, ApiExecution operations)
 {
     [McpServerTool(Name = "vm_guest_exec", Destructive = true, OpenWorld = false)]
     public Task<CallToolResult> Execute(Guid vmId, string? script = null, string? command = null, string[]? args = null,
@@ -19,11 +19,16 @@ internal sealed class GuestExecutionTools(GuestSessions sessions, ApiExecution o
         if (string.IsNullOrWhiteSpace(script) == string.IsNullOrWhiteSpace(command) || script != null && (args != null || command != null)
             || outputFormat is not ("text" or "json") || session is not ("service" or "interactive"))
             return Task.FromResult(ToolReply.Error(L.Get("Access_InvalidArgs")));
-        return operations.RunToolAsync("vm_guest_exec", background, timeoutSeconds, cancellationToken, async token =>
+        return ToolReply.Run(async () =>
         {
-            var target = new GuestTarget(vmId, credentialRef, viaVmId, viaCredentialRef);
-            return await sessions.ExecuteAsync(target, new { script, command, args, workingDirectory, environment, session, timeoutSeconds },
-                outputFormat, token);
+            await scope.DemandWriteAsync(ToolReply.VmId(vmId), cancellationToken);
+            if (viaVmId is Guid via) await scope.DemandWriteAsync(ToolReply.VmId(via), cancellationToken);
+            return await operations.RunToolAsync("vm_guest_exec", background, timeoutSeconds, cancellationToken, async token =>
+            {
+                var target = new GuestTarget(vmId, credentialRef, viaVmId, viaCredentialRef);
+                return await sessions.ExecuteAsync(target, new { script, command, args, workingDirectory, environment, session, timeoutSeconds },
+                    outputFormat, token);
+            });
         });
     }
 }

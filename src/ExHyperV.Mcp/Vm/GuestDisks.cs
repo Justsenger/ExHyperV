@@ -116,6 +116,26 @@ internal sealed class GuestDisks(McpLaunchOptions launch, InvocationJournal jour
         }
     }
 
+    internal static void DemandNoRegisteredReference(string path, string identity, IEnumerable<string> registered,
+        Func<string, string> identify, Func<string, string?> parent, CancellationToken token)
+    {
+        var checkedDisks = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string start in registered)
+        {
+            if (Path.GetExtension(start).ToLowerInvariant() is not (".vhdx" or ".avhdx" or ".vhds")) continue;
+            var ancestors = new HashSet<string>(StringComparer.Ordinal);
+            for (string? current = start; current != null; current = parent(current))
+            {
+                token.ThrowIfCancellationRequested();
+                string key = identify(current);
+                if (current.Equals(path, StringComparison.OrdinalIgnoreCase) || key == identity ||
+                    !ancestors.Add(key) || ancestors.Count > 256)
+                    throw new UnauthorizedAccessException(L.Get("Disk_Unsafe"));
+                if (!checkedDisks.Add(key)) break;
+            }
+        }
+    }
+
     internal async Task DemandUnusedLeafAsync(string path, CancellationToken token)
     {
         var chain = await VmStorageService.InspectDifferencingChainAsync(path).WaitAsync(token);
@@ -124,10 +144,10 @@ internal sealed class GuestDisks(McpLaunchOptions launch, InvocationJournal jour
         string identity = HostDiskResource.Image(path);
         DemandOwned(journal.DiskReceipts(), path, identity, HostDiskResource.Image(chain.Data.Nodes[1].Path));
         DemandNoChildren(identity, token);
-        foreach (var row in await Registered(token))
-            if (string.Equals(path, row.Path, StringComparison.OrdinalIgnoreCase)
-                || File.Exists(row.Path) && HostDiskResource.Image(row.Path) == identity)
-                throw new UnauthorizedAccessException(L.Get("Disk_Unsafe"));
+        using var reader = new VirtualDiskMetadataReader();
+        DemandNoRegisteredReference(path, identity, (await Registered(token)).Select(row => row.Path),
+            file => HostDiskResource.Image(LocalFilePaths.Normalize(file)), file => reader.ReadGeometry(file).Type == "Differencing"
+                ? reader.ReadParentLocator(file) : null, token);
         token.ThrowIfCancellationRequested();
     }
 

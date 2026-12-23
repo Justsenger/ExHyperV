@@ -44,12 +44,13 @@ internal static class LocalFilePaths
             || full.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + '\\', comparison);
     }
 
-    internal static IsoSource OpenIsoSource(string path, IReadOnlyList<string>? roots)
+    internal static IsoSource OpenIsoSource(string path, IReadOnlyList<string>? roots, bool destinationDirectory = false)
     {
         string full = Path.TrimEndingDirectorySeparator(NormalizeIsoSource(path, roots));
-        var source = OpenIsoPath(full);
+        var source = OpenIsoPath(full, destinationDirectory);
         try
         {
+            if (destinationDirectory && !source.IsDirectory) throw new DirectoryNotFoundException();
             if (roots is null || roots.Count == 0) return source;
             foreach (string root in roots.Select(Path.GetFullPath).Where(root => IsWithinRoot(full, root, StringComparison.OrdinalIgnoreCase)))
             {
@@ -65,7 +66,7 @@ internal static class LocalFilePaths
         }
     }
 
-    private static IsoSource OpenIsoPath(string full)
+    private static IsoSource OpenIsoPath(string full, bool destinationDirectory = false)
     {
         var components = new Stack<string>();
         for (string? component = full; component is not null; component = Path.GetDirectoryName(component))
@@ -75,7 +76,8 @@ internal static class LocalFilePaths
         try
         {
             foreach (string component in components)
-                parent = IsoSource.Open(component, parent, ownParent: true, skipReparsePoint: false)!;
+                parent = IsoSource.Open(component, parent, ownParent: true, skipReparsePoint: false,
+                    allowWrites: destinationDirectory && component == full)!;
             return parent!;
         }
         catch
@@ -105,10 +107,11 @@ internal static class LocalFilePaths
         internal string Path { get; }
         internal bool IsDirectory { get; }
 
-        internal static IsoSource? Open(string path, IsoSource? parent, bool ownParent, bool skipReparsePoint)
+        internal static IsoSource? Open(string path, IsoSource? parent, bool ownParent, bool skipReparsePoint, bool allowWrites = false)
         {
             // Keep directory handles open without delete sharing to block renames during traversal.
-            SafeFileHandle? handle = CreateFileW(@"\\?\" + path, GenericRead, FileShare.Read, 0, FileMode.Open, OpenReparsePoint | BackupSemantics, 0);
+            SafeFileHandle? handle = CreateFileW(@"\\?\" + path, GenericRead, allowWrites ? FileShare.ReadWrite : FileShare.Read,
+                0, FileMode.Open, OpenReparsePoint | BackupSemantics, 0);
             try
             {
                 if (handle.IsInvalid)

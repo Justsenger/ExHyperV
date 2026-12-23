@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -39,7 +40,8 @@ internal static class OfflineWindows
         var volumes = new List<string>();
         var mount = lease.Result;
         ApiResponse? cleanup = null;
-        bool success = false, restart = false;
+        bool success = false, restart = false, unmounted = true;
+        string? folder = null;
         try
         {
             if (!mount.Success || !mount.CreatedByCall || mount.IsReadOnly != readOnly)
@@ -51,7 +53,16 @@ internal static class OfflineWindows
             if (features != null)
             {
                 if (volumes.Count != 1) throw new InvalidOperationException();
-                var native = new OfflineApi(volumes.Single());
+                // Driver servicing requires a DOS path. Never pass a host drive or an unverified directory to DISM.
+                string directory = Path.Combine(InvocationJournal.StateDirectory, "offline-" + Guid.NewGuid().ToString("N")) + "\\";
+                LocalFilePaths.EnsurePrivateDirectory(directory);
+                if (!SetVolumeMountPointW(directory, volumes.Single()))
+                {
+                    Directory.Delete(directory);
+                    throw new InvalidOperationException();
+                }
+                folder = directory;
+                var native = new OfflineApi(folder, volumes.Single());
                 foreach (string feature in features.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     token.ThrowIfCancellationRequested();
@@ -65,21 +76,47 @@ internal static class OfflineWindows
             success = true;
         }
         catch (Exception e) when (e is not OutOfMemoryException) { success = false; }
-        finally { cleanup = await lease.ReleaseAsync(); }
+        finally
+        {
+            if (folder != null)
+            {
+                unmounted = DeleteVolumeMountPointW(folder);
+                if (unmounted)
+                {
+                    try { Directory.Delete(folder); }
+                    catch (IOException) { unmounted = false; }
+                    catch (UnauthorizedAccessException) { unmounted = false; }
+                }
+            }
+            cleanup = await lease.ReleaseAsync();
+        }
         bool timedOut = token.IsCancellationRequested;
-        success &= cleanup.Success && !timedOut;
+        success &= unmounted && cleanup.Success && !timedOut;
         return ToolReply.Result(new { path = file, mount, windowsVolumes = volumes, features = completed, requiresRestart = restart,
-            cleanup = new { cleanup.Success, cleanup.Error }, timedOut,
-            errorKind = !cleanup.Success ? "CleanupRequired" : timedOut ? "Timeout" : success ? null : "OfflineOperationFailed",
+            cleanup = new { success = unmounted && cleanup.Success, cleanup.Error, remainingPath = unmounted ? null : folder }, timedOut,
+            errorKind = !unmounted || !cleanup.Success ? "CleanupRequired" : timedOut ? "Timeout" : success ? null : "OfflineOperationFailed",
             error = success ? null : L.Get(timedOut ? "Guest_Timeout" : "Offline_Failed") }, !success);
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool SetVolumeMountPointW(string path, string volume);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool DeleteVolumeMountPointW(string path);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool GetVolumeNameForVolumeMountPointW(string path, [Out] char[] name, int length);
+
     // Only the mounted volume selected by disk number can be used as the DISM image.
-    private sealed class OfflineApi(string volume) : DismApi.INativeApi
+    private sealed class OfflineApi(string directory, string volume) : DismApi.INativeApi
     {
         public int Initialize() => DismNativeMethods.DismInitialize(DismNativeMethods.DismLogLevel.DismLogErrorsWarningsInfo, null, null);
-        public int OpenSession(out uint session) => ValidVolume(volume)
-            ? DismNativeMethods.DismOpenSession(volume, null, null, out session) : throw new InvalidOperationException();
+        public int OpenSession(out uint session)
+        {
+            var name = new char[128];
+            if (!ValidVolume(volume) || !GetVolumeNameForVolumeMountPointW(directory, name, name.Length)
+                || !new string(name).TrimEnd('\0').Equals(volume, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException();
+            return DismNativeMethods.DismOpenSession(directory, null, null, out session);
+        }
         public int EnableFeature(uint session, string feature, bool enableAll) => DismNativeMethods.DismEnableFeature(
             session, feature, null, DismNativeMethods.DismPackageIdentifier.DismPackageNone,
             true, null, 0, enableAll, nint.Zero, nint.Zero, nint.Zero);

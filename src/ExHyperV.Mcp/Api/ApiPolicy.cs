@@ -69,6 +69,8 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch, VmSco
     private bool IsBlockedWrite(MemberInfo member, string group, bool write)
     {
         bool mutation = write || !catalog.ContractReviewed || !catalog.IsReadOnly(member);
+        if (member.DeclaringType == typeof(VmStorageService)
+            && member.Name == nameof(VmStorageService.CreateDifferencingDiskAsync)) return true;
         if (launch.AllowedVhdPaths != null && mutation &&
             (member.DeclaringType == typeof(VmStorageService) || member.DeclaringType == typeof(VmCreateService)
              || member.DeclaringType == typeof(VmDeleteService) || member.DeclaringType == typeof(VmImportService)

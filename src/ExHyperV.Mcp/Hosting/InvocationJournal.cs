@@ -162,7 +162,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                     if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
                         throw new InvalidOperationException(L.Get("Journal_MaxReceipts"));
                 }
-                string? apiId = tool.StartsWith("core_", StringComparison.Ordinal) && arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
+                string? apiId = ToolRegistry.Group(tool) != "guest" && arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
                 receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId,
                     ScriptSha256: tool == "vm_guest_exec" && arguments.TryGetProperty("script", out var script)
                         && script.ValueKind == JsonValueKind.String ? Hash(script.GetString()!) : null,
@@ -465,10 +465,14 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         }
     }
 
+    // Keep the proof of creation while the managed disk still exists.
+    private static bool KeepsDisk(Receipt receipt) => receipt.Disk is { } disk && File.Exists(disk.Path);
+
     private void Prune()
     {
         foreach (var receipt in ReadAll().Where(record => record.State is "Completed" or "Failed" && DateTimeOffset.UtcNow - record.EndedAt > TimeSpan.FromDays(7)).ToList())
         {
+            if (KeepsDisk(receipt)) continue;
             try { File.Delete(Path.Combine(directory, receipt.Id + ".json")); } catch { }
             running.Remove(receipt.Id);
             operations.Remove(receipt.Id);
@@ -515,6 +519,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 continue;
             }
 
+            if (KeepsDisk(parsed!)) continue;
             if (parsed!.Id.Length == 32 && parsed.State is "Completed" or "Failed" or "RequiresVerification")
                 candidates.Add((parsed.Id, file, parsed.EndedAt ?? parsed.StartedAt));
         }
