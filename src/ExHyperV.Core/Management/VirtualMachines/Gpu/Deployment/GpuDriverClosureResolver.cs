@@ -55,7 +55,8 @@ internal static class GpuDriverClosureResolver
         "usb.inf",
         "wdmaudio.inf",
         "wdma_usb.inf",
-        "wpdmtp.inf"
+        "wpdmtp.inf",
+        "wudfrd.inf"
     };
 
     internal static GpuDriverClosureResult Resolve(
@@ -552,6 +553,7 @@ internal static class GpuDriverClosureResolver
     {
         "MEDIA",
         "AudioEndpoint",
+        "AudioProcessingObject",
         "USB",
         "USBDevice",
         "USBConnectorManager",

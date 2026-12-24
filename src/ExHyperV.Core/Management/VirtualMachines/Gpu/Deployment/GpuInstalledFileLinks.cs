@@ -28,6 +28,8 @@ internal static class GpuInstalledFileLinks
     {
         string[] destinations = ["System32", "SysWOW64", "SyChpe32", "SysArm32", @"System32\lxss\lib"];
         var targets = destinations.ToDictionary(dir => Path.Combine(windows, dir), StringComparer.OrdinalIgnoreCase);
+        string amdDir = Path.Combine(windows, @"System32\AMD");
+        string amdDirPrefix = amdDir + Path.DirectorySeparatorChar;
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
         var name = new StringBuilder(32768);
         foreach (string package in packages)
@@ -37,9 +39,22 @@ internal static class GpuInstalledFileLinks
             foreach (string source in Directory.EnumerateFiles(root, "*", options))
             {
                 foreach (string path in Names(source, name))
-                    if (targets.TryGetValue(Path.GetDirectoryName(path)!, out string? destination))
+                {
+                    string? parentDir = Path.GetDirectoryName(path);
+                    if (parentDir == null) continue;
+                    string? destination = null;
+                    if (!targets.TryGetValue(parentDir, out destination))
+                    {
+                        if (parentDir.Equals(amdDir, StringComparison.OrdinalIgnoreCase) ||
+                            parentDir.StartsWith(amdDirPrefix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            destination = Path.GetRelativePath(windows, parentDir);
+                        }
+                    }
+                    if (destination != null)
                         yield return new(Path.GetRelativePath(root, source), Path.GetFileName(path), destination,
                             GpuFilePromotionMode.WhenNewer, [package], RequirePreferredPackage: true);
+                }
             }
         }
     }

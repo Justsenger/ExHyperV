@@ -6088,6 +6088,143 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public async Task DriverStoreUpdate_RetainsAmdNpuPackageWhileSystem32AmdSymlinkReferencesIt()
+    {
+        using var fixture = new DriverUpdateFixture();
+        var first = fixture.Add("kipudrv_1", "A");
+        var next = fixture.Add("kipudrv_2", "A");
+        await fixture.Install(first);
+
+        string amdSubDir = Directory.CreateDirectory(
+            Path.Combine(fixture.Volume.Root, "Windows", "System32", "AMD", "0x1502")).FullName;
+        string staleLink = Path.Combine(amdSubDir, "model_v1.xclbin");
+        File.CreateSymbolicLink(
+            staleLink,
+            @"C:\Windows\System32\HostDriverStore\FileRepository\kipudrv_1\undeclared.dll");
+
+        // Upgrade while System32\AMD\0x1502 still symlinks into kipudrv_1: old package must survive.
+        await fixture.Install(next);
+        fixture.Expect("kipudrv_1", "kipudrv_2");
+
+        // Once the nested AMD NPU symlink is removed, the next sync cleanly retires kipudrv_1.
+        File.Delete(staleLink);
+        await fixture.Install(next);
+        fixture.Expect("kipudrv_2");
+    }
+
+    [TestMethod]
+    [DataRow("System32", true)]
+    [DataRow(@"System32\AMD", true)]
+    [DataRow(@"System32\AMD\0x1502", true)]
+    [DataRow(@"System32\AMD\0x17f0", true)]
+    [DataRow(@"System32\lxss\lib", true)]
+    [DataRow("SysArm32", true)]
+    [DataRow(@"SysArm32\sub", true)]
+    [DataRow("SysWOW64", true)]
+    [DataRow("SyChpe32", true)]
+    [DataRow(@"ProgramData\NVIDIA", false)]
+    [DataRow("", false)]
+    public void PromotionDirectory_PreparesSystem32NestedAmdAndLxssSubdirectories(string targetSubDir, bool expected)
+    {
+        Assert.AreEqual(expected, VmGpuService.ShouldPreparePromotionDirectory(targetSubDir));
+    }
+
+    [TestMethod]
+    public void SystemHive_RetiringIntelNpuPrunesDeadLevelZeroPathsWhilePreservingActiveAndCustomPaths()
+    {
+        string scratch = @"Software\ExHyperVNpuRetireTest_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var root = Registry.CurrentUser.CreateSubKey(scratch);
+            string mount = SafeOfflineRegistry.QueryKernelKeyName(root.Handle, scratch);
+
+            const string custom = @"D:\My Drivers\custom_l0.dll";
+            const string activeGpu = DriverStore + @"\igfx_active\ze_intel_gpu64.dll";
+            const string retiredNpu = DriverStore + @"\npu_old\npu_level_zero_umd.dll";
+
+            using var env = root.CreateSubKey(EnvironmentKey);
+            env.SetValue(LevelZeroVariable, $"{custom},{activeGpu},{retiredNpu}");
+
+            using var backupEnv = root.CreateSubKey(@"ControlSet002\Control\Session Manager\Environment");
+            backupEnv.SetValue(LevelZeroVariable, retiredNpu);
+
+            using var vca = root.CreateSubKey(ComputeClass + @"\0000");
+            vca.SetValue("InfPath", "vca.inf");
+            vca.SetValue("MatchingDeviceId", @"PCI\VEN_1414&DEV_008A");
+            vca.SetValue("LevelZeroStagedDriverPath", retiredNpu);
+            vca.SetValue("LevelZeroDriverPath", retiredNpu);
+
+            using var foreign = root.CreateSubKey(ComputeClass + @"\0001");
+            foreign.SetValue("InfPath", "vca.inf");
+            foreign.SetValue("MatchingDeviceId", @"PCI\VEN_17CB&DEV_1234");
+            foreign.SetValue("LevelZeroStagedDriverPath", retiredNpu);
+            foreign.SetValue("LevelZeroDriverPath", retiredNpu);
+
+            using var vrd = root.CreateSubKey(DisplayClass + @"\0000");
+            vrd.SetValue("InfPath", "vrd.inf");
+            vrd.SetValue("LevelZeroDriverPath", activeGpu);
+
+            var retired = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "npu_old" };
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
+                root,
+                mount,
+                EmptyMergedPlan(),
+                retiredHostPackages: retired);
+
+            Assert.AreEqual($"{custom},{activeGpu}", env.GetValue(LevelZeroVariable));
+            Assert.IsNull(backupEnv.GetValue(LevelZeroVariable),
+                "ControlSet with only retired paths should delete the empty ZE_ENABLE_ALT_DRIVERS value.");
+            Assert.IsNull(vca.GetValue("LevelZeroStagedDriverPath"));
+            Assert.IsNull(vca.GetValue("LevelZeroDriverPath"));
+            Assert.AreEqual(retiredNpu, foreign.GetValue("LevelZeroStagedDriverPath"),
+                "Foreign hardware vendor slot must remain untouched.");
+            Assert.AreEqual(retiredNpu, foreign.GetValue("LevelZeroDriverPath"));
+            Assert.AreEqual(activeGpu, vrd.GetValue("LevelZeroDriverPath"),
+                "Active Intel GPU slot must remain untouched.");
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false);
+        }
+    }
+
+    [TestMethod]
+    public void ClosureResolver_TreatsWudfrdAsInboxAndAudioProcessingObjectAsNonGpu()
+    {
+        string repo = CreateTempDirectory();
+        try
+        {
+            const string pkgName = "qcnspmcdm.inf_arm64_test";
+            string pkgDir = Directory.CreateDirectory(Path.Combine(repo, pkgName)).FullName;
+            File.WriteAllText(Path.Combine(pkgDir, "qcnspmcdm.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=ComputeAccelerator
+                [Install.NTarm64]
+                Include=WUDFRD.inf
+                Needs=WUDFRD.NT
+                """);
+
+            string apoInf = Path.Combine(repo, "mep_apo.inf");
+            File.WriteAllText(apoInf, """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=AudioProcessingObject
+                """);
+            Assert.IsTrue(GpuDriverClosureResolver.IsNonGpuHardwareClassInf(apoInf));
+
+            var plan = NpuPlan(repo, pkgName, GpuDriverVendor.Qualcomm, "qcnspmcdm.inf", "Install", ".NTarm64");
+            var closure = GpuDriverClosureResolver.Resolve(repo, [plan]);
+            Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, closure.Mode, closure.Reason);
+            CollectionAssert.AreEquivalent(new[] { pkgName }, closure.SelectedPackageDirectories.ToArray());
+        }
+        finally
+        {
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NtUnicodeString
     {

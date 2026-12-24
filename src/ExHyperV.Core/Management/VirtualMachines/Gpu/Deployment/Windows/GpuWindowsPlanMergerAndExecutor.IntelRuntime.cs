@@ -55,6 +55,32 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         (providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
          driverDesc.Contains("Virtual Render", StringComparison.OrdinalIgnoreCase));
 
+    internal static bool TryExtractHostDriverStorePackageName(string path, out string packageName)
+    {
+        packageName = string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        const string marker = @"\HostDriverStore\FileRepository\";
+        string normalized = @"\" + path.Trim().Replace('/', '\\');
+        int idx = normalized.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (idx < 0)
+            return false;
+
+        string tail = normalized[(idx + marker.Length)..];
+        int sep = tail.IndexOf('\\');
+        if (sep <= 0)
+            return false;
+
+        packageName = tail[..sep];
+        return packageName.Length > 0;
+    }
+
+    private static bool IsRetiredHostDriverStorePath(string path, IReadOnlySet<string>? retiredHostPackages) =>
+        retiredHostPackages is { Count: > 0 } &&
+        TryExtractHostDriverStorePackageName(path, out string packageName) &&
+        retiredHostPackages.Contains(packageName);
+
     private static bool IsHostDriverStoreIntelDriver(string path)
     {
         string fileName = Path.GetFileName(path);
@@ -80,6 +106,73 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         matchingDeviceId.StartsWith(@"PCI\VEN_1414&DEV_008A&", StringComparison.OrdinalIgnoreCase) ||
         (providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
          driverDesc.Contains("Virtual Compute", StringComparison.OrdinalIgnoreCase));
+
+    private static void PruneRetiredLevelZeroClassPaths(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string classRoot,
+        Func<string, string, string, string, bool> isTarget,
+        IReadOnlySet<string> retiredHostPackages,
+        bool includeStagedPath)
+    {
+        using var classKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, classRoot, writable: false);
+        if (classKey == null) return;
+
+        foreach (string subKeyName in classKey.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+        {
+            if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiDigit))
+                continue;
+
+            bool pruneStaged = false;
+            bool pruneDriver = false;
+            using (var probe = SafeOfflineRegistry.OpenVerifiedSubKey(
+                mountedSystemRoot,
+                mountKeyName,
+                $@"{classRoot}\{subKeyName}",
+                writable: false))
+            {
+                if (probe == null) continue;
+                string driverDesc = probe.GetValue("DriverDesc")?.ToString() ?? string.Empty;
+                string providerName = probe.GetValue("ProviderName")?.ToString() ?? string.Empty;
+                string infPath = probe.GetValue("InfPath")?.ToString() ?? string.Empty;
+                string matchingDeviceId = probe.GetValue("MatchingDeviceId")?.ToString() ?? string.Empty;
+                if (!isTarget(driverDesc, providerName, infPath, matchingDeviceId) ||
+                    HasForeignPciVendor(matchingDeviceId)) continue;
+
+                pruneStaged = includeStagedPath &&
+                    probe.GetValue("LevelZeroStagedDriverPath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string staged &&
+                    IsRetiredHostDriverStorePath(staged, retiredHostPackages);
+                pruneDriver =
+                    probe.GetValue("LevelZeroDriverPath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string driver &&
+                    IsRetiredHostDriverStorePath(driver, retiredHostPackages);
+            }
+
+            if (!pruneStaged && !pruneDriver)
+                continue;
+
+            RegistryKey? candidate = null;
+            try
+            {
+                candidate = SafeOfflineRegistry.OpenVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    $@"{classRoot}\{subKeyName}",
+                    writable: true);
+            }
+            catch (UnauthorizedAccessException) { continue; }
+            catch (System.Security.SecurityException) { continue; }
+            catch (System.ComponentModel.Win32Exception) { continue; }
+
+            using (candidate)
+            {
+                if (candidate == null) continue;
+                if (pruneStaged)
+                    candidate.DeleteValue("LevelZeroStagedDriverPath", throwOnMissingValue: false);
+                if (pruneDriver)
+                    candidate.DeleteValue("LevelZeroDriverPath", throwOnMissingValue: false);
+            }
+        }
+    }
 
     private static void WriteLevelZeroComputePaths(
         RegistryKey mountedSystemRoot,

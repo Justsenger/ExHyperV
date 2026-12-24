@@ -670,7 +670,10 @@ namespace ExHyperV.Services
                     bool hasSoftwareWork = GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan) ||
                                            hasDisplayGpu ||
                                            retiredHostPackages.Count > 0;
-                    bool hasSystemWork = GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan) || hasDisplayGpu || needNvidiaNativePresent;
+                    bool hasSystemWork = GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan) ||
+                                         hasDisplayGpu ||
+                                         needNvidiaNativePresent ||
+                                         retiredHostPackages.Count > 0;
                     if (hasSoftwareWork || hasSystemWork)
                         Log(Properties.Resources.Msg_Gpu_InjectingReg);
 
@@ -733,14 +736,15 @@ namespace ExHyperV.Services
                             sysMountKey,
                             offlineSystem =>
                             {
-                                if (GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan))
+                                if (GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan) || retiredHostPackages.Count > 0)
                                 {
                                     updatedVgpuSlots = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
                                         offlineSystem,
                                         sysMountKey,
                                         mergedPlan,
                                         warn => linkWarnings.Enqueue(warn),
-                                        guestBuildNumber);
+                                        guestBuildNumber,
+                                        retiredHostPackages);
                                 }
                                 if (hasDisplayGpu)
                                 {

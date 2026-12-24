@@ -12,7 +12,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         string mountKeyName,
         GpuWindowsMergedPlan plan,
         Action<string>? onWarning = null,
-        int? guestBuildNumber = null)
+        int? guestBuildNumber = null,
+        IReadOnlySet<string>? retiredHostPackages = null)
     {
         int vgpuMetadataUpdatedSlots = 0;
         IReadOnlyCollection<string> controlSets = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
@@ -86,7 +87,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         }
 
         var intelNpuSpecs = plan.IntelNpuRuntimeSpecsOrEmpty;
-        if (plan.IntelRuntimeSpecs.Count > 0 || intelNpuSpecs.Count > 0)
+        bool hasRetiredHostPackages = retiredHostPackages is { Count: > 0 };
+        if (plan.IntelRuntimeSpecs.Count > 0 || intelNpuSpecs.Count > 0 || hasRetiredHostPackages)
         {
             static string[] DriverPaths(IEnumerable<string?> paths) => paths
                 .OfType<string>().Select(path => path.Trim()).Where(path => path.Length > 0)
@@ -103,28 +105,53 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             {
                 bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
                 string classRoot = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}";
+                string computeClassRoot = $@"{cs}\Control\Class\{GpuDriverPackageResolver.ComputeAcceleratorClassGuid}";
+                const string envSubPath = @"Control\Session Manager\Environment";
+                const string variable = "ZE_ENABLE_ALT_DRIVERS";
                 if (gpuDriverPaths.Length > 0 || npuDriverPaths.Length > 0)
                 {
                     using var environment = SafeOfflineRegistry.CreateVerifiedSubKey(
-                        mountedSystemRoot, mountKeyName, $@"{cs}\Control\Session Manager\Environment");
-                    const string variable = "ZE_ENABLE_ALT_DRIVERS";
+                        mountedSystemRoot, mountKeyName, $@"{cs}\{envSubPath}");
                     string existing = environment.GetValue(variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
-                    // A partial sync owns only the family it is updating.
+                    // A partial sync owns only the family it is updating, while also pruning paths from retired packages.
                     var preserved = existing.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                         .Where(path => !(gpuDriverPaths.Length > 0 && IsHostDriverStoreIntelDriver(path)) &&
-                                       !(npuDriverPaths.Length > 0 && IsHostDriverStoreIntelNpuDriver(path, npuFileNames)));
+                                       !(npuDriverPaths.Length > 0 && IsHostDriverStoreIntelNpuDriver(path, npuFileNames)) &&
+                                       !IsRetiredHostDriverStorePath(path, retiredHostPackages));
                     var updated = preserved.Union(gpuDriverPaths, StringComparer.OrdinalIgnoreCase)
                         .Union(npuDriverPaths, StringComparer.OrdinalIgnoreCase);
                     environment.SetValue(variable, string.Join(",", updated), RegistryValueKind.String);
                 }
+                else if (hasRetiredHostPackages)
+                {
+                    using var environment = SafeOfflineRegistry.OpenVerifiedSubKey(
+                        mountedSystemRoot, mountKeyName, $@"{cs}\{envSubPath}", writable: true);
+                    if (environment?.GetValue(variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string existing &&
+                        !string.IsNullOrWhiteSpace(existing))
+                    {
+                        string[] entries = existing.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                        string[] remaining = entries
+                            .Where(path => !IsRetiredHostDriverStorePath(path, retiredHostPackages))
+                            .ToArray();
+                        if (remaining.Length != entries.Length)
+                        {
+                            if (remaining.Length == 0)
+                                environment.DeleteValue(variable, throwOnMissingValue: false);
+                            else
+                                environment.SetValue(variable, string.Join(",", remaining), RegistryValueKind.String);
+                        }
+                    }
+                }
 
                 if (gpuDriverPaths.Length > 0)
                     WriteLevelZeroDisplayPaths(mountedSystemRoot, mountKeyName, classRoot, plan.IntelRuntimeSpecs, gpuDriverPaths[0]);
+                else if (hasRetiredHostPackages)
+                    PruneRetiredLevelZeroClassPaths(mountedSystemRoot, mountKeyName, classRoot, IsLevelZeroDisplayTarget, retiredHostPackages!, includeStagedPath: false);
+
                 if (npuDriverPaths.Length > 0)
-                {
-                    string computeClassRoot = $@"{cs}\Control\Class\{GpuDriverPackageResolver.ComputeAcceleratorClassGuid}";
                     WriteLevelZeroComputePaths(mountedSystemRoot, mountKeyName, computeClassRoot, intelNpuSpecs, npuDriverPaths[0]);
-                }
+                else if (hasRetiredHostPackages)
+                    PruneRetiredLevelZeroClassPaths(mountedSystemRoot, mountKeyName, computeClassRoot, IsLevelZeroComputeTarget, retiredHostPackages!, includeStagedPath: true);
 
                 // The compute runtime reads the host-projected display-class slot even in a headless guest.
                 // Never overwrite UserModeDriverName* / UserModeDriverCompiler* on synthetic Hyper-V Video or RdpIdd slots.

@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 4e580281e9de5c0a432b820cb33a2e00d8fb0b4297e298858394e6d7ee916014 -->
+<!-- source-sha256: 0372c61341a92a2512a1a36b0a2ec6baf2c8dc0c895fac1947b05135e8c9ea52 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 

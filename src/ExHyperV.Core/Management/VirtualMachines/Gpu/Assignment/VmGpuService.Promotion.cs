@@ -108,12 +108,9 @@ namespace ExHyperV.Services
                     context.Warnings?.Enqueue(warning);
                     return;
                 }
-                if (targetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) ||
-                    targetSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase) ||
-                    targetSubDir.Contains("SyChpe32", StringComparison.OrdinalIgnoreCase) ||
-                    targetSubDir.Contains("SysWOW64", StringComparison.OrdinalIgnoreCase))
+                if (ShouldPreparePromotionDirectory(targetSubDir))
                 {
-                    context.Files.PrepareDirectory(hostDestDir);
+                    context.Files.PrepareDirectory(hostLinkDirectory);
                 }
 
                 bool isReparsePoint = false;
@@ -373,6 +370,20 @@ namespace ExHyperV.Services
             {
                 return true;
             }
+        }
+
+        internal static bool ShouldPreparePromotionDirectory(string targetSubDir)
+        {
+            if (string.IsNullOrWhiteSpace(targetSubDir))
+                return false;
+
+            string normalized = targetSubDir.Trim().Replace('/', '\\').Trim('\\');
+            return normalized.Equals("System32", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.StartsWith(@"System32\", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("SysArm32", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.StartsWith(@"SysArm32\", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Contains("SyChpe32", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Contains("SysWOW64", StringComparison.OrdinalIgnoreCase);
         }
 
         private static int CompareFileVersions(FileVersionInfo left, FileVersionInfo right)
