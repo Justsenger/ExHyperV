@@ -6,7 +6,7 @@
         "type": "Direct",
         "requested": "[0.1.0, )",
         "resolved": "0.1.0",
-        "contentHash": "D8VLCWSxJ4ksgY3xJvp3D7MMgeEOhxx3UebGVFzslmm2OpQzrX6w/LCCWoNUFmuQh7thfaTqkkRRY+bh6CuUOg=="
+        "contentHash": "4H1BgM6pw+QBMh+HGclQVj+Af/BQpVQmWjxqxs66NfOOxq0zhgVRouTNwEDpqZcX+zxNFxDsGoPWh0rlI7ucJA=="
       },
       "SharpZipLib": {
         "type": "Direct",
