@@ -129,7 +129,7 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
         using var parents = volume.PinDirectory(Path.GetDirectoryName(fullDestination)!);
         if (replaceExisting && update != null && File.Exists(fullDestination) &&
             (File.GetAttributes(fullDestination) & FileAttributes.ReparsePoint) == 0 &&
-            volume.MatchesSource(fullSource, fullDestination)) return;
+            volume.MatchesSource(fullSource, fullDestination, requireSingleLink: true, requireReadOnly: readOnly)) return;
         string? backupPath = null;
         string? identity = null;
         if (replaceExisting)

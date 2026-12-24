@@ -83,14 +83,16 @@ internal sealed class GuestVolumeFiles : IDisposable
         catch { handle.Dispose(); throw; }
     }
 
-    internal SafeFileHandle OpenReadOnlyInboxFile(string path)
+    internal SafeFileHandle OpenReadOnlyInboxFile(string path) => OpenReadOnlyInboxFile(path, out _);
+
+    private SafeFileHandle OpenReadOnlyInboxFile(string path, out FileInformation info)
     {
         CheckLeafName(path);
         using var parents = PinDirectory(Path.GetDirectoryName(path)!);
         var handle = Open(path, 0x80000080u /* GENERIC_READ | FILE_READ_ATTRIBUTES */, 1u, 3, directory: false);
         try
         {
-            var info = CheckLeafOnGuestVolume(handle, path);
+            info = CheckLeafOnGuestVolume(handle, path);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new GuestVolumeBoundaryException(SR.Gpu_GuestSystemFileIsReparsePoint(path));
             return handle;
@@ -256,10 +258,12 @@ internal sealed class GuestVolumeFiles : IDisposable
         DeleteByHandle(handle, dirInfo.Attributes);
     }
 
-    internal bool MatchesSource(string source, string destination)
+    internal bool MatchesSource(string source, string destination, bool requireSingleLink = false, bool requireReadOnly = false)
     {
         using var parents = PinDirectory(Path.GetDirectoryName(destination)!);
-        using var handle = OpenReadOnlyInboxFile(destination);
+        using var handle = OpenReadOnlyInboxFile(destination, out var destInfo);
+        if (requireSingleLink && destInfo.Links != 1) return false;
+        if (requireReadOnly && !destInfo.Attributes.HasFlag(FileAttributes.ReadOnly)) return false;
         using var target = new FileStream(handle, FileAccess.Read);
         using var inputHandle = Open(source, 0x80000080, 7, 3, directory: false);
         if (!GetFileInformationByHandle(inputHandle, out var info) || info.Attributes.HasFlag(FileAttributes.ReparsePoint))

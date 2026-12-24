@@ -3941,6 +3941,105 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public void ReplaceWithCopy_TransactionalFastPathRequiresIndependentReadOnlyTarget()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV-CopyFastPath-" + Guid.NewGuid().ToString("N"));
+        string guestSys32 = Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32")).FullName;
+        string guestRepo = Directory.CreateDirectory(Path.Combine(guestSys32, "HostDriverStore", "FileRepository")).FullName;
+        const string amdPkg = "u0206030.inf_amd64_fastpath00000001";
+        string amdSubDir = Directory.CreateDirectory(Path.Combine(guestRepo, amdPkg, "B026806")).FullName;
+        DateTime sourceTime = new(2026, 9, 15, 12, 30, 0, DateTimeKind.Utc);
+        DateTime manualTime = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+
+        try
+        {
+            byte[] amf64Bytes = MakePeWithPayload(0x8664, "amfrt64-fastpath");
+            byte[] ocl64Bytes = MakePeWithPayload(0x8664, "opencl64-fastpath");
+            string srcAmf64 = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "amfrt64.dll"), amf64Bytes, sourceTime);
+            string srcOcl64 = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "amd_opencl64.dll"), ocl64Bytes, sourceTime);
+
+            string dstAmf64 = Path.Combine(guestSys32, "amfrt64.dll");
+            File.WriteAllBytes(dstAmf64, amf64Bytes);
+            File.SetLastWriteTimeUtc(dstAmf64, manualTime);
+            File.SetAttributes(dstAmf64, FileAttributes.Normal);
+
+            using var volume = new GuestVolumeFiles(tempRoot);
+
+            // 1. Writable byte-identical file must NOT be skipped when readOnly=true; rollback restores original writable leaf.
+            using (var abortedUpdate = new GpuDriverStoreUpdate(volume, guestRepo, _ => { }))
+            {
+                var abortedFiles = new GpuDeploymentFileOperations(volume, _ => { }, abortedUpdate);
+                abortedFiles.ReplaceWithCopy(srcAmf64, dstAmf64, replaceExisting: true, readOnly: true);
+                AssertPhysicalReadOnlyCopy(dstAmf64, amf64Bytes, sourceTime);
+            }
+
+            Assert.IsFalse(File.GetAttributes(dstAmf64).HasFlag(FileAttributes.ReadOnly),
+                "Aborted transaction rollback must restore the original writable file.");
+            Assert.AreEqual(manualTime, File.GetLastWriteTimeUtc(dstAmf64));
+
+            // 2. Committed transaction upgrades writable byte-identical file to a read-only independent copy.
+            using (var committedUpdate = new GpuDriverStoreUpdate(volume, guestRepo, _ => { }))
+            {
+                var committedFiles = new GpuDeploymentFileOperations(volume, _ => { }, committedUpdate);
+                committedFiles.ReplaceWithCopy(srcAmf64, dstAmf64, replaceExisting: true, readOnly: true);
+                committedUpdate.Commit();
+            }
+
+            AssertPhysicalReadOnlyCopy(dstAmf64, amf64Bytes, sourceTime);
+            Assert.AreEqual(unchecked((int)0xC0000121), CallNtDeleteFile($@"\??\{dstAmf64}"));
+
+            // 3. Already-compliant read-only Links==1 copy hits the fast path (no rewrite, preserves existing identity).
+            string beforeId = HostDiskResource.Image(dstAmf64);
+            using (var noopUpdate = new GpuDriverStoreUpdate(volume, guestRepo, _ => { }))
+            {
+                var noopFiles = new GpuDeploymentFileOperations(volume, _ => { }, noopUpdate);
+                noopFiles.ReplaceWithCopy(srcAmf64, dstAmf64, replaceExisting: true, readOnly: true);
+                noopUpdate.Commit();
+            }
+
+            Assert.AreEqual(beforeId, HostDiskResource.Image(dstAmf64),
+                "Already read-only single-link byte-identical target should skip rewriting on re-deployment.");
+            AssertPhysicalReadOnlyCopy(dstAmf64, amf64Bytes, sourceTime);
+
+            // 4. Hardlinked (Links > 1) read-only byte-identical file must still be materialized as an independent copy.
+            string sibling = Path.Combine(tempRoot, "winsxs-sibling.dll");
+            string dstOcl64 = Path.Combine(guestSys32, "opencl.dll");
+            WriteTimedReadOnlyFile(sibling, ocl64Bytes, manualTime);
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+            {
+                Arguments = $"/d /c mklink /H \"{dstOcl64}\" \"{sibling}\"",
+                CreateNoWindow = true,
+                UseShellExecute = false
+            };
+            using (var cmd = System.Diagnostics.Process.Start(start)!)
+            {
+                cmd.WaitForExit();
+                Assert.AreEqual(0, cmd.ExitCode);
+            }
+
+            string siblingId = HostDiskResource.Image(sibling);
+            Assert.AreEqual(siblingId, HostDiskResource.Image(dstOcl64));
+
+            using (var splitUpdate = new GpuDriverStoreUpdate(volume, guestRepo, _ => { }))
+            {
+                var splitFiles = new GpuDeploymentFileOperations(volume, _ => { }, splitUpdate);
+                splitFiles.ReplaceWithCopy(srcOcl64, dstOcl64, replaceExisting: true, readOnly: true);
+                splitUpdate.Commit();
+            }
+
+            Assert.AreNotEqual(siblingId, HostDiskResource.Image(dstOcl64),
+                "Hardlinked byte-identical target must be detached into an independent Links==1 copy.");
+            AssertPhysicalReadOnlyCopy(dstOcl64, ocl64Bytes, sourceTime);
+            Assert.IsTrue(File.GetAttributes(sibling).HasFlag(FileAttributes.ReadOnly));
+            Assert.AreEqual(manualTime, File.GetLastWriteTimeUtc(sibling));
+        }
+        finally
+        {
+            ClearReadOnlyAndDelete(tempRoot);
+        }
+    }
+
     private static byte[] MakePeWithPayload(ushort machine, string marker)
     {
         byte[] pe = MakePeBinary(machine);
