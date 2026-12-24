@@ -45,6 +45,35 @@ public sealed class HvRdpTransportTests
     }
 
     [TestMethod]
+    public async Task DisabledClipboardDoesNotBlockLateDisplayRejection()
+    {
+        await using var session = new HvRdpSession(new()
+        {
+            VmId = Guid.NewGuid(), EnhancedMode = true, RedirectClipboard = false
+        });
+        Assert.IsNull(session.Clipboard);
+        var sends = new List<(int, int, uint)>();
+        var display = new LoginDisplayRetry((w, h, scale) =>
+        {
+            sends.Add((w, h, scale));
+            return true;
+        }, session.Clipboard is not null);
+        Assert.IsTrue(display.Request(1366, 768, 100));
+        display.LoggedIn();
+        display.FrameReceived();
+        Assert.HasCount(1, sends);
+        display.Rejected(21);
+        display.Rejected(21);
+        Assert.HasCount(2, sends);
+        Assert.AreEqual(sends[0], sends[1]);
+
+        Assert.IsTrue(display.Request(1600, 900, 125));
+        display.Rejected(21);
+        display.FrameReceived();
+        Assert.HasCount(3, sends);
+    }
+
+    [TestMethod]
     public void LoginResizeDiscardsSupersededRequestsAndOtherErrors()
     {
         int sends = 0;

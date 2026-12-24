@@ -40,6 +40,9 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
         lock (gate)
         {
             if (!resize(width, height, scale)) return false;
+            // A layout issued after the desktop became ready belongs to the
+            // next transition. Do not spend the previous frame on it.
+            frameSeen = false;
             latest = (width, height, scale);
             rejected = false;
             return true;
@@ -48,7 +51,12 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
 
     internal void Rejected(uint error)
     {
-        lock (gate) rejected = error == 21 && latest.HasValue;
+        lock (gate)
+        {
+            rejected = error == 21 && latest.HasValue;
+            // The dispatcher can deliver the frame before draining DISP events.
+            TryReplay();
+        }
     }
 
     internal void LoggedIn()
