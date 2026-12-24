@@ -1,8 +1,7 @@
-minimumReleaseAgeExclude:
-  - '@astrojs/markdown-satteri@0.4.5'
-  - '@astrojs/prism@4.1.1'
-  - '@astrojs/telemetry@3.4.1'
-  - astro@7.4.2
-  - css-what@8.1.0
+# Upstream svgo@4.1.0 (pulled by astro) still pins css-select@^6.0.0 and css-what@^7.0.0,
+# while security fixes live on the css-select@7 / css-what@8 / domutils@4 branch.
+# Remove these overrides once svgo ships a release targeting css-select@^7.
 overrides:
+  css-select: '>=7.0.0'
   css-what: '>=8.1.0'
+  domutils: '>=4.1.2'

@@ -23,9 +23,11 @@
     "verify": "node scripts/verify-build.mjs && node scripts/verify-core-api.mjs --dist && npm --prefix ../src/ExHyperV.WoW test && node --test scripts/verify-source-localization.mjs scripts/verify-display-models.mjs scripts/verify-reviewed-sources.mjs scripts/verify-gpu-docs.mjs scripts/test-os-api.mjs scripts/test-core-api.mjs scripts/test-api-navigation.mjs scripts/test-watch-core.mjs scripts/test-review-panel.mjs scripts/test-home-model.mjs scripts/test-win11-apps.mjs scripts/test-wow-security.mjs scripts/test-architecture-gates.mjs scripts/test-worker-routing.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.2",
     "@fontsource-variable/comfortaa": "5.3.0",
-    "astro": "7.4.14",
     "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.3"
   }
 }
