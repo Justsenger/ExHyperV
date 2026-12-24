@@ -107,7 +107,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>检查点已恢复。请重新连接控制台并核对桌面，不要重复恢复。</value>
   </data>
   <data name="Api_SearchAliases" xml:space="preserve">
-    <value>虚拟机,内存,处理器,检查点,快照,分区,显卡,网卡,交换机,查询,读取,设置</value>
+    <value>虚拟机,内存,处理器,检查点,快照,分区,显卡,网卡,交换机,查询,读取,设置,直通</value>
   </data>
   <data name="Err_DuplicateLookupKey" xml:space="preserve">
     <value>请只用 lookupKey 查询原收据。</value>
@@ -359,7 +359,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>发现可用能力</value>
   </data>
   <data name="Tool_capability_search_Desc" xml:space="preserve">
-    <value>按任务搜索工具和参数，未命中时自动查找底层方法。完整工具名返回全部参数定义。</value>
+    <value>按任务搜索 Hyper-V 工具与参数（虚拟机、GPU-PV、PCIe/DDA 直通、磁盘与 VHD、网络、导入导出、控制台、来宾执行），未命中时自动查找底层方法。完整工具名返回全部参数定义。</value>
   </data>
   <data name="Tool_capability_query_Title" xml:space="preserve">
     <value>执行查询</value>
