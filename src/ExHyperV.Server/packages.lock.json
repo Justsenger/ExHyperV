@@ -14,7 +14,7 @@
       "HvRDP": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "V98gcJ45JT7l6H5/Ts1Ebxc/ADDpLLrNiSXpakexKegTcX6uwevSlryjzUR8rj80kG0adH9DhQxAs+OyzLKDig=="
+        "contentHash": "mNNYWu1qwiO9GqEhV/75yIBVSIjvCrjPV/1RZ364mJWt1fRAm7iaSmA3sNoqrHHyn6NxFVnFMmUBUrNkbzkgeQ=="
       },
       "SharpZipLib": {
         "type": "Transitive",
