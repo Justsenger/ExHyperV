@@ -25,7 +25,9 @@ namespace ExHyperV.Models
         internal bool ScannedPhysical { get; set; }
         internal string? ScannedImageIdentity { get; set; }
         internal string? ScannedParentIdentity { get; set; }
-        internal Guid PartitionGuid { get; init; }
+        /// <summary>GPT 分区表记录的分区唯一 GUID；MBR 等不提供 GUID 的分区为 <see cref="Guid.Empty"/>。</summary>
+        /// <fielddoc><meaning>GPT 分区唯一 GUID。</meaning><values kind="format">GPT 分区返回非空 GUID；MBR 分区返回全零 GUID。</values></fielddoc>
+        public Guid PartitionGuid { get; init; }
         internal ulong StartLba { get; init; }
         internal HostDiskSnapshot? ScannedDiskIdentity { get; set; }
         /// <summary>扫描器按分区表位置分配的编号；GPT 条目和 MBR 主分区从 1 开始，MBR 逻辑分区从 5 开始。</summary>

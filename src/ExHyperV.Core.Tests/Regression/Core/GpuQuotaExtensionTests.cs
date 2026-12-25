@@ -319,4 +319,95 @@ public sealed class GpuQuotaExtensionTests
         Assert.IsFalse(wrongVm.Success);
         Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.Conflict, wrongVm.ErrorKind);
     }
+
+    [TestMethod]
+    public async Task OversizedExtensionStdout_TerminatesRealChildProcessAndMarksWriteOutcomeUnknown()
+    {
+        static System.Diagnostics.Process StartNoisyChild()
+        {
+            var process = new System.Diagnostics.Process
+            {
+                StartInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                }
+            };
+            process.StartInfo.ArgumentList.Add("-NoLogo");
+            process.StartInfo.ArgumentList.Add("-NoProfile");
+            process.StartInfo.ArgumentList.Add("-NonInteractive");
+            process.StartInfo.ArgumentList.Add("-Command");
+            process.StartInfo.ArgumentList.Add("1..270 | ForEach-Object { '{}' }; Start-Sleep -Seconds 30");
+            Assert.IsTrue(process.Start());
+            return process;
+        }
+
+        using (var writeChild = StartNoisyChild())
+        {
+            var writeResult = await ProcessGpuQuotaExtensionTransport.ExecuteStartedProcessAsync(
+                writeChild, SampleRequest(), CancellationToken.None);
+            Assert.AreEqual(GpuQuotaOutcome.Unknown, writeResult.Outcome);
+            Assert.AreEqual("EXT-IO-LOST", writeResult.DiagnosticId);
+            Assert.IsTrue(writeChild.WaitForExit(5000), "Oversized write child process must be killed before unmount.");
+        }
+
+        using (var probeChild = StartNoisyChild())
+        {
+            var probeReq = SampleRequest() with { Action = "probe" };
+            var probeResult = await ProcessGpuQuotaExtensionTransport.ExecuteStartedProcessAsync(
+                probeChild, probeReq, CancellationToken.None);
+            Assert.AreEqual(GpuQuotaOutcome.Failed, probeResult.Outcome);
+            Assert.AreEqual("EXT-PROTO-ERR", probeResult.DiagnosticId);
+            Assert.IsTrue(probeChild.WaitForExit(5000), "Oversized probe child process must be killed immediately.");
+        }
+    }
+
+    [TestMethod]
+    public void SelectStandaloneQuotaPartition_SelectsExactGptGuidAndRejectsAmbiguousPartitionNumber()
+    {
+        var guidA = Guid.Parse("aaaaaaaa-1111-4111-8111-111111111111");
+        var guidB = Guid.Parse("bbbbbbbb-2222-4222-8222-222222222222");
+        var gptA = new ExHyperV.Models.DiskPartitionInfo(2, 64UL << 30, ExHyperV.Models.OperatingSystemType.Windows, "Windows")
+            { DiskPath = @"D:\VMs\DiskA.vhdx", PartitionGuid = guidA };
+        var gptB = new ExHyperV.Models.DiskPartitionInfo(2, 64UL << 30, ExHyperV.Models.OperatingSystemType.Windows, "Windows")
+            { DiskPath = @"D:\VMs\DiskB.vhdx", PartitionGuid = guidB };
+
+        var exactB = ExHyperV.Services.VmGpuService.SelectStandaloneWindowsPartition([gptA, gptB], guidB.ToString("D"));
+        Assert.AreSame(gptB, exactB.Partition);
+
+        var ambiguousGptNumber = ExHyperV.Services.VmGpuService.SelectStandaloneWindowsPartition([gptA, gptB], "2");
+        Assert.IsNull(ambiguousGptNumber.Partition);
+        Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.Conflict, ambiguousGptNumber.ErrorKind);
+
+        var mbrA = new ExHyperV.Models.DiskPartitionInfo(2, 64UL << 30, ExHyperV.Models.OperatingSystemType.Windows, "Windows")
+            { DiskPath = @"D:\VMs\MbrA.vhdx" };
+        var mbrB = new ExHyperV.Models.DiskPartitionInfo(2, 64UL << 30, ExHyperV.Models.OperatingSystemType.Windows, "Windows")
+            { DiskPath = @"D:\VMs\MbrB.vhdx" };
+
+        var ambiguousMbr = ExHyperV.Services.VmGpuService.SelectStandaloneWindowsPartition([mbrA, mbrB], "2");
+        Assert.IsNull(ambiguousMbr.Partition);
+        Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.Conflict, ambiguousMbr.ErrorKind);
+
+        var singleMbr = ExHyperV.Services.VmGpuService.SelectStandaloneWindowsPartition([mbrA], "2");
+        Assert.AreSame(mbrA, singleMbr.Partition);
+    }
+
+    [TestMethod]
+    public void GpuDiskEligibility_RejectsStalePassthroughAndUnnumberedPhysicalDisks()
+    {
+        Assert.IsTrue(ExHyperV.Services.VmGpuService.IsEligibleGpuDiskAttachment(new ExHyperV.Models.VmStorageAttachment
+            { DriveType = "HardDisk", DiskType = "Virtual", PathOrDiskNumber = @"D:\VMs\System.vhdx" }));
+        Assert.IsTrue(ExHyperV.Services.VmGpuService.IsEligibleGpuDiskAttachment(new ExHyperV.Models.VmStorageAttachment
+            { DriveType = "HardDisk", DiskType = "Physical", DiskNumber = 2, IsPassthroughStale = false }));
+        Assert.IsFalse(ExHyperV.Services.VmGpuService.IsEligibleGpuDiskAttachment(new ExHyperV.Models.VmStorageAttachment
+            { DriveType = "HardDisk", DiskType = "Physical", DiskNumber = 2, IsPassthroughStale = true }));
+        Assert.IsFalse(ExHyperV.Services.VmGpuService.IsEligibleGpuDiskAttachment(new ExHyperV.Models.VmStorageAttachment
+            { DriveType = "HardDisk", DiskType = "Physical", DiskNumber = -1, IsPassthroughStale = false }));
+        Assert.IsFalse(ExHyperV.Services.VmGpuService.IsEligibleGpuDiskAttachment(new ExHyperV.Models.VmStorageAttachment
+            { DriveType = "DvdDrive", DiskType = "Virtual", PathOrDiskNumber = @"D:\ISO\Win.iso" }));
+    }
 }

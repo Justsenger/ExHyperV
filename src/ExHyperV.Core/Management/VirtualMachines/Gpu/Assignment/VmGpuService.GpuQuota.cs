@@ -39,29 +39,38 @@ namespace ExHyperV.Services
                     kind: ApiErrorKind.InvalidState);
             }
 
-            DiskPartitionInfo? selected;
-            if (string.IsNullOrWhiteSpace(partitionGuidOrNumber))
-            {
-                if (windowsPartitions.Length > 1)
-                    return ApiResponse<GpuQuotaExecutionResult>.Fail(
-                        Properties.Resources.Gpu_InvalidPartition,
-                        kind: ApiErrorKind.Conflict);
-                selected = windowsPartitions[0];
-            }
-            else
-            {
-                string selector = partitionGuidOrNumber.Trim();
-                selected = windowsPartitions.FirstOrDefault(p =>
-                    (p.PartitionGuid != Guid.Empty && string.Equals(p.PartitionGuid.ToString("D"), selector, StringComparison.OrdinalIgnoreCase)) ||
-                    string.Equals(p.PartitionNumber.ToString(), selector, StringComparison.OrdinalIgnoreCase));
-                if (selected == null)
-                    return ApiResponse<GpuQuotaExecutionResult>.Fail(
-                        Properties.Resources.Gpu_InvalidPartition,
-                        kind: ApiErrorKind.InvalidArgument);
-            }
+            var (selected, errorKind) = SelectStandaloneWindowsPartition(windowsPartitions, partitionGuidOrNumber);
+            if (selected == null)
+                return ApiResponse<GpuQuotaExecutionResult>.Fail(Properties.Resources.Gpu_InvalidPartition, kind: errorKind);
 
             return await ExecuteStandaloneGpuQuotaAsync(
                 vmId, selected, quotas, action, progressCallback, quotaCoordinator, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static (DiskPartitionInfo? Partition, ApiErrorKind ErrorKind) SelectStandaloneWindowsPartition(
+            IReadOnlyList<DiskPartitionInfo> windowsPartitions, string? partitionGuidOrNumber)
+        {
+            if (windowsPartitions.Count == 0)
+                return (null, ApiErrorKind.InvalidState);
+
+            if (string.IsNullOrWhiteSpace(partitionGuidOrNumber))
+            {
+                return windowsPartitions.Count == 1
+                    ? (windowsPartitions[0], ApiErrorKind.None)
+                    : (null, ApiErrorKind.Conflict);
+            }
+
+            string selector = partitionGuidOrNumber.Trim();
+            DiskPartitionInfo[] matches = Guid.TryParse(selector, out var targetGuid) && targetGuid != Guid.Empty
+                ? windowsPartitions.Where(p => p.PartitionGuid == targetGuid).ToArray()
+                : windowsPartitions.Where(p => string.Equals(
+                    p.PartitionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    selector,
+                    StringComparison.OrdinalIgnoreCase)).ToArray();
+
+            if (matches.Length == 0) return (null, ApiErrorKind.InvalidArgument);
+            if (matches.Length > 1) return (null, ApiErrorKind.Conflict);
+            return (matches[0], ApiErrorKind.None);
         }
 
         // Core owns the entire disk lock, mount, partition identity check, and unmount cleanup lease.

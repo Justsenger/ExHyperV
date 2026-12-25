@@ -17,6 +17,7 @@
   "P:ExHyperV.Models.DiskPartitionInfo.IsBitLocker": "\u6839\u636E\u5206\u533A\u9996\u6247\u533A\u8BC6\u522B BitLocker\uFF1BGPU \u90E8\u7F72\u524D\u9700\u8981\u89E3\u9501\u6B64\u7C7B\u5206\u533A\u3002",
   "P:ExHyperV.Models.DiskPartitionInfo.IsPhysicalDisk": "\u6240\u5C5E\u78C1\u76D8\u7684\u6765\u6E90\u7C7B\u578B\u3002",
   "P:ExHyperV.Models.DiskPartitionInfo.OsType": "\u7531\u5206\u533A\u7C7B\u578B GUID \u6216 MBR \u7C7B\u578B\u53F7\u63A8\u65AD\u7684\u7528\u9014\uFF0C\u4E0D\u68C0\u67E5\u5206\u533A\u4E2D\u7684\u7CFB\u7EDF\u6587\u4EF6\u3002",
+  "P:ExHyperV.Models.DiskPartitionInfo.PartitionGuid": "GPT \u5206\u533A\u552F\u4E00 GUID\u3002",
   "P:ExHyperV.Models.DiskPartitionInfo.PartitionNumber": "\u5206\u533A\u5728\u78C1\u76D8\u5206\u533A\u8868\u4E2D\u7684\u7F16\u53F7\u3002",
   "P:ExHyperV.Models.DiskPartitionInfo.SizeGiB": "\u6362\u7B97\u4E3A GiB \u7684\u5206\u533A\u5BB9\u91CF\u3002",
   "P:ExHyperV.Models.DiskPartitionInfo.SizeInBytes": "\u5206\u533A\u5BB9\u91CF\u3002",

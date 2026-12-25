@@ -22319,6 +22319,24 @@
       "group": "devices",
       "readOnly": false
     },
+    "P:ExHyperV.Models.DiskPartitionInfo.PartitionGuid": {
+      "title": "分区 GUID",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ],
+        [
+          "管理层面",
+          "工具",
+          "磁盘分区解析"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
     "P:ExHyperV.Models.DiskPartitionInfo.PartitionNumber": {
       "title": "分区编号",
       "paths": [

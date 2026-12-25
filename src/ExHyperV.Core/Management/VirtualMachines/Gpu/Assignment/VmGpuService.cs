@@ -343,7 +343,7 @@ namespace ExHyperV.Services
                 return new([], [state.Success ? SR.Gpu_VmMustBeOffForPartitionScan : state.Error], []);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) return new([], [storage.Error], []);
-            var targets = storage.Data!.Where(i => i.DriveType == "HardDisk").Select(i => new VmDiskTarget
+            var targets = storage.Data!.Where(IsEligibleGpuDiskAttachment).Select(i => new VmDiskTarget
             {
                 IsPhysical = i.DiskType == "Physical",
                 Path = i.PathOrDiskNumber,
@@ -523,6 +523,11 @@ namespace ExHyperV.Services
             StringBuilder lpFileSystemNameBuffer,
             uint nFileSystemNameSize);
 
+        internal static bool IsEligibleGpuDiskAttachment(VmStorageAttachment item)
+            => item.DriveType == "HardDisk"
+               && !item.IsPassthroughStale
+               && (item.DiskType != "Physical" || item.DiskNumber >= 0);
+
         private static async Task VerifyDiskTargetAsync(Guid vmId, VmDiskTarget target)
         {
             var state = await VmConfigurationState.ReadAsync(vmId);
@@ -530,7 +535,7 @@ namespace ExHyperV.Services
                 throw new InvalidOperationException(SR.Gpu_VmNotOffDiskOperationStopped);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) throw new IOException(storage.Error);
-            if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
+            if (!storage.Data!.Any(item => IsEligibleGpuDiskAttachment(item) &&
                 (item.DiskType == "Physical") == target.IsPhysical &&
                 (target.IsPhysical ? item.DiskNumber == target.PhysicalDiskNumber :
                     string.Equals(item.PathOrDiskNumber, target.Path, StringComparison.OrdinalIgnoreCase))))

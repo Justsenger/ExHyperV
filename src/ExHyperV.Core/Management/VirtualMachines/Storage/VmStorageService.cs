@@ -727,6 +727,7 @@ namespace ExHyperV.Services
                     var isoResult = await CreateIsoFromDirectoryAsync(request.IsoSourcePath!, pathOrNumber, request.IsoVolumeLabel);
                     if (!isoResult.Success)
                         return ApiResponse<VmStorageSlot>.Fail(isoResult.Message, kind: ApiErrorKind.OperationFailed);
+                    RegisterCreatedFileOwnership(ownership, pathOrNumber, onVhdCreated);
                 }
 
                 if (controllerType == "SCSI")
@@ -839,10 +840,7 @@ namespace ExHyperV.Services
                     ownership.IsUncertain |= createResult.OutcomeUnknown;
                     if (!createResult.Response.Success || ownership.IsUncertain)
                         return await Fail(FriendlyError.LastSentence(createResult.Response.Error));
-                    ownership.VhdPath = pathOrNumber;
-                    onVhdCreated?.Invoke(pathOrNumber);
-                    // 创建事务接管文件后只由它删除；避免内外两次清理之间误删同路径的新文件。
-                    if (onVhdCreated != null) ownership.VhdPath = null;
+                    RegisterCreatedFileOwnership(ownership, pathOrNumber, onVhdCreated);
                 }
 
                 string slotSubType = driveType == "DvdDrive"
@@ -1436,7 +1434,7 @@ namespace ExHyperV.Services
             if (!hvDiskResp.HasData) return Missing();
             string deviceId = hvDiskResp.Data;
 
-            RasdInfo? slotRasd = null;
+            var matchedSlots = new List<RasdInfo>();
             foreach (var rasd in rasdResp.Data.Where(r => r.ResourceType == 17))
             {
                 var slotResp = await WmiApi.QueryFirstAsync(
@@ -1444,15 +1442,13 @@ namespace ExHyperV.Services
                     obj => (obj["HostResource"] as string[])?.FirstOrDefault() ?? "",
                     WmiScope.HyperV);
 
-                if (slotResp.HasData && slotResp.Data.Contains(
-                    deviceId.Replace(@"\", @"\\"), StringComparison.OrdinalIgnoreCase))
-                {
-                    slotRasd = rasd;
-                    break;
-                }
+                if (!slotResp.Success) return Failed(slotResp);
+                if (slotResp.HasData && MatchesPhysicalDiskHostResource(slotResp.Data, deviceId))
+                    matchedSlots.Add(rasd);
             }
 
-            if (slotRasd == null) return Missing();
+            if (matchedSlots.Count != 1) return Missing();
+            RasdInfo slotRasd = matchedSlots[0];
 
             var segs = slotRasd.InstanceID.Split('\\');
             if (segs.Length < 5) return Missing();
@@ -1497,6 +1493,26 @@ namespace ExHyperV.Services
                 ? failure
                 : failure.WithDiagnostic(removeResult.DiagnosticCode, removeResult.DiagnosticArgs.ToArray());
         });
+
+        internal static void RegisterCreatedFileOwnership(
+            VmStorageCreationOwnership ownership, string createdPath, Action<string>? onCreated)
+        {
+            ownership.VhdPath = createdPath;
+            onCreated?.Invoke(createdPath);
+            // 创建事务接管文件后只由它删除；避免内外两次清理之间误删同路径的新文件。
+            if (onCreated != null) ownership.VhdPath = null;
+        }
+
+        internal static bool MatchesPhysicalDiskHostResource(string? hostResource, string expectedDeviceId)
+        {
+            if (string.IsNullOrWhiteSpace(hostResource) || string.IsNullOrWhiteSpace(expectedDeviceId))
+                return false;
+            var match = Regex.Match(hostResource, "DeviceID=\"([^\"]+)\"");
+            if (!match.Success) return false;
+            string actualDeviceId = match.Groups[1].Value.Replace("\\\\", "\\");
+            string normalizedExpected = expectedDeviceId.Replace("\\\\", "\\");
+            return string.Equals(actualDeviceId, normalizedExpected, StringComparison.OrdinalIgnoreCase);
+        }
 
         // 内部辅助数据模型
 

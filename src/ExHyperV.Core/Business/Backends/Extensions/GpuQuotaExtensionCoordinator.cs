@@ -57,6 +57,14 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
         if (!process.Start())
             throw new IOException("Failed to start on-demand extension process.");
 
+        return await ExecuteStartedProcessAsync(process, request, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<GpuQuotaExecutionResult> ExecuteStartedProcessAsync(
+        Process process,
+        GpuQuotaRequest request,
+        CancellationToken cancellationToken)
+    {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(DefaultTimeout);
         var ct = timeoutCts.Token;
@@ -121,7 +129,7 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
             }
             throw;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or InvalidDataException)
         {
             TryKill(process);
             return new GpuQuotaExecutionResult(

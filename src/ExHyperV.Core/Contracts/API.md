@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: d1e5b65e11b16b7657a3fc1b7575ff608a4e9a90346093d0bfe185e1a8775819 -->
+<!-- source-sha256: c656b88982453a4ded43942cf9dd36e3393f7c58a3f9053cae080720fe054ad6 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -1968,6 +1968,7 @@ Unknown = 0
 | [` public bool IsBitLocker { get; set; } `](#api-029eab86646156d3) | 是否检测到 BitLocker 分区首扇区签名；为 true 时 GPU 部署要求先解锁。 |
 | [` public bool IsPhysicalDisk { get; set; } `](#api-647582ff53c828ac) | 是否为物理直通磁盘上的分区。 |
 | [` public OperatingSystemType OsType { get; } `](#api-5069018406e6b2a1) | 由分区类型 GUID 或 MBR 类型号推断的用途，不检查分区中的系统文件。 |
+| [` public Guid PartitionGuid { get; init; } `](#api-e54c4d3562dfbcad) | GPT 分区表记录的分区唯一 GUID；MBR 等不提供 GUID 的分区为 Guid.Empty。 |
 | [` public int PartitionNumber { get; } `](#api-2e75a37d34df9d9b) | 扫描器按分区表位置分配的编号；GPT 条目和 MBR 主分区从 1 开始，MBR 逻辑分区从 5 开始。 |
 | [` public double SizeGiB { get; } `](#api-d8e53eb0ec0a56dc) | 按 1024&#179; 字节换算的分区容量，单位为 GiB。 |
 | [` public ulong SizeInBytes { get; } `](#api-c987017560b2fd61) | 分区容量，单位为字节。 |
@@ -2094,6 +2095,25 @@ public OperatingSystemType OsType { get; }
 功能归属：管理层面 / 虚拟机 / GPU，管理层面 / 工具 / 磁盘分区解析。
 
 由分区类型 GUID 或 MBR 类型号推断的用途，不检查分区中的系统文件。
+
+<a id="api-e54c4d3562dfbcad"></a>
+
+##### 分区 GUID（属性）
+
+```csharp
+public Guid PartitionGuid { get; init; }
+```
+
+功能归属：管理层面 / 虚拟机 / GPU，管理层面 / 工具 / 磁盘分区解析。
+
+GPT 分区表记录的分区唯一 GUID；MBR 等不提供 GUID 的分区为 `Guid.Empty`。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | GPT 分区唯一 GUID。 |
+| 取值与默认 | GPT 分区返回非空 GUID；MBR 分区返回全零 GUID。 |
 
 <a id="api-2e75a37d34df9d9b"></a>
 

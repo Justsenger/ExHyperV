@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "d1e5b65e11b16b7657a3fc1b7575ff608a4e9a90346093d0bfe185e1a8775819"
+    "contentSha256": "c656b88982453a4ded43942cf9dd36e3393f7c58a3f9053cae080720fe054ad6"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -2152,7 +2152,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 64,
+          "order": 66,
           "signature": "public DiskPartitionInfo(int number, ulong size, OperatingSystemType osType, string typeDescription);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-c2f9b2df9da28fb2\u0022\u003EDiskPartitionInfo\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E number, \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E size, \u003Ca href=\u0022#api-f9be4f964cd193ac\u0022\u003EOperatingSystemType\u003C/a\u003E osType, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E typeDescription);",
           "presentation": {
@@ -2233,7 +2233,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 46,
+          "order": 48,
           "signature": "public string DiskDisplayName { get; set; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DiskDisplayName { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -2295,7 +2295,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 44,
+          "order": 46,
           "signature": "public string DiskPath { get; set; } = string.Empty;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DiskPath { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.Empty;",
           "presentation": {
@@ -2357,7 +2357,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 77,
+          "order": 79,
           "signature": "public string DisplayName { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DisplayName { get; }",
           "presentation": {
@@ -2419,7 +2419,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 56,
+          "order": 58,
           "signature": "public bool IsBitLocker { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsBitLocker { get; set; }",
           "presentation": {
@@ -2481,7 +2481,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 49,
+          "order": 51,
           "signature": "public bool IsPhysicalDisk { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsPhysicalDisk { get; set; }",
           "presentation": {
@@ -2543,7 +2543,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 38,
+          "order": 40,
           "signature": "public OperatingSystemType OsType { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-f9be4f964cd193ac\u0022\u003EOperatingSystemType\u003C/a\u003E OsType { get; }",
           "presentation": {
@@ -2578,6 +2578,68 @@
           "summaryText": "\u7531\u5206\u533A\u7C7B\u578B GUID \u6216 MBR \u7C7B\u578B\u53F7\u63A8\u65AD\u7684\u7528\u9014\uFF0C\u4E0D\u68C0\u67E5\u5206\u533A\u4E2D\u7684\u7CFB\u7EDF\u6587\u4EF6\u3002"
         },
         {
+          "id": "api-e54c4d3562dfbcad",
+          "uid": "P:ExHyperV.Models.DiskPartitionInfo.PartitionGuid",
+          "toolGroup": "devices",
+          "readOnly": false,
+          "name": "PartitionGuid",
+          "displayName": "\u5206\u533A GUID",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u865A\u62DF\u673A",
+            "\u4FEE\u6539",
+            "GPU"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u865A\u62DF\u673A",
+              "\u4FEE\u6539",
+              "GPU"
+            ],
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5DE5\u5177",
+              "\u78C1\u76D8\u5206\u533A\u89E3\u6790"
+            ]
+          ],
+          "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 30,
+          "signature": "public Guid PartitionGuid { get; init; }",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid PartitionGuid { get; init; }",
+          "presentation": {
+            "expression": "DiskPartitionInfo.PartitionGuid",
+            "valueType": "Guid",
+            "valueTypeHtml": "Guid",
+            "enumTypeId": null,
+            "callable": false,
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EGPT \u5206\u533A\u8FD4\u56DE\u975E\u7A7A GUID\uFF1BMBR \u5206\u533A\u8FD4\u56DE\u5168\u96F6 GUID\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EGPT \u5206\u533A\u552F\u4E00 GUID\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "GPT \u5206\u533A\u8868\u8BB0\u5F55\u7684\u5206\u533A\u552F\u4E00 GUID\uFF1BMBR \u7B49\u4E0D\u63D0\u4F9B GUID \u7684\u5206\u533A\u4E3A \u003Ccode\u003EGuid.Empty\u003C/code\u003E\u3002",
+          "summaryText": "GPT \u5206\u533A\u8868\u8BB0\u5F55\u7684\u5206\u533A\u552F\u4E00 GUID\uFF1BMBR \u7B49\u4E0D\u63D0\u4F9B GUID \u7684\u5206\u533A\u4E3A \u3002"
+        },
+        {
           "id": "api-2e75a37d34df9d9b",
           "uid": "P:ExHyperV.Models.DiskPartitionInfo.PartitionNumber",
           "toolGroup": "devices",
@@ -2607,7 +2669,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 33,
+          "order": 35,
           "signature": "public int PartitionNumber { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E PartitionNumber { get; }",
           "presentation": {
@@ -2669,7 +2731,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 74,
+          "order": 76,
           "signature": "public double SizeGiB { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Edouble\u003C/span\u003E SizeGiB { get; }",
           "presentation": {
@@ -2731,7 +2793,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 36,
+          "order": 38,
           "signature": "public ulong SizeInBytes { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E SizeInBytes { get; }",
           "presentation": {
@@ -2793,7 +2855,7 @@
           "source": "Management/Tools/Partitions/DiskPartitionInfo.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 40,
+          "order": 42,
           "signature": "public string TypeDescription { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E TypeDescription { get; }",
           "presentation": {
@@ -112658,7 +112720,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 622,
+          "order": 627,
           "signature": "public async Task\u003CApiResponse\u003E AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; AssignGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-7e834c339070727a\u0022\u003EHostGpuInfo\u003C/a\u003E gpu);",
           "presentation": {
@@ -112797,7 +112859,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 613,
+          "order": 618,
           "signature": "public static VmModificationCondition GetPartitionModificationCondition(VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetPartitionModificationCondition(\u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -112997,7 +113059,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 765,
+          "order": 770,
           "signature": "public Task\u003CApiResponse\u003E RemoveGpuPartitionAsync(Guid vmId, VmGpuAssignment assignment);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E assignment);",
           "presentation": {
@@ -155327,7 +155389,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1348,
+          "order": 1346,
           "signature": "public static async Task\u003CApiResponse\u003CVmStorageSlot\u003E\u003E DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-cc76a9e383bed2e6\u0022\u003EVmStorageSlot\u003C/a\u003E\u0026gt;\u0026gt; DetachPhysicalDiskAsync(Guid vmId, \u003Ca href=\u0022#api-4999a42e73dce6e6\u0022\u003EHostDiskInfo\u003C/a\u003E disk);",
           "presentation": {
@@ -156980,7 +157042,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1238,
+          "order": 1236,
           "signature": "public static Task\u003CApiResponse\u003E ModifyDvdDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newIsoPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyDvdDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newIsoPath);",
           "presentation": {
@@ -157054,7 +157116,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1247,
+          "order": 1245,
           "signature": "public static Task\u003CApiResponse\u003E ModifyHardDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyHardDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newPath);",
           "presentation": {
@@ -157286,7 +157348,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1123,
+          "order": 1121,
           "signature": "public static async Task\u003CApiResponse\u003E RemoveDriveAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; RemoveDriveAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {

@@ -38,26 +38,9 @@ namespace ExHyperV.Services
                     kind: ApiErrorKind.InvalidState);
             }
 
-            DiskPartitionInfo? selected;
-            if (string.IsNullOrWhiteSpace(partitionGuidOrNumber))
-            {
-                if (windowsPartitions.Length > 1)
-                    return ApiResponse<GpuCountersExecutionResult>.Fail(
-                        Properties.Resources.Gpu_InvalidPartition,
-                        kind: ApiErrorKind.Conflict);
-                selected = windowsPartitions[0];
-            }
-            else
-            {
-                string selector = partitionGuidOrNumber.Trim();
-                selected = windowsPartitions.FirstOrDefault(p =>
-                    (p.PartitionGuid != Guid.Empty && string.Equals(p.PartitionGuid.ToString("D"), selector, StringComparison.OrdinalIgnoreCase)) ||
-                    string.Equals(p.PartitionNumber.ToString(), selector, StringComparison.OrdinalIgnoreCase));
-                if (selected == null)
-                    return ApiResponse<GpuCountersExecutionResult>.Fail(
-                        Properties.Resources.Gpu_InvalidPartition,
-                        kind: ApiErrorKind.InvalidArgument);
-            }
+            var (selected, errorKind) = SelectStandaloneWindowsPartition(windowsPartitions, partitionGuidOrNumber);
+            if (selected == null)
+                return ApiResponse<GpuCountersExecutionResult>.Fail(Properties.Resources.Gpu_InvalidPartition, kind: errorKind);
 
             return await ExecuteStandaloneGpuCountersAsync(
                 vmId, selected, action, progressCallback, countersCoordinator, cancellationToken).ConfigureAwait(false);
