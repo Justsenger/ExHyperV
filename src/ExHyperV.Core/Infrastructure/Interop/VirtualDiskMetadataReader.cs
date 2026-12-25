@@ -7,7 +7,7 @@ namespace ExHyperV.Tools;
 
 /// <summary>通过 VirtDisk 只读查询本机可访问的 VHD/VHDX 文件；不挂载、修复或修改磁盘。</summary>
 /// <remarks>单次查询范围内复用信息缓冲区，每个文件句柄在读取后释放。实例不支持并发使用或并发释放。</remarks>
-internal sealed class VirtualDiskMetadataReader : IDisposable
+internal sealed partial class VirtualDiskMetadataReader : IDisposable
 {
     private const int MaximumInformationSize = 1024 * 1024;
     private static readonly Guid MicrosoftVendor = new("EC984AEC-A0F9-47E9-901F-71415A66345B");
@@ -320,16 +320,16 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         internal Guid ResiliencyGuid;
     }
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint OpenVirtualDisk(ref VirtualStorageType storageType, string path,
+        internal static partial uint OpenVirtualDisk(ref VirtualStorageType storageType, string path,
             uint accessMask, uint flags, ref OpenParameters parameters, out IntPtr handle);
 
-        [DllImport("virtdisk.dll", ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint GetVirtualDiskInformation(SafeFileHandle handle, ref uint informationSize,
+        internal static partial uint GetVirtualDiskInformation(SafeFileHandle handle, ref uint informationSize,
             InformationBuffer information, out uint sizeUsed);
     }
 }

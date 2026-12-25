@@ -1,0 +1,28 @@
+<Project>
+  <!-- Build an AnyCPU service for the guest's inbox CLR independently of the host RID.
+       Use the same SDK generator as Core, including in cross-platform contract builds. -->
+  <PropertyGroup>
+    <GuestFramework>$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net48)/build/.NETFramework/v4.8</GuestFramework>
+    <GuestInterop>$(MSBuildProjectDirectory)/Infrastructure/Interop/Downlevel</GuestInterop>
+  </PropertyGroup>
+  <ItemGroup>
+    <GuestCompile Include="$(MSBuildThisFileDirectory)*.cs;$(GuestInterop)/LibraryImportAttribute.cs" />
+    <Compile Remove="@(GuestCompile)" />
+  </ItemGroup>
+  <Target Name="EmbedGpuMetadataService" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)VgpuMetaOnceService.exe" LogicalName="ExHyperV.VgpuMetaOnceService.exe" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BuildGpuMetadataService" BeforeTargets="CoreCompile" DependsOnTargets="ResolveReferences"
+          Inputs="@(GuestCompile);$(GuestInterop)/Framework.globalconfig;$(MSBuildThisFileFullPath);$(ProjectAssetsFile)"
+          Outputs="$(IntermediateOutputPath)VgpuMetaOnceService.exe">
+    <ItemGroup>
+      <GuestGenerator Include="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.Interop.LibraryImportGenerator' Or '%(Filename)' == 'Microsoft.Interop.SourceGeneration'" />
+    </ItemGroup>
+    <Csc Sources="@(GuestCompile)" TargetType="exe" Platform="anycpu" OutputAssembly="$(IntermediateOutputPath)VgpuMetaOnceService.exe"
+         Analyzers="@(GuestGenerator)" AnalyzerConfigFiles="$(GuestInterop)/Framework.globalconfig"
+         References="$(GuestFramework)/mscorlib.dll;$(GuestFramework)/System.dll;$(GuestFramework)/System.ServiceProcess.dll"
+         NoStandardLib="true" NoConfig="true" AllowUnsafeBlocks="true" Deterministic="true" Optimize="true" TreatWarningsAsErrors="true" />
+  </Target>
+</Project>

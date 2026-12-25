@@ -55,7 +55,7 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
     }
 }
 
-internal class StateFiles(string directory, bool credential = false)
+internal partial class StateFiles(string directory, bool credential = false)
 {
     private const uint GenericRead = 0x80000000u;
     private const uint ReadControl = 0x00020000u;
@@ -283,8 +283,8 @@ internal class StateFiles(string directory, bool credential = false)
             throw new UnauthorizedAccessException(L.Get("State_InsecureOwnerOrAcl"));
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern SafeFileHandle CreateFileW(
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(
         string lpFileName,
         uint dwDesiredAccess,
         FileShare dwShareMode,
@@ -293,16 +293,16 @@ internal class StateFiles(string directory, bool credential = false)
         uint dwFlagsAndAttributes,
         nint hTemplateFile);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle hFile, out ByHandleFileInformation lpFileInformation);
+    private static partial bool GetFileInformationByHandle(SafeFileHandle hFile, out ByHandleFileInformation lpFileInformation);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern unsafe bool SetFileInformationByHandle(SafeFileHandle hFile, int fileInformationClass, void* lpFileInformation, uint dwBufferSize);
+    private static unsafe partial bool SetFileInformationByHandle(SafeFileHandle hFile, int fileInformationClass, void* lpFileInformation, uint dwBufferSize);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", ExactSpelling = true)]
-    private static extern uint GetSecurityInfo(
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("advapi32.dll")]
+    private static partial uint GetSecurityInfo(
         SafeFileHandle handle,
         int objectType,
         uint securityInfo,
@@ -312,11 +312,11 @@ internal class StateFiles(string directory, bool credential = false)
         out nint ppSacl,
         out nint ppSecurityDescriptor);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", SetLastError = true, ExactSpelling = true)]
-    private static extern uint GetSecurityDescriptorLength(nint pSecurityDescriptor);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("advapi32.dll", SetLastError = true)]
+    private static partial uint GetSecurityDescriptorLength(nint pSecurityDescriptor);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern nint LocalFree(nint hMem);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint hMem);
 }
 
 internal sealed class StateTempDirectory(string rootStateDirectory, string subDirectoryName, bool credential = false)

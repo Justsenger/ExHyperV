@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Services;
 
 /// <summary>协调使用同一资源键的 Core 调用者；不阻止未遵循此协议的外部工具。</summary>
-internal static class HostResourceLock
+internal static partial class HostResourceLock
 {
     private const uint SynchronizeAndModify = 0x00100001;
     private static readonly AsyncLocal<HeldScope?> CurrentScope = new();
@@ -191,19 +191,19 @@ internal static class HostResourceLock
         internal int InheritHandle;
     }
 
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string descriptor,
+    private static partial bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string descriptor,
         uint revision, out nint securityDescriptor, out uint size);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeWaitHandle CreateMutexExW(ref SecurityAttributes attributes, string name,
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeWaitHandle CreateMutexExW(ref SecurityAttributes attributes, string name,
         uint flags, uint access);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ReleaseMutex(SafeWaitHandle handle);
+    private static partial bool ReleaseMutex(SafeWaitHandle handle);
 
-    [DllImport("kernel32.dll")]
-    private static extern nint LocalFree(nint memory);
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint memory);
 }

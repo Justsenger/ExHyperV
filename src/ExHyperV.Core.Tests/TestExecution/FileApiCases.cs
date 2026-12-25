@@ -8,7 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Core.Tests.TestExecution;
 
-internal static class FileApiCases
+internal static partial class FileApiCases
 {
     internal static async Task PackageAsync(string id, ApiCaseContext c)
     {
@@ -166,7 +166,8 @@ internal static class FileApiCases
         return ~value;
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool DeviceIoControl(SafeFileHandle device, uint code, IntPtr input, int inputLength,
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle device, uint code, IntPtr input, int inputLength,
         IntPtr output, int outputLength, out int returned, IntPtr overlapped);
 }

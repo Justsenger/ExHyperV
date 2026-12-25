@@ -8,7 +8,7 @@ using ExHyperV.Services;
 
 namespace ExHyperV.Core.Tests.TestExecution;
 
-internal static class HostReadApiCases
+internal static partial class HostReadApiCases
 {
     internal static bool Supports(string api) => api is "HyperVHostService.GetVmmsStatus()" or "HyperVHostService.IsHypervisorPresent()"
         or "HyperVHostService.IsHyperVWmiNamespaceAvailable()"
@@ -263,8 +263,8 @@ internal static class HostReadApiCases
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct ServiceStatus { public uint Type, CurrentState, Accepted, Win32Exit, ServiceExit, Checkpoint, WaitHint; }
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr OpenSCManager(string? machine, string? database, uint access);
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr OpenService(IntPtr manager, string name, uint access);
-    [DllImport("advapi32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool QueryServiceStatus(IntPtr service, out ServiceStatus status);
-    [DllImport("advapi32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool CloseServiceHandle(IntPtr handle);
+    [LibraryImport("advapi32.dll", EntryPoint = "OpenSCManagerW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)] private static partial IntPtr OpenSCManager(string? machine, string? database, uint access);
+    [LibraryImport("advapi32.dll", EntryPoint = "OpenServiceW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)] private static partial IntPtr OpenService(IntPtr manager, string name, uint access);
+    [LibraryImport("advapi32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] private static partial bool QueryServiceStatus(IntPtr service, out ServiceStatus status);
+    [LibraryImport("advapi32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool CloseServiceHandle(IntPtr handle);
 }

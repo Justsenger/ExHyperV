@@ -431,14 +431,14 @@ namespace ExHyperV.Services
             }
         }
 
-        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern int HcnOpenNetwork(ref Guid id, out IntPtr network, out IntPtr errorRecord);
+        [LibraryImport("computenetwork.dll")]
+        private static partial int HcnOpenNetwork(ref Guid id, out IntPtr network, out IntPtr errorRecord);
 
-        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern int HcnQueryNetworkProperties(IntPtr network, string query, out IntPtr properties, out IntPtr errorRecord);
+        [LibraryImport("computenetwork.dll", StringMarshalling = StringMarshalling.Utf16)]
+        private static partial int HcnQueryNetworkProperties(IntPtr network, string query, out IntPtr properties, out IntPtr errorRecord);
 
-        [DllImport("computenetwork.dll")]
-        private static extern int HcnCloseNetwork(IntPtr network);
+        [LibraryImport("computenetwork.dll")]
+        private static partial int HcnCloseNetwork(IntPtr network);
 
         internal sealed record HcnNetwork(bool Managed, string? Prefix);
 

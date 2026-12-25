@@ -14,7 +14,7 @@ namespace ExHyperV.Tools;
 /// 操作在不继承执行上下文的一次性线程上完成；即使撤销模拟失败，也等待该线程结束后才返回。
 /// 回调必须同步完成全部工作，不得启动逃离此范围的任务或返回尚未完成的异步操作。
 /// </remarks>
-internal static class TemporaryPrivileges
+internal static partial class TemporaryPrivileges
 {
     internal static T Run<T>(IReadOnlyList<string> names, Func<T> action)
     {
@@ -167,7 +167,7 @@ internal static class TemporaryPrivileges
     private static Win32Exception NativeError(string message)
         => new(Marshal.GetLastWin32Error(), message);
 
-    private static class Native
+    private static partial class Native
     {
         internal const uint TokenDuplicate = 0x0002;
         internal const uint TokenImpersonate = 0x0004;
@@ -194,43 +194,42 @@ internal static class TemporaryPrivileges
             internal uint Attributes;
         }
 
-        [DllImport("kernel32.dll")]
-        internal static extern nint GetCurrentProcess();
+        [LibraryImport("kernel32.dll")]
+        internal static partial nint GetCurrentProcess();
 
-        [DllImport("kernel32.dll")]
-        internal static extern nint GetCurrentThread();
+        [LibraryImport("kernel32.dll")]
+        internal static partial nint GetCurrentThread();
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool OpenThreadToken(nint thread, uint access,
+        internal static partial bool OpenThreadToken(nint thread, uint access,
             [MarshalAs(UnmanagedType.Bool)] bool openAsSelf, out SafeAccessTokenHandle token);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool OpenProcessToken(nint process, uint access, out SafeAccessTokenHandle token);
+        internal static partial bool OpenProcessToken(nint process, uint access, out SafeAccessTokenHandle token);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool DuplicateTokenEx(SafeAccessTokenHandle source, uint access,
+        internal static partial bool DuplicateTokenEx(SafeAccessTokenHandle source, uint access,
             nint attributes, int impersonationLevel, int tokenType, out SafeAccessTokenHandle token);
 
-        [DllImport("advapi32.dll", EntryPoint = "LookupPrivilegeValueW", CharSet = CharSet.Unicode,
-            ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("advapi32.dll", EntryPoint = "LookupPrivilegeValueW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool LookupPrivilegeValue(string? systemName, string name, out Luid luid);
+        internal static partial bool LookupPrivilegeValue(string? systemName, string name, out Luid luid);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool AdjustTokenPrivileges(SafeAccessTokenHandle token,
+        internal static partial bool AdjustTokenPrivileges(SafeAccessTokenHandle token,
             [MarshalAs(UnmanagedType.Bool)] bool disableAll, ref TokenPrivileges state,
             uint bufferLength, nint previousState, nint returnLength);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetThreadToken(nint thread, SafeAccessTokenHandle token);
+        internal static partial bool SetThreadToken(nint thread, SafeAccessTokenHandle token);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool RevertToSelf();
+        internal static partial bool RevertToSelf();
     }
 }

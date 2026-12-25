@@ -10,7 +10,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Mcp.Hosting;
 
-internal static class LocalFilePaths
+internal static partial class LocalFilePaths
 {
     internal static string Normalize(string path)
     {
@@ -87,7 +87,7 @@ internal static class LocalFilePaths
         }
     }
 
-    internal sealed class IsoSource : IDisposable
+    internal sealed partial class IsoSource : IDisposable
     {
         private const uint GenericRead = 0x80000000;
         private const uint OpenReparsePoint = 0x00200000;
@@ -123,7 +123,7 @@ internal static class LocalFilePaths
 
                 if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, out var info, 8))
                     throw new IOException(L.Format("Iso_SourceOpenFailed", path), new Win32Exception(Marshal.GetLastWin32Error()));
-                if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                if (((FileAttributes)info.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
                     if (skipReparsePoint) return null;
                     throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
@@ -144,7 +144,7 @@ internal static class LocalFilePaths
                     || parent is not null && !string.Equals(System.IO.Path.GetDirectoryName(final[4..]), parent.Path, StringComparison.Ordinal))
                     throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
 
-                var source = new IsoSource(handle, final[4..], (info.Attributes & FileAttributes.Directory) != 0, ownParent ? parent : null);
+                var source = new IsoSource(handle, final[4..], ((FileAttributes)info.Attributes & FileAttributes.Directory) != 0, ownParent ? parent : null);
                 handle = null; // Ownership transferred to source.
                 return source;
             }
@@ -172,23 +172,23 @@ internal static class LocalFilePaths
         [StructLayout(LayoutKind.Sequential)]
         private struct AttributeTagInfo
         {
-            public FileAttributes Attributes;
+            public uint Attributes;
             public uint ReparseTag;
         }
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-        private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
             FileMode creationDisposition, uint flags, nint template);
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, out AttributeTagInfo info, uint size);
+        private static partial bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, out AttributeTagInfo info, uint size);
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-        private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] path, uint length, uint flags);
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] path, uint length, uint flags);
     }
 
     private static void CheckRawTrailingDotOrSpace(string rawPath)

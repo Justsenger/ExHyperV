@@ -38,6 +38,8 @@
         Condition="'$(ExHyperVConsolePackageMode)' != 'directory' And '$(ExHyperVConsoleRuntime)' == ''" LogicalName="ExHyperV.ConsoleNative.win-x64.zip" />
     <BrotliResource Include="external/freerdp/runtimes/$(ExHyperVConsoleRuntime)/console-native.zip" Kind="zip"
         Condition="'$(ExHyperVConsolePackageMode)' != 'directory' And '$(ExHyperVConsoleRuntime)' != ''" LogicalName="ExHyperV.ConsoleNative.$(ExHyperVConsoleRuntime).zip.br" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3"
+                      GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.0" />
     <InternalsVisibleTo Include="ExHyperV.CoreChecks" />
@@ -63,5 +65,6 @@
     <Error Condition="'@(BrotliResource)' != '' And '%(BrotliResource.Extension)' == '.zip' And !Exists('%(BrotliResource.FullPath)')"
            Text="Core is missing native package %(BrotliResource.Identity)." />
   </Target>
+  <Import Project="Management/VirtualMachines/Gpu/Assignment/Guest/Guest.targets" />
   <Import Project="../../.github/build/winui-publish/CompressedResources.targets" />
 </Project>

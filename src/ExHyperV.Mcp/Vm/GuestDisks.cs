@@ -10,7 +10,7 @@ namespace ExHyperV.Mcp.Vm;
 
 public sealed record DiskOwnership(string Path, string Identity, string Parent, string ParentIdentity);
 
-internal sealed class GuestDisks(McpLaunchOptions launch, InvocationJournal journal, VmScopeGuard scope)
+internal sealed partial class GuestDisks(McpLaunchOptions launch, InvocationJournal journal, VmScopeGuard scope)
 {
     private readonly SemaphoreSlim changes = new(1, 1);
 
@@ -166,9 +166,10 @@ internal sealed class GuestDisks(McpLaunchOptions launch, InvocationJournal jour
         return ToolReply.Result(new { path, deleted = true });
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint mode, uint flags, nint template);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint mode, uint flags, nint template);
 
-    [DllImport("kernel32.dll")]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, ref byte info, uint size);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle handle, int kind, ref byte info, uint size);
 }

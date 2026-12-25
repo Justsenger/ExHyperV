@@ -6,7 +6,7 @@ using ExHyperV.Core.Tests.TestPlanning;
 
 namespace ExHyperV.Core.Tests.TestExecution;
 
-internal static class CpuMonitorApiCases
+internal static partial class CpuMonitorApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api.StartsWith("HyperVCpuMonitorService.", StringComparison.Ordinal);
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
@@ -80,5 +80,7 @@ internal static class CpuMonitorApiCases
         }
         finally { Marshal.FreeHGlobal(buffer); }
     }
-    [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetLogicalProcessorInformationEx(int relationship, nint buffer, ref uint size);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetLogicalProcessorInformationEx(int relationship, nint buffer, ref uint size);
 }

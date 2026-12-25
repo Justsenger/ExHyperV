@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Tools;
 
 /// <summary>通过 WDK mountmgr.h 定义的 IOCTL 读写宿主卷自动挂载策略。</summary>
-internal static class VolumeAutoMountApi
+internal static partial class VolumeAutoMountApi
 {
     private const uint QueryAutoMount = (0x6Du << 16) | (15u << 2);
     private const uint SetAutoMount = (0x6Du << 16) | (3u << 14) | (16u << 2);
@@ -51,17 +51,17 @@ internal static class VolumeAutoMountApi
         return new Win32Exception(code, SR.Common_OperationFailedFormat(operation,new Win32Exception(code).Message));
     }
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern SafeFileHandle CreateFileW(string name, uint access, uint share,
+        internal static partial SafeFileHandle CreateFileW(string name, uint access, uint share,
             nint security, uint disposition, uint flags, nint template);
 
-        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern unsafe bool DeviceIoControl(SafeFileHandle handle, uint code,
+        internal static unsafe partial bool DeviceIoControl(SafeFileHandle handle, uint code,
             void* input, uint inputLength, void* output, uint outputLength, out uint returned, nint overlapped);
     }
 }

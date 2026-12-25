@@ -20,7 +20,7 @@ namespace ExHyperV.Core.Tests;
 /// </summary>
 [TestClass]
 [TestCategory("WindowsIntegration")]
-public sealed class FreeRdpVmConnectNegotiationTests
+public sealed partial class FreeRdpVmConnectNegotiationTests
 {
     private const uint ProtocolRdp = 0x00000000;
     private const uint ProtocolSsl = 0x00000001;
@@ -739,7 +739,7 @@ public sealed class FreeRdpVmConnectNegotiationTests
         return digest;
     }
 
-    private sealed class NativeFreeRdp
+    private sealed partial class NativeFreeRdp
     {
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate nint NewDelegate();
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void VoidPtrDelegate(nint ptr);
@@ -808,7 +808,7 @@ public sealed class FreeRdpVmConnectNegotiationTests
             => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(module, name));
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern nint GetModuleHandleW(string moduleName);
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+        private static partial nint GetModuleHandleW(string moduleName);
     }
 }

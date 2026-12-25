@@ -101,6 +101,97 @@ public sealed class VmGpuTelemetryTests
     }
 
     [TestMethod]
+    public void WddmZeroNodeAdapterRetainsSegmentAccessUntilAnotherAdapterCanProbe()
+    {
+        var abi = new StatisticsAbi();
+        D3dkmtQueryStatisticsBuffer buffer = default;
+        buffer.Query = new(StatisticsType.Segment, 0, 17);
+        buffer.Query.Input.SegmentId = 1;
+        int Query(ref D3dkmtQueryStatisticsBuffer request)
+        {
+            Assert.AreEqual(StatisticsType.Segment, request.Query.Type);
+            Assert.AreEqual(1u, request.Query.Input.SegmentId);
+            request.Query.Result.Segment.BytesResident = 1024;
+            return 0;
+        }
+
+        abi.Probe(0, 17, 0, Query);
+        Assert.IsTrue(abi.TryQueryStatistics(ref buffer, Query));
+        Assert.AreEqual(1024UL, buffer.Query.Result.Segment.BytesResident);
+        Assert.IsFalse(abi.Compatible);
+        abi.Probe(0, 18, 2, (ref D3dkmtQueryStatisticsBuffer _) => -1);
+        Assert.IsTrue(abi.Compatible);
+    }
+
+    [TestMethod]
+    [DataRow(-1)]
+    [DataRow(0)]
+    public void WddmInconclusiveAdapterQueryDoesNotBlockDirectNodeRead(int adapterStatus)
+    {
+        var abi = new StatisticsAbi();
+        D3dkmtQueryStatisticsBuffer buffer = default;
+        buffer.Query = new(StatisticsType.Node, 0, 17);
+        int Query(ref D3dkmtQueryStatisticsBuffer request)
+        {
+            if (request.Query.Type == StatisticsType.Adapter) return adapterStatus;
+            Assert.AreEqual(0u, request.Query.Input.NodeId);
+            request.Query.Result.Node.RunningTime = 7;
+            return 0;
+        }
+        Assert.IsTrue(abi.TryQueryStatistics(ref buffer, Query));
+        Assert.AreEqual(7L, buffer.Query.Result.Node.RunningTime);
+        Assert.IsFalse(abi.Compatible);
+    }
+
+    [TestMethod]
+    [DataRow(-1, true)]
+    [DataRow(0, false)]
+    public void WddmDirectNodeQueryProbesItsOwnAdapterAndHonorsTheResult(int canaryStatus, bool allowed)
+    {
+        var abi = new StatisticsAbi();
+        int counts = 0, probes = 0, reads = 0;
+        int Query(ref D3dkmtQueryStatisticsBuffer request)
+        {
+            Assert.AreEqual(-1, request.Query.AdapterLuid.High);
+            Assert.AreEqual(17u, request.Query.AdapterLuid.Low);
+            if (request.Query.Type == StatisticsType.Adapter)
+            {
+                counts++;
+                request.Query.Result.Adapter.NodeCount = 3;
+                return 0;
+            }
+            Assert.AreEqual(StatisticsType.Node, request.Query.Type);
+            if (request.Query.Input.NodeId == 0xFFFF)
+            {
+                probes++;
+                return canaryStatus;
+            }
+            Assert.AreEqual(2u, request.Query.Input.NodeId);
+            reads++;
+            request.Query.Result.Node.RunningTime = 42;
+            return 0;
+        }
+
+        D3dkmtQueryStatisticsBuffer buffer = default;
+        buffer.Query = new(StatisticsType.Node, uint.MaxValue, 17);
+        buffer.Query.Input.NodeId = 2;
+        Assert.AreEqual(allowed, abi.TryQueryStatistics(ref buffer, Query));
+        Assert.AreEqual(allowed, abi.TryQueryStatistics(ref buffer, Query));
+        Assert.AreEqual(1, counts);
+        Assert.AreEqual(1, probes);
+        Assert.AreEqual(allowed ? 2 : 0, reads);
+        Assert.AreEqual(allowed ? 42L : 0L, buffer.Query.Result.Node.RunningTime);
+        if (!allowed)
+        {
+            buffer.Query = new(StatisticsType.Segment, uint.MaxValue, 17);
+            Assert.IsFalse(abi.TryQueryStatistics(ref buffer, Query));
+            buffer.Query = new(StatisticsType.Adapter, uint.MaxValue, 17);
+            Assert.IsTrue(abi.TryQueryStatistics(ref buffer, Query));
+            Assert.AreEqual(2, counts);
+        }
+    }
+
+    [TestMethod]
     [DataRow(unchecked((int)0xC000000D))]
     [DataRow(unchecked((int)0xC0000023))]
     public void WddmLayoutRejectionReportsOnlyTheFirstStatus(int status)

@@ -8,7 +8,7 @@ using Microsoft.Win32;
 
 namespace ExHyperV.App.UI.Shared.Appearance;
 
-internal static unsafe class StartupRegistration
+internal static unsafe partial class StartupRegistration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string LegacyKey = @"Software\ExHyperV";
@@ -276,7 +276,7 @@ internal static unsafe class StartupRegistration
     }
 
     // Native Task Scheduler 2.0 COM client (zero external process, zero temp XML file, NativeAOT-safe).
-    internal sealed class WindowsTaskSchedulerStore : ITaskStore
+    internal sealed partial class WindowsTaskSchedulerStore : ITaskStore
     {
         internal static readonly WindowsTaskSchedulerStore Instance = new();
 
@@ -400,13 +400,13 @@ internal static unsafe class StartupRegistration
             if (hr < 0) Marshal.ThrowExceptionForHR(hr);
         }
 
-        [DllImport("ole32.dll")]
-        private static extern int CoInitializeEx(nint reserved, uint coInit);
+        [LibraryImport("ole32.dll")]
+        private static partial int CoInitializeEx(nint reserved, uint coInit);
 
-        [DllImport("ole32.dll")]
-        private static extern void CoUninitialize();
+        [LibraryImport("ole32.dll")]
+        private static partial void CoUninitialize();
 
-        [DllImport("ole32.dll")]
-        private static extern int CoCreateInstance(Guid* rclsid, nint pUnkOuter, uint dwClsContext, Guid* riid, nint* ppv);
+        [LibraryImport("ole32.dll")]
+        private static partial int CoCreateInstance(Guid* rclsid, nint pUnkOuter, uint dwClsContext, Guid* riid, nint* ppv);
     }
 }

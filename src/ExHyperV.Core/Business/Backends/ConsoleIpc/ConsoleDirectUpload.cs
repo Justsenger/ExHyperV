@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.ConsoleIpc;
 
 // One producer, one consumer, one business grant. The session serializes writes.
-internal sealed unsafe class ConsoleDirectUpload : IDisposable
+internal sealed unsafe partial class ConsoleDirectUpload : IDisposable
 {
     private const int HeaderBytes = 64, SlotHeader = 16;
 
@@ -88,6 +88,7 @@ internal sealed unsafe class ConsoleDirectUpload : IDisposable
 
     public void Dispose() { ready.Dispose(); view.Dispose(); }
 
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern bool SetEvent(SafeWaitHandle handle);
+    [LibraryImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetEvent(SafeWaitHandle handle);
 }

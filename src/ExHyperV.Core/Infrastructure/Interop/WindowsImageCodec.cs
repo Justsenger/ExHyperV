@@ -5,7 +5,7 @@ using ExHyperV.Tools;
 namespace ExHyperV.Infrastructure.Interop;
 
 /// <summary>Windows GDI+ codecs used by screenshots, clipboard DIB bitmaps, and console frames.</summary>
-internal static class WindowsImageCodec
+internal static partial class WindowsImageCodec
 {
     private const int Bgr24 = 0x21808;
     private const int Bgra32 = 0x26200A;
@@ -259,23 +259,23 @@ internal static class WindowsImageCodec
         throw new ExternalException($"Windows image codec failed ({status}).");
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdiplusStartup(out nuint token, in StartupInput input, nint output);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern void GdiplusShutdown(nuint token);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipCreateBitmapFromScan0(int width, int height, int stride, int format, nint pixels, out nint bitmap);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipGetImageGraphicsContext(nint bitmap, out nint graphics);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipSetInterpolationMode(nint graphics, int interpolationMode);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipSetPixelOffsetMode(nint graphics, int pixelOffsetMode);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipDrawImageI(nint graphics, nint image, int x, int y);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipDrawImageRectRectI(
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdiplusStartup(out nuint token, in StartupInput input, nint output);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial void GdiplusShutdown(nuint token);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipCreateBitmapFromScan0(int width, int height, int stride, int format, nint pixels, out nint bitmap);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipGetImageGraphicsContext(nint bitmap, out nint graphics);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipSetInterpolationMode(nint graphics, int interpolationMode);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipSetPixelOffsetMode(nint graphics, int pixelOffsetMode);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipDrawImageI(nint graphics, nint image, int x, int y);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipDrawImageRectRectI(
         nint graphics, nint image,
         int dstx, int dsty, int dstwidth, int dstheight,
         int srcx, int srcy, int srcwidth, int srcheight,
         int srcUnit, nint imageAttributes, nint callback, nint callbackData);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipDeleteGraphics(nint graphics);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipLoadImageFromStream(nint input, out nint image);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipImageForceValidation(nint image);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipGetImageWidth(nint image, out int width);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipGetImageHeight(nint image, out int height);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipSaveImageToStream(nint image, nint output, in Guid clsid, nint parameters);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")] private static extern int GdipDisposeImage(nint image);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipDeleteGraphics(nint graphics);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipLoadImageFromStream(nint input, out nint image);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipImageForceValidation(nint image);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipGetImageWidth(nint image, out int width);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipGetImageHeight(nint image, out int height);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipSaveImageToStream(nint image, nint output, in Guid clsid, nint parameters);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")] private static partial int GdipDisposeImage(nint image);
 }

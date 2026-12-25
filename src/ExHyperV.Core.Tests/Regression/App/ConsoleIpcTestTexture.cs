@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.ConsoleIpc.Tests;
 
-internal sealed unsafe class ConsoleIpcTestTexture : IDisposable
+internal sealed unsafe partial class ConsoleIpcTestTexture : IDisposable
 {
     private nint device, context, texture, mutex;
     internal SafeFileHandle Shared { get; }
@@ -67,7 +67,7 @@ internal sealed unsafe class ConsoleIpcTestTexture : IDisposable
         Shared?.Dispose();
         Release(ref mutex); Release(ref texture); Release(ref context); Release(ref device);
     }
-    [DllImport("d3d11.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern int D3D11CreateDevice(nint adapter, uint type, nint software, uint flags, nint levels, uint count,
+    [LibraryImport("d3d11.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int D3D11CreateDevice(nint adapter, uint type, nint software, uint flags, nint levels, uint count,
         uint sdk, nint* device, nint level, nint* context);
 }

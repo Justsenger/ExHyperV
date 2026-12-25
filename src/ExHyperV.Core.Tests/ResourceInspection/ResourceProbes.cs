@@ -196,9 +196,9 @@ internal static partial class ResourceProbes
             : Ready($"已指定 {vm.Name} / {vm.Detail}，测试时创建完整副本。", vm.Id);
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetDiskFreeSpaceEx(string directory, out ulong available, out ulong total, out ulong free);
+    private static partial bool GetDiskFreeSpaceEx(string directory, out ulong available, out ulong total, out ulong free);
 
     private static ResourceResult WorkspaceSpace(string directory)
     {

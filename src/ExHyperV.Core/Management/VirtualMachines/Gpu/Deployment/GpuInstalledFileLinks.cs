@@ -1,13 +1,13 @@
+using ExHyperV.Tools;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Services;
 
 // A second NTFS name proves the source and installed alias are the same file.
-internal static class GpuInstalledFileLinks
+internal static partial class GpuInstalledFileLinks
 {
     private sealed class SearchHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
@@ -15,14 +15,16 @@ internal static class GpuInstalledFileLinks
         protected override bool ReleaseHandle() => FindClose(handle);
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SearchHandle FindFirstFileNameW(string path, uint flags, ref uint length, StringBuilder name);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SearchHandle FindFirstFileNameW(string path, uint flags, ref uint length, Span<char> name);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool FindNextFileNameW(SearchHandle handle, ref uint length, StringBuilder name);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool FindNextFileNameW(SearchHandle handle, ref uint length, Span<char> name);
 
-    [DllImport("kernel32.dll")]
-    private static extern bool FindClose(IntPtr handle);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool FindClose(IntPtr handle);
 
     internal static IEnumerable<GpuFilePromotionRule> Discover(string repository, IEnumerable<string> packages, string windows)
     {
@@ -31,7 +33,7 @@ internal static class GpuInstalledFileLinks
         string amdDir = Path.Combine(windows, @"System32\AMD");
         string amdDirPrefix = amdDir + Path.DirectorySeparatorChar;
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        var name = new StringBuilder(32768);
+        var name = new char[32768];
         foreach (string package in packages)
         {
             string root = Path.Combine(repository, package);
@@ -59,11 +61,11 @@ internal static class GpuInstalledFileLinks
         }
     }
 
-    internal static IEnumerable<string> Names(string source, StringBuilder? buffer = null)
+    internal static IEnumerable<string> Names(string source, char[]? buffer = null)
     {
-        var name = buffer ?? new StringBuilder(32768);
+        var name = buffer ?? new char[32768];
         string volume = Path.GetPathRoot(source)!;
-        uint length = (uint)name.Capacity;
+        uint length = (uint)name.Length;
         using var search = FindFirstFileNameW(source, 0, ref length, name);
         if (search.IsInvalid)
         {
@@ -73,8 +75,8 @@ internal static class GpuInstalledFileLinks
         }
         while (true)
         {
-            yield return Path.Combine(volume, name.ToString().TrimStart('\\'));
-            length = (uint)name.Capacity;
+            yield return Path.Combine(volume, new string(NativeText.UntilNull(name)).TrimStart('\\'));
+            length = (uint)name.Length;
             if (FindNextFileNameW(search, ref length, name)) continue;
             int error = Marshal.GetLastWin32Error();
             if (error == 38) yield break;

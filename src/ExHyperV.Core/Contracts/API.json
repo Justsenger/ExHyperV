@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "7e7be7bd59ac2cf44efb5f24100775d18997cc148dc38cbf6d5510aba61c8050"
+    "contentSha256": "84a0ff06148bdac7536f39ff9cbfa30e57c6562438c3cd0da4e55d09bbfbf906"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -82379,8 +82379,8 @@
           "\u5185\u5B58"
         ]
       ],
-      "signature": "public static class HostSystemInfoService",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-c97822da1d5f0c88\u0022\u003EHostSystemInfoService\u003C/a\u003E",
+      "signature": "public static partial class HostSystemInfoService",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E partial \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-c97822da1d5f0c88\u0022\u003EHostSystemInfoService\u003C/a\u003E",
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
@@ -112656,7 +112656,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 16,
+          "order": 15,
           "signature": "public VmGpuService(VmQueryService queryService);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-491dd675104b9ad1\u0022\u003EVmGpuService\u003C/a\u003E(\u003Ca href=\u0022#api-043fe4f6d9c1db33\u0022\u003EVmQueryService\u003C/a\u003E queryService);",
           "presentation": {
@@ -112795,7 +112795,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 296,
+          "order": 295,
           "signature": "public async Task\u003CApiResponse\u003Cbool\u003E\u003E CheckVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; CheckVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -112925,7 +112925,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 35,
+          "order": 34,
           "signature": "public async Task\u003CApiResponse\u003CIReadOnlyList\u003CVmGpuAssignment\u003E\u003E\u003E GetVmGpuAssignmentsAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E\u0026gt;\u0026gt;\u0026gt; GetVmGpuAssignmentsAsync(Guid vmId);",
           "presentation": {
@@ -112990,7 +112990,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 325,
+          "order": 324,
           "signature": "public async Task\u003CApiResponse\u003E OptimizeVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; OptimizeVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -113139,7 +113139,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 337,
+          "order": 336,
           "signature": "public async Task\u003CVmPartitionScanResult\u003E ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-d9b095e53b531a9d\u0022\u003EVmPartitionScanResult\u003C/a\u003E\u0026gt; ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {

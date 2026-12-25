@@ -594,6 +594,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     }
 
     [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    private static extern bool GetHandleInformation(SafeFileHandle handle, out uint flags);
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool GetHandleInformation(SafeFileHandle handle, out uint flags);
 }

@@ -5,7 +5,7 @@ namespace System.Management;
 
 // Keep COM proxies in one apartment. The UI may call from an STA and dispose a
 // previously returned object there, while most service operations run on the pool.
-internal static unsafe class WbemNative
+internal static unsafe partial class WbemNative
 {
     internal static readonly Guid ClassObjectId = new("dc12a681-737f-11cf-884d-00aa004b2e24");
     private static readonly MtaUsage Apartment = new();
@@ -122,11 +122,11 @@ internal static unsafe class WbemNative
         finally { Marshal.FreeBSTR(value); }
     }
 
-    [DllImport("ole32", ExactSpelling = true)] private static extern int CoIncrementMTAUsage(out nint cookie);
-    [DllImport("ole32", ExactSpelling = true)] private static extern int CoDecrementMTAUsage(nint cookie);
-    [DllImport("ole32", ExactSpelling = true)] private static extern int CoGetApartmentType(out int type, out int qualifier);
-    [DllImport("ole32", ExactSpelling = true)] private static extern int CoCreateInstance(Guid* clsid, nint outer, int context, Guid* iid, out nint obj);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern int GetErrorInfo(uint reserved, out nint info);
+    [LibraryImport("ole32")] private static partial int CoIncrementMTAUsage(out nint cookie);
+    [LibraryImport("ole32")] private static partial int CoDecrementMTAUsage(nint cookie);
+    [LibraryImport("ole32")] private static partial int CoGetApartmentType(out int type, out int qualifier);
+    [LibraryImport("ole32")] private static partial int CoCreateInstance(Guid* clsid, nint outer, int context, Guid* iid, out nint obj);
+    [LibraryImport("oleaut32")] private static partial int GetErrorInfo(uint reserved, out nint info);
 }
 
 internal sealed class WbemHandle : SafeHandleZeroOrMinusOneIsInvalid

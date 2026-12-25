@@ -13,7 +13,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ExHyperV.Core.Tests;
 
 [TestClass, TestCategory("Regression")]
-public sealed class DesktopConsoleTests
+public sealed partial class DesktopConsoleTests
 {
     [TestMethod]
     public unsafe void WaveHeaderStaysOwnedUntilUnprepareSucceeds()
@@ -1861,39 +1861,39 @@ public sealed class DesktopConsoleTests
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", EntryPoint = "CreateDIBSection")]
-    private static extern nint TestCreateDIBSection(nint hdc, ref TestBitmapInfoHeader pbmi, uint usage, out nint ppvBits, nint hSection, uint offset);
+    [LibraryImport("gdi32.dll", EntryPoint = "CreateDIBSection")]
+    private static partial nint TestCreateDIBSection(nint hdc, ref TestBitmapInfoHeader pbmi, uint usage, out nint ppvBits, nint hSection, uint offset);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", EntryPoint = "CreateBitmap")]
-    private static extern nint TestCreateBitmap(int nWidth, int nHeight, uint nPlanes, uint nBitCount, byte[] lpBits);
+    [LibraryImport("gdi32.dll", EntryPoint = "CreateBitmap")]
+    private static partial nint TestCreateBitmap(int nWidth, int nHeight, uint nPlanes, uint nBitCount, byte[] lpBits);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", EntryPoint = "GetObjectW")]
-    private static extern int TestGetObjectBitmap(nint h, int c, out TestBitmap pv);
+    [LibraryImport("gdi32.dll", EntryPoint = "GetObjectW")]
+    private static partial int TestGetObjectBitmap(nint h, int c, out TestBitmap pv);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", EntryPoint = "DeleteObject")]
+    [LibraryImport("gdi32.dll", EntryPoint = "DeleteObject")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool TestDeleteObject(nint ho);
+    private static partial bool TestDeleteObject(nint ho);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", EntryPoint = "CreateIconIndirect")]
-    private static extern nint TestCreateIconIndirect(ref TestIconInfo piconinfo);
+    [LibraryImport("user32.dll", EntryPoint = "CreateIconIndirect")]
+    private static partial nint TestCreateIconIndirect(ref TestIconInfo piconinfo);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", EntryPoint = "CopyImage")]
-    private static extern nint TestCopyImage(nint h, uint type, int cx, int cy, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "CopyImage")]
+    private static partial nint TestCopyImage(nint h, uint type, int cx, int cy, uint flags);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", EntryPoint = "GetIconInfo")]
+    [LibraryImport("user32.dll", EntryPoint = "GetIconInfo")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool TestGetIconInfo(nint hIcon, out TestIconInfo piconinfo);
+    private static partial bool TestGetIconInfo(nint hIcon, out TestIconInfo piconinfo);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", EntryPoint = "DestroyIcon")]
+    [LibraryImport("user32.dll", EntryPoint = "DestroyIcon")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool TestDestroyIcon(nint hIcon);
+    private static partial bool TestDestroyIcon(nint hIcon);
 
     private sealed class Connector : IConsoleHostExtensionConnector
     {

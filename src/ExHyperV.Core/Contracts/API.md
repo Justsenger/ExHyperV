@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 7e7be7bd59ac2cf44efb5f24100775d18997cc148dc38cbf6d5510aba61c8050 -->
+<!-- source-sha256: 84a0ff06148bdac7536f39ff9cbfa30e57c6562438c3cd0da4e55d09bbfbf906 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -25178,7 +25178,7 @@ SubmittedAwaitingRestart = 0
 #### 详细说明
 
 ```csharp
-public static class HostSystemInfoService
+public static partial class HostSystemInfoService
 ```
 
 #### 静态方法说明

@@ -7,7 +7,7 @@ using ExHyperV.Core.Tests.TestPlanning;
 
 namespace ExHyperV.Core.Tests.TestExecution;
 
-internal static class HostInventoryApiCases
+internal static partial class HostInventoryApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api is "HostSystemInfoService.GetSystemInfoAsync()" or "HostSystemInfoService.GetProcessorDisplayNameAsync()" or "HostSystemInfoService.GetMemoryDisplaySpecAsync()" or "HostGpuService.GetHostGpusAsync()"
         or "HyperVSwitchService.GetBridgeableAdaptersAsync()" or "HyperVSwitchService.GetNetworkInfoAsync()" or "HyperVSwitchService.GetFullSwitchNetworkStateAsync()"
@@ -214,5 +214,5 @@ internal static class HostInventoryApiCases
             c.Require(upstreamIds.All(id => visibleIds.Contains(id) || boundIds.Contains(id)), "上游接口可见或有实际交换机绑定");
         }
     }
-    [DllImport("ntdll.dll")] private static extern int NtQuerySystemInformation(int info, [Out] byte[] buffer, uint size, out uint written);
+    [LibraryImport("ntdll.dll")] private static partial int NtQuerySystemInformation(int info, [Out] byte[] buffer, uint size, out uint written);
 }

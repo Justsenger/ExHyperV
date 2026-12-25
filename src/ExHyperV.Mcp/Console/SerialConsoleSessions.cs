@@ -292,7 +292,7 @@ public sealed partial class ManagedSerialSession : IAsyncDisposable
     }
 }
 
-public sealed class SerialConsoleSessions
+public sealed partial class SerialConsoleSessions
 {
     public const int MaxSessions = 16;
     private readonly ApiObjects objects;
@@ -500,16 +500,18 @@ public sealed class SerialConsoleSessions
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern SafeProcessHandle OpenProcess(uint access, bool inheritHandle, uint processId);
+    [LibraryImport("kernel32.dll")]
+    private static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint processId);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern bool GetProcessTimes(
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessTimes(
         SafeProcessHandle process,
         out long creationTime,
         out long exitTime,
@@ -517,8 +519,9 @@ public sealed class SerialConsoleSessions
         out long userTime);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, [Out] char[] image, ref uint length);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, [Out] char[] image, ref uint length);
 
     internal static bool IsWorkerCommandLineForVm(string? commandLine, Guid expectedVmId)
     {

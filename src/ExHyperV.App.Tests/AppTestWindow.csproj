@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- PowerShell 7 can run on an older CLR than the SDK used to build the app. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InteropSupport>../ExHyperV.Core/Infrastructure/Interop/Downlevel</InteropSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(InteropSupport)/LibraryImportAttribute.cs" Link="LibraryImportAttribute.cs" />
+    <GlobalAnalyzerConfigFiles Include="$(InteropSupport)/Framework.globalconfig" />
+    <GeneratorPack Include="@(KnownFrameworkReference->WithMetadataValue('TargetFramework','net$(BundledNETCoreAppTargetFrameworkVersion)')->WithMetadataValue('TargetingPackName','Microsoft.NETCore.App.Ref'))" />
+    <Analyzer Include="@(GeneratorPack->'$(NetCoreTargetingPackRoot)/%(TargetingPackName)/%(TargetingPackVersion)/analyzers/dotnet/cs/Microsoft.Interop.LibraryImportGenerator.dll')" />
+    <Analyzer Include="@(GeneratorPack->'$(NetCoreTargetingPackRoot)/%(TargetingPackName)/%(TargetingPackVersion)/analyzers/dotnet/cs/Microsoft.Interop.SourceGeneration.dll')" />
+  </ItemGroup>
+</Project>

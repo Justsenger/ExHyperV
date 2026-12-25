@@ -8,7 +8,7 @@ namespace ExHyperV.ConsoleIpc;
 using NativeTakeDelegate = Func<(long Adapter, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Handle, ulong ReadKey, ulong ReturnKey)?>;
 using NativeBinderDelegate = Func<Action, (Func<(long Adapter, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Handle, ulong ReadKey, ulong ReturnKey)?> TakeLatest, Func<ulong> RequestCpu, Action Dispose)>;
 
-internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
+internal sealed partial class ConsoleCoreGpuSource : IConsoleGpuSource
 {
     private readonly NativeBinderDelegate binder;
 
@@ -70,7 +70,7 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
 
     // Ensures a handed-out KeyedMutex slot is returned to ReturnKey if a consumer disposes
     // ConsoleGpuFrame before performing AcquireSync(ReadKey) -> ReleaseSync(ReturnKey).
-    internal sealed unsafe class KeyedMutexGuard(Func<ulong> fallbackRequestCpu)
+    internal sealed unsafe partial class KeyedMutexGuard(Func<ulong> fallbackRequestCpu)
     {
         private const int KeyedMutexReturnWaitMs = 16;
         private static readonly Guid IidID3D11Device1 = new("a04bfb29-08ef-43d6-a49c-a9bdbdcbe686");
@@ -276,8 +276,8 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
         }
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        [DllImport("d3d11.dll", ExactSpelling = true)]
-        private static extern int D3D11CreateDevice(
+        [LibraryImport("d3d11.dll")]
+        private static partial int D3D11CreateDevice(
             nint adapter,
             uint driverType,
             nint software,

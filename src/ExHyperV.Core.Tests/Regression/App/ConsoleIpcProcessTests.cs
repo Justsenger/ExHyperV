@@ -11,7 +11,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Core.Tests;
 
 [TestClass, TestCategory("Regression")]
-public sealed class ConsoleIpcProcessTests
+public sealed partial class ConsoleIpcProcessTests
 {
     internal static async Task<int> RunPeer(Guid id, int parent)
     {
@@ -36,7 +36,7 @@ public sealed class ConsoleIpcProcessTests
         catch (Exception) { return 1; }
     }
 
-    private sealed class Endpoint(Guid name, Process child) : ConsoleIpcDiscovery
+    private sealed partial class Endpoint(Guid name, Process child) : ConsoleIpcDiscovery
     {
         internal override ConsoleIpcEndpoint Find() => Validate("ExHyperV.Test." + name.ToString("N"), null, "S-1-5-18", new string('0', 64), true);
         internal override void Verify(SafePipeHandle pipe, ConsoleIpcEndpoint endpoint, long openedAfter)
@@ -44,7 +44,9 @@ public sealed class ConsoleIpcProcessTests
             if (!GetNamedPipeServerProcessId(pipe, out uint pid) || pid != child.Id || child.HasExited)
                 throw new UnauthorizedAccessException();
         }
-        [DllImport("kernel32.dll")] private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+        [LibraryImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
     }
 
     [TestMethod]

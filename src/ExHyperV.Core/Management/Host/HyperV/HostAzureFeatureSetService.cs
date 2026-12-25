@@ -10,7 +10,7 @@ namespace ExHyperV.Services;
 
 /// <summary>在业务操作期间设置或移除主机 AzureFeatureSet 开关，并在结束时恢复原值。</summary>
 /// <remarks>修改 HKLM 64 位视图。跨进程锁覆盖原值读取、业务执行及恢复；恢复原值的存在性、类型和内容，并覆盖期间的外部修改。进程异常终止或断电时可能遗留临时值。</remarks>
-internal static class HostAzureFeatureSetService
+internal static partial class HostAzureFeatureSetService
 {
     private const string VirtualizationKey =
         @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Virtualization";
@@ -235,11 +235,11 @@ internal static class HostAzureFeatureSetService
             throw new IOException(SR.HyperV_AzureFeatureSetRestoreVerifyFailed);
     }
 
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int RegQueryValueExW(SafeRegistryHandle key, string valueName, nint reserved,
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegQueryValueExW(SafeRegistryHandle key, string valueName, nint reserved,
         out uint type, [Out] byte[] data, ref uint dataLength);
 
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int RegSetValueExW(SafeRegistryHandle key, string valueName, uint reserved,
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegSetValueExW(SafeRegistryHandle key, string valueName, uint reserved,
         uint type, byte[] data, uint dataLength);
 }

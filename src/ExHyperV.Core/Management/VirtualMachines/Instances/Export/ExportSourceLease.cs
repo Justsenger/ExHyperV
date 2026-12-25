@@ -8,7 +8,7 @@ namespace ExHyperV.Services;
 
 // Keep the exact objects readable and non-replaceable until archive verification
 // and cleanup finish. No recursive deletion and no traversal through reparse points.
-internal sealed class ExportSourceLease : IDisposable
+internal sealed partial class ExportSourceLease : IDisposable
 {
     internal sealed record SourceFile(string Path, FileStream Stream);
     private readonly List<(string Path, SafeFileHandle Handle)> directories = [];
@@ -180,29 +180,29 @@ internal sealed class ExportSourceLease : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FileIdentity
+    internal struct FileIdentity
     {
         internal uint Attributes;
-        internal System.Runtime.InteropServices.ComTypes.FILETIME Creation, Access, Write;
+        internal uint CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
         internal uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
     }
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string name, uint access, uint sharing, nint security, uint disposition, uint attributes, nint template);
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string name, uint access, uint sharing, nint security, uint disposition, uint attributes, nint template);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle handle, out FileIdentity info);
-    [DllImport("kernel32.dll", SetLastError = true)]
+    private static partial bool GetFileInformationByHandle(SafeFileHandle handle, out FileIdentity info);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, ref byte info, uint size);
-    [DllImport("advapi32.dll")]
-    private static extern uint GetSecurityInfo(SafeFileHandle handle, int objectType, uint requested, out nint owner, out nint group, out nint dacl, out nint sacl, out nint descriptor);
-    [DllImport("advapi32.dll")]
-    private static extern uint GetSecurityDescriptorLength(nint descriptor);
-    [DllImport("advapi32.dll")]
-    private static extern uint SetSecurityInfo(SafeFileHandle handle, int objectType, uint requested, nint owner, nint group, nint dacl, nint sacl);
-    [DllImport("advapi32.dll", SetLastError = true)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle handle, int kind, ref byte info, uint size);
+    [LibraryImport("advapi32.dll")]
+    private static partial uint GetSecurityInfo(SafeFileHandle handle, int objectType, uint requested, out nint owner, out nint group, out nint dacl, out nint sacl, out nint descriptor);
+    [LibraryImport("advapi32.dll")]
+    private static partial uint GetSecurityDescriptorLength(nint descriptor);
+    [LibraryImport("advapi32.dll")]
+    private static partial uint SetSecurityInfo(SafeFileHandle handle, int objectType, uint requested, nint owner, nint group, nint dacl, nint sacl);
+    [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetSecurityDescriptorDacl(nint descriptor, [MarshalAs(UnmanagedType.Bool)] out bool present, out nint dacl, [MarshalAs(UnmanagedType.Bool)] out bool defaulted);
-    [DllImport("kernel32.dll")]
-    private static extern nint LocalFree(nint memory);
+    private static partial bool GetSecurityDescriptorDacl(nint descriptor, [MarshalAs(UnmanagedType.Bool)] out bool present, out nint dacl, [MarshalAs(UnmanagedType.Bool)] out bool defaulted);
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint memory);
 }

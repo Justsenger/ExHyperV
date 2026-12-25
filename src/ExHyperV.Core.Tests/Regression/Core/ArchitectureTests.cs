@@ -5,12 +5,14 @@ using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Reflection;
 using System.IO.Compression;
 using ExHyperV.Services;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -51,6 +53,120 @@ public sealed class ArchitectureTests
             Assert.IsFalse(categories.Contains(otherSuiteCategory),
                 $"{type.FullName} must not declare [TestCategory(\"{otherSuiteCategory}\")].");
         }
+    }
+
+    [TestMethod]
+    public void AllPInvokes_UseLibraryImportWithoutLegacyDllImport()
+    {
+        var scan = InteropScan.Value;
+        Assert.IsEmpty(scan.Violations, string.Join(Environment.NewLine, scan.Violations));
+        Assert.IsNotEmpty(scan.Imports);
+    }
+
+    [TestMethod]
+    public void SystemLibraryImports_ResolveRealExportedEntryPoints()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var errors = new List<string>();
+        var imports = InteropScan.Value.Imports;
+        Assert.IsNotEmpty(imports);
+        foreach (var group in imports.GroupBy(item => item.Library, StringComparer.OrdinalIgnoreCase))
+        {
+            string library = group.Key;
+            if (library is "ExHyperV.FreeRdp" or "ExHyperV.FreeRdp.dll") continue;
+            if (library != Path.GetFileName(library) || string.IsNullOrWhiteSpace(library))
+            {
+                errors.Add($"{group.First().Location} expected a system library name, found '{library}'");
+                continue;
+            }
+            if (!NativeLibrary.TryLoad(library, typeof(ArchitectureTests).Assembly, DllImportSearchPath.System32, out nint handle))
+            {
+                // Some Windows editions ship without the Hyper-V or Media Foundation components.
+                if (library is ("vid.dll" or "computecore.dll" or "computenetwork.dll" or "WinHvPlatform.dll" or "mfplat.dll")
+                    && !File.Exists(Path.Combine(Environment.SystemDirectory, library))) continue;
+                errors.Add($"{group.First().Location} cannot load {library} from System32");
+                continue;
+            }
+            try
+            {
+                foreach (var item in group)
+                    if (!NativeLibrary.TryGetExport(handle, item.EntryPoint, out _))
+                        errors.Add($"{item.Location} missing export {library}!{item.EntryPoint}");
+            }
+            finally { NativeLibrary.Free(handle); }
+        }
+        Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
+    }
+
+    private sealed record NativeImport(string Library, string EntryPoint, string Location);
+    private static readonly Lazy<(List<NativeImport> Imports, List<string> Violations)> InteropScan = new(ScanInterop);
+
+    private static (List<NativeImport>, List<string>) ScanInterop()
+    {
+        string src = Path.Combine(FindRepositoryRoot(), "src");
+        var imports = new List<NativeImport>();
+        var violations = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        {
+            string path = Path.GetRelativePath(src, file).Replace('\\', '/');
+            if (path.Split('/').Any(part => part is "bin" or "obj" or ".cache" or "Contracts")) continue;
+            var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file);
+            // Audit every build configuration. Remove only directive spans, keeping source line numbers.
+            if (tree.GetRoot().ContainsDirectives)
+            {
+                var changes = tree.GetRoot().DescendantTrivia()
+                    .Where(t => t.Kind() is SyntaxKind.IfDirectiveTrivia or SyntaxKind.ElifDirectiveTrivia
+                        or SyntaxKind.ElseDirectiveTrivia or SyntaxKind.EndIfDirectiveTrivia)
+                    .Select(t => new TextChange(t.Span, string.Empty));
+                tree = tree.WithChangedText(tree.GetText().WithChanges(changes));
+            }
+            string Location(SyntaxNode node) => $"{path}({tree.GetLineSpan(node.Span).StartLinePosition.Line + 1})";
+
+            foreach (var node in tree.GetRoot().DescendantNodes())
+            {
+                switch (node)
+                {
+                    case MethodDeclarationSyntax method when IsStaticExtern(method.Modifiers):
+                    case LocalFunctionStatementSyntax local when IsStaticExtern(local.Modifiers):
+                        violations.Add($"{Location(node)} external static method");
+                        break;
+                    case UsingDirectiveSyntax { Alias: not null, Name: { } name }
+                        when ImportKind(name) is nameof(DllImportAttribute) or nameof(LibraryImportAttribute):
+                        violations.Add($"{Location(node)} use the interop attribute name directly so the export is audited");
+                        break;
+                    case AttributeSyntax attribute when ImportKind(attribute.Name) == nameof(DllImportAttribute):
+                        violations.Add($"{Location(node)} legacy native import");
+                        break;
+                    case AttributeSyntax attribute when ImportKind(attribute.Name) == nameof(LibraryImportAttribute):
+                        if (attribute.Parent?.Parent is not MethodDeclarationSyntax declaration
+                            || attribute.ArgumentList is not { Arguments.Count: > 0 } args)
+                        {
+                            violations.Add($"{Location(node)} invalid native import");
+                            break;
+                        }
+                        var entry = args.Arguments.FirstOrDefault(arg => arg.NameEquals?.Name.Identifier.ValueText == "EntryPoint");
+                        string? library = StringLiteral(args.Arguments[0].Expression);
+                        string? symbol = entry == null ? declaration.Identifier.ValueText : StringLiteral(entry.Expression);
+                        if (string.IsNullOrEmpty(library) || string.IsNullOrEmpty(symbol))
+                            violations.Add($"{Location(node)} expected literal native library and entry point names");
+                        else
+                            imports.Add(new(library, symbol, Location(node)));
+                        break;
+                }
+            }
+        }
+        return (imports, violations);
+
+        static bool IsStaticExtern(SyntaxTokenList modifiers) =>
+            modifiers.Any(SyntaxKind.ExternKeyword) && modifiers.Any(SyntaxKind.StaticKeyword);
+        static string ImportKind(NameSyntax name)
+        {
+            string identifier = name.GetLastToken().ValueText;
+            return identifier.EndsWith("Attribute", StringComparison.Ordinal) ? identifier : identifier + "Attribute";
+        }
+        static string? StringLiteral(ExpressionSyntax expression) =>
+            expression is LiteralExpressionSyntax { Token.Value: string value } ? value : null;
     }
 
     [TestMethod]

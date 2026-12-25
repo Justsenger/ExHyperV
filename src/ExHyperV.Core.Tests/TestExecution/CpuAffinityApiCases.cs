@@ -7,7 +7,7 @@ using ExHyperV.Core.Tests.TestPlanning;
 
 namespace ExHyperV.Core.Tests.TestExecution;
 
-internal static class CpuAffinityApiCases
+internal static partial class CpuAffinityApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api is "CpuAffinityService.ApplySavedAffinityAfterStartAsync()" or "CpuAffinityService.GetCpuAffinityAsync()"
         or "CpuAffinityService.ReadStateAsync()" or "CpuAffinityService.SaveAsync()" or "HostCpuGroupService.GetAllAsync()" or "HostCpuGroupService.GetAsync()"
@@ -124,6 +124,6 @@ internal static class CpuAffinityApiCases
         c.Equal(Value(0x10000), actual.CpuCap, "组配额"); c.Equal(Value(0x20000), actual.Priority, "组优先级"); c.Equal(Value(0x30000), actual.IdleProcessorReserve, "保留处理器"); c.Equal(Value(0x40000), actual.RelativeWeight, "相对权重");
         c.Require(actual.MembersComplete ? !string.IsNullOrEmpty(actual.Revision) : !string.IsNullOrEmpty(actual.MembersError), "成员查询完整性具有对应版本或错误");
     }
-    [DllImport("kernel32.dll")] private static extern ushort GetActiveProcessorGroupCount();
-    [DllImport("kernel32.dll")] private static extern uint GetActiveProcessorCount(ushort group);
+    [LibraryImport("kernel32.dll")] private static partial ushort GetActiveProcessorGroupCount();
+    [LibraryImport("kernel32.dll")] private static partial uint GetActiveProcessorCount(ushort group);
 }

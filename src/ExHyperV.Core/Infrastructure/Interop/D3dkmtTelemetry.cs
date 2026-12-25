@@ -15,7 +15,7 @@ internal sealed record WddmAdapterSnapshot(
     ulong? SharedSystemMemory);
 
 /// <summary>当 PDH 缺少特定适配器（如 GPU-PV / NPU-PV 半虚拟化设备或 ComputeOnly NPU）时，通过 WDDM D3DKMTQueryStatistics 采集实时引擎占比与显存用量。</summary>
-internal sealed class D3dkmtTelemetryReader
+internal sealed partial class D3dkmtTelemetryReader
 {
     private const uint AdapterTypeParavirtualized = 0x80;
     private const uint AdapterTypeComputeOnly = 0x800;
@@ -409,13 +409,32 @@ internal sealed class D3dkmtTelemetryReader
             if (status >= 0)
                 CoreDiagnostics.Report("WddmQueryStatisticsAbiChanged", errorCode: status);
         }
+
+        internal bool TryQueryStatistics(ref D3dkmtQueryStatisticsBuffer buffer, StatisticsQuery query)
+        {
+            if (buffer.Query.Type != StatisticsType.Adapter)
+            {
+                // Segment enumeration already queried the counts. A direct node read may be
+                // the first request for this LUID. A failed or inconclusive probe stays open.
+                if (buffer.Query.Type == StatisticsType.Node && Volatile.Read(ref state) == 0)
+                    ProbeAdapter(buffer.Query.AdapterLuid, query);
+                if (Volatile.Read(ref state) < 0) return false;
+            }
+            return CheckStatisticsStatus(query(ref buffer), ref layoutRejectionReported);
+        }
+
+        private void ProbeAdapter(Luid luid, StatisticsQuery query)
+        {
+            uint high = unchecked((uint)luid.High);
+            D3dkmtQueryStatisticsBuffer adapter = default;
+            adapter.Query = new(StatisticsType.Adapter, high, luid.Low);
+            if (query(ref adapter) >= 0 && adapter.Query.Result.Adapter.NbSegments <= 64)
+                Probe(high, luid.Low, adapter.Query.Result.Adapter.NodeCount, query);
+        }
     }
 
     private static bool TryQueryStatistics(ref D3dkmtQueryStatisticsBuffer buffer)
-    {
-        if (buffer.Query.Type != StatisticsType.Adapter && !statisticsAbi.Compatible) return false;
-        return CheckStatisticsStatus(Native.D3DKMTQueryStatistics(ref buffer), ref layoutRejectionReported);
-    }
+        => statisticsAbi.TryQueryStatistics(ref buffer, Native.D3DKMTQueryStatistics);
 
     internal static bool CheckStatisticsStatus(int status, ref int rejectionReported)
     {
@@ -575,22 +594,22 @@ internal sealed class D3dkmtTelemetryReader
         internal ulong SharedSystemMemory;
     }
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTEnumAdapters3(ref EnumAdapters3 adapters);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int D3DKMTEnumAdapters3(ref EnumAdapters3 adapters);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTOpenAdapterFromLuid(ref OpenAdapter adapter);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int D3DKMTOpenAdapterFromLuid(ref OpenAdapter adapter);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTQueryAdapterInfo(ref QueryAdapter query);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int D3DKMTQueryAdapterInfo(ref QueryAdapter query);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTQueryStatistics(ref D3dkmtQueryStatisticsBuffer buffer);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int D3DKMTQueryStatistics(ref D3dkmtQueryStatisticsBuffer buffer);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTCloseAdapter(ref uint handle);
+        internal static partial int D3DKMTCloseAdapter(ref uint handle);
     }
 }

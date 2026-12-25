@@ -13,7 +13,7 @@ internal sealed record PresentedError(
     string ErrorKind);
 
 /// <summary>跨 App / Server / MCP 共用的唯一错误文本清洗与摘要提炼出口。</summary>
-internal static class CoreErrorPresenter
+internal static partial class CoreErrorPresenter
 {
     private const uint FormatMessageIgnoreInserts = 0x00000200;
     private const uint FormatMessageFromSystem = 0x00001000;
@@ -472,8 +472,8 @@ internal static class CoreErrorPresenter
         }
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "FormatMessageW")]
-    private static extern uint FormatMessageW(
+    [LibraryImport("kernel32.dll", EntryPoint = "FormatMessageW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial uint FormatMessageW(
         uint dwFlags,
         IntPtr lpSource,
         uint dwMessageId,

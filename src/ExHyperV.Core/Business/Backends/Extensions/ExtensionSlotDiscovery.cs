@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Extensions;
 
-internal class ExtensionSlotDiscovery
+internal partial class ExtensionSlotDiscovery
 {
     internal const string MultiSlotRootSubkey = @"SOFTWARE\ExHyperV\Extensions";
     internal const string PipePrefix = @"\\.\pipe\";
@@ -216,6 +216,6 @@ internal class ExtensionSlotDiscovery
     private static UnauthorizedAccessException Invalid() => new(InvalidDiagnostic);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafePipeHandle CreateFileW(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafePipeHandle CreateFileW(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);
 }

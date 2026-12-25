@@ -1295,37 +1295,37 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
         [FieldOffset(8)] public short BoolVal;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFStartup(uint version, uint dwFlags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFStartup(uint version, uint dwFlags);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFShutdown();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFShutdown();
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFTEnumEx(Guid guidCategory, uint flags, MftRegisterTypeInfo* pInputType, MftRegisterTypeInfo* pOutputType, out nint* pppMFTActivate, out uint pcMFTActivate);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFTEnumEx(Guid guidCategory, uint flags, MftRegisterTypeInfo* pInputType, MftRegisterTypeInfo* pOutputType, out nint* pppMFTActivate, out uint pcMFTActivate);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateMediaType(nint* ppMFType);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateMediaType(nint* ppMFType);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateSample(nint* ppIMFSample);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateSample(nint* ppIMFSample);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateMemoryBuffer(uint cbMaxLength, nint* ppBuffer);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateMemoryBuffer(uint cbMaxLength, nint* ppBuffer);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateDXGIDeviceManager(out uint resetToken, nint* ppDeviceManager);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateDXGIDeviceManager(out uint resetToken, nint* ppDeviceManager);
 
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("d3d11.dll", ExactSpelling = true)]
-    private static extern int D3D11CreateDevice(nint pAdapter, uint driverType, nint software, uint flags, nint pFeatureLevels, uint featureLevels, uint sdkVersion, nint* ppDevice, nint pFeatureLevel, nint* ppImmediateContext);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("d3d11.dll")]
+    private static partial int D3D11CreateDevice(nint pAdapter, uint driverType, nint software, uint flags, nint pFeatureLevels, uint featureLevels, uint sdkVersion, nint* ppDevice, nint pFeatureLevel, nint* ppImmediateContext);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CoInitializeEx(nint reserved, uint dwCoInit);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("ole32.dll")]
+    private static partial int CoInitializeEx(nint reserved, uint dwCoInit);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern void CoUninitialize();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("ole32.dll")]
+    private static partial void CoUninitialize();
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern void CoTaskMemFree(nint pv);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("ole32.dll")]
+    private static partial void CoTaskMemFree(nint pv);
 }

@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Core.Tests;
 
 [TestClass, TestCategory("Regression")]
-public sealed class ConsoleFrameContractTests
+public sealed partial class ConsoleFrameContractTests
 {
     [TestMethod]
     public void MovesReadFromTheSameBaselineBeforeDirtyPixelsOverwriteTheirDestinations()
@@ -186,14 +186,15 @@ public sealed class ConsoleFrameContractTests
         public object? GetService(Type serviceType) => value.GetType().IsAssignableTo(serviceType) ? value : null;
     }
 
-    [DllImport("d3d11.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern unsafe int D3D11CreateDevice(nint adapter, uint type, nint software, uint flags, nint levels,
+    [LibraryImport("d3d11.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static unsafe partial int D3D11CreateDevice(nint adapter, uint type, nint software, uint flags, nint levels,
         uint count, uint sdkVersion, nint* device, nint level, nint* context);
 
-    [DllImport("kernel32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern unsafe bool DuplicateHandle(nint hSourceProcessHandle, nint hSourceHandle, nint hTargetProcessHandle,
-        nint* lpTargetHandle, uint dwDesiredAccess, bool bInheritHandle, uint dwOptions);
+    [LibraryImport("kernel32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool DuplicateHandle(nint hSourceProcessHandle, nint hSourceHandle, nint hTargetProcessHandle,
+        nint* lpTargetHandle, uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwOptions);
 
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint GetCurrentProcess();
+    [LibraryImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint GetCurrentProcess();
 }

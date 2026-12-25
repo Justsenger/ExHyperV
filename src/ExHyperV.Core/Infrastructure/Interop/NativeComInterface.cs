@@ -4,7 +4,7 @@ namespace ExHyperV.Tools;
 
 // An owned interface reference. Keep it on the calling COM apartment and dispose
 // it there. Slots in the typed callers follow the Windows SDK C interface layouts.
-internal sealed unsafe class NativeComInterface(nint pointer) : IDisposable
+internal sealed unsafe partial class NativeComInterface(nint pointer) : IDisposable
 {
     internal nint Pointer { get; private set; } = pointer != 0
         ? pointer : throw new COMException("The COM server returned a null interface.", unchecked((int)0x80004003));
@@ -56,11 +56,11 @@ internal sealed unsafe class NativeComInterface(nint pointer) : IDisposable
         Pointer = 0;
     }
 
-    [DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);
+    [LibraryImport("ole32.dll")]
+    private static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);
 }
 
-internal readonly ref struct NativeComApartment
+internal readonly ref partial struct NativeComApartment
 {
     private readonly bool initialized;
 
@@ -77,6 +77,6 @@ internal readonly ref struct NativeComApartment
         if (initialized) CoUninitialize();
     }
 
-    [DllImport("ole32.dll", ExactSpelling = true)] private static extern int CoInitializeEx(nint reserved, uint flags);
-    [DllImport("ole32.dll", ExactSpelling = true)] private static extern void CoUninitialize();
+    [LibraryImport("ole32.dll")] private static partial int CoInitializeEx(nint reserved, uint flags);
+    [LibraryImport("ole32.dll")] private static partial void CoUninitialize();
 }

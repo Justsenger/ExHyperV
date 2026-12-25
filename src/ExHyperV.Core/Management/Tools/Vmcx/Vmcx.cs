@@ -658,13 +658,15 @@ namespace ExHyperV.Vmcx
 
     /// <summary>使用 Windows VmDataStore 打开并读写离线 VMCX 配置。</summary>
     /// <remarks>文件须可独占访问。实例及写入锁在创建线程使用和释放。打开时 DLL 可执行存储恢复，只读视图和带备份的批量编辑使用 VmcxDocument。</remarks>
-    internal sealed class VmcxStore : IDisposable {
-        [DllImport("kernel32", CharSet=CharSet.Unicode)] static extern IntPtr LoadLibrary(string s);
-        [DllImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool FreeLibrary(IntPtr module);
-        [DllImport("kernel32")] static extern IntPtr GetProcAddress(IntPtr h, string n);
-        [DllImport("combase", CharSet=CharSet.Unicode)] static extern int WindowsCreateString(string s, uint l, out IntPtr h);
-        [DllImport("combase")] static extern IntPtr WindowsGetStringRawBuffer(IntPtr h, out uint len);
-        [DllImport("combase")] static extern int WindowsDeleteString(IntPtr h);
+    internal sealed partial class VmcxStore : IDisposable {
+        [LibraryImport("kernel32", EntryPoint = "LoadLibraryW", StringMarshalling = StringMarshalling.Utf16)] private static partial IntPtr LoadLibrary(string s);
+        [LibraryImport("kernel32")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool FreeLibrary(IntPtr module);
+        [LibraryImport("kernel32")] private static partial IntPtr GetProcAddress(IntPtr h, [MarshalAs(UnmanagedType.LPStr)] string n);
+        [LibraryImport("combase", StringMarshalling = StringMarshalling.Utf16)] private static partial int WindowsCreateString(string s, uint l, out IntPtr h);
+        [LibraryImport("combase")] private static partial IntPtr WindowsGetStringRawBuffer(IntPtr h, out uint len);
+        [LibraryImport("combase")] private static partial int WindowsDeleteString(IntPtr h);
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetFac(IntPtr h, out IntPtr f);
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DQI(IntPtr s, ref Guid i, out IntPtr p);
@@ -895,9 +897,9 @@ namespace ExHyperV.Vmcx
         void ThrowIfDisposed(){ if(_disposed) throw new ObjectDisposedException("VmcxStore"); if(_thread != Environment.CurrentManagedThreadId) throw new InvalidOperationException(SR.Vmcx_NativeStorageThreadAffinity); }
         // 使用 IKeyValueStore 的前 33 个接口槽位；后续扩展接口的位置随 DLL 版本变化。
         // 文件头部及数据版本由原生存储维护。
-        [DllImport("combase", ExactSpelling = true)] private static extern int RoInitialize(uint mode);
-        [DllImport("combase", ExactSpelling = true)] private static extern void RoUninitialize();
-        [DllImport("combase", ExactSpelling = true)] private static extern int RoGetActivationFactory(nint name, in Guid iid, out nint factory);
+        [LibraryImport("combase")] private static partial int RoInitialize(uint mode);
+        [LibraryImport("combase")] private static partial void RoUninitialize();
+        [LibraryImport("combase")] private static partial int RoGetActivationFactory(nint name, in Guid iid, out nint factory);
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int DUIntOut(nint self, out uint value);
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int DUIntIn(nint self, uint value);
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int DBuffer(nint self, uint capacity, out nint buffer);
@@ -1445,7 +1447,7 @@ namespace ExHyperV.Vmcx.Internal
 
     // VmDataStore 的同步流桥接。只转交 IStream，不解释或改写 VMCX 字节。
     // 原生读写在调用返回前完成；COM 引用计数负责流与桥接对象的寿命。
-    internal sealed unsafe class VmcxNativeStream : IDisposable
+    internal sealed unsafe partial class VmcxNativeStream : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)]
         private struct Bridge { internal nint Vtable; internal int References; internal nint Stream; }
@@ -1456,8 +1458,8 @@ namespace ExHyperV.Vmcx.Internal
         private nint pointer;
         internal nint Pointer => pointer != 0 ? pointer : throw new ObjectDisposedException(nameof(VmcxNativeStream));
 
-        [DllImport("shlwapi", ExactSpelling = true)]
-        private static extern nint SHCreateMemStream(byte[] data, uint length);
+        [LibraryImport("shlwapi")]
+        private static partial nint SHCreateMemStream(byte[] data, uint length);
 
         internal VmcxNativeStream(byte[] data)
         {

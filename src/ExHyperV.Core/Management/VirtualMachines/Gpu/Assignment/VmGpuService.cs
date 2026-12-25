@@ -1,7 +1,6 @@
 using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using ExHyperV.Models;
 using ExHyperV.Tools;
@@ -499,11 +498,11 @@ namespace ExHyperV.Services
                 if (paths.Length != 1) return false;
                 string volumeGuidPath = paths[0];
 
-                var fsName = new StringBuilder(64);
-                if (!GetVolumeInformationW(volumeGuidPath, null, 0, out _, out _, out _, fsName, (uint)fsName.Capacity))
+                Span<char> fsName = stackalloc char[64];
+                if (!GetVolumeInformationW(volumeGuidPath, default, 0, out _, out _, out _, fsName, (uint)fsName.Length))
                     return false;
 
-                return fsName.ToString().Equals("NTFS", StringComparison.OrdinalIgnoreCase);
+                return NativeText.UntilNull(fsName).Equals("NTFS", StringComparison.OrdinalIgnoreCase);
             }
             catch
             {
@@ -511,16 +510,17 @@ namespace ExHyperV.Services
             }
         }
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        private static extern bool GetVolumeInformationW(
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetVolumeInformationW(
             string lpRootPathName,
-            StringBuilder? lpVolumeNameBuffer,
+            Span<char> lpVolumeNameBuffer,
             uint nVolumeNameSize,
             out uint lpVolumeSerialNumber,
             out uint lpMaximumComponentLength,
             out uint lpFileSystemFlags,
-            StringBuilder lpFileSystemNameBuffer,
+            Span<char> lpFileSystemNameBuffer,
             uint nFileSystemNameSize);
 
         internal static bool IsEligibleGpuDiskAttachment(VmStorageAttachment item)

@@ -5,7 +5,7 @@ namespace ExHyperV.Tools;
 
 // 查询本机 Windows Hypervisor Platform 的运行可用性，不读取下次启动的 BCD 配置。
 // ARM64 的 WHP 接口从 26100.3915 起受支持。较早的系统仍可查询 WMI。
-internal static class HypervisorPlatformInfo
+internal static partial class HypervisorPlatformInfo
 {
     internal static bool LegacyArm64 => RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
         !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915);
@@ -71,7 +71,7 @@ internal static class HypervisorPlatformInfo
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("WinHvPlatform.dll", ExactSpelling = true)]
-    private static extern int WHvGetCapability(int capabilityCode, ref ulong capabilityBuffer,
+    [LibraryImport("WinHvPlatform.dll")]
+    private static partial int WHvGetCapability(int capabilityCode, ref ulong capabilityBuffer,
         uint capabilityBufferSizeInBytes, out uint writtenSizeInBytes);
 }

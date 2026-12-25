@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using ExHyperV.Models;
 using ExHyperV.Tools;
 using Microsoft.Win32.SafeHandles;
@@ -239,11 +238,11 @@ public static partial class VmImportService
 
     private static string GetImportFinalPath(SafeFileHandle handle)
     {
-        var sb = new StringBuilder(32768);
-        uint len = GetImportFinalPathNameByHandleW(handle, sb, (uint)sb.Capacity, 0);
-        if (len == 0 || len >= sb.Capacity)
+        var buffer = new char[32768];
+        uint len = GetImportFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+        if (len == 0 || len >= buffer.Length)
             throw new Win32Exception(Marshal.GetLastWin32Error());
-        string raw = sb.ToString();
+        string raw = new(buffer, 0, (int)len);
         if (raw.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
             return @"\\" + raw[8..];
         if (raw.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
@@ -251,17 +250,17 @@ public static partial class VmImportService
         return Path.GetFullPath(raw);
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", EntryPoint = "CreateDirectoryW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateImportDirectoryW(string path, nint securityAttributes);
+    private static partial bool CreateImportDirectoryW(string path, nint securityAttributes);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern SafeFileHandle CreateImportFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, nint lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateImportFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, nint lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandle", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", EntryPoint = "GetFileInformationByHandle", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetImportFileInformationByHandle(SafeFileHandle hFile, out ImportByHandleFileInfo lpFileInformation);
+    private static partial bool GetImportFileInformationByHandle(SafeFileHandle hFile, out ImportByHandleFileInfo lpFileInformation);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern uint GetImportFinalPathNameByHandleW(SafeFileHandle hFile, StringBuilder lpszFilePath, uint cchFilePath, uint dwFlags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial uint GetImportFinalPathNameByHandleW(SafeFileHandle hFile, Span<char> lpszFilePath, uint cchFilePath, uint dwFlags);
 }

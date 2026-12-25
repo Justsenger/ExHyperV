@@ -177,7 +177,7 @@ internal sealed unsafe partial class ConsoleH264Encoder
         try
         {
             // The DXGI buffer retains the allocator sample even if the MFT retains only the buffer.
-            if (MFCreateDXGISurfaceBuffer(&textureId, texture, index, 0, &buffer) < 0
+            if (MFCreateDXGISurfaceBuffer(&textureId, texture, index, false, &buffer) < 0
                 || !Query(buffer, "e7174cfa-1c9e-48b1-8866-626226bfc258", out dxgi)
                 || ((delegate* unmanaged[Stdcall]<nint, Guid*, nint, int>)Slot(dxgi, 6))(dxgi, &allocatorLease, lease) < 0
                 || MFCreateSample(&wrapper) < 0
@@ -189,8 +189,8 @@ internal sealed unsafe partial class ConsoleH264Encoder
         finally { ReleaseCom(ref wrapper); ReleaseCom(ref dxgi); ReleaseCom(ref buffer); }
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateDXGISurfaceBuffer(Guid* iid, nint surface, uint index, int bottomUp, nint* buffer);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateDXGISurfaceBuffer(Guid* iid, nint surface, uint index, [MarshalAs(UnmanagedType.Bool)] bool bottomUp, nint* buffer);
 
     private nint OpenSurface(ConsoleGpuFrame frame)
     {
@@ -241,9 +241,9 @@ internal sealed unsafe partial class ConsoleH264Encoder
         ReleaseCom(ref device1); ReleaseCom(ref videoContext); ReleaseCom(ref videoDevice);
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateVideoSampleAllocatorEx(Guid* iid, nint* allocator);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateVideoSampleAllocatorEx(Guid* iid, nint* allocator);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("mfplat.dll", ExactSpelling = true)]
-    private static extern int MFCreateAttributes(nint* attributes, uint capacity);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("mfplat.dll")]
+    private static partial int MFCreateAttributes(nint* attributes, uint capacity);
 }

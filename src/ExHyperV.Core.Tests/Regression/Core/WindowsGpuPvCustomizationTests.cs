@@ -17,7 +17,7 @@ namespace ExHyperV.Core.Tests;
 
 [TestClass]
 [TestCategory("Regression")]
-public sealed class WindowsGpuPvCustomizationTests
+public sealed partial class WindowsGpuPvCustomizationTests
 {
     [TestMethod]
     [DataRow(CorFlags.ILOnly, true)]
@@ -3378,7 +3378,7 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.AreEqual("Intel(R) Iris(R) Xe Graphics", intelInst.GetValue("DeviceDesc"));
             Assert.AreEqual("Intel(R) Iris(R) Xe Graphics", intelInst.GetValue("FriendlyName"));
 
-            // 3. First-boot once-service payload includes 5th column only for Build < 19041 and compiles cleanly.
+            // 3. First-boot once-service payload includes 5th column only for Build < 19041.
             Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore"));
             using var volume = new GuestVolumeFiles(tempRoot);
             string onceDat = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.dat");
@@ -3400,41 +3400,26 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    [DoNotParallelize]
-    public void CompileVgpuMetaOnceServiceBinary_IgnoresSelfContainedNetStubsInCurrentDirectory()
+    public void EmbeddedGpuMetadataService_IsAnyCpuAndUsesOnlyInboxFrameworkAssemblies()
     {
-        if (!OperatingSystem.IsWindows())
-            Assert.Inconclusive("Windows-only inbox csc.exe compilation test.");
+        using var stream = new MemoryStream(VmGpuService.ReadVgpuMetaOnceServiceBinary());
+        using var image = new PEReader(stream);
+        var header = image.PEHeaders.CorHeader;
+        Assert.IsNotNull(header);
+        Assert.AreEqual(CorFlags.ILOnly, header.Flags);
+        Assert.AreNotEqual(0, header.EntryPointTokenOrRelativeVirtualAddress);
 
-        string fakeCwd = Path.Combine(Path.GetTempPath(), $"exhv-csc-cwd-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(fakeCwd);
-        string originalCwd = Environment.CurrentDirectory;
-        try
-        {
-            // Simulate a self-contained .NET runtime output folder where System.dll / System.ServiceProcess.dll
-            // shadow .NET Framework 4 references (the exact cause of CS1070 when csc.exe receives bare /r: names).
-            string runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
-            foreach (string stub in new[] { "mscorlib.dll", "System.dll", "System.ServiceProcess.dll" })
-            {
-                string src = Path.Combine(runtimeDir, stub);
-                string dst = Path.Combine(fakeCwd, stub);
-                if (File.Exists(src))
-                    File.Copy(src, dst, overwrite: true);
-                else
-                    File.WriteAllBytes(dst, MakePeBinary(0x014C));
-            }
-            File.WriteAllText(Path.Combine(fakeCwd, "csc.rsp"), "/r:NonExistentPoisonAssembly.dll");
-
-            Environment.CurrentDirectory = fakeCwd;
-            byte[] exe = VmGpuService.CompileVgpuMetaOnceServiceBinary();
-            Assert.IsTrue(exe.Length > 2048 && exe[0] == (byte)'M' && exe[1] == (byte)'Z',
-                "Compiled first-boot metadata service must be a valid PE executable regardless of CWD.");
-        }
-        finally
-        {
-            Environment.CurrentDirectory = originalCwd;
-            try { Directory.Delete(fakeCwd, recursive: true); } catch { }
-        }
+        var metadata = image.GetMetadataReader();
+        string[] references = metadata.AssemblyReferences.Select(handle =>
+            metadata.GetString(metadata.GetAssemblyReference(handle).Name)).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "mscorlib", "System", "System.ServiceProcess" }, references);
+        var imports = metadata.MethodDefinitions.Select(handle => metadata.GetMethodDefinition(handle))
+            .Where(method => (method.Attributes & System.Reflection.MethodAttributes.PinvokeImpl) != 0)
+            .Select(method => method.GetImport()).ToArray();
+        Assert.IsNotEmpty(imports);
+        foreach (var import in imports)
+            Assert.IsTrue(import.Attributes.HasFlag(System.Reflection.MethodImportAttributes.ExactSpelling),
+                metadata.GetString(import.Name));
     }
 
     [TestMethod]
@@ -3723,8 +3708,8 @@ public sealed class WindowsGpuPvCustomizationTests
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegCreateKeyExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegCreateKeyExW(
         SafeRegistryHandle hKey,
         string lpSubKey,
         int reserved,
@@ -3735,16 +3720,16 @@ public sealed class WindowsGpuPvCustomizationTests
         out SafeRegistryHandle phkResult,
         out uint lpdwDisposition);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegOpenKeyExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegOpenKeyExW(
         SafeRegistryHandle hKey,
         string lpSubKey,
         int ulOptions,
         int samDesired,
         out SafeRegistryHandle phkResult);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegSetValueExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegSetValueExW(
         SafeRegistryHandle hKey,
         string lpValueName,
         int reserved,
@@ -3752,8 +3737,8 @@ public sealed class WindowsGpuPvCustomizationTests
         nint lpData,
         uint cbData);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegQueryValueExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegQueryValueExW(
         SafeRegistryHandle hKey,
         string lpValueName,
         int lpReserved,
@@ -3761,8 +3746,8 @@ public sealed class WindowsGpuPvCustomizationTests
         nint lpData,
         ref uint lpcbData);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegSaveKeyW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegSaveKeyW(
         SafeRegistryHandle hKey,
         string lpFile,
         nint lpSecurityAttributes);
@@ -4096,24 +4081,19 @@ public sealed class WindowsGpuPvCustomizationTests
         try { Directory.Delete(root, recursive: true); } catch { }
     }
 
-    private static int CallNtDeleteFile(string ntPath)
+    private static unsafe int CallNtDeleteFile(string ntPath)
     {
-        RtlInitUnicodeString(out NtUnicodeString us, ntPath);
-        nint pUs = Marshal.AllocHGlobal(Marshal.SizeOf<NtUnicodeString>());
-        try
+        // RtlInitUnicodeString borrows the source buffer until NtDeleteFile returns.
+        fixed (char* path = ntPath)
         {
-            Marshal.StructureToPtr(us, pUs, false);
+            RtlInitUnicodeString(out NtUnicodeString us, path);
             var oa = new NtObjectAttributes
             {
-                Length = Marshal.SizeOf<NtObjectAttributes>(),
-                ObjectName = pUs,
+                Length = sizeof(NtObjectAttributes),
+                ObjectName = (nint)(&us),
                 Attributes = 0x40 // OBJ_CASE_INSENSITIVE
             };
             return NtDeleteFile(ref oa);
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(pUs);
         }
     }
 
@@ -5241,9 +5221,9 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void ScheduleVgpuMetadataOnce_CompilesAndEmitsNvidiaNativePresentDirectiveWhenRequested()
+    public void ScheduleVgpuMetadataOnce_EmitsNvidiaNativePresentDirectiveWhenRequested()
     {
-        byte[] binary = VmGpuService.CompileVgpuMetaOnceServiceBinary();
+        byte[] binary = VmGpuService.ReadVgpuMetaOnceServiceBinary();
         Assert.IsTrue(binary.Length > 1024);
 
         string tempRoot = CreateTempDirectory();
@@ -5878,8 +5858,8 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.IsTrue(fileHasModify, $"Existing DRS lock/db file must grant Modify to {sid}.");
             }
 
-            // Ensure ExHyperVVgpuMetaOnce service still compiles cleanly with online Drs ACL self-healing.
-            byte[] svcBinary = VmGpuService.CompileVgpuMetaOnceServiceBinary();
+            // Ensure the ExHyperVVgpuMetaOnce service is embedded with online Drs ACL self-healing.
+            byte[] svcBinary = VmGpuService.ReadVgpuMetaOnceServiceBinary();
             Assert.IsGreaterThan(0, svcBinary.Length);
         }
         finally
@@ -6343,12 +6323,12 @@ public sealed class WindowsGpuPvCustomizationTests
         public nint SecurityQualityOfService;
     }
 
-    [DllImport("ntdll.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern void RtlInitUnicodeString(out NtUnicodeString destinationString, string sourceString);
+    [LibraryImport("ntdll.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static unsafe partial void RtlInitUnicodeString(out NtUnicodeString destinationString, char* sourceString);
 
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern int NtDeleteFile(ref NtObjectAttributes objectAttributes);
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtDeleteFile(ref NtObjectAttributes objectAttributes);
 
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern int NtDeleteKey(SafeRegistryHandle keyHandle);
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtDeleteKey(SafeRegistryHandle keyHandle);
 }

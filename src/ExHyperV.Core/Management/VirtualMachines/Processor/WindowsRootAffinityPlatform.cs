@@ -9,7 +9,7 @@ using System.Security.Principal;
 
 namespace ExHyperV.Services;
 
-internal static class WindowsRootAffinityPlatform
+internal static partial class WindowsRootAffinityPlatform
 {
     private const int InsufficientBuffer = 122;
     private const uint StillActive = 259;
@@ -287,43 +287,43 @@ internal static class WindowsRootAffinityPlatform
     private static ApiResponse<T> Fail<T>(ApiResponse response)
         => ApiResponse<T>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetLogicalProcessorInformationEx(uint relationship, IntPtr buffer, ref uint length);
+        internal static partial bool GetLogicalProcessorInformationEx(uint relationship, IntPtr buffer, ref uint length);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern SafeProcessHandle OpenProcess(uint access,
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        internal static partial SafeProcessHandle OpenProcess(uint access,
             [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, int processId);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern uint GetProcessId(SafeProcessHandle process);
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        internal static partial uint GetProcessId(SafeProcessHandle process);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetProcessTimes(SafeProcessHandle process, out long creation, out long exit,
+        internal static partial bool GetProcessTimes(SafeProcessHandle process, out long creation, out long exit,
             out long kernel, out long user);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetExitCodeProcess(SafeProcessHandle process, out uint exitCode);
+        internal static partial bool GetExitCodeProcess(SafeProcessHandle process, out uint exitCode);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetProcessAffinityMask(SafeProcessHandle process, out nuint mask, out nuint systemMask);
+        internal static partial bool GetProcessAffinityMask(SafeProcessHandle process, out nuint mask, out nuint systemMask);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetProcessAffinityMask(SafeProcessHandle process, nuint mask);
+        internal static partial bool SetProcessAffinityMask(SafeProcessHandle process, nuint mask);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+        internal static partial bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetTokenInformation(SafeAccessTokenHandle token, int informationClass,
+        internal static partial bool GetTokenInformation(SafeAccessTokenHandle token, int informationClass,
             IntPtr information, uint length, out uint returnedLength);
     }
 }

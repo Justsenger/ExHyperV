@@ -9,7 +9,7 @@ using ExHyperV.Models;
 namespace ExHyperV.Tools
 {
     /// <summary>读取块设备上的 GPT/MBR 分区结构，用于筛选可供来宾部署的数据分区。</summary>
-    internal class DiskParser
+    internal partial class DiskParser
     {
         private static readonly Guid WindowsBasicDataGuid = new Guid("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7");
         private static readonly Guid LinuxFileSystemGuid = new Guid("0FC63DAF-8483-4772-8E79-3D69D8477DE4");
@@ -96,10 +96,11 @@ namespace ExHyperV.Tools
             }
         }
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool DeviceIoControl(
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool DeviceIoControl(
             Microsoft.Win32.SafeHandles.SafeFileHandle hDevice, uint dwIoControlCode,
-            IntPtr lpInBuffer, int nInBufferSize, byte[] lpOutBuffer, int nOutBufferSize,
+            IntPtr lpInBuffer, int nInBufferSize, Span<byte> lpOutBuffer, int nOutBufferSize,
             out int lpBytesReturned, IntPtr lpOverlapped);
 
         private bool CheckGptSignatureAt(Stream stream, long offset)

@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Extensions;
 
-internal static unsafe class ExtensionTrust
+internal static unsafe partial class ExtensionTrust
 {
     internal readonly record struct SignatureIdentity(uint Pid, long ProcessCreated, string ImagePath, string FinalPath,
         uint VolumeSerialNumber, uint FileIndexHigh, uint FileIndexLow, long FileLastWriteTime, long FileSize,
@@ -150,8 +150,9 @@ internal static unsafe class ExtensionTrust
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern bool DeviceIoControl(SafeFileHandle file, uint code, void* input, uint inputSize,
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle file, uint code, void* input, uint inputSize,
         void* output, uint outputSize, out uint returned, nint overlapped);
 
     private static long Combine(uint high, uint low) => ((long)high << 32) | low;
@@ -164,8 +165,9 @@ internal static unsafe class ExtensionTrust
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation information);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation information);
 
     private static readonly Lazy<string[]> Roots = new(() =>
     {
@@ -213,7 +215,7 @@ internal static unsafe class ExtensionTrust
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("shell32.dll", ExactSpelling = true)] private static extern int SHGetKnownFolderPath(in Guid id, uint flags, nint token, out nint path);
+    [LibraryImport("shell32.dll")] private static partial int SHGetKnownFolderPath(in Guid id, uint flags, nint token, out nint path);
 
     private static UnauthorizedAccessException Denied() => new("EXT-TRUST-02");
 
@@ -246,7 +248,7 @@ internal static unsafe class ExtensionTrust
             {
                 if (WinVerifyTrust(-1, &action, &trust) != 0) return false;
                 nint data = WTHelperProvDataFromStateData(trust.State);
-                nint signer = data == 0 ? 0 : WTHelperGetProvSignerFromChain(data, 0, 0, 0);
+                nint signer = data == 0 ? 0 : WTHelperGetProvSignerFromChain(data, 0, false, 0);
                 var leaf = signer == 0 ? null : WTHelperGetProvCertFromChain(signer, 0);
                 byte* hash = stackalloc byte[32];
                 uint size = 32;
@@ -264,25 +266,35 @@ internal static unsafe class ExtensionTrust
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")] private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
+    [LibraryImport("kernel32.dll")] private static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(SafeProcessHandle process, out long created, out long exited, out long kernel, out long user);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessTimes(SafeProcessHandle process, out long created, out long exited, out long kernel, out long user);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)] private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, char* buffer, ref uint length);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, char* buffer, ref uint length);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)] private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, char* buffer, uint length, uint flags);
+    [LibraryImport("kernel32.dll")] private static partial uint GetFinalPathNameByHandleW(SafeFileHandle file, char* buffer, uint length, uint flags);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("wintrust.dll")] private static extern int WinVerifyTrust(nint window, Guid* action, TrustData* data);
+    [LibraryImport("wintrust.dll")] private static partial int WinVerifyTrust(nint window, Guid* action, TrustData* data);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("wintrust.dll")] private static extern nint WTHelperProvDataFromStateData(nint state);
+    [LibraryImport("wintrust.dll")] private static partial nint WTHelperProvDataFromStateData(nint state);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("wintrust.dll")] private static extern nint WTHelperGetProvSignerFromChain(nint data, uint index, int counterSigner, uint counterIndex);
+    [LibraryImport("wintrust.dll")] private static partial nint WTHelperGetProvSignerFromChain(nint data, uint index, [MarshalAs(UnmanagedType.Bool)] bool counterSigner, uint counterIndex);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("wintrust.dll")] private static extern ProviderCert* WTHelperGetProvCertFromChain(nint signer, uint index);
+    [LibraryImport("wintrust.dll")] private static partial ProviderCert* WTHelperGetProvCertFromChain(nint signer, uint index);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("crypt32.dll")] private static extern bool CertGetCertificateContextProperty(nint context, uint id, byte* bytes, uint* size);
+    [LibraryImport("crypt32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CertGetCertificateContextProperty(nint context, uint id, byte* bytes, uint* size);
 }

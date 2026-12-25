@@ -1,6 +1,6 @@
 # App.Tests 桌面截图
 
-在已登录的 Windows 桌面中运行 PowerShell 7，使用与 App 相同的权限级别。传入已解包发布目录或构建目录中的桌面程序。
+在已登录的 Windows 桌面中运行 PowerShell 7，使用与 App 相同的权限级别。脚本用 .NET 11 SDK 构建窗口捕获辅助库。传入已解包发布目录或构建目录中的桌面程序。
 
 ```powershell
 pwsh -File src/ExHyperV.App.Tests/Test-App.ps1 -AppPath "C:\path\to\publish\ExHyperV.exe"

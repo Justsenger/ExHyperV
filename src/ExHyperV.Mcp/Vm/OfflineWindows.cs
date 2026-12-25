@@ -8,7 +8,7 @@ using ModelContextProtocol.Protocol;
 
 namespace ExHyperV.Mcp.Vm;
 
-internal static class OfflineWindows
+internal static partial class OfflineWindows
 {
     internal static bool ValidVolume(string path) => Regex.IsMatch(path,
         @"^\\\\\?\\Volume\{[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\}\\\z", RegexOptions.CultureInvariant);
@@ -98,12 +98,15 @@ internal static class OfflineWindows
             error = success ? null : L.Get(timedOut ? "Guest_Timeout" : "Offline_Failed") }, !success);
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool SetVolumeMountPointW(string path, string volume);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool DeleteVolumeMountPointW(string path);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool GetVolumeNameForVolumeMountPointW(string path, [Out] char[] name, int length);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetVolumeMountPointW(string path, string volume);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteVolumeMountPointW(string path);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetVolumeNameForVolumeMountPointW(string path, [Out] char[] name, int length);
 
     // Only the mounted volume selected by disk number can be used as the DISM image.
     private sealed class OfflineApi(string directory, string volume) : DismApi.INativeApi

@@ -6,13 +6,12 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 
 namespace ExHyperV.Services;
 
-internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
+internal sealed partial class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
 {
     // Successful code modules stay loaded for the process; every connection owns and frees its contexts.
     private static readonly object ApiGate = new();
@@ -1036,11 +1035,11 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
 
     private static string GetFinalPathByHandle(SafeFileHandle handle)
     {
-        var buffer = new StringBuilder(32768);
-        uint len = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
-        if (len == 0 || len >= buffer.Capacity)
+        var buffer = new char[32768];
+        uint len = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+        if (len == 0 || len >= buffer.Length)
             throw new Win32Exception(Marshal.GetLastWin32Error());
-        return NormalizeDosPath(buffer.ToString());
+        return NormalizeDosPath(new string(buffer, 0, (int)len));
     }
 
     private static string NormalizeDosPath(string rawPath)
@@ -1077,11 +1076,11 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
             string fileName = Path.GetFileName(file.Name);
             nint loaded = GetModuleHandleW(fileName);
             if (loaded == 0) continue;
-            var path = new StringBuilder(32768);
-            uint length = GetModuleFileNameW(loaded, path, (uint)path.Capacity);
-            if (length == 0 || length >= path.Capacity || !expectedFinalPaths.TryGetValue(fileName, out string? expectedFinal))
+            var path = new char[32768];
+            uint length = GetModuleFileNameW(loaded, path, (uint)path.Length);
+            if (length == 0 || length >= path.Length || !expectedFinalPaths.TryGetValue(fileName, out string? expectedFinal))
                 throw new InvalidOperationException($"Unable to verify loaded module path for {fileName}.");
-            using var loadedHandle = OpenVerifiedRegularFile(NormalizeDosPath(path.ToString()), FileShare.ReadWrite);
+            using var loadedHandle = OpenVerifiedRegularFile(NormalizeDosPath(new string(path, 0, (int)length)), FileShare.ReadWrite);
             string loadedFinal = GetFinalPathByHandle(loadedHandle);
             if (!loadedFinal.Equals(expectedFinal, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Another version of {fileName} is already loaded in this process. The console requires its bundled native libraries.");
@@ -1101,29 +1100,29 @@ internal sealed class FreeRdpNative(bool enhanced) : IConsoleNativeBackend
         public uint FileIndexHigh, FileIndexLow;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern nint LoadLibraryExW(string path, nint file, uint flags);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint GetModuleHandleW(string name);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern uint GetModuleFileNameW(nint module, StringBuilder path, uint capacity);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern SafeFileHandle CreateFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, nint lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial nint LoadLibraryExW(string path, nint file, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint GetModuleHandleW(string name);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial uint GetModuleFileNameW(nint module, Span<char> path, uint capacity);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, nint lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle hFile, out ByHandleFileInfo lpFileInformation);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle hFile, StringBuilder lpszFilePath, uint cchFilePath, uint dwFlags);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static partial bool GetFileInformationByHandle(SafeFileHandle hFile, out ByHandleFileInfo lpFileInformation);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial uint GetFinalPathNameByHandleW(SafeFileHandle hFile, Span<char> lpszFilePath, uint cchFilePath, uint dwFlags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteFileW(string lpFileName);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", SetLastError = true, ExactSpelling = true)]
+    private static partial bool DeleteFileW(string lpFileName);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetTokenInformation(nint tokenHandle, int tokenInformationClass, out uint tokenInformation, uint tokenInformationLength, out uint returnLength);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", ExactSpelling = true)]
-    private static extern uint GetSecurityInfo(SafeFileHandle handle, int objectType, uint securityInfo, out nint ppsidOwner, out nint ppsidGroup, out nint ppDacl, out nint ppSacl, out nint ppSecurityDescriptor);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", SetLastError = true, ExactSpelling = true)]
-    private static extern uint GetSecurityDescriptorLength(nint pSecurityDescriptor);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern nint LocalFree(nint hMem);
+    private static partial bool GetTokenInformation(nint tokenHandle, int tokenInformationClass, out uint tokenInformation, uint tokenInformationLength, out uint returnLength);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("advapi32.dll")]
+    private static partial uint GetSecurityInfo(SafeFileHandle handle, int objectType, uint securityInfo, out nint ppsidOwner, out nint ppsidGroup, out nint ppDacl, out nint ppSacl, out nint ppSecurityDescriptor);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("advapi32.dll", SetLastError = true)]
+    private static partial uint GetSecurityDescriptorLength(nint pSecurityDescriptor);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint hMem);
 }

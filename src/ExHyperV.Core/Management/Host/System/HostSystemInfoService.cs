@@ -6,7 +6,7 @@ using System.Management;
 namespace ExHyperV.Services
 {
     /// <summary>读取用于显示的宿主系统概况，并在进程内缓存首次查询任务。</summary>
-    public static class HostSystemInfoService
+    public static partial class HostSystemInfoService
     {
         private static readonly Lazy<Task<SystemInfo>> CachedSystemInfo =
             new(() => Task.Run(GetSystemInfo));
@@ -55,9 +55,9 @@ namespace ExHyperV.Services
             public ulong ullAvailExtendedVirtual;
         }
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx lpBuffer);
+        private static partial bool GlobalMemoryStatusEx(ref MemoryStatusEx lpBuffer);
 
         /// <summary>单个物理 NUMA 节点的实时可用与总物理内存容量（MiB）。</summary>
         /// <param name="NodeIndex">NUMA 节点编号，从 0 开始。</param>

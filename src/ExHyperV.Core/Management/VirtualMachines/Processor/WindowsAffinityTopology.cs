@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace ExHyperV.Services;
 
 // 只采集编号的拓扑含义。忽略缓存、实时负载、保留字节和记录返回顺序。
-internal static class WindowsAffinityTopology
+internal static partial class WindowsAffinityTopology
 {
     internal static string ReadFingerprint()
     {
@@ -117,7 +117,7 @@ internal static class WindowsAffinityTopology
     private static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
     private static ulong U64(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetLogicalProcessorInformationEx(uint relationship, IntPtr buffer, ref uint length);
+    private static partial bool GetLogicalProcessorInformationEx(uint relationship, IntPtr buffer, ref uint length);
 }
