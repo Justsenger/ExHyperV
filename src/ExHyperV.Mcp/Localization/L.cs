@@ -72,7 +72,7 @@ internal static class L
         var culture = ResolveCulture(normalized);
         CultureInfo.CurrentUICulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
-        ExHyperV.Properties.Resources.Culture = null!;
+        ExHyperV.Properties.SR.Culture = null;
         return culture;
     }
 

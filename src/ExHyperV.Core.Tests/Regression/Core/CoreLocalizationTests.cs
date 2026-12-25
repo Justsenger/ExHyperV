@@ -54,9 +54,10 @@ public sealed class CoreLocalizationTests
             {
                 string rel = Path.GetRelativePath(coreRoot, path);
                 string[] parts = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (parts.Any(p => p is "bin" or "obj" or "Contracts" or "external")) return false;
+                if (parts.Any(p => p is "bin" or "obj" or "external")) return false;
+                if (parts[0] == "Contracts" && parts[1] != "Generator") return false;
                 string fn = Path.GetFileName(path);
-                return fn is not ("SR.cs" or "SR.Keys.cs" or "Resources.Designer.cs");
+                return fn is not ("SR.cs" or "SR.Keys.cs");
             });
 
     [TestMethod]
@@ -128,11 +129,11 @@ public sealed class CoreLocalizationTests
     [TestMethod]
     public void RuntimeStringsSwitchDynamicallyBetweenEnglishAndSimplifiedChinese()
     {
-        var previousOverride = Resources.Culture;
+        var previousOverride = SR.Culture;
         var previousCulture = CultureInfo.CurrentUICulture;
         try
         {
-            Resources.Culture = null!;
+            SR.Culture = null;
 
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
             Assert.AreEqual("虚拟机 GUID 不能为空。", SR.Common_VmGuidRequired);
@@ -149,12 +150,12 @@ public sealed class CoreLocalizationTests
             Assert.AreEqual("Processor", VmProcessorMetricFields.Index.Category);
             Assert.AreEqual("Invalid offline registry path: C:\\test", SR.Gpu_OfflineRegistryPathInvalid("C:\\test"));
 
-            Resources.Culture = CultureInfo.GetCultureInfo("zh-CN");
+            SR.Culture = CultureInfo.GetCultureInfo("zh-CN");
             Assert.AreEqual("虚拟机 GUID 不能为空。", SR.Common_VmGuidRequired);
         }
         finally
         {
-            Resources.Culture = previousOverride;
+            SR.Culture = previousOverride;
             CultureInfo.CurrentUICulture = previousCulture;
         }
     }

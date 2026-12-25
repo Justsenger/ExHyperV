@@ -42,7 +42,7 @@ public static class HostVolumeAutoMountService
                     return Task.FromResult(ApiResponse.Fail(actual.Error, actual.Code, actual.ErrorSource,
                         actual.Exception, ApiErrorKind.OutcomeUnknown));
                 if (actual.Data != enabled)
-                    return Task.FromResult(ApiResponse.Fail(Properties.Resources.Error_Host_AutoMountStateMismatch,
+                    return Task.FromResult(ApiResponse.Fail(SR.Error_Host_AutoMountStateMismatch,
                         kind: ApiErrorKind.Conflict));
                 return Task.FromResult(ApiResponse.Ok());
             }).ConfigureAwait(false);

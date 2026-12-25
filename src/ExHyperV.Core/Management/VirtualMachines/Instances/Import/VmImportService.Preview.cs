@@ -26,7 +26,7 @@ public static partial class VmImportService
             if (preview.CompatibilityIssues.Count > 0)
             {
                 string error = string.Join(Environment.NewLine, preview.CompatibilityIssues);
-                return string.IsNullOrWhiteSpace(error) ? Properties.Resources.VmImport_Failed : error;
+                return string.IsNullOrWhiteSpace(error) ? SR.VmImport_Failed : error;
             }
         }
         return any ? null : SR.VmImport_PreviewUnavailable;

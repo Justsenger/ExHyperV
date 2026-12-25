@@ -211,7 +211,7 @@ export function bindConsoleEvents(context) {
     context.flyoutMenus.clearFsHideTimer();
     fsCustomizeMenu.innerHTML = FS_BAR_ITEMS.map((item) => {
       const on = Boolean(consoleState.fsItems[item.key]);
-      return `<button type="button" class="console-flyout-item" data-fs-custom-key="${item.key}"><span class="fi" style="width:14px;font-size:11px;">${on ? '&#xE73E;' : ''}</span><span>${context.viewRender.escapeHtml(item.label)}</span></button>`;
+      return `<button type="button" class="console-flyout-item" data-fs-custom-key="${context.viewRender.escapeHtml(item.key)}"><span class="fi" style="width:14px;font-size:11px;">${on ? '&#xE73E;' : ''}</span><span>${context.viewRender.escapeHtml(item.label)}</span></button>`;
     }).join('');
     fsCustomizeMenu.querySelectorAll('[data-fs-custom-key]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {

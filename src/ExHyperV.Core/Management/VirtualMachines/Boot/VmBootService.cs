@@ -86,10 +86,10 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse<List<BootOrderItem>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse<List<BootOrderItem>>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse<List<BootOrderItem>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse<List<BootOrderItem>>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 bool isGen2 = settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:2";
                 allHardware = GetVmHardware(settings);
@@ -184,10 +184,10 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 bool isGen2 = settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:2";
                 int generation = isGen2 ? 2 : settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:1" ? 1 : 0;
@@ -200,7 +200,7 @@ public static partial class VmBootService
                     // 原样回填 → 0x80070490(元素未找到)。改为重读当前 BootSourceOrder，用 FirmwareDevicePath(稳定键)
                     // 把用户顺序映射到"当前有效"的路径；结果保证是当前路径的一个排列——不漏源、不会 element-not-found。
                     if (settings["BootSourceOrder"] is not string[] currentPaths || currentPaths.Length == 0)
-                        return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                        return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                     var currentFw = new string?[currentPaths.Length];
                     for (int i = 0; i < currentPaths.Length; i++)
@@ -347,9 +347,9 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse<bool>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse<bool>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse<bool>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse<bool>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
                 return settings["BIOSNumLock"] is bool value ? ApiResponse<bool>.Ok(value)
                     : ApiResponse<bool>.Fail(SR.Boot_NumLockSettingUnavailable, kind: ApiErrorKind.Unsupported);
             }
@@ -370,13 +370,13 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 var condition = GetNumLockModificationCondition(VmMapper.MapState(Convert.ToUInt16(vm["EnabledState"])));
                 if (!condition.CanModify) return condition.ToResponse();
 
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 settings["BIOSNumLock"] = enable;
 
@@ -398,12 +398,12 @@ public static partial class VmBootService
     {
         var (name, kind) = code switch
         {
-            0 => (Properties.Resources.BootOrderItem_FloppyDisk, BootDeviceKind.Floppy),
-            1 => (Properties.Resources.BootOrderItem_OpticalDrive, BootDeviceKind.OpticalDrive),
-            2 => (Properties.Resources.BootOrderItem_IdeHardDisk, BootDeviceKind.HardDisk),
-            3 => (Properties.Resources.BootOrderItem_PxeNetworkBoot, BootDeviceKind.Network),
-            4 => (Properties.Resources.BootOrderItem_ScsiHardDisk, BootDeviceKind.HardDisk),
-            _ => (Properties.Resources.BootOrderItem_UnknownDevice, BootDeviceKind.Unknown)
+            0 => (SR.BootOrderItem_FloppyDisk, BootDeviceKind.Floppy),
+            1 => (SR.BootOrderItem_OpticalDrive, BootDeviceKind.OpticalDrive),
+            2 => (SR.BootOrderItem_IdeHardDisk, BootDeviceKind.HardDisk),
+            3 => (SR.BootOrderItem_PxeNetworkBoot, BootDeviceKind.Network),
+            4 => (SR.BootOrderItem_ScsiHardDisk, BootDeviceKind.HardDisk),
+            _ => (SR.BootOrderItem_UnknownDevice, BootDeviceKind.Unknown)
         };
         return new BootOrderItem { Name = name, Kind = kind, Reference = (int)code };
     }
@@ -490,9 +490,9 @@ public static partial class VmBootService
                     {
                         int rt = drive != null ? Convert.ToInt32(drive["ResourceType"] ?? 0) : -1;
                         item.Kind = rt == 16 ? BootDeviceKind.OpticalDrive : BootDeviceKind.HardDisk;
-                        item.Description = rt == 16 ? Properties.Resources.BootOrderItem_OpticalDrive
-                            : rt is 17 or 22 ? Properties.Resources.BootOrderItem_ScsiHardDisk
-                            : Properties.Resources.BootOrderItem_UnknownDevice;
+                        item.Description = rt == 16 ? SR.BootOrderItem_OpticalDrive
+                            : rt is 17 or 22 ? SR.BootOrderItem_ScsiHardDisk
+                            : SR.BootOrderItem_UnknownDevice;
                     }
                 }
             }
@@ -500,17 +500,17 @@ public static partial class VmBootService
         else if (fwPath.Contains("MAC("))
         {
             item.Kind = BootDeviceKind.Network;
-            item.Description = Properties.Resources.BootOrderItem_PxeNetworkBoot;
+            item.Description = SR.BootOrderItem_PxeNetworkBoot;
         }
         else if (fwPath.Contains(".efi"))
         {
             item.Kind = BootDeviceKind.FirmwareFile;
-            item.Description = Properties.Resources.VmBootService_WindowsBootManager;
+            item.Description = SR.VmBootService_WindowsBootManager;
         }
         else
         {
             item.Kind = BootDeviceKind.Firmware;
-            item.Description = Properties.Resources.VmBootService_SystemBuiltinBootEntry;
+            item.Description = SR.VmBootService_SystemBuiltinBootEntry;
         }
     }
 

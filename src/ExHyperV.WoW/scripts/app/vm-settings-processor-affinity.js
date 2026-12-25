@@ -57,7 +57,7 @@ export function renderProcessorAffinity({ appCtx, host, sec }) {
     const typeSuffix = type === 'perf' ? `，${t('性能核')}` : type === 'eff' ? `，${t('能效核')}` : '';
     const tileTip = `${tf('逻辑 CPU {0}，插槽 {1}，物理核心 {2}，NUMA 节点 {3}', i, socket, core, numa)}${typeSuffix}`;
     return `
-      <div class="cpu-affinity-tile ${checked ? 'selected' : ''}" data-core-idx="${i}" title="${tileTip}">
+      <div class="cpu-affinity-tile ${checked ? 'selected' : ''}" data-core-idx="${i}" title="${appCtx.escapeHtmlText(tileTip)}">
         ${badgeIcon ? `<span class="cpu-affinity-badge ${badgeClass}">${badgeIcon}</span>` : ''}
         <span class="cpu-affinity-num">${i}</span>
       </div>
@@ -74,7 +74,7 @@ export function renderProcessorAffinity({ appCtx, host, sec }) {
     <div class="cpu-affinity-view">
       <div class="cpu-affinity-heading">
         <div class="cpu-affinity-status-group">
-          <span class="cpu-affinity-model" id="affinityStatusText">${formatAffinityStatus()}</span>
+          <span class="cpu-affinity-model" id="affinityStatusText">${appCtx.escapeHtmlText(formatAffinityStatus())}</span>
           <button class="setting-info-btn" data-info-desc="${appCtx.escapeHtmlText(t(sec.desc))}" title="${appCtx.escapeHtmlText(t(sec.desc))}">
             <span class="fi" style="font-size:15px;">&#xE946;</span>
           </button>

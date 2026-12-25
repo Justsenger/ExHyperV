@@ -442,7 +442,7 @@ public sealed partial class MainWindow : Window
         SingleInstanceCoordinator.BringWindowToFront(WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
-    internal async void CheckForStartupUpdate()
+    internal async void CheckForStartupUpdate() => await UiEvent.RunAsync(async () =>
     {
         try
         {
@@ -452,7 +452,7 @@ public sealed partial class MainWindow : Window
             ShowPendingStartupUpdate();
         }
         catch (Exception error) { Diagnostics.AppDiagnostics.Failure("Updates", "StartupCheckFailed", error); }
-    }
+    });
 
     private void ShowPendingStartupUpdate()
     {

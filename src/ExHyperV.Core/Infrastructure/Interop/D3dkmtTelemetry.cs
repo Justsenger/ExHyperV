@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace ExHyperV.Tools;
@@ -19,9 +20,15 @@ internal sealed class D3dkmtTelemetryReader
     private const uint AdapterTypeParavirtualized = 0x80;
     private const uint AdapterTypeComputeOnly = 0x800;
     private const uint AdapterTypeSoftware = 0x04;
-    private const int QueryStatisticsBufferSize = 4096;
-    private const int QueryStatisticsResultOffset = 24;
-    private const int QueryStatisticsInputOffset = 800; // 24 + sizeof(D3DKMT_QUERYSTATISTICS_RESULT = 776)
+    private const int StatusInvalidParameter = unchecked((int)0xC000000D);
+    private const int StatusBufferTooSmall = unchecked((int)0xC0000023);
+    private static int layoutRejectionReported;
+
+    static D3dkmtTelemetryReader()
+    {
+        Debug.Assert(Unsafe.SizeOf<D3dkmtQueryStatistics>() == 808);
+        Debug.Assert(Unsafe.SizeOf<NodeMetadata>() == 78 && Unsafe.SizeOf<NodeMetadataBuffer>() == 80);
+    }
 
     private readonly Dictionary<(uint High, uint Low, uint Node), (long RunningTime, long TimestampTicks)> nodeBaselines = new();
     private readonly Dictionary<(uint High, uint Low), CachedAdapterMeta> metaCache = new();
@@ -350,59 +357,61 @@ internal sealed class D3dkmtTelemetryReader
     {
         engineType = 0;
         friendlyName = string.Empty;
-        byte* buf = stackalloc byte[80];
-        new Span<byte>(buf, 80).Clear();
-        *(uint*)buf = nodeIndex;
+        NodeMetadataBuffer buffer = default;
+        buffer.Metadata.NodeOrdinal = nodeIndex;
         var query = new QueryAdapter
         {
             Handle = handle,
             Type = 25, // KMTQAITYPE_NODEMETADATA
-            Data = (nint)buf,
-            Size = 78 // sizeof(D3DKMT_NODEMETADATA) on Windows 10/11
+            Data = (nint)(&buffer),
+            Size = (uint)sizeof(NodeMetadata)
         };
         if (Native.D3DKMTQueryAdapterInfo(ref query) < 0)
         {
-            query.Size = 80;
+            buffer = default;
+            buffer.Metadata.NodeOrdinal = nodeIndex;
+            query.Size = (uint)sizeof(NodeMetadataBuffer);
             if (Native.D3DKMTQueryAdapterInfo(ref query) < 0)
                 return false;
         }
-        engineType = *(int*)(buf + 4);
-        friendlyName = new string((char*)(buf + 8), 0, 32).TrimEnd('\0');
+        engineType = buffer.Metadata.EngineType;
+        friendlyName = new string(buffer.Metadata.FriendlyName, 0, NodeMetadata.NameLength).TrimEnd('\0');
         return true;
     }
 
-    private static unsafe bool TryQueryAdapterCounts(uint high, uint low, out uint segmentCount, out uint nodeCount)
+    private static bool TryQueryStatistics(ref D3dkmtQueryStatistics query)
+        => CheckStatisticsStatus(Native.D3DKMTQueryStatistics(ref query), ref layoutRejectionReported);
+
+    internal static bool CheckStatisticsStatus(int status, ref int rejectionReported)
     {
-        segmentCount = 0;
-        nodeCount = 0;
-        byte* buf = stackalloc byte[QueryStatisticsBufferSize];
-        new Span<byte>(buf, QueryStatisticsBufferSize).Clear();
-        *(uint*)buf = 0; // D3DKMT_QUERYSTATISTICS_ADAPTER
-        *(uint*)(buf + 4) = low;
-        *(int*)(buf + 8) = unchecked((int)high);
-        if (Native.D3DKMTQueryStatistics((nint)buf) < 0)
-            return false;
-        segmentCount = *(uint*)(buf + QueryStatisticsResultOffset);
-        nodeCount = *(uint*)(buf + QueryStatisticsResultOffset + 4);
+        if (status >= 0) return true;
+        if (status is StatusInvalidParameter or StatusBufferTooSmall
+            && Interlocked.Exchange(ref rejectionReported, 1) == 0)
+            CoreDiagnostics.Report("WddmQueryStatisticsLayoutRejected", errorCode: status);
+        return false;
+    }
+
+    private static bool TryQueryAdapterCounts(uint high, uint low, out uint segmentCount, out uint nodeCount)
+    {
+        segmentCount = nodeCount = 0;
+        var query = new D3dkmtQueryStatistics(StatisticsType.Adapter, high, low);
+        if (!TryQueryStatistics(ref query)) return false;
+        segmentCount = query.Result.Adapter.NbSegments;
+        nodeCount = query.Result.Adapter.NodeCount;
         return segmentCount <= 64 && nodeCount <= 128;
     }
 
-    internal static unsafe bool TryQueryNodeRunningTime(uint high, uint low, uint nodeId, out long runningTime100ns)
+    internal static bool TryQueryNodeRunningTime(uint high, uint low, uint nodeId, out long runningTime100ns)
     {
         runningTime100ns = 0;
-        byte* buf = stackalloc byte[QueryStatisticsBufferSize];
-        new Span<byte>(buf, QueryStatisticsBufferSize).Clear();
-        *(uint*)buf = 5; // D3DKMT_QUERYSTATISTICS_NODE
-        *(uint*)(buf + 4) = low;
-        *(int*)(buf + 8) = unchecked((int)high);
-        *(uint*)(buf + QueryStatisticsInputOffset) = nodeId;
-        if (Native.D3DKMTQueryStatistics((nint)buf) < 0)
-            return false;
-        runningTime100ns = *(long*)(buf + QueryStatisticsResultOffset);
+        var query = new D3dkmtQueryStatistics(StatisticsType.Node, high, low);
+        query.Input.NodeId = nodeId;
+        if (!TryQueryStatistics(ref query)) return false;
+        runningTime100ns = query.Result.Node.RunningTime;
         return runningTime100ns >= 0;
     }
 
-    private static unsafe bool TryQueryAdapterMemoryUsage(
+    private static bool TryQueryAdapterMemoryUsage(
         uint high,
         uint low,
         uint segmentCount,
@@ -415,35 +424,92 @@ internal sealed class D3dkmtTelemetryReader
         committedBytes = 0;
         bool anySuccess = false;
 
-        byte* buf = stackalloc byte[QueryStatisticsBufferSize];
         for (uint seg = 0; seg < segmentCount; seg++)
         {
-            new Span<byte>(buf, QueryStatisticsBufferSize).Clear();
-            *(uint*)buf = 3; // D3DKMT_QUERYSTATISTICS_SEGMENT
-            *(uint*)(buf + 4) = low;
-            *(int*)(buf + 8) = unchecked((int)high);
-            *(uint*)(buf + QueryStatisticsInputOffset) = seg;
-            if (Native.D3DKMTQueryStatistics((nint)buf) < 0)
-                continue;
+            var query = new D3dkmtQueryStatistics(StatisticsType.Segment, high, low);
+            query.Input.SegmentId = seg;
+            if (!TryQueryStatistics(ref query)) continue;
 
             anySuccess = true;
-            ulong commitLimit = *(ulong*)(buf + QueryStatisticsResultOffset);
-            ulong bytesCommitted = *(ulong*)(buf + QueryStatisticsResultOffset + 8);
-            ulong bytesResident = *(ulong*)(buf + QueryStatisticsResultOffset + 16);
-            uint aperture = *(uint*)(buf + QueryStatisticsResultOffset + 48);
+            ref readonly var segment = ref query.Result.Segment;
             // Aperture segments or system-memory virtual segments (CommitLimit >= 1 TiB) count toward shared memory.
-            bool isShared = aperture != 0 || commitLimit >= (1UL << 40);
-            committedBytes += bytesCommitted;
+            bool isShared = segment.Aperture != 0 || segment.CommitLimit >= (1UL << 40);
+            committedBytes += segment.BytesCommitted;
+            ulong usage = segment.BytesResident > 0 ? segment.BytesResident : segment.BytesCommitted;
             if (isShared)
-                sharedBytes += bytesResident > 0 ? bytesResident : bytesCommitted;
+                sharedBytes += usage;
             else
-                dedicatedBytes += bytesResident > 0 ? bytesResident : bytesCommitted;
+                dedicatedBytes += usage;
         }
         return anySuccess;
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Luid { internal uint Low; internal int High; }
+    internal struct Luid { internal uint Low; internal int High; }
+
+    internal enum StatisticsType : uint { Adapter = 0, Segment = 3, Node = 5 }
+
+    // x64 and ARM64 share the same ABI. The kernel writes the full result union
+    // even though only a few fields of each variant are consumed here.
+    [StructLayout(LayoutKind.Explicit, Size = 808)]
+    internal struct D3dkmtQueryStatistics
+    {
+        [FieldOffset(0)] internal StatisticsType Type;
+        [FieldOffset(4)] internal Luid AdapterLuid;
+        [FieldOffset(16)] internal nint Process;
+        [FieldOffset(24)] internal StatisticsResult Result;
+        [FieldOffset(800)] internal StatisticsInput Input;
+
+        internal D3dkmtQueryStatistics(StatisticsType type, uint high, uint low)
+        {
+            this = default;
+            Type = type;
+            AdapterLuid = new Luid { High = unchecked((int)high), Low = low };
+        }
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 776)]
+    internal struct StatisticsResult
+    {
+        [FieldOffset(0)] internal AdapterInformation Adapter;
+        [FieldOffset(0)] internal SegmentInformation Segment;
+        [FieldOffset(0)] internal NodeInformation Node;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct AdapterInformation { internal uint NbSegments, NodeCount; }
+
+    [StructLayout(LayoutKind.Explicit)]
+    internal struct SegmentInformation
+    {
+        [FieldOffset(0)] internal ulong CommitLimit;
+        [FieldOffset(8)] internal ulong BytesCommitted;
+        [FieldOffset(16)] internal ulong BytesResident;
+        [FieldOffset(48)] internal uint Aperture;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NodeInformation { internal long RunningTime; }
+
+    [StructLayout(LayoutKind.Explicit, Size = 8)]
+    internal struct StatisticsInput
+    {
+        [FieldOffset(0)] internal uint SegmentId;
+        [FieldOffset(0)] internal uint NodeId;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 2, CharSet = CharSet.Unicode, Size = 78)]
+    internal unsafe struct NodeMetadata
+    {
+        internal const int NameLength = 32;
+        internal uint NodeOrdinal;
+        internal int EngineType;
+        internal fixed char FriendlyName[NameLength];
+    }
+
+    // Reserve the aligned size before the first call so a retry never exposes extra stack bytes.
+    [StructLayout(LayoutKind.Sequential, Size = 80)]
+    internal struct NodeMetadataBuffer { internal NodeMetadata Metadata; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct EnumAdapters3 { internal ulong Filter; internal uint NumAdapters; internal nint Adapters; }
@@ -478,7 +544,7 @@ internal sealed class D3dkmtTelemetryReader
         internal static extern int D3DKMTQueryAdapterInfo(ref QueryAdapter query);
         [DllImport("gdi32.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTQueryStatistics(nint stats);
+        internal static extern int D3DKMTQueryStatistics(ref D3dkmtQueryStatistics stats);
         [DllImport("gdi32.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern int D3DKMTCloseAdapter(ref uint handle);

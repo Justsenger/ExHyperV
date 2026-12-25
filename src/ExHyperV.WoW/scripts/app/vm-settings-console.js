@@ -36,7 +36,7 @@ export function createVmSettingsConsole({ appCtx }) {
     const enhancedTone = enhancedCond.isHardUnsupported ? 'hard' : (isGen1 ? 'hard' : 'action');
     const showExternal = Boolean(appCtx.extensions?.visible?.()) && (appCtx.serverAdapter?.state?.mode === 'demo' || Boolean(appCtx.serverAdapter?.isLive));
     const usable = Boolean(appCtx.extensions?.available?.());
-    const disabled = usable ? '' : 'disabled title="' + (appCtx.extensions?.reason?.() || '') + '"';
+    const externalDisabledAttrs = usable ? '' : `disabled title="${appCtx.escapeHtmlText(appCtx.extensions?.reason?.() || '')}"`;
     if (!usable && appCtx.state.consoleSubTab === 'external') appCtx.state.consoleSubTab = 'general';
     const consoleSubTab = appCtx.state.consoleSubTab || 'general';
     const resPresets = [
@@ -254,7 +254,7 @@ export function createVmSettingsConsole({ appCtx }) {
             <div class="isa-pill-track ${showExternalPref ? 'cols-3' : ''}" id="consoleDefaultSessionSeg" style="min-width:${showExternalPref ? 288 : 220}px;width:fit-content;max-width:100%;grid-template-columns:repeat(${showExternalPref ? 3 : 2},minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('默认控制台会话')}">
               <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">${t('基本会话')}</button>
               <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">${t('增强会话')}</button>
-              ${showExternalPref ? `<button type="button" class="isa-pill-btn ${vmDefaultMode === 'External' ? 'active' : ''}" data-console-val="External" ${disabled}>${t('极致会话')}</button>` : ''}
+              ${showExternalPref ? `<button type="button" class="isa-pill-btn ${vmDefaultMode === 'External' ? 'active' : ''}" data-console-val="External" ${externalDisabledAttrs}>${t('极致会话')}</button>` : ''}
             </div>
           </div>
         </div>
@@ -306,7 +306,7 @@ export function createVmSettingsConsole({ appCtx }) {
             <span>${t('增强会话')}</span>
           </button>
           ${showExternal ? `
-          <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" ${disabled} type="button" role="tab"
+          <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" ${externalDisabledAttrs} type="button" role="tab"
             aria-selected="${consoleSubTab === 'external'}">
             <span class="fi" style="font-size:15px;">&#xEC4A;</span>
             <span>${t('极致会话')}</span>

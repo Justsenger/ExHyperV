@@ -1,7 +1,7 @@
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
+using ExHyperV.Properties;
 
 internal static class ConfigurationRuleChecks
 {
@@ -17,13 +17,13 @@ internal static class ConfigurationRuleChecks
             "CPU capabilities: preserve Intel/ARM visibility and SNP/TDX-only hardware-isolation gate");
         var before = new VmProcessorSettings { Count = 4, Limit = 100000, EnablePerfmonPmu = false, EnablePerfmonPebs = false };
         var after = new VmProcessorSettings { Count = 8, Limit = 100000, EnablePerfmonPmu = false, EnablePerfmonPebs = false };
-        check(VmProcessorService.GetChangeError(before, after, false, intel) == R.Warn_VmOffRequired,
+        check(VmProcessorService.GetChangeError(before, after, false, intel) == SR.Warn_VmOffRequired,
             "CPU rules: processor-count changes require fully powered off state");
         foreach (var state in Enum.GetValues<VmState>())
         {
             var validation = VmProcessorService.ValidateProcessorChange(before, after, state, intel);
             check(state == VmState.PoweredOff ? validation.Success
-                    : !validation.Success && validation.ErrorKind == ApiErrorKind.InvalidState && validation.Error == R.Warn_VmOffRequired,
+                    : !validation.Success && validation.ErrorKind == ApiErrorKind.InvalidState && validation.Error == SR.Warn_VmOffRequired,
                 $"CPU write validation: {state} is checked inside Core before changing processor count");
         }
         after.Count = 4;
@@ -33,7 +33,7 @@ internal static class ConfigurationRuleChecks
         check(VmProcessorService.ValidateProcessorChange(before, after, VmState.Running, intel).Success,
             "CPU write validation: a runtime CPU-limit change does not require shutdown");
         after.EnablePerfmonPebs = true;
-        check(VmProcessorService.GetChangeError(before, after, true, intel) == R.Cpu_PerfmonPmuRequired,
+        check(VmProcessorService.GetChangeError(before, after, true, intel) == SR.Cpu_PerfmonPmuRequired,
             "CPU rules: creating a PEBS dependency without PMU is rejected");
         check(VmProcessorService.ValidateProcessorChange(before, after, VmState.PoweredOff, intel).ErrorKind == ApiErrorKind.InvalidArgument,
             "CPU write validation: an invalid PMU combination is not reported as a power-state problem");
@@ -44,7 +44,7 @@ internal static class ConfigurationRuleChecks
             "CPU rules: repairing a legacy broken PMU combination remains allowed");
         var monitoring = new VmProcessorSettings { EnablePerfmonPmu = true, EnablePerfmonPebs = true, EnablePerfmonIpt = true };
         check(VmProcessorService.GetChangeError(monitoring,
-                new() { EnablePerfmonPmu = false, EnablePerfmonPebs = true, EnablePerfmonIpt = true }, true, intel) == R.Cpu_PerfmonPmuRequired,
+                new() { EnablePerfmonPmu = false, EnablePerfmonPebs = true, EnablePerfmonIpt = true }, true, intel) == SR.Cpu_PerfmonPmuRequired,
             "CPU rules: disabling PMU alone cannot leave active dependents");
         var disabled = new VmProcessorSettings { EnablePerfmonPmu = false, EnablePerfmonPebs = false, EnablePerfmonIpt = false };
         check(VmProcessorService.GetChangeError(monitoring, disabled, true, intel) == null
@@ -64,16 +64,16 @@ internal static class ConfigurationRuleChecks
         check(VmMemoryService.GetChangeError(memory, changed, true) == null,
             "Memory rules: static startup allocation remains adjustable while running");
         memory.DynamicMemoryEnabled = changed.DynamicMemoryEnabled = true;
-        check(VmMemoryService.GetChangeError(memory, changed, true) == R.Warn_DynRamRunning,
+        check(VmMemoryService.GetChangeError(memory, changed, true) == SR.Warn_DynRamRunning,
             "Memory rules: dynamic startup allocation is locked while running");
         changed.Startup = memory.Startup;
         changed.Maximum = 8192;
         check(VmMemoryService.GetChangeError(memory, changed, true) == null,
             "Memory rules: dynamic limits remain adjustable while running");
         changed.BackingPageSize = 2;
-        check(VmMemoryService.GetChangeError(memory, changed, true) == R.Warn_VmOffRequired,
+        check(VmMemoryService.GetChangeError(memory, changed, true) == SR.Warn_VmOffRequired,
             "Memory rules: a full request cannot silently include offline-only page-size changes");
-        check(VmMemoryService.GetChangeError(memory, memory.Clone(), true, nameof(VmMemorySettings.BackingType)) == R.Warn_VmOffRequired,
+        check(VmMemoryService.GetChangeError(memory, memory.Clone(), true, nameof(VmMemorySettings.BackingType)) == SR.Warn_VmOffRequired,
             "Memory rules: automatic offline-only writes are rejected independently of caller state hints");
         check(!VmMemoryService.GetCapabilities(true, true).Startup
             && VmMemoryService.GetCapabilities(true, true).DynamicLimits

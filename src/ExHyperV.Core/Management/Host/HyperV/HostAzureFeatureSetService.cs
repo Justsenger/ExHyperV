@@ -175,7 +175,7 @@ internal static class HostAzureFeatureSetService
     {
         using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var key = baseKey.CreateSubKey(VirtualizationKey, writable: true)
-            ?? throw new InvalidOperationException(Properties.Resources.Error_Host_AzureFeatureSetRegistryUnavailable);
+            ?? throw new InvalidOperationException(SR.Error_Host_AzureFeatureSetRegistryUnavailable);
         beforeWrite();
         if (enabled) key.SetValue(AzureFeatureSetValue, 1, RegistryValueKind.DWord);
         else key.DeleteValue(AzureFeatureSetValue, throwOnMissingValue: false);
@@ -186,7 +186,7 @@ internal static class HostAzureFeatureSetService
     {
         using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var key = baseKey.CreateSubKey(VirtualizationKey, writable: true)
-            ?? throw new InvalidOperationException(Properties.Resources.Error_Host_AzureFeatureSetRegistryUnavailable);
+            ?? throw new InvalidOperationException(SR.Error_Host_AzureFeatureSetRegistryUnavailable);
         RestoreValue(key, original);
     }
 

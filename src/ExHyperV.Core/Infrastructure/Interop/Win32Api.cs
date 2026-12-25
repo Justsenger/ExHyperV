@@ -216,7 +216,7 @@ internal static class Win32Api
         // 设备本身不可禁用（USB4 主机路由器、板载老式 PCI 设备等）→ 无法从主机分离直通。
         // 给出「不支持」提示，而非裸 CM_Disable_DevNode 失败名。
         if (!enable && cr == NativeMethods.CR_NOT_DISABLEABLE)
-            return ApiResponse.Fail(Properties.Resources.Error_DeviceNotAssignable, cr, ApiErrorSource.Win32);
+            return ApiResponse.Fail(SR.Error_DeviceNotAssignable, cr, ApiErrorSource.Win32);
 
         if (!enable && cr is NativeMethods.CR_REMOVE_VETOED or NativeMethods.CR_NEED_RESTART)
             return ApiResponse.Fail(

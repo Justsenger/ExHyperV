@@ -133,7 +133,7 @@ public static class VmCheckpointService
         Func<Task<(bool Success, string Message)>> mutate)
     {
         if (HasMountedHistoricalDisk(await getNodes()))
-            return (false, Properties.Resources.VmCheckpointService_HintDismountHistoricalDiskFirst);
+            return (false, SR.VmCheckpointService_HintDismountHistoricalDiskFirst);
         return await mutate();
     }
 
@@ -349,14 +349,14 @@ public static class VmCheckpointService
             var originNode = new CheckpointNode
             {
                 Id = CheckpointNode.OriginId,
-                Name = Properties.Resources.VmCheckpointService_NodeLabelOrigin,
+                Name = SR.VmCheckpointService_NodeLabelOrigin,
                 NodeType = CheckpointNodeType.Origin,
                 CreatedDate = originTime
             };
             var currentNode = new CheckpointNode
             {
                 Id = CheckpointNode.CurrentId,
-                Name = Properties.Resources.VmCheckpointService_NodeLabelCurrent,
+                Name = SR.VmCheckpointService_NodeLabelCurrent,
                 NodeType = CheckpointNodeType.Current,
                 IsCurrent = true,
                 CreatedDate = DateTime.Now
@@ -444,25 +444,25 @@ public static class VmCheckpointService
         ArgumentNullException.ThrowIfNull(targetNode);
         var currentNode = ResolveHistoricalNode(await ReadCheckpointStateAsync(vmId), targetNode);
         if (currentNode == null)
-            return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
+            return (false, SR.VmCheckpointService_ErrSnapshotPathInvalid);
         if (PrepareHistoricalDiskDismount(targetNode, currentNode))
-            return (false, Properties.Resources.VmCheckpointService_ErrNodeHasHistoricalDisk);
+            return (false, SR.VmCheckpointService_ErrNodeHasHistoricalDisk);
         RefreshNodeOperationState(targetNode, currentNode);
 
         var existsResult = await CheckAnyHistoricalDiskExistsAsync(vmId);
         CoreDiagnostics.Report("HistoricalDiskExists", TraceEventType.Verbose, details: $"exists={existsResult}");
         if (existsResult)
-            return (false, Properties.Resources.VmCheckpointService_ErrHistoricalDiskAlreadyExists);
+            return (false, SR.VmCheckpointService_ErrHistoricalDiskAlreadyExists);
 
         if (await IsNodeInCurrentChainAsync(vmId, targetNode.VhdPath))
-            return (false, Properties.Resources.VmCheckpointService_ErrParentChainNode);
+            return (false, SR.VmCheckpointService_ErrParentChainNode);
 
         if (targetNode.NodeType != CheckpointNodeType.Snapshot)
-            return (false, Properties.Resources.VmCheckpointService_ErrOnlySnapshotNode);
+            return (false, SR.VmCheckpointService_ErrOnlySnapshotNode);
         if (string.IsNullOrEmpty(targetNode.VhdPath))
-            return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
+            return (false, SR.VmCheckpointService_ErrSnapshotPathInvalid);
         if (targetNode.IsHistoricalDiskMounted)
-            return (false, Properties.Resources.VmCheckpointService_ErrNodeHasHistoricalDisk);
+            return (false, SR.VmCheckpointService_ErrNodeHasHistoricalDisk);
 
         string diskDir = Path.GetDirectoryName(targetNode.VhdPath) ?? "";
         string originalAvhdx = targetNode.VhdPath;
@@ -470,7 +470,7 @@ public static class VmCheckpointService
         string tmpDisk = Path.Combine(diskDir, "_historical_disk_tmp.vhdx");
 
         if (string.IsNullOrEmpty(diskDir))
-            return (false, Properties.Resources.VmCheckpointService_ErrCannotDetermineDiskDir);
+            return (false, SR.VmCheckpointService_ErrCannotDetermineDiskDir);
 
         RequireSuccess(CheckHistoricalDiskOutputPaths(tmpDisk, renamedVhdx));
 
@@ -478,7 +478,7 @@ public static class VmCheckpointService
         RequireSuccess(VmModificationCondition.PoweredOffOrRunning(vmState.State).ToResponse());
 
         var (ctrlType, ctrlNum, ctrlLoc) = await FindFreeScsiSlotAsync(vmId);
-        if (ctrlNum == -1) return (false, Properties.Resources.VmCheckpointService_ErrNoScsiSlot);
+        if (ctrlNum == -1) return (false, SR.VmCheckpointService_ErrNoScsiSlot);
 
         File.Move(originalAvhdx, renamedVhdx);
 
@@ -490,7 +490,7 @@ public static class VmCheckpointService
             if (!createResult.Success)
             {
                 File.Move(renamedVhdx, originalAvhdx);
-                return (false, string.Format(Properties.Resources.VmCheckpointService_ErrCreateDiffDiskFailed, createResult.Error));
+                return (false, SR.VmCheckpointService_ErrCreateDiffDiskFailed(createResult.Error));
             }
             createdTemporaryDisk = true;
 
@@ -509,7 +509,7 @@ public static class VmCheckpointService
             targetNode.HistoricalDiskCtrlNum = ctrlNum;
             targetNode.HistoricalDiskCtrlLoc = ctrlLoc;
 
-            return (true, Properties.Resources.VmCheckpointService_MsgHistoricalDiskMounted);
+            return (true, SR.VmCheckpointService_MsgHistoricalDiskMounted);
         }
         catch (CheckpointReadException) { throw; }
         catch (Exception ex)
@@ -517,7 +517,7 @@ public static class VmCheckpointService
             if (createdTemporaryDisk && File.Exists(tmpDisk)) File.Delete(tmpDisk);
             if (File.Exists(renamedVhdx) && !File.Exists(originalAvhdx))
                 File.Move(renamedVhdx, originalAvhdx);
-            return (false, string.Format(Properties.Resources.VmCheckpointService_ErrOperationException, ex.Message));
+            return (false, SR.VmCheckpointService_ErrOperationException(ex.Message));
         }
     }
 
@@ -535,9 +535,9 @@ public static class VmCheckpointService
         ArgumentNullException.ThrowIfNull(node);
         var currentNode = ResolveHistoricalNode(await ReadCheckpointStateAsync(vmId), node);
         if (currentNode == null)
-            return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
+            return (false, SR.VmCheckpointService_ErrSnapshotPathInvalid);
         if (!PrepareHistoricalDiskDismount(node, currentNode))
-            return (false, Properties.Resources.VmCheckpointService_ErrNoActiveHistoricalDisk);
+            return (false, SR.VmCheckpointService_ErrNoActiveHistoricalDisk);
 
         var vmState = RequireData(await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false));
         RequireSuccess(VmModificationCondition.PoweredOffOrRunning(vmState.State).ToResponse());
@@ -573,12 +573,12 @@ public static class VmCheckpointService
             node.HistoricalDiskRenamedPath = string.Empty;
             node.HistoricalDiskDriveInstanceId = string.Empty;
 
-            return (true, Properties.Resources.VmCheckpointService_MsgHistoricalDiskDismounted);
+            return (true, SR.VmCheckpointService_MsgHistoricalDiskDismounted);
         }
         catch (CheckpointReadException) { throw; }
         catch (Exception ex)
         {
-            return (false, string.Format(Properties.Resources.VmCheckpointService_ErrDismountHistoricalDiskException, ex.Message));
+            return (false, SR.VmCheckpointService_ErrDismountHistoricalDiskException(ex.Message));
         }
     }
 
@@ -605,19 +605,19 @@ public static class VmCheckpointService
         {
             var currentNode = ResolveHistoricalNode(await ReadCheckpointStateAsync(vmId), node);
             if (currentNode == null)
-                return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
+                return (false, SR.VmCheckpointService_ErrSnapshotPathInvalid);
 
             var invokeResult = await RenameByPathAsync(currentNode.Path, newName);
             RequireSuccess(invokeResult);
             if (invokeResult.Success) node.Name = newName;
             return invokeResult.Success
-                ? (true, Properties.Resources.VmCheckpointService_MsgNameUpdated)
-                : (false, string.Format(Properties.Resources.VmCheckpointService_ErrUpdateWmiCode, invokeResult.Error));
+                ? (true, SR.VmCheckpointService_MsgNameUpdated)
+                : (false, SR.VmCheckpointService_ErrUpdateWmiCode(invokeResult.Error));
         }
         catch (CheckpointReadException) { throw; }
         catch (Exception ex)
         {
-            return (false, string.Format(Properties.Resources.VmCheckpointService_ErrRenameException, ex.Message));
+            return (false, SR.VmCheckpointService_ErrRenameException(ex.Message));
         }
     }
 
@@ -627,7 +627,7 @@ public static class VmCheckpointService
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(nodes);
         if (!CanOperateHistoricalNode(node))
-            return ApiResponse.Fail(Properties.Resources.VmCheckpointService_ErrOnlyHistoricalNode, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.VmCheckpointService_ErrOnlyHistoricalNode, kind: ApiErrorKind.InvalidArgument);
 
         string vmWql = $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}";
         CheckpointNode? currentNode = null;
@@ -652,7 +652,7 @@ public static class VmCheckpointService
                 var currentNodes = await ReadCheckpointStateAsync(vmId);
                 currentNode = ResolveHistoricalNode(currentNodes, node);
                 if (currentNode == null)
-                    return ApiResponse.Fail(Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid, kind: ApiErrorKind.NotFound);
+                    return ApiResponse.Fail(SR.VmCheckpointService_ErrSnapshotPathInvalid, kind: ApiErrorKind.NotFound);
                 var callerNodes = nodes.Append(node).ToList();
                 RestoreKnownHistoricalDiskCleanup(currentNodes, callerNodes);
                 RefreshNodeOperationState(node, currentNode);
@@ -681,7 +681,7 @@ public static class VmCheckpointService
         Func<Task<(bool Success, string Message)>> apply)
     {
         if (!CanOperateHistoricalNode(node))
-            return (false, Properties.Resources.VmCheckpointService_ErrOnlyHistoricalNode);
+            return (false, SR.VmCheckpointService_ErrOnlyHistoricalNode);
 
         foreach (var mounted in nodes.Where(candidate => candidate.IsHistoricalDiskMounted).ToList())
         {
@@ -916,7 +916,7 @@ public static class VmCheckpointService
     }
 
     private static ApiResponse SnapshotStateFailure(ApiResponse<ushort> result) => ApiResponse.Fail(
-        result.Success ? Properties.Resources.VmCheckpointService_ErrVmNotFound : result.Error,
+        result.Success ? SR.VmCheckpointService_ErrVmNotFound : result.Error,
         result.Code, result.ErrorSource, result.Exception, result.Success ? ApiErrorKind.NotFound : result.ErrorKind);
 
     private static Task<(bool Success, string Message)> CreateSnapshotOperationAsync(Guid vmId) =>
@@ -931,7 +931,7 @@ public static class VmCheckpointService
             obj => new { Path = obj.Path.ToString(), Guid = obj["Name"]?.ToString() ?? "", Name = obj["ElementName"]?.ToString() ?? "" });
 
         if (!vmResponse.HasData)
-            return (false, Properties.Resources.VmCheckpointService_ErrVmCarrierNotFound);
+            return (false, SR.VmCheckpointService_ErrVmCarrierNotFound);
 
         var vm = vmResponse.Data!;
         string snapshotName = $"{vm.Name} - ({DateTime.Now:yyyy/M/d - HH:mm:ss})";
@@ -985,10 +985,10 @@ public static class VmCheckpointService
         catch (CheckpointReadException) { throw; }
         catch (Exception ex)
         {
-            return (false, string.Format(Properties.Resources.VmCheckpointService_ErrCreateFailed, ex.Message));
+            return (false, SR.VmCheckpointService_ErrCreateFailed(ex.Message));
         }
 
-        return (true, Properties.Resources.VmCheckpointService_MsgCreated);
+        return (true, SR.VmCheckpointService_MsgCreated);
     }
 
     internal static ApiResponse CombineCreateAndReattachResult(ApiResponse createResult, ApiResponse reattachResult)
@@ -1030,12 +1030,12 @@ public static class VmCheckpointService
     {
         ArgumentNullException.ThrowIfNull(node);
         if (node.IsLogicalNode)
-            return (false, Properties.Resources.VmCheckpointService_ErrOriginCurrentNoDelete);
+            return (false, SR.VmCheckpointService_ErrOriginCurrentNoDelete);
 
         var nodes = await ReadCheckpointStateAsync(vmId);
         var currentNode = ResolveHistoricalNode(nodes, node);
         if (currentNode == null)
-            return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
+            return (false, SR.VmCheckpointService_ErrSnapshotPathInvalid);
         return await RunCheckpointMutationAsync(() => Task.FromResult(nodes),
             () => DeleteSnapshotCoreAsync(currentNode));
     }
@@ -1048,29 +1048,29 @@ public static class VmCheckpointService
 
         RequireSuccess(result);
         if (result.Success)
-            return (true, Properties.Resources.VmCheckpointService_MsgDeleted);
-        return (false, string.Format(Properties.Resources.VmCheckpointService_ErrDeleteFailed, result.Error));
+            return (true, SR.VmCheckpointService_MsgDeleted);
+        return (false, SR.VmCheckpointService_ErrDeleteFailed(result.Error));
     }
 
     private static async Task<(bool Success, string Message)> MergeSnapshotOperationAsync(Guid vmId, CheckpointNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
         if (node.IsLogicalNode)
-            return (false, Properties.Resources.VmCheckpointService_ErrCannotMerge);
+            return (false, SR.VmCheckpointService_ErrCannotMerge);
 
         var nodes = await ReadCheckpointStateAsync(vmId);
         var currentNode = ResolveHistoricalNode(nodes, node);
         if (currentNode == null)
-            return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
+            return (false, SR.VmCheckpointService_ErrSnapshotPathInvalid);
 
         if (!CanMergeHistoricalNode(currentNode, nodes))
-            return (false, Properties.Resources.VmCheckpointService_ErrCannotMerge);
+            return (false, SR.VmCheckpointService_ErrCannotMerge);
 
         var parentNode = nodes.FirstOrDefault(candidate =>
             candidate.NodeType == CheckpointNodeType.Snapshot &&
             string.Equals(candidate.Id, currentNode.ParentId, StringComparison.OrdinalIgnoreCase));
         if (parentNode == null)
-            return (false, Properties.Resources.VmCheckpointService_ErrCannotMerge);
+            return (false, SR.VmCheckpointService_ErrCannotMerge);
 
         return await RunCheckpointMutationAsync(() => Task.FromResult(nodes), async () =>
         {
@@ -1085,7 +1085,7 @@ public static class VmCheckpointService
 
             RequireSuccess(result);
             node.Name = parentNode.Name;
-            return (true, Properties.Resources.VmCheckpointService_MsgMerged);
+            return (true, SR.VmCheckpointService_MsgMerged);
         });
     }
 
@@ -1146,7 +1146,7 @@ public static class VmCheckpointService
             var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!vmState.HasData)
                 return vmState.Success
-                    ? ApiResponse.Fail(Properties.Resources.VmCheckpointService_ErrVmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.VmCheckpointService_ErrVmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(vmState);
 
             var xmlResponse = await WmiApi.QueryFirstAsync(
@@ -1404,8 +1404,8 @@ public static class VmCheckpointService
     {
         return new List<CheckpointNode>
         {
-            new() { Id = CheckpointNode.OriginId, Name = Properties.Resources.VmCheckpointService_NodeLabelOrigin, NodeType = CheckpointNodeType.Origin, IsCurrent = true, CreatedDate = DateTime.Now.AddMinutes(-1) },
-            new() { Id = CheckpointNode.CurrentId, Name = Properties.Resources.VmCheckpointService_NodeLabelCurrent, NodeType = CheckpointNodeType.Current, ParentId = CheckpointNode.OriginId, IsCurrent = true, CreatedDate = DateTime.Now }
+            new() { Id = CheckpointNode.OriginId, Name = SR.VmCheckpointService_NodeLabelOrigin, NodeType = CheckpointNodeType.Origin, IsCurrent = true, CreatedDate = DateTime.Now.AddMinutes(-1) },
+            new() { Id = CheckpointNode.CurrentId, Name = SR.VmCheckpointService_NodeLabelCurrent, NodeType = CheckpointNodeType.Current, ParentId = CheckpointNode.OriginId, IsCurrent = true, CreatedDate = DateTime.Now }
         };
     }
 

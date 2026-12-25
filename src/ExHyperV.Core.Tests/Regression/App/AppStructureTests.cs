@@ -244,6 +244,48 @@ public sealed class AppStructureTests
         Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
     }
 
+    [TestMethod]
+    public void AsyncVoidMethods_RouteThroughUiEventRunAsync()
+    {
+        var app = FindAppDirectory();
+        var violations = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string file in SourceFiles(app, "*.cs"))
+        {
+            var source = File.ReadAllText(file);
+            foreach (var options in AppParseOptions())
+            {
+                var root = CSharpSyntaxTree.ParseText(source, options, file).GetRoot();
+                foreach (var method in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
+                    Check(method.Modifiers, method.ReturnType, method.Identifier, method.Body, method.ExpressionBody);
+                foreach (var local in root.DescendantNodes().OfType<LocalFunctionStatementSyntax>())
+                    Check(local.Modifiers, local.ReturnType, local.Identifier, local.Body, local.ExpressionBody);
+            }
+        }
+        Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
+
+        void Check(SyntaxTokenList modifiers, TypeSyntax type, SyntaxToken name, BlockSyntax? body, ArrowExpressionClauseSyntax? arrow)
+        {
+            if (!modifiers.Any(SyntaxKind.AsyncKeyword) || type is not PredefinedTypeSyntax keyword
+                || !keyword.Keyword.IsKind(SyntaxKind.VoidKeyword)) return;
+
+            var expression = body?.Statements is [ExpressionStatementSyntax statement] ? statement.Expression : arrow?.Expression;
+            if (expression is AwaitExpressionSyntax
+                {
+                    Expression: InvocationExpressionSyntax
+                    {
+                        Expression: MemberAccessExpressionSyntax
+                        {
+                            Expression: IdentifierNameSyntax { Identifier.ValueText: "UiEvent" },
+                            Name: IdentifierNameSyntax { Identifier.ValueText: "RunAsync" }
+                        }
+                    }
+                }) return;
+
+            var location = name.GetLocation().GetLineSpan();
+            violations.Add($"{Path.GetRelativePath(app, location.Path)}({location.StartLinePosition.Line + 1}) {name} must directly await UiEvent.RunAsync");
+        }
+    }
+
     private static IEnumerable<CSharpParseOptions> AppParseOptions() =>
         [CSharpParseOptions.Default, CSharpParseOptions.Default.WithPreprocessorSymbols("DEBUG")];
 
@@ -486,12 +528,12 @@ public sealed class AppStructureTests
     public async Task ApplyLanguage_SyncsCoreResourcesAcrossAsyncSwitchAndBackgroundThreads()
     {
         var previousDefaultUi = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture;
-        var previousResourceCulture = ExHyperV.Properties.Resources.Culture;
+        var previousResourceCulture = ExHyperV.Properties.SR.Culture;
         string previousPref = L10n.CurrentPreference;
         try
         {
             L10n.ApplyLanguage("zh-CN");
-            Assert.AreEqual("当前", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent);
+            Assert.AreEqual("当前", ExHyperV.Properties.SR.VmCheckpointService_NodeLabelCurrent);
             Assert.AreEqual("宿主机硬件不支持嵌套隔离",
                 CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()));
 
@@ -503,15 +545,15 @@ public sealed class AppStructureTests
             });
 
             Assert.AreEqual("en-US", L10n.UiCulture.Name);
-            Assert.AreEqual("en-US", ExHyperV.Properties.Resources.Culture?.Name);
-            Assert.AreEqual("Current", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent);
-            Assert.AreEqual("Origin", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelOrigin);
+            Assert.AreEqual("en-US", ExHyperV.Properties.SR.Culture?.Name);
+            Assert.AreEqual("Current", ExHyperV.Properties.SR.VmCheckpointService_NodeLabelCurrent);
+            Assert.AreEqual("Origin", ExHyperV.Properties.SR.VmCheckpointService_NodeLabelOrigin);
             Assert.AreEqual("Host lacks hardware isolation support.",
                 CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()));
             Assert.AreEqual("Supported on Generation 2 VMs only", ExHyperV.Properties.SR.Common_Gen2VmOnly);
 
             var bgResults = await Task.Run(() => (
-                Current: ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent,
+                Current: ExHyperV.Properties.SR.VmCheckpointService_NodeLabelCurrent,
                 Reason: CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()),
                 Sr: ExHyperV.Properties.SR.Common_Gen2VmOnly,
                 Boot: VmBootService.CreateGen1(1).Name,
@@ -533,8 +575,8 @@ public sealed class AppStructureTests
 
             Assert.AreEqual("zh-CN", L10n.UiCulture.Name);
             Assert.IsTrue(L10n.IsChinese);
-            Assert.AreEqual("当前", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent);
-            Assert.AreEqual("初始状态", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelOrigin);
+            Assert.AreEqual("当前", ExHyperV.Properties.SR.VmCheckpointService_NodeLabelCurrent);
+            Assert.AreEqual("初始状态", ExHyperV.Properties.SR.VmCheckpointService_NodeLabelOrigin);
             Assert.AreEqual("宿主机硬件不支持嵌套隔离",
                 CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()));
             Assert.AreEqual("仅第 2 代虚拟机支持", ExHyperV.Properties.SR.Common_Gen2VmOnly);
@@ -546,7 +588,7 @@ public sealed class AppStructureTests
         {
             L10n.ApplyLanguage(previousPref);
             System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = previousDefaultUi;
-            ExHyperV.Properties.Resources.Culture = previousResourceCulture;
+            ExHyperV.Properties.SR.Culture = previousResourceCulture;
         }
     }
 }

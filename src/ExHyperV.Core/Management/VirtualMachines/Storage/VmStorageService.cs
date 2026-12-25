@@ -399,7 +399,7 @@ namespace ExHyperV.Services
             catch (Exception ex) { return ApiResponse.Fail(SR.Common_VhdPathInvalidPrefix + ex.Message, exception: ex, kind: ApiErrorKind.InvalidArgument); }
 
             if (!File.Exists(fullPath))
-                return ApiResponse.Fail(Properties.Resources.Error_Storage_FileNotExist, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Storage_FileNotExist, kind: ApiErrorKind.NotFound);
 
             return await CompactLockedAsync(fullPath, async () =>
             {
@@ -629,7 +629,7 @@ namespace ExHyperV.Services
             {
                 using var vmObj = WmiApi.GetVmComputerSystem(vmId);
                 if (vmObj == null)
-                    return ApiResponse<VmStorageSlot>.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound);
+                    return ApiResponse<VmStorageSlot>.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound);
 
                 int enabledState = WmiApi.Prop<int>(vmObj, "EnabledState", 0);
                 bool isRunning = enabledState == 2;
@@ -638,7 +638,7 @@ namespace ExHyperV.Services
 
                 settings = WmiApi.GetVmSettings(vmObj);
                 if (settings == null)
-                    return ApiResponse<VmStorageSlot>.Fail(Properties.Resources.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
+                    return ApiResponse<VmStorageSlot>.Fail(SR.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
 
                 // The displayed slot is a proposal. Re-read occupancy at submission,
                 // before adding controllers, creating a VHD or changing physical disks.
@@ -673,7 +673,7 @@ namespace ExHyperV.Services
 
                 // IDE 不支持热添加设备，服务层也需要校验运行状态。
                 if (controllerType == "IDE" && isRunning)
-                    return ApiResponse<VmStorageSlot>.Fail(driveType == "DvdDrive" ? Properties.Resources.Error_Storage_Gen1Dvd : Properties.Resources.Error_Storage_IdeHotAdd, kind: ApiErrorKind.InvalidState);
+                    return ApiResponse<VmStorageSlot>.Fail(driveType == "DvdDrive" ? SR.Error_Storage_Gen1Dvd : SR.Error_Storage_IdeHotAdd, kind: ApiErrorKind.InvalidState);
 
                 List<RasdInfo>? scsiCtrlList = null;
                 int scsiCount = 0;
@@ -703,7 +703,7 @@ namespace ExHyperV.Services
                         if (request.ExpectedControllerId != null)
                             return await Fail(SR.Storage_OriginalControllerNotFound);
                         if (isRunning)
-                            return ApiResponse<VmStorageSlot>.Fail(Properties.Resources.Error_Storage_ScsiHotAdd, kind: ApiErrorKind.InvalidState);
+                            return ApiResponse<VmStorageSlot>.Fail(SR.Error_Storage_ScsiHotAdd, kind: ApiErrorKind.InvalidState);
                     }
                 }
 
@@ -719,7 +719,7 @@ namespace ExHyperV.Services
                     catch (Exception error)
                     {
                         return ApiResponse<VmStorageSlot>.Fail(
-                            string.Format(Properties.Resources.Error_Storage_DirFail, error.Message),
+                            string.Format(SR.Error_Storage_DirFail, error.Message),
                             exception: error,
                             kind: ApiErrorKind.OperationFailed);
                     }
@@ -786,7 +786,7 @@ namespace ExHyperV.Services
                     }
 
                     if (controllerNumber >= scsiCtrlList!.Count)
-                        return await Fail(Properties.Resources.Error_Storage_NoScsi);
+                        return await Fail(SR.Error_Storage_NoScsi);
                 }
 
                 var ctrlRasdResp = await WmiApi.QueryRelatedAsync(
@@ -822,7 +822,7 @@ namespace ExHyperV.Services
                 }
 
                 if (controllerPath == null)
-                    return await Fail(Properties.Resources.Error_Storage_ControllerNotFound);
+                    return await Fail(SR.Error_Storage_ControllerNotFound);
 
                 if (request.ExpectedControllerId != null)
                 {
@@ -853,7 +853,7 @@ namespace ExHyperV.Services
                 if (isPhysical && driveType == "HardDisk")
                 {
                     if (!int.TryParse(pathOrNumber, out int physicalDiskNumber))
-                        return await Fail(Properties.Resources.Error_Storage_SelectTarget);
+                        return await Fail(SR.Error_Storage_SelectTarget);
 
                     var stateResp = await ReadPhysicalDiskAsync(physicalDiskNumber);
                     if (!stateResp.Success) return await Fail(stateResp.Error, stateResp.ErrorKind);
@@ -895,7 +895,7 @@ namespace ExHyperV.Services
                     }
 
                     if (string.IsNullOrEmpty(diskDrivePath) || string.IsNullOrEmpty(diskDeviceId))
-                        return await Fail(string.Format(Properties.Resources.Error_Storage_PhysDiskNotFound, pathOrNumber));
+                        return await Fail(SR.Error_Storage_PhysDiskNotFound(pathOrNumber));
 
                     var assignedResp = await WmiApi.QueryAsync(
                         "SELECT HostResource FROM Msvm_ResourceAllocationSettingData WHERE ResourceSubType = 'Microsoft:Hyper-V:Physical Disk Drive'",
@@ -909,7 +909,7 @@ namespace ExHyperV.Services
                             match.Groups[1].Value.Replace("\\\\", "\\"), diskDeviceId,
                             StringComparison.OrdinalIgnoreCase));
                     if (alreadyAssigned)
-                        return await Fail(Properties.Resources.Error_Storage_DiskAlreadyAssigned, ApiErrorKind.Conflict);
+                        return await Fail(SR.Error_Storage_DiskAlreadyAssigned, ApiErrorKind.Conflict);
 
                     // 等待 Hyper-V 设备枚举期间可能发生热插拔，再次拒绝编号被替换的设备。
                     var latest = await ReadPhysicalDiskAsync(physicalDiskNumber);
@@ -951,7 +951,7 @@ namespace ExHyperV.Services
                 if (!addSlotResult.Response.Success)
                     return await Fail(FriendlyError.LastSentence(addSlotResult.Response.Error));
                 if (createdSlot == null || ownership.IsUncertain)
-                    return await Fail(Properties.Resources.Error_Storage_NoSlots);
+                    return await Fail(SR.Error_Storage_NoSlots);
                 string slotPath = createdSlot.Path;
 
                 // 物理光驱直通也走 SASD(HostResource = 主机光驱 PNPDeviceID)，与挂 ISO 同路径；物理硬盘的 HostResource 在 slot 上、不经此处。
@@ -1109,7 +1109,7 @@ namespace ExHyperV.Services
             var identity = await VmIdentity.ResolveAsync(vmName);
             if (!identity.HasData) return (false, identity.Error);
             var response = await RemoveDriveAsync(identity.Data, drive);
-            return (response.Success, response.Success ? Properties.Resources.Msg_Storage_Removed : response.Error);
+            return (response.Success, response.Success ? SR.Msg_Storage_Removed : response.Error);
         }
 
         /// <summary>从指定虚拟机移除查询时选中的存储挂接和介质；不删除虚拟磁盘文件。</summary>
@@ -1194,7 +1194,7 @@ namespace ExHyperV.Services
             var vmResp = await readVmState();
 
             if (!vmResp.HasData)
-                return ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound);
 
             var removalCondition = GetRemovalCondition(drive, VmMapper.MapState(checked((ushort)vmResp.Data)));
             if (!removalCondition.CanModify) return removalCondition.ToResponse();
@@ -1258,9 +1258,9 @@ namespace ExHyperV.Services
             if (GetMediaPathError(newPath) is string pathError)
                 return ApiResponse.Fail(pathError, kind: ApiErrorKind.InvalidArgument);
             using var vmObj = WmiApi.GetVmComputerSystem(vmId);
-            if (vmObj == null) return ApiResponse.Fail(Properties.Resources.Error_Storage_ResNotFound, kind: ApiErrorKind.NotFound);
+            if (vmObj == null) return ApiResponse.Fail(SR.Error_Storage_ResNotFound, kind: ApiErrorKind.NotFound);
             using var settings = WmiApi.GetVmSettings(vmObj);
-            if (settings == null) return ApiResponse.Fail(Properties.Resources.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
+            if (settings == null) return ApiResponse.Fail(SR.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
 
             var inventory = await GetVmStorageItemsAsync(vmId);
             var selected = VmStorageRemoval.SelectDevice(vmId, token, inventory);
@@ -1313,7 +1313,7 @@ namespace ExHyperV.Services
             string sourceDirectory, string targetIsoPath, string? volumeLabel)
         {
             var sourceDirInfo = new DirectoryInfo(sourceDirectory);
-            if (!sourceDirInfo.Exists) return (false, Properties.Resources.Error_Storage_SourceNoExist);
+            if (!sourceDirInfo.Exists) return (false, SR.Error_Storage_SourceNoExist);
 
             string finalVolumeLabel = string.IsNullOrWhiteSpace(volumeLabel)
                 ? sourceDirInfo.Name : volumeLabel;
@@ -1334,7 +1334,7 @@ namespace ExHyperV.Services
                 }
                 catch (Exception ex)
                 {
-                    return (false, string.Format(Properties.Resources.Error_Storage_IsoBuildFail, ex.Message));
+                    return (false, SR.Error_Storage_IsoBuildFail(ex.Message));
                 }
             });
         }

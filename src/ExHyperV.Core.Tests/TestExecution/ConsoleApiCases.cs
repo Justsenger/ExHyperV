@@ -227,9 +227,12 @@ internal static class ConsoleApiCases
         {
             await Task.Delay(2000, c.Token); var shot = await c.CallAsync(() => VmScreenshotSource.CaptureAsync(vm.Id, 320, 240)); c.Require(shot is not null, "运行的固件画面可截图");
             c.Require(shot!.Width is > 0 and <= 320 && shot.Height is > 0 and <= 240 && shot.Stride == shot.Width * 2, "尺寸与 RGB565 步幅");
-            using var service = new ManagementObjectSearcher(@"root\virtualization\v2", "SELECT * FROM Msvm_VirtualSystemManagementService"); using var rows = service.Get(); using var native = rows.Cast<ManagementObject>().Single(); using var args = native.GetMethodParameters("GetVirtualSystemThumbnailImage");
+            using var service = new ManagementObjectSearcher(@"root\virtualization\v2", "SELECT * FROM Msvm_VirtualSystemManagementService"); using var rows = service.Get(); using var native = rows.Cast<ManagementObject>().Single(); using var args = native.GetRequiredMethodParameters("GetVirtualSystemThumbnailImage");
             args["TargetSystem"] = SystemBaseline.Settings(vm.Id)["__PATH"]; args["WidthPixels"] = (ushort)shot.Width; args["HeightPixels"] = (ushort)shot.Height;
-            using var result = native.InvokeMethod("GetVirtualSystemThumbnailImage", args, null); c.Equal(0U, Convert.ToUInt32(result!["ReturnValue"]), "独立系统截图调用"); byte[] bytes = (byte[])result["ImageData"];
+            using var result = native.InvokeMethod("GetVirtualSystemThumbnailImage", args, null);
+            c.Require(result is not null, "系统截图返回结果");
+            c.Equal(0U, result.Required<uint>("ReturnValue"), "独立系统截图调用");
+            byte[] bytes = result.Required<byte[]>("ImageData");
             int pixelBytes = shot.Width * shot.Height * 2;
             if (bytes.Length == pixelBytes + 4)
             {

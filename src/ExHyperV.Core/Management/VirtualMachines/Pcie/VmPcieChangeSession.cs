@@ -86,7 +86,7 @@ public sealed class VmPcieChangeSession
         if (!current.Success)
             return new(false, ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind));
         if (!current.HasData)
-            return new(false, ApiResponse.Fail(Properties.Resources.VmPcie_SettingsNotFound, kind: ApiErrorKind.NotFound));
+            return new(false, ApiResponse.Fail(SR.VmPcie_SettingsNotFound, kind: ApiErrorKind.NotFound));
 
         VmPcieDeviceSetting? target = null;
         if (_kind == VmPcieChangeKind.DeviceMode)

@@ -122,7 +122,7 @@ public static partial class VmStorageService
     /// <returns>已满时返回说明，否则为 null。</returns>
     public static string? GetControllerFullError(string type, int number, IEnumerable<VmStorageAttachment> items)
         => GetAvailableLocations(type, number, items).Count == 0
-            ? string.Format(Properties.Resources.Error_Storage_CtrlFull, type, number) : null;
+            ? SR.Error_Storage_CtrlFull(type, number) : null;
 
     /// <summary>按当前规则和已有设备记录选择首个适合新增驱动的空闲槽位。</summary>
     /// <param name="generation">虚拟机代数，使用 1 或 2。</param>
@@ -134,7 +134,7 @@ public static partial class VmStorageService
     {
         bool gen1 = generation == 1;
         bool dvd = driveType == "DvdDrive";
-        if (gen1 && dvd && isRunning) return new(null, Properties.Resources.Error_Storage_Gen1Dvd);
+        if (gen1 && dvd && isRunning) return new(null, SR.Error_Storage_Gen1Dvd);
         var snapshot = items.ToArray();
         foreach (string type in GetControllerTypes(generation, isRunning, driveType))
             foreach (int number in GetControllerNumbers(type))
@@ -142,9 +142,9 @@ public static partial class VmStorageService
                 var free = GetAvailableLocations(type, number, snapshot);
                 if (free.Count > 0) return new(new(type, number, free[0]));
             }
-        return new(null, gen1 && dvd ? Properties.Resources.Error_Storage_Gen1IdeFull
-            : isRunning ? Properties.Resources.Error_Storage_NoScsiRunning
-            : !gen1 ? Properties.Resources.Error_Storage_NoScsi : Properties.Resources.Error_Storage_NoSlots);
+        return new(null, gen1 && dvd ? SR.Error_Storage_Gen1IdeFull
+            : isRunning ? SR.Error_Storage_NoScsiRunning
+            : !gen1 ? SR.Error_Storage_NoScsi : SR.Error_Storage_NoSlots);
     }
 
     /// <summary>校验新增设备请求的控制器类型、编号、槽位及运行状态限制。</summary>
@@ -159,14 +159,14 @@ public static partial class VmStorageService
         if (request.VhdType == "Differencing" && items.Any(item => IsParentAttachment(request, item)))
             return SR.Storage_ParentAlreadyAttached;
         if (isRunning && (request.ControllerType == "IDE" || generation == 1 && request.DriveType == "DvdDrive"))
-            return request.DriveType == "DvdDrive" ? Properties.Resources.Error_Storage_Gen1Dvd : Properties.Resources.Error_Storage_IdeHotAdd;
+            return request.DriveType == "DvdDrive" ? SR.Error_Storage_Gen1Dvd : SR.Error_Storage_IdeHotAdd;
         if (items.Any(item => item.ControllerType == request.ControllerType && item.ControllerNumber == request.ControllerNumber
-            && item.ControllerLocation == request.Location)) return Properties.Resources.Error_Storage_Occupied;
+            && item.ControllerLocation == request.Location)) return SR.Error_Storage_Occupied;
         if (!GetControllerTypes(generation, isRunning, request.DriveType).Contains(request.ControllerType)
             || !GetControllerNumbers(request.ControllerType).Contains(request.ControllerNumber))
-            return Properties.Resources.Error_Storage_ControllerNotFound;
+            return SR.Error_Storage_ControllerNotFound;
         if (request.Location < 0 || request.Location >= (request.ControllerType == "IDE" ? 2 : 64))
-            return Properties.Resources.Error_Storage_NoSlots;
+            return SR.Error_Storage_NoSlots;
         return null;
     }
 
@@ -202,20 +202,20 @@ public static partial class VmStorageService
             && string.IsNullOrWhiteSpace(request.PathOrNumber);
         string? target = emptyDvd ? string.Empty : request.PathOrNumber;
         if (string.IsNullOrWhiteSpace(target) && !newIso && !emptyDvd)
-            return new(null, Properties.Resources.Error_Storage_SelectTarget);
+            return new(null, SR.Error_Storage_SelectTarget);
         if (!request.IsPhysical)
         {
-            if (!request.IsNew && !emptyDvd && !File.Exists(target)) return new(null, Properties.Resources.Error_Storage_FileNotExist);
+            if (!request.IsNew && !emptyDvd && !File.Exists(target)) return new(null, SR.Error_Storage_FileNotExist);
             if (request.IsNew && request.DriveType == "HardDisk" && File.Exists(target))
-                return new(null, Properties.Resources.Error_Storage_FileExists);
+                return new(null, SR.Error_Storage_FileExists);
         }
         if (request.IsNew && request.DriveType == "HardDisk" && request.VhdType == "Differencing"
             && (string.IsNullOrWhiteSpace(request.ParentPath) || !File.Exists(request.ParentPath)))
-            return new(null, Properties.Resources.Error_Storage_ParentRequired);
+            return new(null, SR.Error_Storage_ParentRequired);
         if (newIso)
         {
-            if (string.IsNullOrWhiteSpace(request.IsoSourcePath)) return new(null, Properties.Resources.Error_Storage_IsoSource);
-            if (string.IsNullOrWhiteSpace(request.IsoOutputPath)) return new(null, Properties.Resources.Error_Storage_IsoPath);
+            if (string.IsNullOrWhiteSpace(request.IsoSourcePath)) return new(null, SR.Error_Storage_IsoSource);
+            if (string.IsNullOrWhiteSpace(request.IsoOutputPath)) return new(null, SR.Error_Storage_IsoPath);
             target = request.IsoOutputPath;
             if (createIsoDirectory)
             {
@@ -224,9 +224,9 @@ public static partial class VmStorageService
                     string? directory = Path.GetDirectoryName(target);
                     if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
                 }
-                catch (Exception error) { return new(null, string.Format(Properties.Resources.Error_Storage_DirFail, error.Message), true); }
+                catch (Exception error) { return new(null, string.Format(SR.Error_Storage_DirFail, error.Message), true); }
             }
-            if (!Directory.Exists(request.IsoSourcePath)) return new(null, Properties.Resources.Error_Storage_SourceNoExist);
+            if (!Directory.Exists(request.IsoSourcePath)) return new(null, SR.Error_Storage_SourceNoExist);
         }
         return new(request with { PathOrNumber = target });
     }
@@ -292,8 +292,8 @@ public static partial class VmStorageService
             if (!Path.IsPathFullyQualified(target)
                 || !Path.GetExtension(target).Equals(".iso", StringComparison.OrdinalIgnoreCase)
                 || target.AsSpan(Path.GetPathRoot(target)!.Length).Contains(':'))
-                return Invalid(Properties.Resources.Error_Storage_IsoPath);
-            if (File.Exists(target)) return Invalid(Properties.Resources.Error_Storage_FileExists);
+                return Invalid(SR.Error_Storage_IsoPath);
+            if (File.Exists(target)) return Invalid(SR.Error_Storage_FileExists);
         }
         return ApiResponse.Ok();
     }
@@ -316,7 +316,7 @@ public static partial class VmStorageService
         if (actual.IsSystem || actual.IsBoot)
             return ApiResponse.Fail(SR.Storage_SystemDiskPassthroughBlocked, kind: ApiErrorKind.InvalidState);
         return MatchesPhysicalDisk(expected, actual.UniqueId, actual.SerialNumber, actual.SizeBytes)
-            ? ApiResponse.Ok() : ApiResponse.Fail(Properties.Resources.Error_Storage_DiskChanged, kind: ApiErrorKind.Conflict);
+            ? ApiResponse.Ok() : ApiResponse.Fail(SR.Error_Storage_DiskChanged, kind: ApiErrorKind.Conflict);
     }
 
     internal static async Task<ApiResponse> RestorePhysicalDiskAsync(HostDiskInfo expected, bool readOnly, bool offline,
@@ -373,7 +373,7 @@ public static partial class VmStorageService
     /// <param name="state">查询得到的虚拟机电源状态。</param>
     /// <returns>硬盘需要彻底关机，虚拟光驱可在运行时更换 ISO。</returns>
     public static VmModificationCondition GetMediaModificationCondition(VmStorageAttachment item, VmState state)
-        => !CanEditStoragePath(item) ? VmModificationCondition.Unsupported(Properties.Resources.Error_Storage_PhysicalMod)
+        => !CanEditStoragePath(item) ? VmModificationCondition.Unsupported(SR.Error_Storage_PhysicalMod)
             : item.DriveType == "DvdDrive" && state == VmState.Running ? VmModificationCondition.Allowed
             : VmModificationCondition.PoweredOff(state);
 
@@ -405,5 +405,5 @@ public static partial class VmStorageService
     /// <param name="newPath">要引用的介质文件路径；允许空值的光驱校验入口将其视为无介质。</param>
     /// <returns>非空但不存在的路径返回说明，否则为 null。</returns>
     public static string? GetMediaPathError(string? newPath)
-        => !string.IsNullOrWhiteSpace(newPath) && !File.Exists(newPath) ? Properties.Resources.Error_Storage_FileNotExist : null;
+        => !string.IsNullOrWhiteSpace(newPath) && !File.Exists(newPath) ? SR.Error_Storage_FileNotExist : null;
 }

@@ -1,5 +1,4 @@
 using ExHyperV.Models;
-using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Tools;
 
@@ -39,9 +38,9 @@ internal static class GpuDeploymentErrorClassifier
             return GpuDeploymentFailureCategory.PrimaryDriverMissing;
         if (ContainsAny(text, "磁盘空间不足", "空间不足", "0x80070070", "0x80070027", "not enough space", "disk is full"))
             return GpuDeploymentFailureCategory.VmDiskFull;
-        if (ContainsAny(text, R.Error_Gpu_NoPartFound, "未能在任何硬盘上识别到有效分区", "No valid partition found on any disk"))
+        if (ContainsAny(text, SR.Error_Gpu_NoPartFound, "未能在任何硬盘上识别到有效分区", "No valid partition found on any disk"))
             return GpuDeploymentFailureCategory.NoSystemPartition;
-        if (ContainsAny(text, "[GPU Partition]", R.Gpu_InvalidPartition, "所选分区不可用", "not a supported Windows system partition", "磁盘身份", "映像文件身份", "分区身份"))
+        if (ContainsAny(text, "[GPU Partition]", SR.Gpu_InvalidPartition, "所选分区不可用", "not a supported Windows system partition", "磁盘身份", "映像文件身份", "分区身份"))
             return GpuDeploymentFailureCategory.PartitionInvalid;
         if (ContainsAny(text, "注入失败", "Injection failed", "DriverStore", "拒绝访问", "Access is denied", "写入"))
             return GpuDeploymentFailureCategory.DriverWriteFailed;

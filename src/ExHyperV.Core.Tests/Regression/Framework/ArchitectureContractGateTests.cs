@@ -828,7 +828,6 @@ public sealed class ArchitectureContractGateTests
         (string Label, string EnRel, string ZhRel)[] pairs =
         [
             ("App", "src/ExHyperV.App/Localization/Strings.resx", "src/ExHyperV.App/Localization/Strings.zh-CN.resx"),
-            ("Core.Resources", "src/ExHyperV.Core/Properties/Resources.resx", "src/ExHyperV.Core/Properties/Resources.zh-CN.resx"),
             ("Core.RuntimeStrings", "src/ExHyperV.Core/Properties/RuntimeStrings.resx", "src/ExHyperV.Core/Properties/RuntimeStrings.zh-CN.resx"),
             ("Server", "src/ExHyperV.Server/Localization/Strings.resx", "src/ExHyperV.Server/Localization/Strings.zh-CN.resx"),
             ("Mcp", "src/ExHyperV.Mcp/Localization/Strings.resx", "src/ExHyperV.Mcp/Localization/Strings.zh-CN.resx"),

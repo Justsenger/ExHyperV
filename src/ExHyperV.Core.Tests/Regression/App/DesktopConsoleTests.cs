@@ -1539,10 +1539,10 @@ public sealed class DesktopConsoleTests
             Assert.IsTrue(File.Exists(lnkPath), "Console .lnk file must be written.");
             Assert.IsTrue(new FileInfo(lnkPath).Length > 100);
 
-            string expectedIco = ConsoleAppShortcutService.EnsureOsIconFile("Ubuntu", iconDir, appRoot);
-            Assert.IsTrue(File.Exists(expectedIco), "Rasterized OS .ico file must be cached.");
-            Assert.AreNotEqual(legacyIcoPath, expectedIco, "Versioned content-hashed .ico path must differ from legacy path to bust Explorer cache.");
-            byte[] icoBytes = File.ReadAllBytes(expectedIco);
+            string createdIco = ConsoleAppShortcutService.EnsureOsIconFile("Ubuntu", iconDir, appRoot);
+            Assert.IsTrue(File.Exists(createdIco), "Rasterized OS .ico file must be cached.");
+            Assert.AreNotEqual(legacyIcoPath, createdIco, "Versioned content-hashed .ico path must differ from legacy path to bust Explorer cache.");
+            byte[] icoBytes = File.ReadAllBytes(createdIco);
             Assert.IsTrue(icoBytes.Length > 100);
             Assert.AreEqual(1, icoBytes[2]); // ICON type
             Assert.AreEqual(0, icoBytes[6]); // 256 encoded as 0 in ICO header

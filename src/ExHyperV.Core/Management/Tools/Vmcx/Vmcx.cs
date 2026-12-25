@@ -19,7 +19,6 @@ namespace ExHyperV.Vmcx
 {
     #region 文档与编辑入口
 
-#nullable restore
     /// <summary>VMCX 配置文件的只读视图与编辑入口。</summary>
     /// <remarks>
     /// 通过本机 VmDataStore.dll 读取文件副本，使用 BeginEdit 创建编辑批次。
@@ -147,7 +146,6 @@ namespace ExHyperV.Vmcx
         }
     }
 
-#nullable restore
     /// <summary>针对现有 VMCX 视图的单次编辑批次。修改先保存在内存，Commit 才写文件。</summary>
     /// <remarks>
     /// 实例不支持并发调用。丢弃实例即可取消未提交改动；无需释放文件句柄。
@@ -155,7 +153,6 @@ namespace ExHyperV.Vmcx
     /// </remarks>
     public sealed class VmcxEditSession
     {
-    #nullable restore
         internal sealed class Node
         {
             internal int Id;
@@ -321,7 +318,6 @@ namespace ExHyperV.Vmcx
         }
         private List<VmcxNode> LegacyNodes() => Snapshot().Select(e => new VmcxNode { Path = e.Path, IsValue = e.Value is not null,
             Value = e.Value?.Text ?? "", Type = e.Value?.Type switch { VmcxValueType.Integer => "Int", VmcxValueType.UnsignedInteger => "UInt", VmcxValueType.Raw => "Array", VmcxValueType.Boolean => "Bool", null => "Node", _ => e.Value.Type.ToString() } }).ToList();
-    #nullable restore
         /// <summary>读取当前批次的设备清单。</summary>
         /// <returns>按 manifest 编号排列的设备描述，包含尚未提交的修改。</returns>
         public IReadOnlyList<VmcxDevice> GetDevices() { RequireActive(); return VmcxDeviceTemplates.ReadDevices(Snapshot()); }
@@ -459,7 +455,6 @@ namespace ExHyperV.Vmcx
     #endregion
     #region 数据类型与结果
 
-#nullable restore
     /// <summary>现有 VMCX 中的一个只读节点副本。同名同路径节点仍各自具有独立身份。</summary>
     /// <remarks>Id 的有效范围为本次文档及编辑批次，保存后重新读取。</remarks>
     public sealed class VmcxEntry
@@ -487,7 +482,6 @@ namespace ExHyperV.Vmcx
         { Owner = owner; Id = id; ParentId = parentId; Key = key; Path = path; Value = value; IsSelector = selector; }
     }
 
-#nullable restore
     /// <summary>VMCX 值节点支持的存储类型。</summary>
     public enum VmcxValueType
     {
@@ -505,7 +499,6 @@ namespace ExHyperV.Vmcx
         Boolean = 8
     }
 
-#nullable restore
     /// <summary>不可变的 VMCX 类型值。用于现有配置文件的字段读取和编辑。</summary>
     public sealed class VmcxValue
     {
@@ -574,7 +567,6 @@ namespace ExHyperV.Vmcx
         }
     }
 
-#nullable disable
     /// <summary>VMCX 存储树中的容器或值节点视图。</summary>
     internal struct VmcxNode {
         /// <summary>存储树全路径，例如 /configuration/properties/version。</summary>
@@ -587,7 +579,6 @@ namespace ExHyperV.Vmcx
         public bool   IsValue;  // true=值,false=容器节点
     }
 
-#nullable restore
     /// <summary>可向现有配置添加的设备定义种类。</summary>
     public enum VmcxDeviceKind
     {
@@ -601,7 +592,6 @@ namespace ExHyperV.Vmcx
         PcieDevice
     }
 
-#nullable restore
     /// <summary>由 manifest 读取的设备描述。无效 GUID 保留原文，由 Validate 报告。</summary>
     public sealed class VmcxDevice
     {
@@ -617,7 +607,6 @@ namespace ExHyperV.Vmcx
         { Number = number; Instance = instance; DeviceType = type; Name = name; }
     }
 
-#nullable restore
     /// <summary>一次 VMCX 文件提交的结果；备份由调用方保留或自行归档。</summary>
     public sealed class VmcxEditResult
     {
@@ -635,7 +624,6 @@ namespace ExHyperV.Vmcx
         { FilePath = path; Changed = changed; BackupPath = backup; OriginalSha256 = originalHash; ResultSha256 = resultHash; }
     }
 
-#nullable restore
     /// <summary>文件提交失败，包含可用于人工恢复的路径和状态。</summary>
     public sealed class VmcxEditException : Exception
     {
@@ -655,7 +643,6 @@ namespace ExHyperV.Vmcx
           RecoveryPaths = Array.AsReadOnly(backup is null ? Array.Empty<string>() : new[] { backup }); }
     }
 
-#nullable disable
     /// <summary>表示 VMCX 原生存储操作失败，保留其返回码供诊断。</summary>
     public sealed class VmcxException : Exception {
         /// <summary>原生调用返回的 HRESULT；与异常继承的 HResult 属性分开保存。</summary>
@@ -669,11 +656,9 @@ namespace ExHyperV.Vmcx
     #endregion
     #region DLL 调用与原生资源
 
-#nullable disable
     /// <summary>使用 Windows VmDataStore 打开并读写离线 VMCX 配置。</summary>
     /// <remarks>文件须可独占访问。实例及写入锁在创建线程使用和释放。打开时 DLL 可执行存储恢复，只读视图和带备份的批量编辑使用 VmcxDocument。</remarks>
     internal sealed class VmcxStore : IDisposable {
-    #nullable disable
         [DllImport("kernel32", CharSet=CharSet.Unicode)] static extern IntPtr LoadLibrary(string s);
         [DllImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool FreeLibrary(IntPtr module);
         [DllImport("kernel32")] static extern IntPtr GetProcAddress(IntPtr h, string n);
@@ -706,7 +691,7 @@ namespace ExHyperV.Vmcx
         static IntPtr s_module, s_statics, s_create;
         static readonly object s_initLock = new object();
         IntPtr _store, _ikv;
-        string _path;
+        readonly string? _path;
         bool _locked;
         readonly int _thread = Environment.CurrentManagedThreadId;
         readonly Apartment _apartment = new Apartment();
@@ -725,7 +710,7 @@ namespace ExHyperV.Vmcx
             bool retained = false;
             try {
                 module = native.LoadModule();
-                if (module == IntPtr.Zero) throw new InvalidOperationException(Properties.Resources.Vmcx_DllLoadFail);
+                if (module == IntPtr.Zero) throw new InvalidOperationException(SR.Vmcx_DllLoadFail);
                 IntPtr create;
                 try {
                     Hr(native.CreateClassName(out name), "WindowsCreateString");
@@ -782,7 +767,7 @@ namespace ExHyperV.Vmcx
             public void FreeModule(IntPtr module) => FreeLibrary(module);
         }
 
-        private VmcxStore() { }
+        private VmcxStore(string? path = null) => _path = path;
 
         /// <summary>打开 VMCX 数据存储并取得本实例持有的原生接口。</summary>
         /// <returns>必须 Dispose 的存储实例；原生失败抛 VmcxException，原生库加载等错误也可传播。</returns>
@@ -790,7 +775,7 @@ namespace ExHyperV.Vmcx
         public static VmcxStore Open(string path) {
             if (string.IsNullOrEmpty(path)) throw new ArgumentNullException("path");
             string fullPath = System.IO.Path.GetFullPath(path);
-            var st = new VmcxStore { _path = fullPath };
+            var st = new VmcxStore(fullPath);
             bool ok = false;
             try {
                 EnsureInit();
@@ -827,7 +812,7 @@ namespace ExHyperV.Vmcx
         public List<VmcxNode> Enumerate() {
             using var apartment = new Apartment();
             var entries = ReadEntries(Guid.NewGuid());
-            var children = entries.Where(e => e.ParentId is not null).ToLookup(e => e.ParentId.Value);
+            var children = entries.ToLookup(e => e.ParentId);
             var result = new List<VmcxNode>();
             void Visit(VmcxEntry entry) {
                 var node = new VmcxNode { Path = entry.Path, IsValue = entry.Value is not null,
@@ -849,6 +834,7 @@ namespace ExHyperV.Vmcx
         public int RemoveDevice(string instanceGuid) {
             ThrowIfDisposed();
             if (_locked) throw new InvalidOperationException(SR.Vmcx_ReleaseWriterFirst);
+            if (_path is null) throw new InvalidOperationException(SR.Vmcx_ExistingVmcxFileOnly);
             var doc = VmcxDocument.Read(_path);
             Guid id = Guid.Parse(instanceGuid.Trim('{', '}', '_', ' '));
             int number = doc.GetDevices().Single(d => Guid.TryParse(d.Instance, out Guid found) && found == id).Number;
@@ -892,7 +878,7 @@ namespace ExHyperV.Vmcx
         }
 
         internal void DoSetInteger(string k, long v){ Hr(WithKey(k, h=>D<DSetI>(Slot(_ikv,SET_INT))(_ikv,h,v)), "SetInteger"); }
-        internal void DoSetString (string k, string v){
+        internal void DoSetString (string k, string? v){
             ThrowIfDisposed();
             if (v is not null && v.Contains('\0')) { SetStringWithNulls(k, v); return; }
             IntPtr hv=MakeHStr(v); try { Hr(WithKey(k, h=>D<DSetS>(Slot(_ikv,SET_STR))(_ikv,h,hv)), "SetString"); } finally { WindowsDeleteString(hv); }
@@ -903,11 +889,10 @@ namespace ExHyperV.Vmcx
 
         static IntPtr Slot(IntPtr o, int i){ IntPtr vt=Marshal.ReadIntPtr(o); return Marshal.ReadIntPtr(vt, i*IntPtr.Size); }
         static T D<T>(IntPtr f){ return Marshal.GetDelegateForFunctionPointer<T>(f); }
-        static IntPtr MakeHStr(string s){ IntPtr h; Hr(WindowsCreateString(s ?? "", (uint)(s ?? "").Length, out h), "WindowsCreateString"); return h; }
+        static IntPtr MakeHStr(string? s){ IntPtr h; Hr(WindowsCreateString(s ?? "", (uint)(s ?? "").Length, out h), "WindowsCreateString"); return h; }
         static string FromHStr(IntPtr h){ if(h==IntPtr.Zero) return ""; uint l; IntPtr b=WindowsGetStringRawBuffer(h, out l); return b==IntPtr.Zero?"":Marshal.PtrToStringUni(b,(int)l); }
-        static void Hr(int hr, string what){ if(hr<0) throw new VmcxException(string.Format(Properties.Resources.Vmcx_OpFailHr, what, hr.ToString("X8")), hr); }
+        static void Hr(int hr, string what){ if(hr<0) throw new VmcxException(SR.Vmcx_OpFailHr(what, hr.ToString("X8")), hr); }
         void ThrowIfDisposed(){ if(_disposed) throw new ObjectDisposedException("VmcxStore"); if(_thread != Environment.CurrentManagedThreadId) throw new InvalidOperationException(SR.Vmcx_NativeStorageThreadAffinity); }
-    #nullable restore
         // 使用 IKeyValueStore 的前 33 个接口槽位；后续扩展接口的位置随 DLL 版本变化。
         // 文件头部及数据版本由原生存储维护。
         [DllImport("combase", ExactSpelling = true)] private static extern int RoInitialize(uint mode);
@@ -1112,7 +1097,6 @@ namespace ExHyperV.Vmcx
         }
     }
 
-#nullable disable
     /// <summary>持有 VMCX 排他写入锁的写入器，供一次受控修改和显式提交使用。</summary>
     /// <remarks>Set/Remove 修改原生存储，Commit 提交落盘，Dispose 释放写入锁。每次 Commit 独立提交。</remarks>
     internal sealed class VmcxWriter : IDisposable {
@@ -1144,7 +1128,6 @@ namespace ExHyperV.Vmcx
     #endregion
     #region 配置结构与元数据
 
-#nullable disable
     /// <summary>解释离线 VMCX 中 GPU 分区及功能设备的固定结构键。</summary>
     internal static class VmcxSchema {
 
@@ -1165,9 +1148,9 @@ namespace ExHyperV.Vmcx
             /// <summary>设备在 manifest 中的 vdev 编号。</summary>
             public int    VdevNumber;
             /// <summary>设备实例 GUID 文本，不带外围括号，用于匹配数据节点。</summary>
-            public string Instance;      // manifest 实例 GUID(= 数据节点 /_<instance>_)
+            public required string Instance;      // manifest 实例 GUID(= 数据节点 /_<instance>_)
             /// <summary>固定物理 GPU 的宿主路径；空字符串表示未找到固定路径或使用自动池匹配。</summary>
-            public string HostResource;  // 钉死的物理 GPU 路径;"" = 自动池匹配
+            public string HostResource = string.Empty;  // 钉死的物理 GPU 路径;"" = 自动池匹配
             /// <summary>数据节点是否实际包含 HostResource 键，与其值为空区分。</summary>
             public bool HostResourcePresent;
             /// <summary>数据节点是否含 InstanceGuid 键。</summary>
@@ -1215,8 +1198,8 @@ namespace ExHyperV.Vmcx
             }
             var list = new List<VmcxGpuPv>();
             foreach (var kv in instByNum) {
-                string t; if (!typeByNum.TryGetValue(kv.Key, out t) || t != GpuPartitionType) continue;
-                string hr; hostRes.TryGetValue(kv.Value, out hr);
+                if (!typeByNum.TryGetValue(kv.Key, out var t) || t != GpuPartitionType) continue;
+                hostRes.TryGetValue(kv.Value, out var hr);
                 deviceKeys.TryGetValue(kv.Value, out var keys);
                 list.Add(new VmcxGpuPv {
                     VdevNumber = kv.Key,
@@ -1232,7 +1215,6 @@ namespace ExHyperV.Vmcx
         }
     }
 
-#nullable restore
     internal static class VmcxMetadata
     {
         private const string HostOnlyItemPath =
@@ -1313,7 +1295,6 @@ namespace ExHyperV.Vmcx.Internal
 {
     #region 编辑提交与辅助实现
 
-#nullable restore
     internal static class VmcxNativeEditor
     {
         internal static VmcxEditResult Commit(VmcxDocument document, IReadOnlyList<VmcxEntry> entries)
@@ -1462,7 +1443,6 @@ namespace ExHyperV.Vmcx.Internal
         }
     }
 
-#nullable restore
     // VmDataStore 的同步流桥接。只转交 IStream，不解释或改写 VMCX 字节。
     // 原生读写在调用返回前完成；COM 引用计数负责流与桥接对象的寿命。
     internal sealed unsafe class VmcxNativeStream : IDisposable
@@ -1532,7 +1512,6 @@ namespace ExHyperV.Vmcx.Internal
         }
     }
 
-#nullable restore
     internal static class VmcxFileIO
     {
         internal static FileStream OpenSource(string path)
@@ -1578,7 +1557,6 @@ namespace ExHyperV.Vmcx.Internal
         }
     }
 
-#nullable disable
     internal static class VmcxDeviceTemplates {
         internal static IReadOnlyList<VmcxDevice> ReadDevices(IReadOnlyList<VmcxEntry> entries) {
             var result = new List<VmcxDevice>();
@@ -1596,7 +1574,10 @@ namespace ExHyperV.Vmcx.Internal
         }
         /// <summary>设备配置模板：类型 GUID、manifest 名称及数据节点必填键。</summary>
         public sealed class DeviceTemplate {
-            public string DeviceType; public string Name; public DeviceTemplateKey[] Keys; public string[] RequiredParams;
+            public required string DeviceType;
+            public required string Name;
+            public required DeviceTemplateKey[] Keys;
+            public string[] RequiredParams = [];
         }
         static DeviceTemplateKey K(string k, VmcxValueType t, string v){ return new DeviceTemplateKey(k,t,v); }
 
@@ -1657,7 +1638,6 @@ namespace ExHyperV.Vmcx.Internal
 
     }
 
-#nullable disable
     internal static class VmcxValidation {
         static IReadOnlySet<string> FunctionalDeviceTypes => VmcxSchema.FunctionalDeviceTypes;
         internal static IReadOnlyList<string> Check(List<VmcxNode> nodes) {
@@ -1707,8 +1687,7 @@ namespace ExHyperV.Vmcx.Internal
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (fieldMatch.Success && node.IsValue
                         && int.TryParse(fieldMatch.Groups[1].Value, out int fieldNumber)) {
-                    if (!manifestFields.TryGetValue(fieldNumber,
-                            out Dictionary<string, VmcxNode> fields))
+                    if (!manifestFields.TryGetValue(fieldNumber, out var fields))
                         manifestFields[fieldNumber] = fields =
                             new Dictionary<string, VmcxNode>(StringComparer.OrdinalIgnoreCase);
                     if (!fields.TryAdd(fieldMatch.Groups[2].Value, node))
@@ -1720,7 +1699,7 @@ namespace ExHyperV.Vmcx.Internal
                     RegexOptions.CultureInvariant);
                 if (dataMatch.Success) {
                     string instance = dataMatch.Groups[1].Value.ToLowerInvariant();
-                    if (!devVals.TryGetValue(instance, out List<string> values))
+                    if (!devVals.TryGetValue(instance, out var values))
                         devVals[instance] = values = new List<string>();
                     if (node.IsValue && dataMatch.Groups[3].Success)
                         values.Add(dataMatch.Groups[3].Value);
@@ -1765,21 +1744,21 @@ namespace ExHyperV.Vmcx.Internal
             }
             var typesWithData = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach ((int number, string instance) in vdev) {
-                int count = devVals.TryGetValue(instance, out List<string> values) ? values.Count : 0;
-                if (count > 0 && vdevType.TryGetValue(number, out string type)) typesWithData.Add(type);
+                int count = devVals.TryGetValue(instance, out var values) ? values.Count : 0;
+                if (count > 0 && vdevType.TryGetValue(number, out var type)) typesWithData.Add(type);
             }
             foreach ((int number, string instance) in vdev) {
-                int count = devVals.TryGetValue(instance, out List<string> values) ? values.Count : -1;
-                string type = vdevType.TryGetValue(number, out string foundType) ? foundType : string.Empty;
+                int count = devVals.TryGetValue(instance, out var values) ? values.Count : -1;
+                string type = vdevType.TryGetValue(number, out var foundType) ? foundType : string.Empty;
                 if (count <= 0 && (typesWithData.Contains(type) || FunctionalDeviceTypes.Contains(type)))
                     issues.Add(string.Format(SR.Vmcx_GhostDeviceMissingData, number, instance,
                         count < 0 ? SR.Vmcx_NodeStateMissing : SR.Vmcx_NodeStateEmpty));
             }
             const string DdaType = "2fcc454e-a36a-4c77-bb5e-a2d75a51f02c";
             foreach ((int number, string instance) in vdev) {
-                if (!vdevType.TryGetValue(number, out string type)
+                if (!vdevType.TryGetValue(number, out var type)
                         || !type.Equals(DdaType, StringComparison.OrdinalIgnoreCase)) continue;
-                List<string> values = devVals.TryGetValue(instance, out List<string> found)
+                List<string> values = devVals.TryGetValue(instance, out var found)
                     ? found : new List<string>();
                 if (!values.Exists(value => value.Equals("HostResources/HostResource/Instance",
                         StringComparison.OrdinalIgnoreCase)))
@@ -1793,4 +1772,3 @@ namespace ExHyperV.Vmcx.Internal
 
     #endregion
 }
-#nullable restore

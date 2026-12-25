@@ -35,13 +35,13 @@ namespace ExHyperV.Services
             {
                 bool hasBitLocker = scan.Partitions.Any(p => p.IsBitLocker);
                 return ApiResponse<GpuQuotaExecutionResult>.Fail(
-                    hasBitLocker ? Properties.Resources.Error_Gpu_BitLocker : Properties.Resources.Gpu_InvalidPartition,
+                    hasBitLocker ? SR.Error_Gpu_BitLocker : SR.Gpu_InvalidPartition,
                     kind: ApiErrorKind.InvalidState);
             }
 
             var (selected, errorKind) = SelectStandaloneWindowsPartition(windowsPartitions, partitionGuidOrNumber);
             if (selected == null)
-                return ApiResponse<GpuQuotaExecutionResult>.Fail(Properties.Resources.Gpu_InvalidPartition, kind: errorKind);
+                return ApiResponse<GpuQuotaExecutionResult>.Fail(SR.Gpu_InvalidPartition, kind: errorKind);
 
             return await ExecuteStandaloneGpuQuotaAsync(
                 vmId, selected, quotas, action, progressCallback, quotaCoordinator, cancellationToken).ConfigureAwait(false);
@@ -87,7 +87,7 @@ namespace ExHyperV.Services
             if (vmId == Guid.Empty)
                 return ApiResponse<GpuQuotaExecutionResult>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             if (selectedPartition == null)
-                return ApiResponse<GpuQuotaExecutionResult>.Fail(Properties.Resources.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<GpuQuotaExecutionResult>.Fail(SR.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
 
             string normalizedAction = (action ?? "apply").Trim().ToLowerInvariant();
             if (normalizedAction is not ("apply" or "remove"))
@@ -244,7 +244,7 @@ namespace ExHyperV.Services
                     OperationOutcomeUnknownException.ThrowIfUnknown(detachResult);
                     if (!detachResult.Success)
                         return Failure(string.IsNullOrWhiteSpace(detachResult.Error)
-                            ? Properties.Resources.Error_Gpu_DiskNotFound
+                            ? SR.Error_Gpu_DiskNotFound
                             : detachResult.Error, detachResult.ErrorKind);
                     savedCtrlType = detachResult.Data!.ControllerType;
                     savedCtrlNum = detachResult.Data!.ControllerNumber;
@@ -269,7 +269,7 @@ namespace ExHyperV.Services
                 if (mounted.Count(p => p.PartitionNumber == partition.PartitionNumber &&
                     p.PartitionGuid == partition.PartitionGuid && p.StartLba == partition.StartLba &&
                     p.SizeInBytes == partition.SizeInBytes && p.OsType == OperatingSystemType.Windows) != 1)
-                    return Failure(Properties.Resources.Gpu_InvalidPartition, ApiErrorKind.Conflict);
+                    return Failure(SR.Gpu_InvalidPartition, ApiErrorKind.Conflict);
 
                 var (suggestedLetter, createdLetterRecovery, assignResult) =
                     await HostResourceLock.RunAsync(DriveLetterResourceKey, async () =>
@@ -287,7 +287,7 @@ namespace ExHyperV.Services
                 {
                     letterRecovery?.Finish();
                     return Failure(string.IsNullOrWhiteSpace(assignResult.Error)
-                        ? Properties.Resources.Error_Gpu_AssignDriveLetterFailed
+                        ? SR.Error_Gpu_AssignDriveLetterFailed
                         : assignResult.Error);
                 }
                 assignedDriveLetter = $"{suggestedLetter}:\\";
@@ -297,7 +297,7 @@ namespace ExHyperV.Services
                     obj => obj["FileSystem"]?.ToString() ?? "",
                     WmiScope.Storage).ConfigureAwait(false);
                 if (volResp.HasData && string.IsNullOrWhiteSpace(volResp.Data))
-                    return Failure(Properties.Resources.Error_Gpu_BitLocker);
+                    return Failure(SR.Error_Gpu_BitLocker);
 
                 var partitionPaths = await WmiApi.QueryCimAsync(
                     $"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber={hostDiskNumber} AND PartitionNumber={partition.PartitionNumber}",
@@ -308,7 +308,7 @@ namespace ExHyperV.Services
                 string guestRoot = GuestVolumeFiles.PartitionVolume(partitionPaths.Data[0], suggestedLetter);
                 using var volume = new GuestVolumeFiles(guestRoot);
                 if (!Directory.Exists(Path.Combine(guestRoot, "Windows", "System32")))
-                    return Failure(string.Format(Properties.Resources.Error_Gpu_InvalidSystemPart, guestRoot));
+                    return Failure(string.Format(SR.Error_Gpu_InvalidSystemPart, guestRoot));
 
                 var adapters = new List<GpuQuotaTargetAdapter>();
                 var vmAdapters = await TryGetVmGpuAdaptersAsync(vmId).ConfigureAwait(false);

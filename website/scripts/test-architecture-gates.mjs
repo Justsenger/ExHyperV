@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { parse } from '@babel/parser';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -870,7 +871,6 @@ test('M3-3: Contracts/Tokens.json <-> Styles.xaml <-> 01-tokens-shell.css zero-d
 test('M3-4: .resx 100% key symmetry, non-empty values, and zero forbidden punctuation across all assemblies', () => {
   const resxPairs = [
     ['src/ExHyperV.App/Localization/Strings.resx', 'src/ExHyperV.App/Localization/Strings.zh-CN.resx'],
-    ['src/ExHyperV.Core/Properties/Resources.resx', 'src/ExHyperV.Core/Properties/Resources.zh-CN.resx'],
     ['src/ExHyperV.Core/Properties/RuntimeStrings.resx', 'src/ExHyperV.Core/Properties/RuntimeStrings.zh-CN.resx'],
     ['src/ExHyperV.Server/Localization/Strings.resx', 'src/ExHyperV.Server/Localization/Strings.zh-CN.resx'],
     ['src/ExHyperV.Mcp/Localization/Strings.resx', 'src/ExHyperV.Mcp/Localization/Strings.zh-CN.resx']
@@ -883,11 +883,13 @@ test('M3-4: .resx 100% key symmetry, non-empty values, and zero forbidden punctu
     const re = /<data\s+[^>]*name="([^"]+)"[^>]*>[\s\S]*?<value>([\s\S]*?)<\/value>/g;
     let m;
     while ((m = re.exec(content)) !== null) {
+      assert.ok(!map.has(m[1]), 'Duplicate resource key ' + m[1] + ' in ' + path.relative(repoRoot, absPath));
       map.set(m[1], m[2]);
     }
     return map;
   };
 
+  const placeholders = value => (value.match(/(?<!\{)\{\d+(?:[,:][^}]*)?\}(?!\})/g) ?? []).sort();
   const issues = [];
   for (const [enRel, zhRel] of resxPairs) {
     const enMap = parseResx(path.join(repoRoot, enRel));
@@ -896,6 +898,12 @@ test('M3-4: .resx 100% key symmetry, non-empty values, and zero forbidden punctu
 
     for (const k of enMap.keys()) {
       if (!zhMap.has(k)) issues.push(`Missing in ${zhRel}: ${k}`);
+    }
+    if (enRel.endsWith('/RuntimeStrings.resx')) {
+      for (const [key, value] of enMap) {
+        if (/[\u3400-\u9fff\uf900-\ufaff]/u.test(value)) issues.push('Unexpected CJK in English resource ' + key);
+        if (zhMap.has(key)) assert.deepEqual(placeholders(value), placeholders(zhMap.get(key)), 'Placeholder mismatch in ' + key);
+      }
     }
     for (const k of zhMap.keys()) {
       if (!enMap.has(k)) issues.push(`Missing in ${enRel}: ${k}`);
@@ -1707,4 +1715,196 @@ test('G5-5: public repository sources contain no private keys, hardcoded tokens,
   scanDir(path.join(repoRoot, 'website'));
   scanDir(path.join(repoRoot, '.github'));
   assert.deepEqual(violations, [], `Open-source hygiene violations:\n${violations.join('\n')}`);
+});
+
+// Counts are ceilings, not targets. A new script starts at zero.
+const innerHtmlLimits = {
+  'app/app-settings.js': 2,
+  'app/vm-add-events.js': 6,
+  'app/vm-add-runner.js': 4,
+  'app/vm-add-view.js': 2,
+  'app/vm-list.js': 6,
+  'app/vm-overview.js': 13,
+  'app/vm-settings-console.js': 2,
+  'app/vm-settings-core.js': 5,
+  'app/vm-settings-extensions.js': 14,
+  'app/vm-settings-memory.js': 1,
+  'app/vm-settings-processor-affinity.js': 1,
+  'app/vm-settings-processor-frequency.js': 1,
+  'app/vm-settings-processor-isa.js': 1,
+  'app/vm-settings-processor-topology.js': 2,
+  'app/vm-settings-processor.js': 2,
+  'app/vm-settings-tabs.js': 5,
+  'app/vm-summary.js': 9,
+  'console/bind-console-events.js': 2,
+  'console/display-scale.js': 1,
+  'console/flyout-menus.js': 1,
+  'console/power-actions.js': 1,
+  'console/view-render.js': 11,
+  'devices/gpu-deployment.js': 1,
+  'devices/gpu-quota.js': 1,
+  'devices/gpu-selection.js': 2,
+  'devices/gpu.js': 1,
+  'devices/network-events.js': 3,
+  'devices/network.js': 4,
+  'devices/pcie.js': 3,
+  'devices/serial.js': 2,
+  'devices/storage-add-workbench.js': 9,
+  'devices/storage-settings-events.js': 4,
+  'devices/storage.js': 3,
+  'devices/vtpm.js': 3,
+  'fluent-glyph-fallback.js': 1,
+  'host-fs-picker.js': 1,
+  'host/gpu-engine-picker.js': 1,
+  'host/page.js': 6,
+  'host/switch-workspace-events.js': 1,
+  'remote-page.js': 2,
+  'ui-checkpoint-designs.js': 1,
+  'ui-design-compute.js': 2
+};
+
+// Exact per-module exceptions for composed markup, static icons, and locally
+// constrained values. A suffix like "Html" does not make a new value safe.
+const reviewedInterpolations = {
+  'app/app-settings.js': ['navItemsHtml', 'bodyHtml'],
+  'app/vm-add-events.js': ['selected', 'safeName', 'encodeURIComponent(name)'],
+  'app/vm-add-view.js': ['basicBody'],
+  'app/vm-list.js': ['filesSectionHtml'],
+  'app/vm-overview.js': [
+    'screenCardHtml', 'railHtml', 'pct', 'idx', 'dt.glyph', 'selectors', 'bodyHtml', 'diskCards',
+    'netCards', 'safeMac', 'ipv4Html', 'ipv6Html', 'renderTcDetailCardHtml(...)', 'createUsageChartHtml(...)'
+  ],
+  'app/vm-settings-console.js': ['externalDisabledAttrs', 'generalBodyHtml', 'enhancedBodyHtml', 'basicBodyHtml'],
+  'app/vm-settings-core.js': ['renderNpuNavigationIconSvg()', 'item.glyph', 'dividerHtml', 'iconHtml'],
+  'app/vm-settings-extensions.js': ['glyph', 'usbGlyph(item)', "fields.map(appCtx.renderTitleFirstKvItemHtml).join('')"],
+  'app/vm-settings-memory.js': ['sgxInfoBannerHtml', 'bodyGridHtml'],
+  'app/vm-settings-processor-affinity.js': ['hybridQuickHtml', "tiles.join('')"],
+  'app/vm-settings-processor-frequency.js': [
+    'modeLabel', 'eppRatio', 'eppPos', 'eppLock.disabled', 'formatEppLabel(eppPos)',
+    'renderFreqSliderCard(...)', 'renderStepperCard(winF)', 'appCtx.renderSettingLabelHtml(...)'
+  ],
+  'app/vm-settings-processor-isa.js': ['gridBodyHtml'],
+  'app/vm-settings-processor-topology.js': [
+    'smtLabel', 'smtPills', 'socketLabel', 'numaLabel', 'l3CountLabel', 'clusterLabel', 'l3DistLabel',
+    'distPills', 'l3WaysLabel', 'cur.socketCount', 'cur.numaCount', 'cur.l3PerNode', 'cur.clustersPerSocket',
+    'cur.l3Ways', 'vcpu', 'getStageClass()', 'renderTopoSliderHtml(...)', 'renderSocketsDiagramHtml()'
+  ],
+  'app/vm-settings-processor.js': ['buildTopologyPreviewHtml()', 'cardsHtml'],
+  'app/vm-settings-tabs.js': ['itemsHtml', 'cardsHtml', 'sbColsCls', 'sbPillsHtml', 'appCtx.renderSettingLabelHtml(...)'],
+  'app/vm-summary.js': ['selected', 'safeName', 'encodeURIComponent(name)', 'tab.glyph', 'tab.rotate', 'iconHtml'],
+  'console/flyout-menus.js': ['osPath', 'popBtnHtml'],
+  'devices/gpu-deployment.js': ['completionBoxHtml', 'taskListHtml', 'fallbackDecisionHtml'],
+  'devices/gpu-quota.js': ['renderGpuIconBadgeHtml(...)', 'statusBannerHtml', 'renderGpuQuotaFieldsHtml(...)'],
+  'devices/gpu-selection.js': ['hostRowsHtml'],
+  'devices/gpu.js': ['renderAddGpuRowCardHtml(...)', 'cardsHtml'],
+  'devices/network.js': ['renderNicOneScreenConvergedEditorHtml(...)', 'renderNicAddRowCardHtml(...)', 'cardsHtml'],
+  'devices/pcie.js': ['rowsHtml', 'poolCardsHtml', 'addRowHtml(false)', 'cardsHtml'],
+  'devices/serial.js': ['lockBannerHtml', 'cardsHtml', 'renderSettingLabelHtml(...)'],
+  'devices/storage.js': ['unresolvedBannerHtml', 'rowsHtml', 'errBannerHtml', 'renderStorageAddRowCardHtml(...)', 'cardsHtml'],
+  'devices/vtpm.js': [
+    'bodyHtml', 'busyBarHtml', 'settingsTabsHtml', 'settingsBodyHtml', 'lockBannerHtml', 'subtitleHtml',
+    'isTpmEnabled', 'inlineDisableConfirmHtml', 'renderTitleFirstKvItemHtml(...)', 'buildVtpmInfobarHtml(...)'
+  ],
+  'fluent-glyph-fallback.js': ['pathData'],
+  'host-fs-picker.js': ['listHtml'],
+  'host/page.js': [
+    'tabsHtml', 'renderBodyByActiveTab()', 'buildHostNoticeHtml()', 'tipHeadCls', 'tipRightHtml',
+    'rowsHtml', 'headHtml', 'leftMeta', 'rightMeta', 'toneColor'
+  ],
+  'host/switch-workspace-events.js': ['dirtyDot', 'getSwitchModeToneClass(sw)', 'sw.endpoints.length'],
+  'remote-page.js': ['infoBtnHtml(modeDesc)', 'configCardHtml', 'serverInfoCardHtml'],
+  'ui-checkpoint-designs.js': [
+    'width', 'height', 'panX', 'panY', 'zoom', 'pathsSvg', 'nodesHtml', 'renameBarHtml', 'emptyStateHtml',
+    'flyoutHtml', 'pendingBannerHtml', 'confirmDialogHtml', 'recheckDialogHtml'
+  ]
+};
+
+const safeHtmlCalls = new Set([
+  'escapeHtml', 'esc', 'escapeDeviceHtml', 'escapeCpHtml', 'appCtx.escapeHtmlText', 'context.viewRender.escapeHtml',
+  'Number', 'Boolean'
+]);
+
+function* jsNodes(node, type) {
+  if (!node?.type) return;
+  if (node.type === type) yield node;
+  for (const child of Object.values(node)) {
+    if (Array.isArray(child)) {
+      for (const item of child) yield* jsNodes(item, type);
+    } else if (child?.type) yield* jsNodes(child, type);
+  }
+}
+
+function inspectInnerHtml(raw, file) {
+  // Parse the original so regex literals and nested templates keep their JS meaning.
+  // The comment-stripped text preserves source offsets for exact expression comparisons.
+  const tree = parse(raw, { sourceType: 'module', attachComment: false });
+  const stripped = stripJsComments(raw);
+  const text = node => stripped.slice(node.start, node.end).trim();
+  const reviewed = reviewedInterpolations[file] ?? [];
+  const unsafe = [];
+  let count = 0;
+
+  function safe(node) {
+    if (['StringLiteral', 'NumericLiteral', 'BooleanLiteral'].includes(node.type)) return true;
+    if (node.type === 'TemplateLiteral') return true; // Its interpolations are visited separately below.
+    if (node.type === 'ConditionalExpression') return safe(node.consequent) && safe(node.alternate);
+    if (node.type === 'UnaryExpression') return node.operator === '!';
+    if (node.type === 'BinaryExpression') return ['===', '!==', '<', '>', '<=', '>='].includes(node.operator);
+    if (reviewed.includes(text(node))) return true;
+    if (node.type !== 'CallExpression') return false;
+    const callee = text(node.callee);
+    const args = node.arguments;
+    if (safeHtmlCalls.has(callee) || reviewed.includes(callee + '(...)')) return true;
+    if (callee === 't' || callee === 'tf') {
+      return args[0]?.type === 'StringLiteral' && args.slice(1).every(safe);
+    }
+    if (node.callee.type !== 'MemberExpression' || node.callee.computed) return false;
+    if (node.callee.property.name === 'toFixed') return args.every(arg => arg.type === 'NumericLiteral');
+    // Only join the group menu's template rows. Every nested value still goes through safe().
+    const rows = node.callee.object;
+    return file === 'app/vm-list.js' && node.callee.property.name === 'join'
+      && args.length === 1 && args[0].value === '' && rows.type === 'CallExpression'
+      && text(rows.callee) === 'vmGroupsState.map' && rows.arguments.length === 1
+      && rows.arguments[0].type === 'ArrowFunctionExpression' && rows.arguments[0].body.type === 'TemplateLiteral';
+  }
+
+  for (const { left, operator, right } of jsNodes(tree, 'AssignmentExpression')) {
+    if (!['=', '+='].includes(operator) || left.type !== 'MemberExpression') continue;
+    if ((left.computed ? left.property.value : left.property.name) !== 'innerHTML') continue;
+    count++;
+    for (const template of jsNodes(right, 'TemplateLiteral')) {
+      for (const expr of template.expressions) {
+        if (!safe(expr)) unsafe.push(`${file}:${expr.loc.start.line} unreviewed innerHTML interpolation: ${text(expr)}`);
+      }
+    }
+  }
+  return { count, unsafe };
+}
+
+test('G5-6: WoW innerHTML assignments stay within file limits and template interpolations are safe', () => {
+  const issues = [];
+  const files = walkFiles(wowScriptsRoot, file => file.endsWith('.js'));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const rel = path.relative(wowScriptsRoot, file).replaceAll('\\', '/');
+    const { count, unsafe } = inspectInnerHtml(fs.readFileSync(file, 'utf8'), rel);
+    const limit = innerHtmlLimits[rel] ?? 0;
+    if (count > limit) issues.push(`${rel}: ${count} innerHTML assignments exceed limit ${limit}`);
+    issues.push(...unsafe);
+  }
+  assert.deepEqual(issues, [], issues.join('\n'));
+});
+
+test('G5-6: innerHTML inspection covers nested templates, conditionals and compound writes', () => {
+  const sample = [
+    '// el.innerHTML = ignored',
+    'const example = "el.innerHTML = ignored"',
+    'el.innerHTML === other',
+    'el.innerHTML = `<p>${escapeHtml(row.name)} ${Number(row.count)}</p>`',
+    'el.innerHTML += rows.map(row => `<p>${ok ? `<b>${row.name}</b>` : ""}</p>`).join("")',
+    'el.innerHTML /* update */ = `${esc(first) + second} ${t(dynamic)} ${unknownHtml}`'
+  ].join(';\n');
+  const { count, unsafe } = inspectInnerHtml(sample, 'new.js');
+  assert.equal(count, 3);
+  assert.equal(unsafe.length, 4);
 });

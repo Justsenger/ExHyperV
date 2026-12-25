@@ -178,14 +178,14 @@ public sealed class LocalizationTests
         string enCoreRes, cnCoreRes;
         using (WithCulture("en-US"))
         {
-            enCoreRes = ExHyperV.Properties.Resources.Err_InvalidVmGuid;
+            enCoreRes = ExHyperV.Properties.SR.Err_InvalidVmGuid;
             var resp = ApiResponse.Fail(string.Empty, kind: ApiErrorKind.AccessDenied);
             var toolRes = ToolReply.Normalize(ToolReply.From(resp));
             enErr = toolRes.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
         }
         using (WithCulture("zh-CN"))
         {
-            cnCoreRes = ExHyperV.Properties.Resources.Err_InvalidVmGuid;
+            cnCoreRes = ExHyperV.Properties.SR.Err_InvalidVmGuid;
             var resp = ApiResponse.Fail(string.Empty, kind: ApiErrorKind.AccessDenied);
             var toolRes = ToolReply.Normalize(ToolReply.From(resp));
             cnErr = toolRes.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;

@@ -637,9 +637,7 @@ internal static partial class WmiApi
                 using var instance = cls.CreateInstance();
                 if (instance is null)
                     return ApiResponse<string>.Fail(
-                        string.Format(
-                            Properties.Resources.Error_Wmi_CreateInstanceFailed,
-                            className));
+                        SR.Error_Wmi_CreateInstanceFailed(className));
 
                 var configureResult = configure(instance);
                 if (!configureResult.Success)

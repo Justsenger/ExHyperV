@@ -136,7 +136,7 @@ namespace ExHyperV.Services
             var config = await WmiApi.QueryFirstAsync(
                 $"SELECT ConfigurationDataRoot, ConfigurationFile FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => (Root: obj["ConfigurationDataRoot"]?.ToString(), File: obj["ConfigurationFile"]?.ToString()));
-            if (!config.HasData) return ApiResponse<ConfigurationFile>.Fail(config.Success ? Properties.Resources.GpuRepair_VmcxNotFound : config.Error,
+            if (!config.HasData) return ApiResponse<ConfigurationFile>.Fail(config.Success ? SR.GpuRepair_VmcxNotFound : config.Error,
                 config.Code, config.ErrorSource, config.Exception, config.Success ? ApiErrorKind.NotFound : config.ErrorKind);
             var state = await WmiApi.QueryFirstAsync(
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
@@ -148,7 +148,7 @@ namespace ExHyperV.Services
                 string path = VmConfigurationPaths.Resolve(config.Data.File ?? string.Empty, config.Data.Root);
                 if (File.Exists(path))
                     return ApiResponse<ConfigurationFile>.Ok(new(vmId, path, VmMapper.MapState(state.Data)));
-                return ApiResponse<ConfigurationFile>.Fail(Properties.Resources.GpuRepair_VmcxNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse<ConfigurationFile>.Fail(SR.GpuRepair_VmcxNotFound, kind: ApiErrorKind.NotFound);
             }
             catch (Exception error) { return ApiResponse<ConfigurationFile>.Fail(error.Message, exception: error, kind: ApiErrorKind.OperationFailed); }
         }
@@ -298,7 +298,7 @@ namespace ExHyperV.Services
                 {
                     string detail = error.Message;
                     if (error is VmcxEditException { BackupPath: { } backup }) detail += SR.Gpu_BackupLabel + backup;
-                    return ApiResponse<RepairResult>.Fail(Properties.Resources.GpuRepair_RepairFailed + detail, exception: error,
+                    return ApiResponse<RepairResult>.Fail(SR.GpuRepair_RepairFailed + detail, exception: error,
                         kind: error is VmcxEditException ? ApiErrorKind.CleanupRequired : ApiErrorKind.OperationFailed);
                 }
             });

@@ -155,7 +155,7 @@ internal static class Program
         {
             var previousCulture = CultureInfo.CurrentUICulture;
             CultureInfo.CurrentUICulture = ResolveRequestCulture(context, defaultCulture, previousCulture);
-            ExHyperV.Properties.Resources.Culture = null!;
+            ExHyperV.Properties.SR.Culture = null;
             try
             {
                 await next(context);

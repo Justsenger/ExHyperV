@@ -190,7 +190,7 @@ export function createVmSettingsCore(appCtx) {
           : item.glyph
             ? `<span class="fi ${item.fluent ? 'fi-fluent' : ''} subnav-icon">${item.glyph}</span>`
             : '';
-        return `${dividerHtml}<button class="subnav-btn ${selected ? 'selected' : ''}" data-subnav-id="${id}"${item.extension ? ' disabled' : ''}>${iconHtml}<span>${appCtx.getLocalizedLabel(item)}</span></button>`;
+        return `${dividerHtml}<button class="subnav-btn ${selected ? 'selected' : ''}" data-subnav-id="${appCtx.escapeHtmlText(id)}"${item.extension ? ' disabled' : ''}>${iconHtml}<span>${appCtx.escapeHtmlText(appCtx.getLocalizedLabel(item))}</span></button>`;
       })
       .join('');
     subnav.querySelectorAll('[data-subnav-id]').forEach((btn) => {

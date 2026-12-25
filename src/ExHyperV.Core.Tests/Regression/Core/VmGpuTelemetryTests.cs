@@ -1,7 +1,11 @@
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static ExHyperV.Tools.D3dkmtTelemetryReader;
 
 namespace ExHyperV.Core.Tests;
 
@@ -9,6 +13,70 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class VmGpuTelemetryTests
 {
+    [TestMethod]
+    public void WddmQueriesMatchTheNative64BitLayout()
+    {
+        Assert.AreEqual(808, Unsafe.SizeOf<D3dkmtQueryStatistics>());
+        Assert.AreEqual(776, Unsafe.SizeOf<StatisticsResult>());
+        Assert.AreEqual(8, Unsafe.SizeOf<StatisticsInput>());
+        Assert.IsFalse(RuntimeHelpers.IsReferenceOrContainsReferences<D3dkmtQueryStatistics>());
+
+        var query = new D3dkmtQueryStatistics(StatisticsType.Segment, 0xFFFFFFFF, 17);
+        query.Input.SegmentId = 9;
+        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref query, 1));
+        Assert.AreEqual(3U, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
+        Assert.AreEqual(17U, BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]));
+        Assert.AreEqual(-1, BinaryPrimitives.ReadInt32LittleEndian(bytes[8..]));
+        Assert.AreEqual(0L, BinaryPrimitives.ReadInt64LittleEndian(bytes[16..]));
+        query.Process = 42;
+        Assert.AreEqual(42L, BinaryPrimitives.ReadInt64LittleEndian(bytes[16..]));
+        Assert.AreEqual(9UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes[800..]));
+        Assert.AreEqual(9U, query.Input.NodeId);
+
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes[24..], (7UL << 32) | 2);
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes[32..], 13);
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes[40..], 11);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes[72..], 1);
+        Assert.AreEqual(2U, query.Result.Adapter.NbSegments);
+        Assert.AreEqual(7U, query.Result.Adapter.NodeCount);
+        Assert.AreEqual((7L << 32) | 2, query.Result.Node.RunningTime);
+        Assert.AreEqual((7UL << 32) | 2, query.Result.Segment.CommitLimit);
+        Assert.AreEqual(13UL, query.Result.Segment.BytesCommitted);
+        Assert.AreEqual(11UL, query.Result.Segment.BytesResident);
+        Assert.AreEqual(1U, query.Result.Segment.Aperture);
+
+        Assert.AreEqual(78, Unsafe.SizeOf<NodeMetadata>());
+        Assert.AreEqual(80, Unsafe.SizeOf<NodeMetadataBuffer>());
+        Assert.AreEqual((nint)4, Marshal.OffsetOf<NodeMetadata>(nameof(NodeMetadata.EngineType)));
+        Assert.AreEqual((nint)8, Marshal.OffsetOf<NodeMetadata>(nameof(NodeMetadata.FriendlyName)));
+    }
+
+    [TestMethod]
+    [DataRow(unchecked((int)0xC000000D))]
+    [DataRow(unchecked((int)0xC0000023))]
+    public void WddmLayoutRejectionReportsOnlyTheFirstStatus(int status)
+    {
+        int reported = 0;
+        var events = new List<CoreDiagnosticEvent>();
+        void Observe(CoreDiagnosticEvent item)
+        {
+            if (item.EventName == "WddmQueryStatisticsLayoutRejected") events.Add(item);
+        }
+
+        CoreDiagnostics.Reported += Observe;
+        try
+        {
+            Assert.IsTrue(CheckStatisticsStatus(0, ref reported));
+            Assert.IsFalse(CheckStatisticsStatus(-1, ref reported));
+            Assert.IsEmpty(events);
+            Assert.IsFalse(CheckStatisticsStatus(status, ref reported));
+            Assert.IsFalse(CheckStatisticsStatus(unchecked((int)0xC000000D), ref reported));
+            Assert.IsFalse(CheckStatisticsStatus(unchecked((int)0xC0000023), ref reported));
+            Assert.AreEqual(status, events.Single().ErrorCode);
+        }
+        finally { CoreDiagnostics.Reported -= Observe; }
+    }
+
     [TestMethod]
     [DataRow(48)]
     [DataRow(256)]

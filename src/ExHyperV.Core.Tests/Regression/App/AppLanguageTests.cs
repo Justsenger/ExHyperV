@@ -18,7 +18,7 @@ public sealed class AppLanguageTests
         var preference = L10n.CurrentPreference;
         var current = CultureInfo.CurrentUICulture;
         var defaultCulture = CultureInfo.DefaultThreadCurrentUICulture;
-        var coreCulture = Resources.Culture;
+        var coreCulture = SR.Culture;
         try
         {
             L10n.ApplyLanguage(initial);
@@ -28,16 +28,16 @@ public sealed class AppLanguageTests
             ExecutionContext.Run(callback, _ =>
             {
                 Assert.AreNotEqual(expected, CultureInfo.CurrentUICulture);
-                Assert.AreEqual(Resources.ResourceManager.GetString(nameof(Resources.Task_Gpu_Power), expected), Resources.Task_Gpu_Power);
-                Assert.AreEqual(Resources.ResourceManager.GetString(nameof(Resources.Task_Gpu_DetectPartition), expected), Resources.Task_Gpu_DetectPartition);
-                Assert.AreEqual(Resources.ResourceManager.GetString(nameof(Resources.Task_Gpu_SelectPartition), expected), Resources.Task_Gpu_SelectPartition);
-                Assert.AreEqual(Resources.ResourceManager.GetString(nameof(Resources.Task_Gpu_Driver), expected), Resources.Task_Gpu_Driver);
+                Assert.AreEqual(SR.ResourceManager.GetString(nameof(SR.Task_Gpu_Power), expected), SR.Task_Gpu_Power);
+                Assert.AreEqual(SR.ResourceManager.GetString(nameof(SR.Task_Gpu_DetectPartition), expected), SR.Task_Gpu_DetectPartition);
+                Assert.AreEqual(SR.ResourceManager.GetString(nameof(SR.Task_Gpu_SelectPartition), expected), SR.Task_Gpu_SelectPartition);
+                Assert.AreEqual(SR.ResourceManager.GetString(nameof(SR.Task_Gpu_Driver), expected), SR.Task_Gpu_Driver);
             }, null);
         }
         finally
         {
             L10n.ApplyLanguage(preference);
-            Resources.Culture = coreCulture;
+            SR.Culture = coreCulture;
             CultureInfo.DefaultThreadCurrentUICulture = defaultCulture;
             CultureInfo.CurrentUICulture = current;
         }

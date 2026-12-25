@@ -612,10 +612,10 @@ public sealed class VmStorageMaintenanceTests
             File.WriteAllBytes(existingText, sentinel);
             var request = new VmStorageAddRequest { DriveType = "DvdDrive", IsNew = true, IsoSourcePath = root };
 
-            Assert.AreEqual(Resources.Error_Storage_FileExists,
+            Assert.AreEqual(SR.Error_Storage_FileExists,
                 PrepareAddSource(request with { IsoOutputPath = existingIso }).Error);
             foreach (string invalid in new[] { existingText, "relative.iso", existingText + ":alternate.iso" })
-                Assert.AreEqual(Resources.Error_Storage_IsoPath, PrepareAddSource(request with { IsoOutputPath = invalid }).Error);
+                Assert.AreEqual(SR.Error_Storage_IsoPath, PrepareAddSource(request with { IsoOutputPath = invalid }).Error);
             Assert.IsTrue(PrepareAddSource(request with { IsoOutputPath = Path.Combine(root, "new.ISO") }).Success);
             CollectionAssert.AreEqual(sentinel, File.ReadAllBytes(existingIso));
             CollectionAssert.AreEqual(sentinel, File.ReadAllBytes(existingText));

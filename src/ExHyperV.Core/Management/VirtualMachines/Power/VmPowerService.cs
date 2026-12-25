@@ -367,13 +367,13 @@ namespace ExHyperV.Services
             catch (Exception ex)
             {
                 return ApiResponse.Fail(
-                    string.Format(Properties.Resources.Error_VmPower_TerminateWorkerFailed, vmId.ToString("D"), ex.Message),
+                    SR.Error_VmPower_TerminateWorkerFailed(vmId.ToString("D"), ex.Message),
                     exception: ex);
             }
 
             return await WaitForPoweredOffAsync(predicate, PowerOffWaitTimeout).ConfigureAwait(false)
                 ? ApiResponse.Ok()
-                : ApiResponse.Fail(string.Format(Properties.Resources.Error_VmPower_StillNotOff, vmId.ToString("D")));
+                : ApiResponse.Fail(SR.Error_VmPower_StillNotOff(vmId.ToString("D")));
         }
 
         internal static async Task<ApiResponse> WaitForTurnOffRequestAsync(Task<ApiResponse> request, TimeSpan timeout)

@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@astrojs/starlight": "0.43.4",
+    "@babel/parser": "7.29.9",
     "astro": "7.5.3"
   }
 }

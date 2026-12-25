@@ -12,6 +12,24 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Action_EnableCpuCacheControl" xml:space="preserve">
+    <value>Enable virtual machines to manage CPU cache...</value>
+  </data>
+  <data name="AddSwitch_Validation_AdapterRequiredForExternalOrNat" xml:space="preserve">
+    <value>An External or NAT switch must have a physical network adapter selected.</value>
+  </data>
+  <data name="AddSwitch_Validation_NameCannotBeEmpty" xml:space="preserve">
+    <value>Switch name cannot be empty.</value>
+  </data>
+  <data name="AddSwitch_Validation_NameExists" xml:space="preserve">
+    <value>A switch named '{0}' already exists.</value>
+  </data>
+  <data name="AddSwitch_Validation_NoAdaptersForExternalOrNat" xml:space="preserve">
+    <value>Cannot create an External or NAT switch because no physical network adapters are available.</value>
+  </data>
+  <data name="AddSwitch_Validation_OnlyOneNatAllowed" xml:space="preserve">
+    <value>The system allows only one user-created NAT network.</value>
+  </data>
   <data name="Arp_CaptureHandleMissing" xml:space="preserve">
     <value>The interface succeeded but did not return a capture handle.</value>
   </data>
@@ -99,6 +117,24 @@
   <data name="Bcd_WriteResultIndeterminate" xml:space="preserve">
     <value>BCD write call did not return a definitive result</value>
   </data>
+  <data name="BootOrderItem_FloppyDisk" xml:space="preserve">
+    <value>Floppy Disk</value>
+  </data>
+  <data name="BootOrderItem_IdeHardDisk" xml:space="preserve">
+    <value>IDE Hard Disk</value>
+  </data>
+  <data name="BootOrderItem_OpticalDrive" xml:space="preserve">
+    <value>Optical Drive</value>
+  </data>
+  <data name="BootOrderItem_PxeNetworkBoot" xml:space="preserve">
+    <value>PXE Network Boot</value>
+  </data>
+  <data name="BootOrderItem_ScsiHardDisk" xml:space="preserve">
+    <value>SCSI Hard Disk</value>
+  </data>
+  <data name="BootOrderItem_UnknownDevice" xml:space="preserve">
+    <value>Unknown Device</value>
+  </data>
   <data name="Boot_DeviceOrderUnavailable" xml:space="preserve">
     <value>The current configuration does not provide a boot device order.</value>
   </data>
@@ -122,6 +158,12 @@
   </data>
   <data name="Boot_VmGuidAndOrderRequired" xml:space="preserve">
     <value>VM GUID and boot order cannot be empty.</value>
+  </data>
+  <data name="Btn_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Btn_Refresh" xml:space="preserve">
+    <value>Refresh</value>
   </data>
   <data name="Checkpoint_AppliedGpuRemountFailed" xml:space="preserve">
     <value>Snapshot applied and VM restarted, but failed to remount GPU partitioning: </value>
@@ -213,6 +255,9 @@
   <data name="Common_DuplicateVmNameUseGuid" xml:space="preserve">
     <value>Multiple VMs share the same name. Please specify the target using its GUID.</value>
   </data>
+  <data name="Common_Empty" xml:space="preserve">
+    <value>Empty</value>
+  </data>
   <data name="Common_Gen1VmOnly" xml:space="preserve">
     <value>Supported on Generation 1 VMs only</value>
   </data>
@@ -224,6 +269,9 @@
   </data>
   <data name="Common_HcsCpuGroupIdentityInvalid" xml:space="preserve">
     <value>HCS CPU group identity is missing or duplicated.</value>
+  </data>
+  <data name="Common_Host" xml:space="preserve">
+    <value>Host</value>
   </data>
   <data name="Common_HostLockOrderViolation" xml:space="preserve">
     <value>Host resource locks cannot be re-entered or nested in reverse order. Acquire the full resource set upfront once, or call the internal implementation while holding the lock.</value>
@@ -249,6 +297,18 @@
   <data name="Common_HyperVSchedulerUnknown" xml:space="preserve">
     <value>Unable to determine the current Hyper-V scheduler.</value>
   </data>
+  <data name="Common_ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="Common_NoDisk" xml:space="preserve">
+    <value>No Disk</value>
+  </data>
+  <data name="Common_NoName" xml:space="preserve">
+    <value>(No Name)</value>
+  </data>
+  <data name="Common_None" xml:space="preserve">
+    <value>None</value>
+  </data>
   <data name="Common_OperationFailedFormat" xml:space="preserve">
     <value>{0} failed: {1}</value>
   </data>
@@ -266,6 +326,12 @@
   </data>
   <data name="Common_UndefinedRestartReason" xml:space="preserve">
     <value>Contains an undefined restart reason.</value>
+  </data>
+  <data name="Common_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Common_UnknownSwitch" xml:space="preserve">
+    <value>Unknown Switch</value>
   </data>
   <data name="Common_VhdPathInvalidPrefix" xml:space="preserve">
     <value>Invalid virtual disk path: </value>
@@ -290,6 +356,42 @@
   </data>
   <data name="Common_VmmsStartFailed" xml:space="preserve">
     <value>Failed to start the vmms service.</value>
+  </data>
+  <data name="Cond_DynRamStartup" xml:space="preserve">
+    <value>Shut down the VM to edit startup memory while dynamic memory is enabled.</value>
+  </data>
+  <data name="Cond_HostSettingMissing" xml:space="preserve">
+    <value>Not supported on this host OS or hardware.</value>
+  </data>
+  <data name="Cond_PoweredOff" xml:space="preserve">
+    <value>Shut down the VM to edit.</value>
+  </data>
+  <data name="Cond_RequiresArm64" xml:space="preserve">
+    <value>Requires an ARM64 processor.</value>
+  </data>
+  <data name="Cond_RequiresHardwareIsolation" xml:space="preserve">
+    <value>Host lacks hardware isolation support.</value>
+  </data>
+  <data name="Cond_RequiresIntel" xml:space="preserve">
+    <value>Requires an Intel processor.</value>
+  </data>
+  <data name="Cond_RequiresPerfmonPmu" xml:space="preserve">
+    <value>Enable Hardware Performance Counters (PMU) first.</value>
+  </data>
+  <data name="Cond_RequiresX64" xml:space="preserve">
+    <value>Requires an x64 processor.</value>
+  </data>
+  <data name="Cond_UnknownSetting" xml:space="preserve">
+    <value>Unsupported setting.</value>
+  </data>
+  <data name="Cond_UnsupportedBackingTypeHybrid" xml:space="preserve">
+    <value>Hybrid memory backing type is not supported here.</value>
+  </data>
+  <data name="Cond_UnsupportedTrackingPerNuma" xml:space="preserve">
+    <value>Per-NUMA memory access tracking is not supported here.</value>
+  </data>
+  <data name="Cond_UnsupportedVmVersion" xml:space="preserve">
+    <value>Not supported by this VM configuration version.</value>
   </data>
   <data name="Console_ComponentIdOnlyForDeploy" xml:space="preserve">
     <value>Only deploy actions accept a component ID.</value>
@@ -417,6 +519,374 @@
   <data name="CpuGroup_VmInventoryInvalidGuid" xml:space="preserve">
     <value>The VM inventory contains an invalid GUID.</value>
   </data>
+  <data name="Cpu_PerfmonPmuRequired" xml:space="preserve">
+    <value>Enable “Expose Performance Monitoring Unit (PMU)” first.</value>
+  </data>
+  <data name="Default_VhdName" xml:space="preserve">
+    <value>New Virtual Disk.vhdx</value>
+  </data>
+  <data name="Dialog_Title_OperationFailed" xml:space="preserve">
+    <value>Operation Failed</value>
+  </data>
+  <data name="Err_AccessDenied" xml:space="preserve">
+    <value>Access denied. Run as administrator and try again.</value>
+  </data>
+  <data name="Err_Cancelled" xml:space="preserve">
+    <value>Stopped waiting for completion. Refresh to verify current state.</value>
+  </data>
+  <data name="Err_DifferencingParentNotFound" xml:space="preserve">
+    <value>Virtual disk differencing chain is broken: its parent virtual hard disk could not be found.</value>
+  </data>
+  <data name="Err_DiskFull" xml:space="preserve">
+    <value>Not enough free disk space on the host to complete this operation.</value>
+  </data>
+  <data name="Err_FileInUse" xml:space="preserve">
+    <value>A virtual disk or image file required by this VM is currently in use by another process.</value>
+  </data>
+  <data name="Err_FileNotFound" xml:space="preserve">
+    <value>A disk, image, or configuration file required by this VM could not be found.</value>
+  </data>
+  <data name="Err_GenericDefault" xml:space="preserve">
+    <value>Operation could not be completed.</value>
+  </data>
+  <data name="Err_GuardianMetadataRequired" xml:space="preserve">
+    <value>Authorizing this host requires Guardian XML metadata to verify the certificate pair.</value>
+  </data>
+  <data name="Err_InsufficientMemory" xml:space="preserve">
+    <value>Not enough free host memory for this operation. Lower VM memory or free up host RAM.</value>
+  </data>
+  <data name="Err_InsufficientMemoryDeficit" xml:space="preserve">
+    <value>Cannot start: {0} MiB more memory needed.</value>
+  </data>
+  <data name="Err_InsufficientMemoryExceedsTotal" xml:space="preserve">
+    <value>Cannot start: {0} MiB more memory needed (exceeds physical RAM).</value>
+  </data>
+  <data name="Err_InsufficientMemoryOverhead" xml:space="preserve">
+    <value>Cannot start: not enough free host memory for VM overhead.</value>
+  </data>
+  <data name="Err_InsufficientMemoryWithSize" xml:space="preserve">
+    <value>Failed to start VM: not enough free host memory (requires {0} MiB). Lower startup memory or free up host RAM.</value>
+  </data>
+  <data name="Err_InvalidMacFormat" xml:space="preserve">
+    <value>Invalid MAC address format.</value>
+  </data>
+  <data name="Err_InvalidParameter" xml:space="preserve">
+    <value>Invalid parameter or host constraint not met.</value>
+  </data>
+  <data name="Err_InvalidState" xml:space="preserve">
+    <value>The VM current power state does not allow this operation.</value>
+  </data>
+  <data name="Err_InvalidVmGuid" xml:space="preserve">
+    <value>Virtual machine GUID cannot be empty.</value>
+  </data>
+  <data name="Err_MethodFailed" xml:space="preserve">
+    <value>Failed to apply setting in Hyper-V. Refresh to check state.</value>
+  </data>
+  <data name="Err_NotFound" xml:space="preserve">
+    <value>VM or configuration not found. Refresh and try again.</value>
+  </data>
+  <data name="Err_PartialVnumaDisable" xml:space="preserve">
+    <value>Virtual NUMA was disabled, but memory changes failed: {0}</value>
+  </data>
+  <data name="Err_PartialVnumaRestore" xml:space="preserve">
+    <value>Memory updated, but restoring virtual NUMA failed: {0}</value>
+  </data>
+  <data name="Err_ReadBackMismatch" xml:space="preserve">
+    <value>{0} read back as {1} (expected {2}). Refresh to verify.</value>
+  </data>
+  <data name="Err_ReadBackUnavailable" xml:space="preserve">
+    <value>Changes submitted, but readback check failed. Refresh to verify.</value>
+  </data>
+  <data name="Err_RuntimeMemoryResizeFailed" xml:space="preserve">
+    <value>Failed to resize memory while running: make sure the guest OS has finished booting and supports hot memory resize, or shut down the VM first.</value>
+  </data>
+  <data name="Err_StartFailedGen1OnArm64" xml:space="preserve">
+    <value>Cannot start a Generation 1 VM on an ARM64 host (Virtual BIOS firmware is not available on ARM64).</value>
+  </data>
+  <data name="Err_StartFailedProcessorTopology" xml:space="preserve">
+    <value>Failed to start VM: {0} configured vCPUs exceed the host limit of {1} logical processors.</value>
+  </data>
+  <data name="Err_StartFailedUnsupported" xml:space="preserve">
+    <value>Failed to start VM: one or more settings or devices are not supported on this host.</value>
+  </data>
+  <data name="Err_StartUnsupportedWithSuspects" xml:space="preserve">
+    <value>Failed to start VM: this host does not support active VM settings: {0}. Turn them off and try again.</value>
+  </data>
+  <data name="Err_TimedOut" xml:space="preserve">
+    <value>Timed out waiting for Hyper-V. Refresh to verify current state.</value>
+  </data>
+  <data name="Err_Unsupported" xml:space="preserve">
+    <value>This setting is not supported by this host OS or hardware.</value>
+  </data>
+  <data name="Err_VirtualSwitchNotFound" xml:space="preserve">
+    <value>A virtual switch bound to this VM network adapter no longer exists. Update the network adapter settings and try again.</value>
+  </data>
+  <data name="Err_VmmsCrashedCxlRecovered" xml:space="preserve">
+    <value>Failed to enable CXL: not supported on this host.</value>
+  </data>
+  <data name="Err_VmmsCrashedRecovered" xml:space="preserve">
+    <value>Changes not applied: the Hyper-V service stopped unexpectedly.</value>
+  </data>
+  <data name="Err_VmmsCrashedVnumaUnrestored" xml:space="preserve">
+    <value>Changes not applied, and virtual NUMA could not be restored. Refresh status.</value>
+  </data>
+  <data name="Err_VmmsRecoveredOutcomeUnknown" xml:space="preserve">
+    <value>The Hyper-V service was interrupted and the outcome could not be confirmed.</value>
+  </data>
+  <data name="Err_VmmsRecoveryFailed" xml:space="preserve">
+    <value>Hyper-V service stopped. Check host services and refresh.</value>
+  </data>
+  <data name="Err_VmmsRecoveryFailedWithDetail" xml:space="preserve">
+    <value>Hyper-V service stopped: {0}</value>
+  </data>
+  <data name="Err_VmmsUnavailable" xml:space="preserve">
+    <value>Hyper-V service is temporarily unavailable. Refresh and try again.</value>
+  </data>
+  <data name="Error_Common_NoPartitionSelected" xml:space="preserve">
+    <value>No partition selected</value>
+  </data>
+  <data name="Error_Cpu_ConfigNotFound" xml:space="preserve">
+    <value>VM or Processor config not found.</value>
+  </data>
+  <data name="Error_DeviceNotAssignable" xml:space="preserve">
+    <value>This device does not support passthrough assignment.</value>
+  </data>
+  <data name="Error_EmbeddedWpfResourceNotFound" xml:space="preserve">
+    <value>Could not find the embedded WPF resource.</value>
+  </data>
+  <data name="Error_ExternalSwitchRequiresPhysicalAdapter" xml:space="preserve">
+    <value>A physical network adapter must be specified for an external switch.</value>
+  </data>
+  <data name="Error_Gpu_AssignDriveLetterFailed" xml:space="preserve">
+    <value>Failed to assign a temporary drive letter.</value>
+  </data>
+  <data name="Error_Gpu_BitLocker" xml:space="preserve">
+    <value>Target partition is BitLocker protected. Please unlock or disable BitLocker first.</value>
+  </data>
+  <data name="Error_Gpu_DiskNotFound" xml:space="preserve">
+    <value>Cannot dismount disk: Disk not found in VM config.</value>
+  </data>
+  <data name="Error_Gpu_InjectFailed" xml:space="preserve">
+    <value>Injection failed: {0}</value>
+  </data>
+  <data name="Error_Gpu_InvalidSystemPart" xml:space="preserve">
+    <value>Installation aborted: ({0}) is not a valid system partition.</value>
+  </data>
+  <data name="Error_Gpu_NoPartFound" xml:space="preserve">
+    <value>No valid partitions found. Ensure OS is installed.</value>
+  </data>
+  <data name="Error_Gpu_NoPartition" xml:space="preserve">
+    <value>This GPU does not support partitioning.</value>
+  </data>
+  <data name="Error_Gpu_OptFail" xml:space="preserve">
+    <value>Optimization failed. Continuing...</value>
+  </data>
+  <data name="Error_Gpu_PowerOffTimeout" xml:space="preserve">
+    <value>Timed out waiting for the virtual machine to power off.</value>
+  </data>
+  <data name="Error_Host_AutoMountStateMismatch" xml:space="preserve">
+    <value>Windows did not apply the requested automatic volume mounting state.</value>
+  </data>
+  <data name="Error_Host_AzureFeatureSetRegistryUnavailable" xml:space="preserve">
+    <value>The Hyper-V virtualization registry key could not be opened.</value>
+  </data>
+  <data name="Error_Host_DynamicMacRangeInvalid" xml:space="preserve">
+    <value>Enter two valid MAC addresses, each containing 12 hexadecimal digits.</value>
+  </data>
+  <data name="Error_Host_DynamicMacRangeOrder" xml:space="preserve">
+    <value>The start address cannot be greater than the end address.</value>
+  </data>
+  <data name="Error_Host_OpenHclRegistryUnavailable" xml:space="preserve">
+    <value>The Hyper-V virtualization registry key could not be opened.</value>
+  </data>
+  <data name="Error_Memory_VmNotFound" xml:space="preserve">
+    <value>VM instance not found.</value>
+  </data>
+  <data name="Error_Net_AllocNotFound" xml:space="preserve">
+    <value>Allocation object not found</value>
+  </data>
+  <data name="Error_Net_ConfigObject" xml:space="preserve">
+    <value>Failed to locate config object or create template.</value>
+  </data>
+  <data name="Error_Net_MacInvalid" xml:space="preserve">
+    <value>Invalid MAC address (12 hex digits required).</value>
+  </data>
+  <data name="Error_Net_Offload" xml:space="preserve">
+    <value>Offload settings fail: {0}</value>
+  </data>
+  <data name="Error_Net_Security" xml:space="preserve">
+    <value>Security settings fail: {0}</value>
+  </data>
+  <data name="Error_Net_TemplateNotFound" xml:space="preserve">
+    <value>Failed to get network adapter template</value>
+  </data>
+  <data name="Error_Net_VmNotFound" xml:space="preserve">
+    <value>[Error] VM '{0}' not found. Check name.</value>
+  </data>
+  <data name="Error_NoAvailableDriveLetters" xml:space="preserve">
+    <value>No available drive letters.</value>
+  </data>
+  <data name="Error_OnlyOneNatNetworkAllowed" xml:space="preserve">
+    <value>Operation failed: Only one NAT network is allowed.
+
+The existing NAT switch is: '{0}'</value>
+  </data>
+  <data name="Error_PhysicalAdapterInUse" xml:space="preserve">
+    <value>Operation failed: The physical network adapter '{0}' is already in use by the switch '{1}'.</value>
+  </data>
+  <data name="Error_Storage_ControllerNotFound" xml:space="preserve">
+    <value>Target storage controller not found.</value>
+  </data>
+  <data name="Error_Storage_CtrlFull" xml:space="preserve">
+    <value>Controller {0} #{1} is full.</value>
+  </data>
+  <data name="Error_Storage_DirFail" xml:space="preserve">
+    <value>Failed to create directory: {0}</value>
+  </data>
+  <data name="Error_Storage_DiskAlreadyAssigned" xml:space="preserve">
+    <value>This physical disk is already assigned to a virtual machine.</value>
+  </data>
+  <data name="Error_Storage_DiskChanged" xml:space="preserve">
+    <value>The selected disk has changed. Refresh the list and select it again.</value>
+  </data>
+  <data name="Error_Storage_DiskNotFound" xml:space="preserve">
+    <value>Target disk not found.</value>
+  </data>
+  <data name="Error_Storage_FileExists" xml:space="preserve">
+    <value>Target file already exists. Use a different name or delete it first.</value>
+  </data>
+  <data name="Error_Storage_FileNotExist" xml:space="preserve">
+    <value>Cannot find the file to attach. Please check the path.</value>
+  </data>
+  <data name="Error_Storage_Gen1Dvd" xml:space="preserve">
+    <value>Gen1 VM DVD cannot be added while running (IDE no hot-swap).</value>
+  </data>
+  <data name="Error_Storage_Gen1IdeFull" xml:space="preserve">
+    <value>Gen1 IDE controller is full. Cannot add DVD.</value>
+  </data>
+  <data name="Error_Storage_IdeHotAdd" xml:space="preserve">
+    <value>IDE devices cannot be added while the VM is running. Please shut down the VM first.</value>
+  </data>
+  <data name="Error_Storage_IsoBuildFail" xml:space="preserve">
+    <value>Failed to create ISO image: {0}</value>
+  </data>
+  <data name="Error_Storage_IsoPath" xml:space="preserve">
+    <value>Specify an absolute path ending in .iso.</value>
+  </data>
+  <data name="Error_Storage_IsoSource" xml:space="preserve">
+    <value>Source folder required for ISO creation.</value>
+  </data>
+  <data name="Error_Storage_NoScsi" xml:space="preserve">
+    <value>No available SCSI slots.</value>
+  </data>
+  <data name="Error_Storage_NoScsiRunning" xml:space="preserve">
+    <value>No available SCSI slots while VM is running.</value>
+  </data>
+  <data name="Error_Storage_NoSlots" xml:space="preserve">
+    <value>This VM has no available storage slots.</value>
+  </data>
+  <data name="Error_Storage_Occupied" xml:space="preserve">
+    <value>Slot is occupied. Select another one.</value>
+  </data>
+  <data name="Error_Storage_ParentRequired" xml:space="preserve">
+    <value>A differencing disk requires an existing parent disk file.</value>
+  </data>
+  <data name="Error_Storage_PhysDiskNotFound" xml:space="preserve">
+    <value>Physical disk {0} not found in Hyper-V.</value>
+  </data>
+  <data name="Error_Storage_PhysicalMod" xml:space="preserve">
+    <value>Passthrough disks cannot be modified. Remove and re-add.</value>
+  </data>
+  <data name="Error_Storage_ResNotFound" xml:space="preserve">
+    <value>Target storage resource not found.</value>
+  </data>
+  <data name="Error_Storage_ScsiHotAdd" xml:space="preserve">
+    <value>Cannot add a new SCSI controller while the VM is running. Please shut down the VM first.</value>
+  </data>
+  <data name="Error_Storage_SelectTarget" xml:space="preserve">
+    <value>Please select a storage device/file.</value>
+  </data>
+  <data name="Error_Storage_SourceNoExist" xml:space="preserve">
+    <value>Source folder does not exist.</value>
+  </data>
+  <data name="Error_Title" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Error_Unknown" xml:space="preserve">
+    <value>Unknown error</value>
+  </data>
+  <data name="Error_VerNotSupport" xml:space="preserve">
+    <value>Current config version does not support this.</value>
+  </data>
+  <data name="Error_Video_NoController" xml:space="preserve">
+    <value>Synthetic display controller not found.</value>
+  </data>
+  <data name="Error_VmCreate_ArtifactCleanupFailed" xml:space="preserve">
+    <value>Creation rollback could not remove these files or directories. Please clean them up manually: {0}</value>
+  </data>
+  <data name="Error_VmCreate_NoGuid" xml:space="preserve">
+    <value>Failed to get GUID of newly created VM</value>
+  </data>
+  <data name="Error_VmCreate_NoSecurityService" xml:space="preserve">
+    <value>Failed to find Msvm_SecurityService</value>
+  </data>
+  <data name="Error_VmCreate_NoSecuritySettings" xml:space="preserve">
+    <value>Failed to find SecuritySettingData for VM</value>
+  </data>
+  <data name="Error_VmCreate_NoSystemPath" xml:space="preserve">
+    <value>DefineSystem did not return VM path</value>
+  </data>
+  <data name="Error_VmCreate_OpenHclIgvmPermission" xml:space="preserve">
+    <value>Failed to grant Hyper-V read access to the selected IGVM file: {0}</value>
+  </data>
+  <data name="Error_VmPower_StillNotOff" xml:space="preserve">
+    <value>The worker process for '{0}' was terminated, but the virtual machine still did not reach the off state.</value>
+  </data>
+  <data name="Error_VmPower_TerminateWorkerFailed" xml:space="preserve">
+    <value>Failed to terminate the Hyper-V worker process for '{0}': {1}</value>
+  </data>
+  <data name="Error_Vm_GetSettings" xml:space="preserve">
+    <value>Cannot get VM settings.</value>
+  </data>
+  <data name="Error_Vm_NotFound" xml:space="preserve">
+    <value>VM '{0}' not found.</value>
+  </data>
+  <data name="Error_Wmi_CreateInstanceFailed" xml:space="preserve">
+    <value>WMI class “{0}” could not create an instance.</value>
+  </data>
+  <data name="Format_PartitionDesc" xml:space="preserve">
+    <value>[{0}] Partition {1} ({2:F1} GB)</value>
+  </data>
+  <data name="Format_VmSummary" xml:space="preserve">
+    <value>{0} Cores / {1:0.#} GB / {2}</value>
+  </data>
+  <data name="GpuDriverPackage_DisplayClassKeyMissing" xml:space="preserve">
+    <value>The selected display-class registry key does not exist.</value>
+  </data>
+  <data name="GpuDriverPackage_InfNotFound" xml:space="preserve">
+    <value>The INF returned by SetupAPI does not exist: {0}</value>
+  </data>
+  <data name="GpuDriverPackage_InstanceMapFailed" xml:space="preserve">
+    <value>Unable to map the selected GPU-PV instance to its display-class registry key.</value>
+  </data>
+  <data name="GpuDriverPackage_InvalidInfPath" xml:space="preserve">
+    <value>Invalid DriverStore INF path: {0}</value>
+  </data>
+  <data name="GpuDriverPackage_InvalidPackagePath" xml:space="preserve">
+    <value>Invalid DriverStore package path: {0}</value>
+  </data>
+  <data name="GpuDriverPackage_OutsideFileRepository" xml:space="preserve">
+    <value>SetupAPI returned a path outside DriverStore\FileRepository: {0}</value>
+  </data>
+  <data name="GpuDriverPackage_PublishedInfMissing" xml:space="preserve">
+    <value>The selected display adapter does not provide a published INF name.</value>
+  </data>
+  <data name="GpuRepair_RepairFailed" xml:space="preserve">
+    <value>Repair failed: </value>
+  </data>
+  <data name="GpuRepair_VmcxNotFound" xml:space="preserve">
+    <value>The .vmcx configuration file for this VM was not found.</value>
+  </data>
   <data name="Gpu_AdapterIdentityNotUnique" xml:space="preserve">
     <value>GPU adapter identity is not unique.</value>
   </data>
@@ -441,14 +911,29 @@
   <data name="Gpu_BackupPathDirectoryMismatch" xml:space="preserve">
     <value>The backup path must be in the same guest directory as the target.</value>
   </data>
+  <data name="Gpu_CleanupRequired" xml:space="preserve">
+    <value>The GPU assignment added by this deployment could not be removed. Retry cleanup before starting another deployment.</value>
+  </data>
   <data name="Gpu_ConfigChangedRescanRequired" xml:space="preserve">
     <value>GPU configuration has changed. Please scan again.</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallback" xml:space="preserve">
+    <value>Could not identify the exact driver required for the selected graphics card. Continue?</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallbackNpu" xml:space="preserve">
+    <value>Could not identify the exact driver required for the selected NPU. Continue?</value>
+  </data>
+  <data name="Gpu_ConfirmPowerOff" xml:space="preserve">
+    <value>GPU driver deployment requires the virtual machine to be off. Turn it off now? Unsaved guest data may be lost.</value>
   </data>
   <data name="Gpu_CreationReceiptMissing" xml:space="preserve">
     <value>No creation receipt was recorded.</value>
   </data>
   <data name="Gpu_CreationReceiptNotVerifiable" xml:space="preserve">
     <value>This call has no verifiable creation receipt.</value>
+  </data>
+  <data name="Gpu_DecisionExpired" xml:space="preserve">
+    <value>This action is not available for the current deployment state. Read the latest state and try again.</value>
   </data>
   <data name="Gpu_DependencyOutsidePackageDirectory" xml:space="preserve">
     <value>Dependency file is not inside a FileRepository package subdirectory: {0}</value>
@@ -536,6 +1021,9 @@
   </data>
   <data name="Gpu_IntelMultiGpuRuntimeConflict" xml:space="preserve">
     <value>Multi-GPU runtime configuration conflict in Intel display class subkey {0}.</value>
+  </data>
+  <data name="Gpu_InvalidPartition" xml:space="preserve">
+    <value>The selected partition is unavailable, changed, or is not a supported Windows system partition.</value>
   </data>
   <data name="Gpu_JunctionTargetOutsideGuestVolume" xml:space="preserve">
     <value>Directory junction target is outside the guest volume: {0}</value>
@@ -816,6 +1304,40 @@
   <data name="Gpu_SourceFileSelfOverwriteRefused" xml:space="preserve">
     <value>Refused to overwrite source file with itself: {0}</value>
   </data>
+  <data name="Gpu_StaleMessage" xml:space="preserve">
+    <value>VM "{0}" contains an incomplete GPU partition, or its assigned GPU no longer exists on this host, so it cannot start.
+
+Clear it and retry?</value>
+  </data>
+  <data name="Gpu_StalePathMessage" xml:space="preserve">
+    <value>The GPU assigned to VM "{0}" is still on the host, but its device path has changed, so it cannot start.
+
+Update the reference and retry?</value>
+  </data>
+  <data name="Gpu_StalePathTitle" xml:space="preserve">
+    <value>GPU path changed</value>
+  </data>
+  <data name="Gpu_StaleRebindConfirm" xml:space="preserve">
+    <value>Update and retry</value>
+  </data>
+  <data name="Gpu_StaleRebound" xml:space="preserve">
+    <value>Updated {0} GPU reference(s), retrying start…</value>
+  </data>
+  <data name="Gpu_StaleRemoveConfirm" xml:space="preserve">
+    <value>Clear and retry</value>
+  </data>
+  <data name="Gpu_StaleRemovedMsg" xml:space="preserve">
+    <value>Cleared {0} invalid GPU partition(s), retrying start…</value>
+  </data>
+  <data name="Gpu_StaleRepairFail" xml:space="preserve">
+    <value>Failed to repair the invalid GPU partition.</value>
+  </data>
+  <data name="Gpu_StaleRepaired" xml:space="preserve">
+    <value>GPU configuration repaired, retrying start…</value>
+  </data>
+  <data name="Gpu_StaleTitle" xml:space="preserve">
+    <value>Invalid GPU partition detected</value>
+  </data>
   <data name="Gpu_TargetDirectoryOutsideGuestVolume" xml:space="preserve">
     <value>The target directory is outside the guest volume.</value>
   </data>
@@ -1019,6 +1541,12 @@
   </data>
   <data name="HostMemory_NumaSettingsNotFound" xml:space="preserve">
     <value>Host NUMA settings were not found.</value>
+  </data>
+  <data name="HostPageViewModel_HypervisorInactive" xml:space="preserve">
+    <value>Hypervisor not active</value>
+  </data>
+  <data name="HostPageViewModel_VmmsMissing" xml:space="preserve">
+    <value>vmms service missing</value>
   </data>
   <data name="HostStorage_AliasMountUnverified" xml:space="preserve">
     <value>Unable to rule out an existing alias mount: </value>
@@ -1485,6 +2013,18 @@
   <data name="Iso_SourceDirectoryRequired" xml:space="preserve">
     <value>At least one ISO source directory is required.</value>
   </data>
+  <data name="Label_Gpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="Label_IpAddress" xml:space="preserve">
+    <value>IP Address</value>
+  </data>
+  <data name="Label_Ipsec" xml:space="preserve">
+    <value>IPsec Offload</value>
+  </data>
+  <data name="Label_SelectPart" xml:space="preserve">
+    <value>Select partition for drivers</value>
+  </data>
   <data name="Memory_AccessTrackingGranularityUnsupported" xml:space="preserve">
     <value>Unsupported memory access tracking granularity code.</value>
   </data>
@@ -1600,6 +2140,99 @@
   <data name="Mmio_VmGuidAndConfigRequired" xml:space="preserve">
     <value>VM GUID and MMIO configuration cannot be empty.</value>
   </data>
+  <data name="Msg_Gpu_AssignOk" xml:space="preserve">
+    <value>GPU partition created.</value>
+  </data>
+  <data name="Msg_Gpu_AssignTempDrive" xml:space="preserve">
+    <value>Assigning temp drive letter (Disk {0}, Partition {1})...</value>
+  </data>
+  <data name="Msg_Gpu_BitLockerRequired" xml:space="preserve">
+    <value>BitLocker protection detected on the target partition. Unlock or disable BitLocker first, or skip drivers.</value>
+  </data>
+  <data name="Msg_Gpu_CheckingPower" xml:space="preserve">
+    <value>Checking VM power status...</value>
+  </data>
+  <data name="Msg_Gpu_ConfigOk" xml:space="preserve">
+    <value>VM config is OK.</value>
+  </data>
+  <data name="Msg_Gpu_Creating" xml:space="preserve">
+    <value>Creating GPU partition...</value>
+  </data>
+  <data name="Msg_Gpu_DismountingDisk" xml:space="preserve">
+    <value>[Physical Disk] Locking and dismounting disk {0}...</value>
+  </data>
+  <data name="Msg_Gpu_DriverOk" xml:space="preserve">
+    <value>Windows drivers installed.</value>
+  </data>
+  <data name="Msg_Gpu_DriverSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="Msg_Gpu_ExecTask" xml:space="preserve">
+    <value>Executing: {0}...</value>
+  </data>
+  <data name="Msg_Gpu_InjectingReg" xml:space="preserve">
+    <value>Injecting GPU registry keys...</value>
+  </data>
+  <data name="Msg_Gpu_LinuxAndBitLockerUnsupported" xml:space="preserve">
+    <value>Detected Linux and BitLocker partitions. Linux driver injection is not supported, and BitLocker partitions must be unlocked first.</value>
+  </data>
+  <data name="Msg_Gpu_ManualSelect" xml:space="preserve">
+    <value>Please select the OS partition manually...</value>
+  </data>
+  <data name="Msg_Gpu_Mmio" xml:space="preserve">
+    <value>Configuring MMIO space...</value>
+  </data>
+  <data name="Msg_Gpu_MmioOk" xml:space="preserve">
+    <value>MMIO configuration done.</value>
+  </data>
+  <data name="Msg_Gpu_NoUsableWindowsPart" xml:space="preserve">
+    <value>No usable Windows system partition was detected. Check the disk or skip drivers.</value>
+  </data>
+  <data name="Msg_Gpu_Off" xml:space="preserve">
+    <value>VM is off.</value>
+  </data>
+  <data name="Msg_Gpu_Scanning" xml:space="preserve">
+    <value>Scanning all mounted disk partitions...</value>
+  </data>
+  <data name="Msg_Gpu_SelectPartWithBitLocker" xml:space="preserve">
+    <value>Select an unencrypted Windows system partition. BitLocker-protected partitions require disabling BitLocker first.</value>
+  </data>
+  <data name="Msg_Gpu_SelectPartWithLinux" xml:space="preserve">
+    <value>Select the target Windows system partition. Automatic driver injection is not supported for Linux partitions.</value>
+  </data>
+  <data name="Msg_Gpu_SelectPartWithLinuxAndBitLocker" xml:space="preserve">
+    <value>Select an unencrypted Windows system partition. Linux driver injection is not supported, and BitLocker partitions require disabling BitLocker first.</value>
+  </data>
+  <data name="Msg_Gpu_SyncingFiles" xml:space="preserve">
+    <value>Syncing driver files...</value>
+  </data>
+  <data name="Msg_Gpu_TaskOk" xml:space="preserve">
+    <value>[Success] {0}: {1}</value>
+  </data>
+  <data name="Msg_Gpu_WaitingScan" xml:space="preserve">
+    <value>Waiting for partition scan...</value>
+  </data>
+  <data name="Msg_Net_CreateSwitchFirst" xml:space="preserve">
+    <value>Please create a virtual switch first.</value>
+  </data>
+  <data name="Msg_Npu_AssignOk" xml:space="preserve">
+    <value>NPU partition created.</value>
+  </data>
+  <data name="Msg_Npu_Creating" xml:space="preserve">
+    <value>Creating NPU partition...</value>
+  </data>
+  <data name="Msg_PCIe_ShuttingDownVm" xml:space="preserve">
+    <value>Shutting down virtual machine...</value>
+  </data>
+  <data name="Msg_Skip" xml:space="preserve">
+    <value>Skipped.</value>
+  </data>
+  <data name="Msg_Storage_Removed" xml:space="preserve">
+    <value>Device removed</value>
+  </data>
+  <data name="Net_DefaultAdapterName" xml:space="preserve">
+    <value>Network Adapter</value>
+  </data>
   <data name="Network_AdapterHasDependentResources" xml:space="preserve">
     <value>The network adapter already has other dependent resources before initialization. Connection resource creation was aborted.</value>
   </data>
@@ -1648,8 +2281,17 @@
   <data name="Network_Gen2LegacyAdapterUnsupported" xml:space="preserve">
     <value>Generation 2 VMs do not support adding a legacy network adapter.</value>
   </data>
+  <data name="Network_HotspotConflict" xml:space="preserve">
+    <value>Mobile hotspot is enabled or changing state. Turn it off in Windows Settings, then retry NAT configuration.</value>
+  </data>
+  <data name="Network_HotspotUnknown" xml:space="preserve">
+    <value>Unable to check mobile hotspot state. No switch changes were made: {0}</value>
+  </data>
   <data name="Network_NewAdapterIdentityUnconfirmed" xml:space="preserve">
     <value>Unable to confirm the identity of the newly created network adapter.</value>
+  </data>
+  <data name="Network_PortStateUnavailable" xml:space="preserve">
+    <value>Port configuration is unavailable. Refresh to retry.</value>
   </data>
   <data name="Network_PostRollbackStateUnconfirmed" xml:space="preserve">
     <value>Unable to confirm resource state after automatic rollback: </value>
@@ -1702,6 +2344,9 @@
   <data name="Network_UnderlyingRemovalIncomplete" xml:space="preserve">
     <value>The underlying layer did not complete the removal.</value>
   </data>
+  <data name="Network_UpstreamMissing" xml:space="preserve">
+    <value>The selected network adapter is no longer available. Refresh and select it again.</value>
+  </data>
   <data name="Network_VlanIdOutOfRange" xml:space="preserve">
     <value>VLAN ID must be between 0 and 4094.</value>
   </data>
@@ -1710,6 +2355,97 @@
   </data>
   <data name="Network_VmConfigReadFailed" xml:space="preserve">
     <value>Unable to read the current VM configuration.</value>
+  </data>
+  <data name="PCIePage_Error_DeviceBusy" xml:space="preserve">
+    <value>{0} is currently in use and cannot be disabled. Close programs using it or restart the host and try again.</value>
+  </data>
+  <data name="PCIePage_Error_ExecutionGeneric" xml:space="preserve">
+    <value>An error occurred during execution:
+
+{0}</value>
+  </data>
+  <data name="PCIePage_Error_FailedEnableAfterReturn" xml:space="preserve">
+    <value>{0} passthrough failed: {1}. Returned to host.
+Automatic re-enable failed. Enable it in Device Manager or restart the host.</value>
+  </data>
+  <data name="PCIePage_Error_FailedRestoredToHost" xml:space="preserve">
+    <value>{0} passthrough failed: {1}. Returned to host.</value>
+  </data>
+  <data name="PCIePage_Error_FailedReturnToHost" xml:space="preserve">
+    <value>{0} passthrough failed: {1}.
+Failed to return to host. The device remains dismounted. Mount it back manually or restart the host.</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedRestart" xml:space="preserve">
+    <value>pcip.sys failed to load, restart the host and try again</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedWithReason" xml:space="preserve">
+    <value>pcip.sys failed to load ({0})</value>
+  </data>
+  <data name="PCIePage_Msg_CompanionDevice" xml:space="preserve">
+    <value>{0} also has the following associated devices:
+
+{1}
+
+Connect them to "{2}" as well?</value>
+  </data>
+  <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
+    <value>Updating MMIO will turn off virtual machine “{0}”. If this host has no saved limit, the operation will also change MMIO settings and start and turn off the VM to probe the limit. The VM will remain off. Declining a later device confirmation will not undo these changes. Continue?</value>
+  </data>
+  <data name="PCIePage_Msg_InputDeviceWarning" xml:space="preserve">
+    <value>"{0}" is also connected to the following devices:
+
+{1}
+
+The host will lose access to these devices after passthrough. Continue?</value>
+  </data>
+  <data name="PCIePage_Msg_LastGpuWarning" xml:space="preserve">
+    <value>{0} is the only graphics card on the host.
+After passthrough the host will lose video output and the physical display may go black.
+Continue?</value>
+  </data>
+  <data name="PCIePage_Msg_PostPathGpuWarning" xml:space="preserve">
+    <value>"{0}" is currently the host's primary display output GPU.
+Physical monitors connected to this GPU may go black after passthrough.
+Continue?</value>
+  </data>
+  <data name="PCIePage_Msg_StorageHasSpecialDisk" xml:space="preserve">
+    <value>This storage controller hosts disks with paging, hibernation, or crash dump files:
+
+{0}
+
+It cannot be dismounted from the host.</value>
+  </data>
+  <data name="PCIePage_Msg_StorageHasSystemDisk" xml:space="preserve">
+    <value>This storage controller hosts the system or boot disk:
+
+{0}
+
+It cannot be passed through (doing so would make the host unbootable).</value>
+  </data>
+  <data name="PCIePage_Msg_StorageOffline" xml:space="preserve">
+    <value>This storage controller hosts the following online disks:
+
+{0}
+
+They must be taken offline before passthrough (the host will lose access to them). Continue?</value>
+  </data>
+  <data name="PCIePage_Title_CompanionDevice" xml:space="preserve">
+    <value>Confirm Companion Devices</value>
+  </data>
+  <data name="PCIePage_Title_InputDeviceWarning" xml:space="preserve">
+    <value>Warning: Host may lose input control!</value>
+  </data>
+  <data name="PCIePage_Title_LastGpuWarning" xml:space="preserve">
+    <value>Warning: Host May Lose Video Output!</value>
+  </data>
+  <data name="PCIePage_Title_MmioSpaceTooSmall" xml:space="preserve">
+    <value>MMIO Space Too Small</value>
+  </data>
+  <data name="PCIePage_Title_StorageOffline" xml:space="preserve">
+    <value>Take Disks Offline</value>
+  </data>
+  <data name="PCIeService_SetShutdownToTurnOff" xml:space="preserve">
+    <value>Change VM shutdown action to Hard Turn Off...</value>
   </data>
   <data name="Pcie_AssignmentTargetCannotBeUnassigned" xml:space="preserve">
     <value>The PCIe assignment target must be the host or a VM. Unassigned can only represent the current state.</value>
@@ -3546,6 +4282,135 @@ Device restore failed: {1}</value>
   <data name="Security_VtpmRequiresGen2" xml:space="preserve">
     <value>Only Generation 2 VMs support vTPM.</value>
   </data>
+  <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
+    <value>This host does not support modifying serial port DebuggerMode.</value>
+  </data>
+  <data name="Serial_Error_DebuggerRequiresPipe" xml:space="preserve">
+    <value>A named pipe must be specified before enabling kernel debugger mode.</value>
+  </data>
+  <data name="Serial_Error_EmptyVmGuid" xml:space="preserve">
+    <value>Virtual machine GUID cannot be empty.</value>
+  </data>
+  <data name="Serial_Error_InvalidPortNumber" xml:space="preserve">
+    <value>Serial port number must be 1 (COM 1) or 2 (COM 2).</value>
+  </data>
+  <data name="Serial_Error_LocalPipeOnly" xml:space="preserve">
+    <value>Only local named pipes are supported, for example: \\.\pipe\my-vm-com1.</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidChars" xml:space="preserve">
+    <value>Named pipe name contains invalid characters.</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidSegment" xml:space="preserve">
+    <value>Named pipe path contains an invalid segment.</value>
+  </data>
+  <data name="Serial_Error_PipeNameEmpty" xml:space="preserve">
+    <value>Named pipe name cannot be empty.</value>
+  </data>
+  <data name="Serial_Error_PortNotFound" xml:space="preserve">
+    <value>Serial port COM {0} was not found.</value>
+  </data>
+  <data name="Serial_Error_VmAndPortRequired" xml:space="preserve">
+    <value>Please specify a virtual machine and a valid serial port.</value>
+  </data>
+  <data name="Serial_Error_VmConfigNotFound" xml:space="preserve">
+    <value>Virtual machine configuration was not found.</value>
+  </data>
+  <data name="Serial_Error_VmNotFound" xml:space="preserve">
+    <value>Virtual machine was not found.</value>
+  </data>
+  <data name="Status_Deferred" xml:space="preserve">
+    <value>Deferred</value>
+  </data>
+  <data name="Status_DisablingDevice" xml:space="preserve">
+    <value>Disabling device...</value>
+  </data>
+  <data name="Status_Dismounted" xml:space="preserve">
+    <value>#Dismounted</value>
+  </data>
+  <data name="Status_DismountingDevices" xml:space="preserve">
+    <value>Dismounting devices...</value>
+  </data>
+  <data name="Status_EnablingDevice" xml:space="preserve">
+    <value>Enabling device...</value>
+  </data>
+  <data name="Status_FastSaved" xml:space="preserve">
+    <value>Fast Saved</value>
+  </data>
+  <data name="Status_FastSaving" xml:space="preserve">
+    <value>Fast Saving</value>
+  </data>
+  <data name="Status_ForceReboot" xml:space="preserve">
+    <value>Force Rebooting</value>
+  </data>
+  <data name="Status_ForceShutdown" xml:space="preserve">
+    <value>Force Shutting Down</value>
+  </data>
+  <data name="Status_Hibernated" xml:space="preserve">
+    <value>Hibernated</value>
+  </data>
+  <data name="Status_InTest" xml:space="preserve">
+    <value>In Test</value>
+  </data>
+  <data name="Status_MergingDisks" xml:space="preserve">
+    <value>Merging Disks</value>
+  </data>
+  <data name="Status_MountingDevice" xml:space="preserve">
+    <value>Mounting device...</value>
+  </data>
+  <data name="Status_NotApplicable" xml:space="preserve">
+    <value>Not Applicable</value>
+  </data>
+  <data name="Status_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Status_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="Status_Processing" xml:space="preserve">
+    <value>Processing</value>
+  </data>
+  <data name="Status_Restarting" xml:space="preserve">
+    <value>Restarting</value>
+  </data>
+  <data name="Status_Resuming" xml:space="preserve">
+    <value>Resuming</value>
+  </data>
+  <data name="Status_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Status_Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="Status_Saving" xml:space="preserve">
+    <value>Saving</value>
+  </data>
+  <data name="Status_ShuttingDown" xml:space="preserve">
+    <value>Shutting Down</value>
+  </data>
+  <data name="Status_Starting" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="Status_Stopping" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="Status_Suspended" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Status_Suspending" xml:space="preserve">
+    <value>Pausing</value>
+  </data>
+  <data name="Status_Unconnected" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="Status_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Status_UnknownCode" xml:space="preserve">
+    <value>Unknown ({0})</value>
+  </data>
+  <data name="Status_WaitingToStart" xml:space="preserve">
+    <value>Waiting to Start</value>
+  </data>
   <data name="Storage_AddRequiresVmShutDown" xml:space="preserve">
     <value>Wait until the VM is completely shut down before adding a storage device.</value>
   </data>
@@ -3650,6 +4515,18 @@ Device restore failed: {1}</value>
   </data>
   <data name="Storage_DiskIdentityChangedUnmodified" xml:space="preserve">
     <value>The disk identity has changed. The attachment was removed, but the replacement device was not modified.</value>
+  </data>
+  <data name="Storage_DiskStatus_Assigned" xml:space="preserve">
+    <value>Assigned to {0}</value>
+  </data>
+  <data name="Storage_DiskStatus_Available" xml:space="preserve">
+    <value>Available</value>
+  </data>
+  <data name="Storage_DiskStatus_ReadOnly" xml:space="preserve">
+    <value>Read-only</value>
+  </data>
+  <data name="Storage_DiskStatus_System" xml:space="preserve">
+    <value>System / boot disk</value>
   </data>
   <data name="Storage_DriveTypeEntryPointMismatch" xml:space="preserve">
     <value>The selected drive type does not match the modification entry point.</value>
@@ -3840,6 +4717,9 @@ Device restore failed: {1}</value>
   <data name="Storage_PhysicalDeviceCannotCreateMedia" xml:space="preserve">
     <value>A physical device cannot also request creating new media.</value>
   </data>
+  <data name="Storage_PhysicalDisk" xml:space="preserve">
+    <value>a failed storage device</value>
+  </data>
   <data name="Storage_PhysicalDiskAttachmentAmbiguous" xml:space="preserve">
     <value>Could not uniquely locate the physical disk attachment for the specified VM. Query the device state again.</value>
   </data>
@@ -3857,6 +4737,9 @@ Device restore failed: {1}</value>
   </data>
   <data name="Storage_PhysicalDiskNumberMismatch" xml:space="preserve">
     <value>The physical hard disk number does not match the selected disk record.</value>
+  </data>
+  <data name="Storage_PhysicalDiskNumbered" xml:space="preserve">
+    <value>Physical disk {0}</value>
   </data>
   <data name="Storage_PhysicalDiskPartiallyRestored" xml:space="preserve">
     <value>Physical disk state was not fully restored: {0} {1}</value>
@@ -3939,6 +4822,23 @@ Device restore failed: {1}</value>
   <data name="Storage_SourceDiskMergedIntoParent" xml:space="preserve">
     <value>The source disk has been merged into the target parent disk.</value>
   </data>
+  <data name="Storage_StaleDiskConfirm" xml:space="preserve">
+    <value>Remove and start</value>
+  </data>
+  <data name="Storage_StaleDiskMessage" xml:space="preserve">
+    <value>The pass-through physical disk(s) ({1}) attached to VM "{0}" have been unplugged or removed from the host, so it cannot start.
+
+Remove them from storage and retry? Cancel to re-plug the device and try again.</value>
+  </data>
+  <data name="Storage_StaleDiskRemoveFail" xml:space="preserve">
+    <value>Failed to remove the missing physical disk.</value>
+  </data>
+  <data name="Storage_StaleDiskRemoved" xml:space="preserve">
+    <value>Removed {0} missing physical disk(s), retrying start…</value>
+  </data>
+  <data name="Storage_StaleDiskTitle" xml:space="preserve">
+    <value>Physical disk not found</value>
+  </data>
   <data name="Storage_StandaloneDiskCannotReconnect" xml:space="preserve">
     <value>A standalone disk cannot be reconnected to a parent disk.</value>
   </data>
@@ -4011,6 +4911,33 @@ Device restore failed: {1}</value>
   <data name="Storage_VmGuidAndPhysicalDiskRequired" xml:space="preserve">
     <value>The VM GUID and physical disk cannot be empty.</value>
   </data>
+  <data name="Suspect_ApicMode" xml:space="preserve">
+    <value>x64 APIC interrupt mode</value>
+  </data>
+  <data name="Suspect_CXL" xml:space="preserve">
+    <value>CXL memory expansion</value>
+  </data>
+  <data name="Suspect_HugePages1Gb" xml:space="preserve">
+    <value>Huge backing pages (1 GB)</value>
+  </data>
+  <data name="Suspect_HwIsolation" xml:space="preserve">
+    <value>Hardware isolation extensions</value>
+  </data>
+  <data name="Suspect_IntelPerfmon" xml:space="preserve">
+    <value>Intel hardware performance counters</value>
+  </data>
+  <data name="Suspect_LpiMode" xml:space="preserve">
+    <value>ARM64 LPI interrupt mode</value>
+  </data>
+  <data name="Suspect_MemEncryption" xml:space="preserve">
+    <value>Always-on memory encryption</value>
+  </data>
+  <data name="Suspect_NestedVirt" xml:space="preserve">
+    <value>Nested virtualization</value>
+  </data>
+  <data name="Suspect_SGX" xml:space="preserve">
+    <value>SGX</value>
+  </data>
   <data name="Switch_DuplicateNameUseGuid" xml:space="preserve">
     <value>Multiple switches share the same name. Specify the target using its GUID.</value>
   </data>
@@ -4041,6 +4968,30 @@ Device restore failed: {1}</value>
   <data name="Switch_RestoreFailedPrefix" xml:space="preserve">
     <value>
 Restore failed: </value>
+  </data>
+  <data name="Task_Gpu_Assign" xml:space="preserve">
+    <value>Add GPU</value>
+  </data>
+  <data name="Task_Gpu_DetectPartition" xml:space="preserve">
+    <value>Detect system partition</value>
+  </data>
+  <data name="Task_Gpu_Driver" xml:space="preserve">
+    <value>Install drivers</value>
+  </data>
+  <data name="Task_Gpu_MountIso" xml:space="preserve">
+    <value>Mount disc</value>
+  </data>
+  <data name="Task_Gpu_Opt" xml:space="preserve">
+    <value>Adjust parameters</value>
+  </data>
+  <data name="Task_Gpu_Power" xml:space="preserve">
+    <value>Shut down VM</value>
+  </data>
+  <data name="Task_Gpu_SelectPartition" xml:space="preserve">
+    <value>Select partition</value>
+  </data>
+  <data name="Task_Npu_Assign" xml:space="preserve">
+    <value>Add NPU</value>
   </data>
   <data name="Vhd_BackupGptNotAtDiskEnd" xml:space="preserve">
     <value>The backup GPT partition table is not yet at the end of the disk. Finish expanding inside the OS before shrinking.</value>
@@ -4144,6 +5095,105 @@ Restore failed: </value>
   <data name="Vhd_VhdxActiveHeaderVerifyFailed" xml:space="preserve">
     <value>Unable to verify VHDX active header.</value>
   </data>
+  <data name="VmAdvanced_ResolutionInvalid" xml:space="preserve">
+    <value>Enter a valid resolution, e.g. 1280 x 720</value>
+  </data>
+  <data name="VmBootService_SystemBuiltinBootEntry" xml:space="preserve">
+    <value>System Built-in Boot Entry</value>
+  </data>
+  <data name="VmBootService_WindowsBootManager" xml:space="preserve">
+    <value>Windows Boot Manager</value>
+  </data>
+  <data name="VmCheckpointService_ErrCannotDetermineDiskDir" xml:space="preserve">
+    <value>Unable to determine the disk directory.</value>
+  </data>
+  <data name="VmCheckpointService_ErrCannotMerge" xml:space="preserve">
+    <value>Cannot merge into the origin node or a parent node with other branches.</value>
+  </data>
+  <data name="VmCheckpointService_ErrCreateDiffDiskFailed" xml:space="preserve">
+    <value>Failed to create temporary differencing disk: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrCreateFailed" xml:space="preserve">
+    <value>Create snapshot failed: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrDeleteFailed" xml:space="preserve">
+    <value>Delete snapshot failed: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrDismountHistoricalDiskException" xml:space="preserve">
+    <value>Exception while unmounting historical disk: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrHistoricalDiskAlreadyExists" xml:space="preserve">
+    <value>A historical disk mount is already active. Unmount it before mounting another one.</value>
+  </data>
+  <data name="VmCheckpointService_ErrNoActiveHistoricalDisk" xml:space="preserve">
+    <value>This snapshot has no active disk mount.</value>
+  </data>
+  <data name="VmCheckpointService_ErrNoScsiSlot" xml:space="preserve">
+    <value>No available SCSI slots.</value>
+  </data>
+  <data name="VmCheckpointService_ErrNodeHasHistoricalDisk" xml:space="preserve">
+    <value>This snapshot already has an active disk mount.</value>
+  </data>
+  <data name="VmCheckpointService_ErrOnlyHistoricalNode" xml:space="preserve">
+    <value>This action only applies to historical snapshots.</value>
+  </data>
+  <data name="VmCheckpointService_ErrOnlySnapshotNode" xml:space="preserve">
+    <value>Only historical snapshot disks can be mounted.</value>
+  </data>
+  <data name="VmCheckpointService_ErrOperationException" xml:space="preserve">
+    <value>Operation exception: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrOriginCurrentNoDelete" xml:space="preserve">
+    <value>Origin and current nodes cannot be deleted.</value>
+  </data>
+  <data name="VmCheckpointService_ErrParentChainNode" xml:space="preserve">
+    <value>This node is on the active chain and cannot be mounted as a secondary disk.</value>
+  </data>
+  <data name="VmCheckpointService_ErrRenameException" xml:space="preserve">
+    <value>Rename service exception: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrSnapshotPathInvalid" xml:space="preserve">
+    <value>Snapshot disk path is invalid.</value>
+  </data>
+  <data name="VmCheckpointService_ErrUpdateWmiCode" xml:space="preserve">
+    <value>Update failed: WMI error code: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrVmCarrierNotFound" xml:space="preserve">
+    <value>Specified virtual machine not found.</value>
+  </data>
+  <data name="VmCheckpointService_ErrVmNotFound" xml:space="preserve">
+    <value>Virtual machine not found</value>
+  </data>
+  <data name="VmCheckpointService_HintDismountHistoricalDiskFirst" xml:space="preserve">
+    <value>A historical disk mount is open. Unmount it before creating, deleting, or merging snapshots.</value>
+  </data>
+  <data name="VmCheckpointService_MsgCreated" xml:space="preserve">
+    <value>Snapshot created.</value>
+  </data>
+  <data name="VmCheckpointService_MsgDeleted" xml:space="preserve">
+    <value>Snapshot branch deleted.</value>
+  </data>
+  <data name="VmCheckpointService_MsgHistoricalDiskDismounted" xml:space="preserve">
+    <value>Historical disk unmounted.</value>
+  </data>
+  <data name="VmCheckpointService_MsgHistoricalDiskMounted" xml:space="preserve">
+    <value>Historical disk mounted</value>
+  </data>
+  <data name="VmCheckpointService_MsgMerged" xml:space="preserve">
+    <value>Snapshots merged.</value>
+  </data>
+  <data name="VmCheckpointService_MsgNameUpdated" xml:space="preserve">
+    <value>Name updated successfully</value>
+  </data>
+  <data name="VmCheckpointService_NodeLabelCurrent" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="VmCheckpointService_NodeLabelOrigin" xml:space="preserve">
+    <value>Origin</value>
+  </data>
+  <data name="VmConsole_TemplateNotFound" xml:space="preserve">
+    <value>Default template not found: {0} {1}</value>
+  </data>
   <data name="VmCreate_ConfigurationPendingRetained" xml:space="preserve">
     <value>Configuration operation still requires verification or cleanup. The newly created VM and related paths have been retained without further rollback.</value>
   </data>
@@ -4180,6 +5230,12 @@ Restore failed: </value>
   <data name="VmCreate_SwitchGuidAllZeros" xml:space="preserve">
     <value>Switch GUID cannot be all zeros. Use null when disconnected.</value>
   </data>
+  <data name="VmDelete_ConfigRootMissing" xml:space="preserve">
+    <value>The configuration directory for VM “{0}” could not be determined, so its reusable configuration cannot be preserved.</value>
+  </data>
+  <data name="VmDelete_DestroyVerifyFail" xml:space="preserve">
+    <value>The engine reported success but VM '{0}' is still registered (may be in a saved state or TPM-protected, and was not fully destroyed).</value>
+  </data>
   <data name="VmDelete_DiskDependenciesUnconfirmed" xml:space="preserve">
     <value>Disk dependencies could not be confirmed, so the disk was retained.</value>
   </data>
@@ -4194,6 +5250,9 @@ Restore failed: </value>
   </data>
   <data name="VmDelete_RestoreTargetUnsafe" xml:space="preserve">
     <value>Cannot restore configuration files because unapproved content or a reparse point exists at: {0}</value>
+  </data>
+  <data name="VmDelete_TurnOffFail" xml:space="preserve">
+    <value>VM '{0}' could not be turned off.</value>
   </data>
   <data name="VmDelete_UnapprovedContentRetained" xml:space="preserve">
     <value>: Content not approved for deletion was found during cleanup and was retained.</value>
@@ -4216,14 +5275,32 @@ Restore failed: </value>
   <data name="VmExport_ArchiveMustBeOutsideSource" xml:space="preserve">
     <value>The archive must be located outside the source directory to prevent it from packing itself or being deleted with the source directory.</value>
   </data>
+  <data name="VmExport_CheckpointSelectionRequired" xml:space="preserve">
+    <value>Select a snapshot to export.</value>
+  </data>
+  <data name="VmExport_CheckpointSelectionUnsupported" xml:space="preserve">
+    <value>This system does not support exporting a selected snapshot.</value>
+  </data>
+  <data name="VmExport_CheckpointUnavailable" xml:space="preserve">
+    <value>The selected snapshot no longer exists or does not belong to this virtual machine.</value>
+  </data>
+  <data name="VmExport_ConfigurationMissing" xml:space="preserve">
+    <value>Hyper-V completed the export of “{0}” ({1}), but its matching current configuration file was not found. The export is incomplete.</value>
+  </data>
   <data name="VmExport_CurrentUserReadFailed" xml:space="preserve">
     <value>Unable to read current user identity.</value>
   </data>
   <data name="VmExport_DirectoryContainsReparsePoint" xml:space="preserve">
     <value>Reparse point found in export directory, not followed: </value>
   </data>
+  <data name="VmExport_DiskSelectionCheckpointsConflict" xml:space="preserve">
+    <value>All virtual hard disks must be included when snapshots are exported.</value>
+  </data>
   <data name="VmExport_ExclusiveProtectionFailed" xml:space="preserve">
     <value>Unable to acquire exclusive modification protection for the export object: </value>
+  </data>
+  <data name="VmExport_ExportDirectoryMissing" xml:space="preserve">
+    <value>The exported virtual machine directory does not exist.</value>
   </data>
   <data name="VmExport_FullAclUnavailable" xml:space="preserve">
     <value>Unable to obtain the full access control list. Permissions were not modified.</value>
@@ -4243,11 +5320,23 @@ Restore failed: </value>
   <data name="VmExport_ObjectTypeChanged" xml:space="preserve">
     <value>Export object type changed: </value>
   </data>
+  <data name="VmExport_PackageExists" xml:space="preserve">
+    <value>A ZIP file named “{0}” already exists in the selected location.</value>
+  </data>
+  <data name="VmExport_PackageValidationFailed" xml:space="preserve">
+    <value>The ZIP package failed integrity validation. The original exported files have been preserved.</value>
+  </data>
   <data name="VmExport_PasswordRequiresAes256" xml:space="preserve">
     <value>AES-256 encryption must be explicitly selected when a password is provided.</value>
   </data>
   <data name="VmExport_PathContainsReparsePoint" xml:space="preserve">
     <value>Export path contains a reparse point, not followed: </value>
+  </data>
+  <data name="VmExport_PathRequired" xml:space="preserve">
+    <value>Select a valid export location.</value>
+  </data>
+  <data name="VmExport_SelectDisksUnsupported" xml:space="preserve">
+    <value>This system does not support exporting selected virtual hard disks.</value>
   </data>
   <data name="VmExport_SourceDirectoryCannotBeRoot" xml:space="preserve">
     <value>Source directory cannot be a volume or share root directory.</value>
@@ -4261,8 +5350,26 @@ Restore failed: </value>
   <data name="VmExport_StagingUnpackagedObjectsAdded" xml:space="preserve">
     <value>Unpackaged objects were added to the export staging directory, source directory retained: </value>
   </data>
+  <data name="VmExport_TargetExists" xml:space="preserve">
+    <value>A folder named “{0}” already exists in the selected location.</value>
+  </data>
   <data name="VmExport_TempArchiveAlreadyExists" xml:space="preserve">
     <value>A temporary archive with the same name already exists and was not overwritten: </value>
+  </data>
+  <data name="VmGroup_Cycle" xml:space="preserve">
+    <value>This membership would create a cycle or is not supported by this group type.</value>
+  </data>
+  <data name="VmGroup_InvalidImportReference" xml:space="preserve">
+    <value>The missing group reference could not be verified. Import was stopped.</value>
+  </data>
+  <data name="VmGroup_NoLongerExists" xml:space="preserve">
+    <value>The group no longer exists. Refresh and retry.</value>
+  </data>
+  <data name="VmGroup_RecoveryFailed" xml:space="preserve">
+    <value>The operation failed, and the original group relationships could not be fully restored. Refresh and check the groups before retrying.</value>
+  </data>
+  <data name="VmGroup_VerifyFailed" xml:space="preserve">
+    <value>The group state could not be confirmed. Refresh and retry.</value>
   </data>
   <data name="VmImport_AmbiguousSourceDiskName" xml:space="preserve">
     <value>Multiple virtual disks with the same name exist in the source, reference cannot be resolved: {0}</value>
@@ -4288,6 +5395,15 @@ Restore failed: </value>
   <data name="VmImport_DirectoryMustBeAbsolute" xml:space="preserve">
     <value>Import directory must be a full absolute path.</value>
   </data>
+  <data name="VmImport_DiskDifferencing" xml:space="preserve">
+    <value>Differencing</value>
+  </data>
+  <data name="VmImport_DiskDynamic" xml:space="preserve">
+    <value>Dynamic</value>
+  </data>
+  <data name="VmImport_DiskFixed" xml:space="preserve">
+    <value>Fixed</value>
+  </data>
   <data name="VmImport_DiskMetadataOutOfRange" xml:space="preserve">
     <value>Virtual disk metadata range exceeds the file size.</value>
   </data>
@@ -4297,11 +5413,20 @@ Restore failed: </value>
   <data name="VmImport_DuplicateDiskTarget" xml:space="preserve">
     <value>Multiple source disks would write to the same target: {0}</value>
   </data>
+  <data name="VmImport_DynamicMemoryFormat" xml:space="preserve">
+    <value>{0:N0} MB ({1:N0}–{2:N0} MB)</value>
+  </data>
   <data name="VmImport_ExtractedFileOutsideStaging" xml:space="preserve">
     <value>Extracted file is outside the import staging directory: {0}</value>
   </data>
+  <data name="VmImport_Failed" xml:space="preserve">
+    <value>Import failed</value>
+  </data>
   <data name="VmImport_FolderConfigFileNotFound" xml:space="preserve">
     <value>No importable VM configuration file was found in the selected folder.</value>
+  </data>
+  <data name="VmImport_GenerationFormat" xml:space="preserve">
+    <value>Generation {0}</value>
   </data>
   <data name="VmImport_HostDefaultDirectoryInvalid" xml:space="preserve">
     <value>The host did not provide a valid default directory. Please explicitly specify a target directory.</value>
@@ -4335,6 +5460,9 @@ Restore failed: </value>
   </data>
   <data name="VmImport_NativeTaskCompletionTimeout" xml:space="preserve">
     <value>Could not confirm completion of the native import task within the time limit.</value>
+  </data>
+  <data name="VmImport_No" xml:space="preserve">
+    <value>No</value>
   </data>
   <data name="VmImport_OperationErrorCode" xml:space="preserve">
     <value>{0} returned error code {1}.</value>
@@ -4387,6 +5515,9 @@ Restore failed: </value>
   <data name="VmImport_PreviousNativeOperationUnconfirmed" xml:space="preserve">
     <value>The previous native operation status is not yet confirmed. Import cannot be run again.</value>
   </data>
+  <data name="VmImport_ProcessorMemoryFormat" xml:space="preserve">
+    <value>{0} cores / {1:0.#} GB</value>
+  </data>
   <data name="VmImport_RegisterInPlaceInvalidOptions" xml:space="preserve">
     <value>Registering in place must retain the original GUID and cannot specify configuration or disk target directories.</value>
   </data>
@@ -4414,11 +5545,17 @@ Restore failed: </value>
   <data name="VmImport_SessionOperationInProgress" xml:space="preserve">
     <value>An operation is already in progress on the same import session.</value>
   </data>
+  <data name="VmImport_SourceFolder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
   <data name="VmImport_SourceGuidMissingForRetain" xml:space="preserve">
     <value>Source GUID was not obtained. Retaining the original identity cannot be selected.</value>
   </data>
   <data name="VmImport_SourceRequired" xml:space="preserve">
     <value>Please select an import source.</value>
+  </data>
+  <data name="VmImport_StaticMemoryFormat" xml:space="preserve">
+    <value>{0:N0} MB</value>
   </data>
   <data name="VmImport_SwitchListInvalidIdentities" xml:space="preserve">
     <value>The switch list contains invalid or duplicate identities. Import was not executed.</value>
@@ -4474,6 +5611,9 @@ Restore failed: </value>
   <data name="VmImport_WorkingResourcesDeleteFailed" xml:space="preserve">
     <value>Some import working resources could not be deleted.</value>
   </data>
+  <data name="VmImport_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
   <data name="VmImport_ZipConfigFileNotFound" xml:space="preserve">
     <value>No importable VM configuration file was found in the ZIP archive.</value>
   </data>
@@ -4515,6 +5655,45 @@ Restore failed: </value>
   </data>
   <data name="VmImport_ZipUnsafePath" xml:space="preserve">
     <value>ZIP archive contains an unsafe path: {0}</value>
+  </data>
+  <data name="VmPage_CurrentUserUnavailable" xml:space="preserve">
+    <value>Unable to identify the current Windows user.</value>
+  </data>
+  <data name="VmPage_ExistVhdNotFound" xml:space="preserve">
+    <value>The specified existing virtual hard disk file does not exist. Please check the path.</value>
+  </data>
+  <data name="VmPage_InvalidCpuCount" xml:space="preserve">
+    <value>Processor count must be an integer greater than 0</value>
+  </data>
+  <data name="VmPage_InvalidDiskSize" xml:space="preserve">
+    <value>Disk capacity must be an integer greater than 0 (GB)</value>
+  </data>
+  <data name="VmPage_InvalidMemory" xml:space="preserve">
+    <value>Startup memory must be an integer no less than 32 (MB)</value>
+  </data>
+  <data name="VmPage_IsoNotFound" xml:space="preserve">
+    <value>The specified ISO image file does not exist</value>
+  </data>
+  <data name="VmPage_NameEmpty" xml:space="preserve">
+    <value>Virtual machine name cannot be empty</value>
+  </data>
+  <data name="VmPage_OpenHclIgvmRequired" xml:space="preserve">
+    <value>OpenHCL requires a valid IGVM image file.</value>
+  </data>
+  <data name="VmPage_OpenHclRequiresV12" xml:space="preserve">
+    <value>OpenHCL requires virtual machine configuration version 12.0 or later.</value>
+  </data>
+  <data name="VmPage_SelectExistVhdPath" xml:space="preserve">
+    <value>Please select an existing virtual hard disk file (.vhdx)</value>
+  </data>
+  <data name="VmPcie_Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="VmPcie_SettingsNotFound" xml:space="preserve">
+    <value>Virtual machine settings were not found.</value>
+  </data>
+  <data name="VmProcessor_Exception" xml:space="preserve">
+    <value>Exception: {0}</value>
   </data>
   <data name="Vm_ConfigCleanupReparsePointSkipped" xml:space="preserve">
     <value>Path contains a reparse point, configuration cleanup was not performed: {0}</value>
@@ -4581,6 +5760,9 @@ Restore failed: </value>
   </data>
   <data name="Vmcx_DiskPathRequired" xml:space="preserve">
     <value>Disk path cannot be empty.</value>
+  </data>
+  <data name="Vmcx_DllLoadFail" xml:space="preserve">
+    <value>Failed to load VmDataStore.dll (must run on a Hyper-V host).</value>
   </data>
   <data name="Vmcx_DuplicateDeviceDataRoot" xml:space="preserve">
     <value>Duplicate device data root.</value>
@@ -4705,6 +5887,9 @@ Restore failed: </value>
   <data name="Vmcx_NodeStateMissing" xml:space="preserve">
     <value>missing</value>
   </data>
+  <data name="Vmcx_OpFailHr" xml:space="preserve">
+    <value>{0} failed hr=0x{1}</value>
+  </data>
   <data name="Vmcx_OriginalFileHashUnchangedSuffix" xml:space="preserve">
     <value>, the original file hash is unchanged.</value>
   </data>
@@ -4782,6 +5967,18 @@ Restore failed: </value>
   </data>
   <data name="Vmms_WmiProviderNotReady" xml:space="preserve">
     <value>The vmms service is running, but the Hyper-V WMI provider is not ready yet.</value>
+  </data>
+  <data name="Warn_DynRamRunning" xml:space="preserve">
+    <value>Cannot change startup RAM while running with Dynamic Memory.</value>
+  </data>
+  <data name="Warn_Gpu_RollbackAdapterNotIdentified" xml:space="preserve">
+    <value>The GPU partition created by this operation could not be identified. If a later step fails, automatic rollback will be skipped.</value>
+  </data>
+  <data name="Warn_VmOffRequired" xml:space="preserve">
+    <value>Shut down VM to change this setting.</value>
+  </data>
+  <data name="Warning_CannotModifyDefaultSwitch" xml:space="preserve">
+    <value>This is a default switch and its settings cannot be modified.</value>
   </data>
   <data name="Wmi_AsyncTaskJobIdMissing" xml:space="preserve">
     <value>WMI method submitted an asynchronous task without returning a job ID, unable to confirm final result.</value>

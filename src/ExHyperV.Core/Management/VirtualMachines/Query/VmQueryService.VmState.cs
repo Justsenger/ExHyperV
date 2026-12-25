@@ -17,7 +17,7 @@ namespace ExHyperV.Services
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
             return result.IsEmpty
-                ? ApiResponse<VmState>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
+                ? ApiResponse<VmState>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
         }
 
         /// <summary>按稳定身份检查虚拟机是否处于完全关机状态。</summary>
@@ -41,7 +41,7 @@ namespace ExHyperV.Services
                 $"SELECT ConfigurationDataRoot FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => obj.Required<string>("ConfigurationDataRoot"), WmiScope.HyperV);
             return result.IsEmpty
-                ? ApiResponse<string>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
+                ? ApiResponse<string>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
         }
 
         internal async Task<string> GetVmStateAsync(string vmName)

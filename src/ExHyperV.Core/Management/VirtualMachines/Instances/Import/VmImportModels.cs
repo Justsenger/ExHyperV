@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using ExHyperV.Properties;
 
 namespace ExHyperV.Models;
 
@@ -83,8 +82,8 @@ public sealed class VmImportPreview
     public int Generation { get; init; }
     /// <summary>虚拟机代数的本地化显示文本。</summary>
     internal string GenerationText => string.Format(
-        Resources.Culture ?? CultureInfo.CurrentUICulture,
-        Resources.VmImport_GenerationFormat,
+        SR.Culture ?? CultureInfo.CurrentUICulture,
+        SR.VmImport_GenerationFormat,
         Generation);
     /// <summary>源虚拟机配置版本。</summary>
     public string ConfigurationVersion { get; init; } = string.Empty;
@@ -93,7 +92,7 @@ public sealed class VmImportPreview
     /// <summary>按当前界面区域格式化的创建时间；未知时显示破折号。</summary>
     internal string CreatedText => Created == DateTime.MinValue
         ? "--"
-        : Created.ToString("g", Resources.Culture ?? CultureInfo.CurrentUICulture);
+        : Created.ToString("g", SR.Culture ?? CultureInfo.CurrentUICulture);
     /// <summary>源配置 HostOnlyItems 中的来宾系统类型；缺失或未知时为 Windows。</summary>
     public string OsType { get; init; } = "Windows";
     /// <summary>源配置的虚拟处理器数量。</summary>
@@ -111,9 +110,9 @@ public sealed class VmImportPreview
     /// <summary>保存状态的本地化文本；未读取到时显示未知。</summary>
     internal string SavedStateText => HasSavedState switch
     {
-        true => Resources.VmImport_Yes,
-        false => Resources.VmImport_No,
-        null => Resources.Common_Unknown
+        true => SR.VmImport_Yes,
+        false => SR.VmImport_No,
+        null => SR.Common_Unknown
     };
     /// <summary>源磁盘的只读预览集合。</summary>
     public IReadOnlyList<VmImportDiskPreview> Disks { get; private set; } = Array.Empty<VmImportDiskPreview>();
@@ -125,16 +124,16 @@ public sealed class VmImportPreview
     /// <summary>内存摘要；动态模式及上下限均已取得时显示范围，其余只显示启动内存。</summary>
     internal string MemoryText => DynamicMemory == true && MinimumMemoryMiB.HasValue && MaximumMemoryMiB.HasValue
         ? string.Format(
-        Resources.Culture ?? CultureInfo.CurrentUICulture,
-        Resources.VmImport_DynamicMemoryFormat,
+        SR.Culture ?? CultureInfo.CurrentUICulture,
+        SR.VmImport_DynamicMemoryFormat,
         StartupMemoryMiB,
         MinimumMemoryMiB.Value,
         MaximumMemoryMiB.Value)
         : StartupMemoryText;
     /// <summary>启动内存的本地化显示文本。</summary>
     internal string StartupMemoryText => string.Format(
-        Resources.Culture ?? CultureInfo.CurrentUICulture,
-        Resources.VmImport_StaticMemoryFormat,
+        SR.Culture ?? CultureInfo.CurrentUICulture,
+        SR.VmImport_StaticMemoryFormat,
         StartupMemoryMiB);
     /// <summary>处理器、启动内存和各磁盘容量的组合摘要。</summary>
     internal string ConfigSummary
@@ -142,15 +141,15 @@ public sealed class VmImportPreview
         get
         {
             string diskPart = Disks.Count == 0
-                ? Resources.Common_NoDisk
+                ? SR.Common_NoDisk
                 : string.Join(" + ", Disks
                     .Select(d => d.VirtualSize)
                     .OrderByDescending(size => size)
                     .Select(FormatDiskSize));
 
             return string.Format(
-                Resources.Culture ?? CultureInfo.CurrentUICulture,
-                Resources.Format_VmSummary,
+                SR.Culture ?? CultureInfo.CurrentUICulture,
+                SR.Format_VmSummary,
                 ProcessorCount,
                 StartupMemoryMiB / 1024.0,
                 diskPart);
@@ -158,8 +157,8 @@ public sealed class VmImportPreview
     }
     /// <summary>处理器数量与启动内存的组合摘要。</summary>
     internal string ProcessorMemorySummary => string.Format(
-        Resources.Culture ?? CultureInfo.CurrentUICulture,
-        Resources.VmImport_ProcessorMemoryFormat,
+        SR.Culture ?? CultureInfo.CurrentUICulture,
+        SR.VmImport_ProcessorMemoryFormat,
         ProcessorCount,
         StartupMemoryMiB / 1024.0);
     /// <summary>预览中的磁盘数量文本。</summary>

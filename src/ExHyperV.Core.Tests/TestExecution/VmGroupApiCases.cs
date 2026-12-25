@@ -102,9 +102,9 @@ internal static class VmGroupApiCases
         foreach (var row in SystemBaseline.Query("SELECT * FROM " + (vms ? "Msvm_CollectedVirtualSystems" : "Msvm_CollectedCollections")))
         {
             using var parent = new ManagementObject(row["Collection"]!.ToString()!); parent.Get();
-            if (Guid.Parse(parent["CollectionID"].ToString()!) != id) continue;
+            if (Guid.Parse(parent.Required<string>("CollectionID")) != id) continue;
             using var member = new ManagementObject(row["Member"]!.ToString()!); member.Get();
-            values.Add(Guid.Parse(member[vms ? "Name" : "CollectionID"].ToString()!));
+            values.Add(Guid.Parse(member.Required<string>(vms ? "Name" : "CollectionID")));
         }
         return values.Order().ToArray();
     }

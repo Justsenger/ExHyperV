@@ -18,11 +18,6 @@ export const RESX_PAIRS = [
     en: path.join(REPO_ROOT, 'src', 'ExHyperV.App', 'Localization', 'Strings.resx')
   },
   {
-    name: 'ExHyperV.Core/Properties/Resources',
-    zh: path.join(REPO_ROOT, 'src', 'ExHyperV.Core', 'Properties', 'Resources.zh-CN.resx'),
-    en: path.join(REPO_ROOT, 'src', 'ExHyperV.Core', 'Properties', 'Resources.resx')
-  },
-  {
     name: 'ExHyperV.Core/Properties/RuntimeStrings',
     zh: path.join(REPO_ROOT, 'src', 'ExHyperV.Core', 'Properties', 'RuntimeStrings.zh-CN.resx'),
     en: path.join(REPO_ROOT, 'src', 'ExHyperV.Core', 'Properties', 'RuntimeStrings.resx')

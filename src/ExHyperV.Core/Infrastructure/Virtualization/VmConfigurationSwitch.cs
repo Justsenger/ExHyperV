@@ -20,7 +20,7 @@ internal static class VmConfigurationSwitch
             var state = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!state.HasData)
                 return state.Success
-                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(state);
 
             var xmlResponse = await WmiApi.QueryFirstAsync(
@@ -38,7 +38,7 @@ internal static class VmConfigurationSwitch
 
             if (!xmlResponse.HasData)
                 return xmlResponse.Success
-                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(xmlResponse);
 
             if (!xmlResponse.Data.Condition.CanModify)
@@ -66,11 +66,11 @@ internal static class VmConfigurationSwitch
 
         if (!xmlResponse.HasData)
             return xmlResponse.Success
-                ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                 : ApiResponse.FromFailure(xmlResponse);
 
         if (!xmlResponse.Data.Available)
-            return ApiResponse.Fail(Properties.Resources.Error_VerNotSupport, kind: ApiErrorKind.Unsupported);
+            return ApiResponse.Fail(SR.Error_VerNotSupport, kind: ApiErrorKind.Unsupported);
 
         return await WmiApi.InvokeAsync(
             "SELECT * FROM Msvm_VirtualSystemManagementService",

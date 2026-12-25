@@ -179,7 +179,7 @@ namespace ExHyperV.Services
                 if (!usedLetters.Contains(c))
                     return c;
             }
-            throw new IOException(Properties.Resources.Error_NoAvailableDriveLetters);
+            throw new IOException(SR.Error_NoAvailableDriveLetters);
         }
 
         #region Windows 驱动环境注入
@@ -261,7 +261,7 @@ namespace ExHyperV.Services
             LastGpuCountersResult = null;
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             if (gpus == null || gpus.Count == 0) return ApiResponse.Fail(SR.Gpu_HostGpuSelectionRequired, kind: ApiErrorKind.InvalidArgument);
-            if (selectedPartition == null) return ApiResponse.Fail(Properties.Resources.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
+            if (selectedPartition == null) return ApiResponse.Fail(SR.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
             if (selectedPartition.ScannedVmId != vmId || selectedPartition.ScannedDiskPath != selectedPartition.DiskPath ||
                 selectedPartition.ScannedPhysical != selectedPartition.IsPhysicalDisk)
                 return ApiResponse.Fail(SR.Gpu_PartitionNotFromOriginalScan, kind: ApiErrorKind.Conflict);
@@ -387,7 +387,7 @@ namespace ExHyperV.Services
             {
                 if (isPhysical)
                 {
-                    Log(string.Format(Properties.Resources.Msg_Gpu_DismountingDisk, diskTarget.PhysicalDiskNumber));
+                    Log(SR.Msg_Gpu_DismountingDisk(diskTarget.PhysicalDiskNumber));
                     hostDiskNumber = diskTarget.PhysicalDiskNumber;
                     var before = await HostDiskService.ReadDiskSnapshotAsync(hostDiskNumber);
                     if (!before.HasData || !before.Data!.SameDevice(before.Data))
@@ -405,7 +405,7 @@ namespace ExHyperV.Services
                     OperationOutcomeUnknownException.ThrowIfUnknown(detachResult);
                     if (!detachResult.Success)
                         return Failure(string.IsNullOrWhiteSpace(detachResult.Error)
-                            ? Properties.Resources.Error_Gpu_DiskNotFound
+                            ? SR.Error_Gpu_DiskNotFound
                             : detachResult.Error, detachResult.ErrorKind);
                     savedCtrlType = detachResult.Data!.ControllerType;
                     savedCtrlNum = detachResult.Data!.ControllerNumber;
@@ -430,9 +430,9 @@ namespace ExHyperV.Services
                 if (mounted.Count(p => p.PartitionNumber == partition.PartitionNumber &&
                     p.PartitionGuid == partition.PartitionGuid && p.StartLba == partition.StartLba &&
                     p.SizeInBytes == partition.SizeInBytes && p.OsType == OperatingSystemType.Windows) != 1)
-                    return Failure(Properties.Resources.Gpu_InvalidPartition, ApiErrorKind.Conflict);
+                    return Failure(SR.Gpu_InvalidPartition, ApiErrorKind.Conflict);
 
-                Log(string.Format(Properties.Resources.Msg_Gpu_AssignTempDrive, hostDiskNumber, partition.PartitionNumber));
+                Log(SR.Msg_Gpu_AssignTempDrive(hostDiskNumber, partition.PartitionNumber));
 
                 var (suggestedLetter, createdLetterRecovery, assignResult) =
                     await HostResourceLock.RunAsync(DriveLetterResourceKey, async () =>
@@ -449,10 +449,8 @@ namespace ExHyperV.Services
                 if (!assignResult.Success)
                 {
                     letterRecovery?.Finish();
-                    return Failure(string.Format(
-                        Properties.Resources.Error_Gpu_InjectFailed,
-                        string.IsNullOrWhiteSpace(assignResult.Error)
-                            ? Properties.Resources.Error_Gpu_AssignDriveLetterFailed
+                    return Failure(SR.Error_Gpu_InjectFailed(string.IsNullOrWhiteSpace(assignResult.Error)
+                            ? SR.Error_Gpu_AssignDriveLetterFailed
                             : assignResult.Error));
                 }
                 assignedDriveLetter = $"{suggestedLetter}:\\";
@@ -463,7 +461,7 @@ namespace ExHyperV.Services
                     WmiScope.Storage);
 
                 if (volResp.HasData && string.IsNullOrWhiteSpace(volResp.Data))
-                    return Failure(Properties.Resources.Error_Gpu_BitLocker);
+                    return Failure(SR.Error_Gpu_BitLocker);
 
                 var partitionPaths = await WmiApi.QueryCimAsync(
                     $"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber={hostDiskNumber} AND PartitionNumber={partition.PartitionNumber}",
@@ -474,7 +472,7 @@ namespace ExHyperV.Services
                 using var volume = new GuestVolumeFiles(guestRoot);
 
                 if (!Directory.Exists(Path.Combine(guestRoot, "Windows", "System32")))
-                    return Failure(string.Format(Properties.Resources.Error_Gpu_InvalidSystemPart, guestRoot));
+                    return Failure(string.Format(SR.Error_Gpu_InvalidSystemPart, guestRoot));
 
                 Dictionary<string, Queue<string>> channelByGpu = await TryQueryVmGpuPartitionChannelsAsync(vmId);
                 List<GpuDriverPackagePlan> packagePlans = await Task.Run(() =>
@@ -533,7 +531,7 @@ namespace ExHyperV.Services
                     }
                 }
                 var context = new WindowsSyncContext(volume, new GpuDeploymentFileOperations(volume, linkWarnings.Enqueue, update), linkWarnings);
-                Log(Properties.Resources.Msg_Gpu_SyncingFiles);
+                Log(SR.Msg_Gpu_SyncingFiles);
                 foreach (var repoGroup in packagePlans.GroupBy(p => Path.GetFullPath(p.HostFileRepository), StringComparer.OrdinalIgnoreCase))
                 {
                     await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log, update, allowFullRepositoryFallback);
@@ -675,7 +673,7 @@ namespace ExHyperV.Services
                                          needNvidiaNativePresent ||
                                          retiredHostPackages.Count > 0;
                     if (hasSoftwareWork || hasSystemWork)
-                        Log(Properties.Resources.Msg_Gpu_InjectingReg);
+                        Log(SR.Msg_Gpu_InjectingReg);
 
                     // 先挂载 SOFTWARE Hive，在同一次挂载内读取来宾 Build 号，再结合宿主机刷新率、虚拟机 vCPU 与显卡能力推导自适应增强会话策略。
                     if (hasSoftwareWork)
@@ -812,7 +810,7 @@ namespace ExHyperV.Services
             {
                 operationException = ex;
                 CoreDiagnostics.Report("GuestDriverInjectionFailed", TraceEventType.Error, error: ex, vmId: vmId);
-                return Failure(string.Format(Properties.Resources.Error_Gpu_InjectFailed, FormatDeploymentExceptionMessage(ex)));
+                return Failure(SR.Error_Gpu_InjectFailed(FormatDeploymentExceptionMessage(ex)));
             }
             finally
             {

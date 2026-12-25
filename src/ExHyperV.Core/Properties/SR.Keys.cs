@@ -7,6 +7,18 @@ namespace ExHyperV.Properties;
 
 internal static partial class SR
 {
+    /// <summary>让虚拟机可管理 CPU 缓存…</summary>
+    internal static string Action_EnableCpuCacheControl => Get(nameof(Action_EnableCpuCacheControl));
+    /// <summary>外部或 NAT 交换机必须选择一个物理网卡</summary>
+    internal static string AddSwitch_Validation_AdapterRequiredForExternalOrNat => Get(nameof(AddSwitch_Validation_AdapterRequiredForExternalOrNat));
+    /// <summary>交换机名称不能为空</summary>
+    internal static string AddSwitch_Validation_NameCannotBeEmpty => Get(nameof(AddSwitch_Validation_NameCannotBeEmpty));
+    /// <summary>已存在名为“{0}”的交换机</summary>
+    internal static string AddSwitch_Validation_NameExists(object? arg0) => Format(nameof(AddSwitch_Validation_NameExists), arg0);
+    /// <summary>无法创建外部或 NAT 交换机，因为没有可用的物理网卡</summary>
+    internal static string AddSwitch_Validation_NoAdaptersForExternalOrNat => Get(nameof(AddSwitch_Validation_NoAdaptersForExternalOrNat));
+    /// <summary>系统只允许存在一个用户创建的 NAT 网络</summary>
+    internal static string AddSwitch_Validation_OnlyOneNatAllowed => Get(nameof(AddSwitch_Validation_OnlyOneNatAllowed));
     /// <summary>接口成功但未返回捕获句柄。</summary>
     internal static string Arp_CaptureHandleMissing => Get(nameof(Arp_CaptureHandleMissing));
     /// <summary>ARP 捕获流已经停止。</summary>
@@ -65,6 +77,18 @@ internal static partial class SR
     internal static string Bcd_WriteReadBackValueMismatch(object? arg0, object? arg1) => Format(nameof(Bcd_WriteReadBackValueMismatch), arg0, arg1);
     /// <summary>BCD 写入调用未能返回确定结果</summary>
     internal static string Bcd_WriteResultIndeterminate => Get(nameof(Bcd_WriteResultIndeterminate));
+    /// <summary>软盘</summary>
+    internal static string BootOrderItem_FloppyDisk => Get(nameof(BootOrderItem_FloppyDisk));
+    /// <summary>IDE 硬盘</summary>
+    internal static string BootOrderItem_IdeHardDisk => Get(nameof(BootOrderItem_IdeHardDisk));
+    /// <summary>光驱</summary>
+    internal static string BootOrderItem_OpticalDrive => Get(nameof(BootOrderItem_OpticalDrive));
+    /// <summary>PXE 网络引导</summary>
+    internal static string BootOrderItem_PxeNetworkBoot => Get(nameof(BootOrderItem_PxeNetworkBoot));
+    /// <summary>SCSI 硬盘</summary>
+    internal static string BootOrderItem_ScsiHardDisk => Get(nameof(BootOrderItem_ScsiHardDisk));
+    /// <summary>未知设备</summary>
+    internal static string BootOrderItem_UnknownDevice => Get(nameof(BootOrderItem_UnknownDevice));
     /// <summary>当前配置未提供启动设备顺序。</summary>
     internal static string Boot_DeviceOrderUnavailable => Get(nameof(Boot_DeviceOrderUnavailable));
     /// <summary>启动设备已变化，请重新读取启动顺序。</summary>
@@ -81,6 +105,10 @@ internal static partial class SR
     internal static string Boot_VmGenerationUnrecognized => Get(nameof(Boot_VmGenerationUnrecognized));
     /// <summary>虚拟机 GUID 和启动顺序不能为空。</summary>
     internal static string Boot_VmGuidAndOrderRequired => Get(nameof(Boot_VmGuidAndOrderRequired));
+    /// <summary>取消</summary>
+    internal static string Btn_Cancel => Get(nameof(Btn_Cancel));
+    /// <summary>刷新</summary>
+    internal static string Btn_Refresh => Get(nameof(Btn_Refresh));
     /// <summary>快照已应用并重新启动，但重新挂载 GPU 分区失败：</summary>
     internal static string Checkpoint_AppliedGpuRemountFailed => Get(nameof(Checkpoint_AppliedGpuRemountFailed));
     /// <summary>快照已应用，但重新挂载 GPU 分区失败：</summary>
@@ -141,6 +169,8 @@ internal static partial class SR
     internal static string Common_CurrentUserIdentityReadFailed => Get(nameof(Common_CurrentUserIdentityReadFailed));
     /// <summary>存在多个同名虚拟机，请使用 GUID 指定目标。</summary>
     internal static string Common_DuplicateVmNameUseGuid => Get(nameof(Common_DuplicateVmNameUseGuid));
+    /// <summary>空</summary>
+    internal static string Common_Empty => Get(nameof(Common_Empty));
     /// <summary>仅第 1 代虚拟机支持</summary>
     internal static string Common_Gen1VmOnly => Get(nameof(Common_Gen1VmOnly));
     /// <summary>仅第 2 代虚拟机支持</summary>
@@ -149,6 +179,8 @@ internal static partial class SR
     internal static string Common_GpuProcessMemoryCounterAddFailed(object? arg0) => Format(nameof(Common_GpuProcessMemoryCounterAddFailed), arg0);
     /// <summary>HCS CPU 分组身份缺失或重复。</summary>
     internal static string Common_HcsCpuGroupIdentityInvalid => Get(nameof(Common_HcsCpuGroupIdentityInvalid));
+    /// <summary>主机</summary>
+    internal static string Common_Host => Get(nameof(Common_Host));
     /// <summary>宿主资源锁不能重复或逆序嵌套，应预先一次取得资源集合，或调用已持锁的内部实现。</summary>
     internal static string Common_HostLockOrderViolation => Get(nameof(Common_HostLockOrderViolation));
     /// <summary>释放宿主资源互斥量失败。</summary>
@@ -165,6 +197,14 @@ internal static partial class SR
     internal static string Common_HostSharedLockAcquireFailed => Get(nameof(Common_HostSharedLockAcquireFailed));
     /// <summary>无法确定当前 Hyper-V 调度器。</summary>
     internal static string Common_HyperVSchedulerUnknown => Get(nameof(Common_HyperVSchedulerUnknown));
+    /// <summary>、</summary>
+    internal static string Common_ListSeparator => Get(nameof(Common_ListSeparator));
+    /// <summary>无磁盘</summary>
+    internal static string Common_NoDisk => Get(nameof(Common_NoDisk));
+    /// <summary>（无名称）</summary>
+    internal static string Common_NoName => Get(nameof(Common_NoName));
+    /// <summary>无</summary>
+    internal static string Common_None => Get(nameof(Common_None));
     /// <summary>{0}失败：{1}</summary>
     internal static string Common_OperationFailedFormat(object? arg0, object? arg1) => Format(nameof(Common_OperationFailedFormat), arg0, arg1);
     /// <summary>需要 {0}（Build {1}）或更高版本</summary>
@@ -177,6 +217,10 @@ internal static partial class SR
     internal static string Common_SpecifiedVmNotFound => Get(nameof(Common_SpecifiedVmNotFound));
     /// <summary>包含未定义的重启原因。</summary>
     internal static string Common_UndefinedRestartReason => Get(nameof(Common_UndefinedRestartReason));
+    /// <summary>未知</summary>
+    internal static string Common_Unknown => Get(nameof(Common_Unknown));
+    /// <summary>未知交换机</summary>
+    internal static string Common_UnknownSwitch => Get(nameof(Common_UnknownSwitch));
     /// <summary>虚拟磁盘路径无效：</summary>
     internal static string Common_VhdPathInvalidPrefix => Get(nameof(Common_VhdPathInvalidPrefix));
     /// <summary>请提供虚拟磁盘文件路径。</summary>
@@ -193,6 +237,30 @@ internal static partial class SR
     internal static string Common_VmNotLocated => Get(nameof(Common_VmNotLocated));
     /// <summary>拉起 vmms 服务失败。</summary>
     internal static string Common_VmmsStartFailed => Get(nameof(Common_VmmsStartFailed));
+    /// <summary>开启动态内存时，关机后可改</summary>
+    internal static string Cond_DynRamStartup => Get(nameof(Cond_DynRamStartup));
+    /// <summary>当前系统或硬件不支持</summary>
+    internal static string Cond_HostSettingMissing => Get(nameof(Cond_HostSettingMissing));
+    /// <summary>关机后可修改</summary>
+    internal static string Cond_PoweredOff => Get(nameof(Cond_PoweredOff));
+    /// <summary>仅支持 ARM64 CPU</summary>
+    internal static string Cond_RequiresArm64 => Get(nameof(Cond_RequiresArm64));
+    /// <summary>宿主机硬件不支持嵌套隔离</summary>
+    internal static string Cond_RequiresHardwareIsolation => Get(nameof(Cond_RequiresHardwareIsolation));
+    /// <summary>仅支持 Intel CPU</summary>
+    internal static string Cond_RequiresIntel => Get(nameof(Cond_RequiresIntel));
+    /// <summary>需先开启“硬件性能计数器（PMU）”</summary>
+    internal static string Cond_RequiresPerfmonPmu => Get(nameof(Cond_RequiresPerfmonPmu));
+    /// <summary>仅支持 x64 CPU</summary>
+    internal static string Cond_RequiresX64 => Get(nameof(Cond_RequiresX64));
+    /// <summary>暂不支持此设置</summary>
+    internal static string Cond_UnknownSetting => Get(nameof(Cond_UnknownSetting));
+    /// <summary>暂不支持全局写入混合后备方式</summary>
+    internal static string Cond_UnsupportedBackingTypeHybrid => Get(nameof(Cond_UnsupportedBackingTypeHybrid));
+    /// <summary>暂不支持按 NUMA 节点配置内存访问跟踪</summary>
+    internal static string Cond_UnsupportedTrackingPerNuma => Get(nameof(Cond_UnsupportedTrackingPerNuma));
+    /// <summary>当前虚拟机版本不支持</summary>
+    internal static string Cond_UnsupportedVmVersion => Get(nameof(Cond_UnsupportedVmVersion));
     /// <summary>只有部署动作接受组件标识。</summary>
     internal static string Console_ComponentIdOnlyForDeploy => Get(nameof(Console_ComponentIdOnlyForDeploy));
     /// <summary>控制者需要观看权限。</summary>
@@ -277,6 +345,250 @@ internal static partial class SR
     internal static string CpuGroup_VmInventoryDuplicateGuid => Get(nameof(CpuGroup_VmInventoryDuplicateGuid));
     /// <summary>虚拟机清单包含无效 GUID。</summary>
     internal static string CpuGroup_VmInventoryInvalidGuid => Get(nameof(CpuGroup_VmInventoryInvalidGuid));
+    /// <summary>请先开启“暴露性能监控单元（PMU）”</summary>
+    internal static string Cpu_PerfmonPmuRequired => Get(nameof(Cpu_PerfmonPmuRequired));
+    /// <summary>新建虚拟磁盘.vhdx</summary>
+    internal static string Default_VhdName => Get(nameof(Default_VhdName));
+    /// <summary>操作失败</summary>
+    internal static string Dialog_Title_OperationFailed => Get(nameof(Dialog_Title_OperationFailed));
+    /// <summary>权限不足，请以管理员身份运行后重试</summary>
+    internal static string Err_AccessDenied => Get(nameof(Err_AccessDenied));
+    /// <summary>已停止等待操作完成，请刷新确认当前状态</summary>
+    internal static string Err_Cancelled => Get(nameof(Err_Cancelled));
+    /// <summary>差异虚拟硬盘链已断开：找不到父级虚拟硬盘文件</summary>
+    internal static string Err_DifferencingParentNotFound => Get(nameof(Err_DifferencingParentNotFound));
+    /// <summary>宿主机磁盘空间不足，无法完成此操作</summary>
+    internal static string Err_DiskFull => Get(nameof(Err_DiskFull));
+    /// <summary>虚拟机使用的磁盘或镜像文件正被其他程序占用，请关闭占用后重试</summary>
+    internal static string Err_FileInUse => Get(nameof(Err_FileInUse));
+    /// <summary>找不到虚拟机所需的磁盘、镜像或配置文件，请检查文件路径</summary>
+    internal static string Err_FileNotFound => Get(nameof(Err_FileNotFound));
+    /// <summary>操作未完成</summary>
+    internal static string Err_GenericDefault => Get(nameof(Err_GenericDefault));
+    /// <summary>授权此宿主机需要补充 Guardian XML 以核对证书对</summary>
+    internal static string Err_GuardianMetadataRequired => Get(nameof(Err_GuardianMetadataRequired));
+    /// <summary>宿主机可用内存不足，无法完成操作。请调小虚拟机内存或释放宿主机内存。</summary>
+    internal static string Err_InsufficientMemory => Get(nameof(Err_InsufficientMemory));
+    /// <summary>无法启动：还缺少 {0} MiB 内存</summary>
+    internal static string Err_InsufficientMemoryDeficit => Get(nameof(Err_InsufficientMemoryDeficit));
+    /// <summary>无法启动：还缺少 {0} MiB 内存（已超物理内存）</summary>
+    internal static string Err_InsufficientMemoryExceedsTotal => Get(nameof(Err_InsufficientMemoryExceedsTotal));
+    /// <summary>无法启动：可用内存不足以支付虚拟化开销</summary>
+    internal static string Err_InsufficientMemoryOverhead => Get(nameof(Err_InsufficientMemoryOverhead));
+    /// <summary>无法启动虚拟机：宿主机可用内存不足（当前配置需要 {0} MiB），请调小启动内存或释放宿主机内存</summary>
+    internal static string Err_InsufficientMemoryWithSize => Get(nameof(Err_InsufficientMemoryWithSize));
+    /// <summary>MAC 地址格式无效</summary>
+    internal static string Err_InvalidMacFormat => Get(nameof(Err_InvalidMacFormat));
+    /// <summary>参数配置无效或超出宿主机允许范围</summary>
+    internal static string Err_InvalidParameter => Get(nameof(Err_InvalidParameter));
+    /// <summary>虚拟机当前电源状态不允许此操作</summary>
+    internal static string Err_InvalidState => Get(nameof(Err_InvalidState));
+    /// <summary>虚拟机 GUID 不能为空</summary>
+    internal static string Err_InvalidVmGuid => Get(nameof(Err_InvalidVmGuid));
+    /// <summary>设置未能写入 Hyper-V，请刷新确认当前状态</summary>
+    internal static string Err_MethodFailed => Get(nameof(Err_MethodFailed));
+    /// <summary>找不到目标虚拟机或配置，请刷新后重试</summary>
+    internal static string Err_NotFound => Get(nameof(Err_NotFound));
+    /// <summary>虚拟 NUMA 已关闭，但内存设置未完成：{0}</summary>
+    internal static string Err_PartialVnumaDisable => Get(nameof(Err_PartialVnumaDisable));
+    /// <summary>内存已修改，但恢复虚拟 NUMA 失败：{0}</summary>
+    internal static string Err_PartialVnumaRestore => Get(nameof(Err_PartialVnumaRestore));
+    /// <summary>{0} 提交后读回 {1}（预期 {2}），请刷新核对</summary>
+    internal static string Err_ReadBackMismatch => Get(nameof(Err_ReadBackMismatch));
+    /// <summary>设置已提交但回读校验失败，请刷新确认结果</summary>
+    internal static string Err_ReadBackUnavailable => Get(nameof(Err_ReadBackUnavailable));
+    /// <summary>运行态调整静态内存失败：请确保虚拟机系统已完全启动且支持内存热调整，或先关机后修改</summary>
+    internal static string Err_RuntimeMemoryResizeFailed => Get(nameof(Err_RuntimeMemoryResizeFailed));
+    /// <summary>ARM64 宿主机未附带第 1 代虚拟机固件，不支持启动第 1 代虚拟机</summary>
+    internal static string Err_StartFailedGen1OnArm64 => Get(nameof(Err_StartFailedGen1OnArm64));
+    /// <summary>无法启动虚拟机：配置的 {0} 个虚拟 CPU 超过了当前宿主机 {1} 个逻辑 CPU 上限</summary>
+    internal static string Err_StartFailedProcessorTopology => Get(nameof(Err_StartFailedProcessorTopology));
+    /// <summary>无法启动虚拟机：当前宿主机系统或硬件不支持该虚拟机的部分配置</summary>
+    internal static string Err_StartFailedUnsupported => Get(nameof(Err_StartFailedUnsupported));
+    /// <summary>无法启动虚拟机：当前宿主机不支持以下已启用的配置：{0}。请关闭相关设置后重试。</summary>
+    internal static string Err_StartUnsupportedWithSuspects => Get(nameof(Err_StartUnsupportedWithSuspects));
+    /// <summary>等待系统响应超时，请刷新确认当前状态</summary>
+    internal static string Err_TimedOut => Get(nameof(Err_TimedOut));
+    /// <summary>当前宿主机系统或硬件不支持此设置</summary>
+    internal static string Err_Unsupported => Get(nameof(Err_Unsupported));
+    /// <summary>虚拟机网卡绑定的虚拟交换机已不存在，请检查网卡配置后重试</summary>
+    internal static string Err_VirtualSwitchNotFound => Get(nameof(Err_VirtualSwitchNotFound));
+    /// <summary>CXL 开启失败：当前系统不支持</summary>
+    internal static string Err_VmmsCrashedCxlRecovered => Get(nameof(Err_VmmsCrashedCxlRecovered));
+    /// <summary>修改未生效：Hyper-V 服务异常中断，请重试</summary>
+    internal static string Err_VmmsCrashedRecovered => Get(nameof(Err_VmmsCrashedRecovered));
+    /// <summary>修改未生效，且虚拟 NUMA 未能恢复，请刷新核对</summary>
+    internal static string Err_VmmsCrashedVnumaUnrestored => Get(nameof(Err_VmmsCrashedVnumaUnrestored));
+    /// <summary>Hyper-V 服务发生中断，结果尚未确认</summary>
+    internal static string Err_VmmsRecoveredOutcomeUnknown => Get(nameof(Err_VmmsRecoveredOutcomeUnknown));
+    /// <summary>Hyper-V 服务已停止，请检查系统服务后刷新</summary>
+    internal static string Err_VmmsRecoveryFailed => Get(nameof(Err_VmmsRecoveryFailed));
+    /// <summary>Hyper-V 服务已停止：{0}</summary>
+    internal static string Err_VmmsRecoveryFailedWithDetail => Get(nameof(Err_VmmsRecoveryFailedWithDetail));
+    /// <summary>Hyper-V 服务暂不可用，请稍后刷新重试</summary>
+    internal static string Err_VmmsUnavailable => Get(nameof(Err_VmmsUnavailable));
+    /// <summary>未选择分区</summary>
+    internal static string Error_Common_NoPartitionSelected => Get(nameof(Error_Common_NoPartitionSelected));
+    /// <summary>找不到虚拟机或 CPU 配置</summary>
+    internal static string Error_Cpu_ConfigNotFound => Get(nameof(Error_Cpu_ConfigNotFound));
+    /// <summary>此设备不支持直通分配</summary>
+    internal static string Error_DeviceNotAssignable => Get(nameof(Error_DeviceNotAssignable));
+    /// <summary>无法找到嵌入的 WPF 资源</summary>
+    internal static string Error_EmbeddedWpfResourceNotFound => Get(nameof(Error_EmbeddedWpfResourceNotFound));
+    /// <summary>外部交换机必须指定一个物理网卡</summary>
+    internal static string Error_ExternalSwitchRequiresPhysicalAdapter => Get(nameof(Error_ExternalSwitchRequiresPhysicalAdapter));
+    /// <summary>无法分配临时盘符</summary>
+    internal static string Error_Gpu_AssignDriveLetterFailed => Get(nameof(Error_Gpu_AssignDriveLetterFailed));
+    /// <summary>目标分区已开启 BitLocker 保护，请先解除 BitLocker</summary>
+    internal static string Error_Gpu_BitLocker => Get(nameof(Error_Gpu_BitLocker));
+    /// <summary>无法剥离磁盘：未在虚拟机配置中找到该磁盘</summary>
+    internal static string Error_Gpu_DiskNotFound => Get(nameof(Error_Gpu_DiskNotFound));
+    /// <summary>注入失败: {0}</summary>
+    internal static string Error_Gpu_InjectFailed(object? arg0) => Format(nameof(Error_Gpu_InjectFailed), arg0);
+    /// <summary>安装中止：目标分区 ({0}) 不是有效的系统分区</summary>
+    internal static string Error_Gpu_InvalidSystemPart => Get(nameof(Error_Gpu_InvalidSystemPart));
+    /// <summary>未能在任何硬盘上识别到有效分区。请确保系统已安装。</summary>
+    internal static string Error_Gpu_NoPartFound => Get(nameof(Error_Gpu_NoPartFound));
+    /// <summary>该 GPU 不支持分区</summary>
+    internal static string Error_Gpu_NoPartition => Get(nameof(Error_Gpu_NoPartition));
+    /// <summary>优化配置失败，将尝试继续</summary>
+    internal static string Error_Gpu_OptFail => Get(nameof(Error_Gpu_OptFail));
+    /// <summary>等待虚拟机关机超时</summary>
+    internal static string Error_Gpu_PowerOffTimeout => Get(nameof(Error_Gpu_PowerOffTimeout));
+    /// <summary>Windows 未应用请求的卷自动挂载状态</summary>
+    internal static string Error_Host_AutoMountStateMismatch => Get(nameof(Error_Host_AutoMountStateMismatch));
+    /// <summary>无法打开 Hyper-V 虚拟化注册表项</summary>
+    internal static string Error_Host_AzureFeatureSetRegistryUnavailable => Get(nameof(Error_Host_AzureFeatureSetRegistryUnavailable));
+    /// <summary>请输入两个有效的 MAC 地址，每个地址须包含 12 位十六进制字符</summary>
+    internal static string Error_Host_DynamicMacRangeInvalid => Get(nameof(Error_Host_DynamicMacRangeInvalid));
+    /// <summary>起始地址不能大于结束地址</summary>
+    internal static string Error_Host_DynamicMacRangeOrder => Get(nameof(Error_Host_DynamicMacRangeOrder));
+    /// <summary>无法打开 Hyper-V 虚拟化注册表项</summary>
+    internal static string Error_Host_OpenHclRegistryUnavailable => Get(nameof(Error_Host_OpenHclRegistryUnavailable));
+    /// <summary>找不到虚拟机实例</summary>
+    internal static string Error_Memory_VmNotFound => Get(nameof(Error_Memory_VmNotFound));
+    /// <summary>找不到分配对象</summary>
+    internal static string Error_Net_AllocNotFound => Get(nameof(Error_Net_AllocNotFound));
+    /// <summary>无法定位配置对象或创建模板失败</summary>
+    internal static string Error_Net_ConfigObject => Get(nameof(Error_Net_ConfigObject));
+    /// <summary>MAC 地址格式不正确（需 12 位十六进制）</summary>
+    internal static string Error_Net_MacInvalid => Get(nameof(Error_Net_MacInvalid));
+    /// <summary>硬件加速设置应用失败: {0}</summary>
+    internal static string Error_Net_Offload(object? arg0) => Format(nameof(Error_Net_Offload), arg0);
+    /// <summary>安全设置应用失败: {0}</summary>
+    internal static string Error_Net_Security(object? arg0) => Format(nameof(Error_Net_Security), arg0);
+    /// <summary>无法获取网卡模板</summary>
+    internal static string Error_Net_TemplateNotFound => Get(nameof(Error_Net_TemplateNotFound));
+    /// <summary>[错误] 找不到名为 '{0}' 的虚拟机。请检查虚拟机名称是否正确。</summary>
+    internal static string Error_Net_VmNotFound => Get(nameof(Error_Net_VmNotFound));
+    /// <summary>没有可用的盘符</summary>
+    internal static string Error_NoAvailableDriveLetters => Get(nameof(Error_NoAvailableDriveLetters));
+    /// <summary>操作失败：系统只允许存在一个 NAT 网络。  已有的 NAT 交换机是：“{0}”</summary>
+    internal static string Error_OnlyOneNatNetworkAllowed(object? arg0) => Format(nameof(Error_OnlyOneNatNetworkAllowed), arg0);
+    /// <summary>操作失败：物理网卡“{0}”已被交换机“{1}”使用</summary>
+    internal static string Error_PhysicalAdapterInUse(object? arg0, object? arg1) => Format(nameof(Error_PhysicalAdapterInUse), arg0, arg1);
+    /// <summary>未找到目标存储控制器</summary>
+    internal static string Error_Storage_ControllerNotFound => Get(nameof(Error_Storage_ControllerNotFound));
+    /// <summary>控制器 {0} #{1} 已满</summary>
+    internal static string Error_Storage_CtrlFull(object? arg0, object? arg1) => Format(nameof(Error_Storage_CtrlFull), arg0, arg1);
+    /// <summary>无法创建输出目录: {0}</summary>
+    internal static string Error_Storage_DirFail => Get(nameof(Error_Storage_DirFail));
+    /// <summary>该物理磁盘已分配给其他虚拟机</summary>
+    internal static string Error_Storage_DiskAlreadyAssigned => Get(nameof(Error_Storage_DiskAlreadyAssigned));
+    /// <summary>所选磁盘已发生变化，请刷新列表后重新选择</summary>
+    internal static string Error_Storage_DiskChanged => Get(nameof(Error_Storage_DiskChanged));
+    /// <summary>未找到目标磁盘</summary>
+    internal static string Error_Storage_DiskNotFound => Get(nameof(Error_Storage_DiskNotFound));
+    /// <summary>目标文件已存在，请改用其他文件名或先删除它</summary>
+    internal static string Error_Storage_FileExists => Get(nameof(Error_Storage_FileExists));
+    /// <summary>找不到要挂载的文件，请检查路径是否正确</summary>
+    internal static string Error_Storage_FileNotExist => Get(nameof(Error_Storage_FileNotExist));
+    /// <summary>第 1 代虚拟机的光盘无法在运行状态下添加（IDE 不支持热插拔）。请先关机。</summary>
+    internal static string Error_Storage_Gen1Dvd => Get(nameof(Error_Storage_Gen1Dvd));
+    /// <summary>第 1 代虚拟机的 IDE 控制器已满，无法添加光盘</summary>
+    internal static string Error_Storage_Gen1IdeFull => Get(nameof(Error_Storage_Gen1IdeFull));
+    /// <summary>IDE 设备无法在虚拟机运行时添加，请先关机</summary>
+    internal static string Error_Storage_IdeHotAdd => Get(nameof(Error_Storage_IdeHotAdd));
+    /// <summary>创建 ISO 镜像失败：{0}</summary>
+    internal static string Error_Storage_IsoBuildFail(object? arg0) => Format(nameof(Error_Storage_IsoBuildFail), arg0);
+    /// <summary>请指定以 .iso 结尾的绝对路径</summary>
+    internal static string Error_Storage_IsoPath => Get(nameof(Error_Storage_IsoPath));
+    /// <summary>创建 ISO 时必须指定源文件夹</summary>
+    internal static string Error_Storage_IsoSource => Get(nameof(Error_Storage_IsoSource));
+    /// <summary>没有可用的 SCSI 插槽</summary>
+    internal static string Error_Storage_NoScsi => Get(nameof(Error_Storage_NoScsi));
+    /// <summary>运行中的虚拟机没有可用的 SCSI 插槽</summary>
+    internal static string Error_Storage_NoScsiRunning => Get(nameof(Error_Storage_NoScsiRunning));
+    /// <summary>该虚拟机没有可用的存储插槽</summary>
+    internal static string Error_Storage_NoSlots => Get(nameof(Error_Storage_NoSlots));
+    /// <summary>该插槽已被占用，请选择其他位置</summary>
+    internal static string Error_Storage_Occupied => Get(nameof(Error_Storage_Occupied));
+    /// <summary>新建差异磁盘需指定存在的父磁盘文件</summary>
+    internal static string Error_Storage_ParentRequired => Get(nameof(Error_Storage_ParentRequired));
+    /// <summary>在 Hyper-V 中未找到物理磁盘 {0}</summary>
+    internal static string Error_Storage_PhysDiskNotFound(object? arg0) => Format(nameof(Error_Storage_PhysDiskNotFound), arg0);
+    /// <summary>物理直通磁盘无法修改路径，请移除后重新添加</summary>
+    internal static string Error_Storage_PhysicalMod => Get(nameof(Error_Storage_PhysicalMod));
+    /// <summary>未找到目标存储资源</summary>
+    internal static string Error_Storage_ResNotFound => Get(nameof(Error_Storage_ResNotFound));
+    /// <summary>无法在虚拟机运行时添加新的 SCSI 控制器，请先关机</summary>
+    internal static string Error_Storage_ScsiHotAdd => Get(nameof(Error_Storage_ScsiHotAdd));
+    /// <summary>请选择存储设备或文件</summary>
+    internal static string Error_Storage_SelectTarget => Get(nameof(Error_Storage_SelectTarget));
+    /// <summary>源文件夹不存在</summary>
+    internal static string Error_Storage_SourceNoExist => Get(nameof(Error_Storage_SourceNoExist));
+    /// <summary>错误</summary>
+    internal static string Error_Title => Get(nameof(Error_Title));
+    /// <summary>未知错误</summary>
+    internal static string Error_Unknown => Get(nameof(Error_Unknown));
+    /// <summary>当前虚拟机配置版本不支持此功能</summary>
+    internal static string Error_VerNotSupport => Get(nameof(Error_VerNotSupport));
+    /// <summary>未找到合成显示控制器</summary>
+    internal static string Error_Video_NoController => Get(nameof(Error_Video_NoController));
+    /// <summary>创建回滚未能删除以下文件或目录，请手动清理：{0}</summary>
+    internal static string Error_VmCreate_ArtifactCleanupFailed(object? arg0) => Format(nameof(Error_VmCreate_ArtifactCleanupFailed), arg0);
+    /// <summary>无法获取新建 VM 的 GUID</summary>
+    internal static string Error_VmCreate_NoGuid => Get(nameof(Error_VmCreate_NoGuid));
+    /// <summary>无法找到 Msvm_SecurityService</summary>
+    internal static string Error_VmCreate_NoSecurityService => Get(nameof(Error_VmCreate_NoSecurityService));
+    /// <summary>无法找到 VM 的 SecuritySettingData</summary>
+    internal static string Error_VmCreate_NoSecuritySettings => Get(nameof(Error_VmCreate_NoSecuritySettings));
+    /// <summary>DefineSystem 未返回 VM 路径</summary>
+    internal static string Error_VmCreate_NoSystemPath => Get(nameof(Error_VmCreate_NoSystemPath));
+    /// <summary>无法授予 Hyper-V 对所选 IGVM 文件的读取权限：{0}</summary>
+    internal static string Error_VmCreate_OpenHclIgvmPermission(object? arg0) => Format(nameof(Error_VmCreate_OpenHclIgvmPermission), arg0);
+    /// <summary>已终止虚拟机“{0}”的工作进程，但虚拟机仍未进入关机状态</summary>
+    internal static string Error_VmPower_StillNotOff(object? arg0) => Format(nameof(Error_VmPower_StillNotOff), arg0);
+    /// <summary>无法终止虚拟机“{0}”的 Hyper-V 工作进程：{1}</summary>
+    internal static string Error_VmPower_TerminateWorkerFailed(object? arg0, object? arg1) => Format(nameof(Error_VmPower_TerminateWorkerFailed), arg0, arg1);
+    /// <summary>无法获取虚拟机配置</summary>
+    internal static string Error_Vm_GetSettings => Get(nameof(Error_Vm_GetSettings));
+    /// <summary>未找到虚拟机 {0}</summary>
+    internal static string Error_Vm_NotFound(object? arg0) => Format(nameof(Error_Vm_NotFound), arg0);
+    /// <summary>WMI 类“{0}”无法创建实例</summary>
+    internal static string Error_Wmi_CreateInstanceFailed(object? arg0) => Format(nameof(Error_Wmi_CreateInstanceFailed), arg0);
+    /// <summary>[{0}] 分区 {1} ({2:F1} GB)</summary>
+    internal static string Format_PartitionDesc(object? arg0, object? arg1, object? arg2) => Format(nameof(Format_PartitionDesc), arg0, arg1, arg2);
+    /// <summary>{0} 核 / {1:0.#} GB / {2}</summary>
+    internal static string Format_VmSummary => Get(nameof(Format_VmSummary));
+    /// <summary>所选显示适配器类注册表项不存在</summary>
+    internal static string GpuDriverPackage_DisplayClassKeyMissing => Get(nameof(GpuDriverPackage_DisplayClassKeyMissing));
+    /// <summary>SetupAPI 返回的 INF 不存在：{0}</summary>
+    internal static string GpuDriverPackage_InfNotFound(object? arg0) => Format(nameof(GpuDriverPackage_InfNotFound), arg0);
+    /// <summary>无法将所选 GPU-PV 实例映射到显示适配器类注册表项</summary>
+    internal static string GpuDriverPackage_InstanceMapFailed => Get(nameof(GpuDriverPackage_InstanceMapFailed));
+    /// <summary>无效的 DriverStore INF 路径：{0}</summary>
+    internal static string GpuDriverPackage_InvalidInfPath(object? arg0) => Format(nameof(GpuDriverPackage_InvalidInfPath), arg0);
+    /// <summary>无效的 DriverStore 驱动包路径：{0}</summary>
+    internal static string GpuDriverPackage_InvalidPackagePath(object? arg0) => Format(nameof(GpuDriverPackage_InvalidPackagePath), arg0);
+    /// <summary>SetupAPI 返回了 DriverStore\FileRepository 之外的路径：{0}</summary>
+    internal static string GpuDriverPackage_OutsideFileRepository(object? arg0) => Format(nameof(GpuDriverPackage_OutsideFileRepository), arg0);
+    /// <summary>所选显示适配器未提供已发布 INF 名称</summary>
+    internal static string GpuDriverPackage_PublishedInfMissing => Get(nameof(GpuDriverPackage_PublishedInfMissing));
+    /// <summary>修复失败:</summary>
+    internal static string GpuRepair_RepairFailed => Get(nameof(GpuRepair_RepairFailed));
+    /// <summary>找不到该虚拟机的 .vmcx 配置文件</summary>
+    internal static string GpuRepair_VmcxNotFound => Get(nameof(GpuRepair_VmcxNotFound));
     /// <summary>GPU 适配器身份不唯一。</summary>
     internal static string Gpu_AdapterIdentityNotUnique => Get(nameof(Gpu_AdapterIdentityNotUnique));
     /// <summary>移除后仍存在该 GPU 适配器。</summary>
@@ -293,12 +605,22 @@ internal static partial class SR
     internal static string Gpu_BackupLabel => Get(nameof(Gpu_BackupLabel));
     /// <summary>备份路径必须与目标位于同一来宾目录。</summary>
     internal static string Gpu_BackupPathDirectoryMismatch => Get(nameof(Gpu_BackupPathDirectoryMismatch));
+    /// <summary>无法移除本次部署新增的 GPU 分配。请重试清理后再开始新的部署。</summary>
+    internal static string Gpu_CleanupRequired => Get(nameof(Gpu_CleanupRequired));
     /// <summary>GPU 配置已变化，请重新扫描。</summary>
     internal static string Gpu_ConfigChangedRescanRequired => Get(nameof(Gpu_ConfigChangedRescanRequired));
+    /// <summary>无法精确识别所选显卡需要的驱动。是否继续？</summary>
+    internal static string Gpu_ConfirmFullDriverFallback => Get(nameof(Gpu_ConfirmFullDriverFallback));
+    /// <summary>无法精确识别所选 NPU 需要的驱动。是否继续？</summary>
+    internal static string Gpu_ConfirmFullDriverFallbackNpu => Get(nameof(Gpu_ConfirmFullDriverFallbackNpu));
+    /// <summary>部署 GPU 驱动需要关闭虚拟机。现在强制关机吗？虚拟机内未保存的数据可能丢失。</summary>
+    internal static string Gpu_ConfirmPowerOff => Get(nameof(Gpu_ConfirmPowerOff));
     /// <summary>未留下创建回执。</summary>
     internal static string Gpu_CreationReceiptMissing => Get(nameof(Gpu_CreationReceiptMissing));
     /// <summary>本次调用没有可核实的创建回执。</summary>
     internal static string Gpu_CreationReceiptNotVerifiable => Get(nameof(Gpu_CreationReceiptNotVerifiable));
+    /// <summary>此操作不适用于当前部署状态。请读取最新状态后重试。</summary>
+    internal static string Gpu_DecisionExpired => Get(nameof(Gpu_DecisionExpired));
     /// <summary>依赖文件未位于 FileRepository 包子目录内: {0}</summary>
     internal static string Gpu_DependencyOutsidePackageDirectory(object? arg0) => Format(nameof(Gpu_DependencyOutsidePackageDirectory), arg0);
     /// <summary>部署操作仍有未确认结束的底层任务，请先核实原任务。</summary>
@@ -357,6 +679,8 @@ internal static partial class SR
     internal static string Gpu_IntelMultiGpuMdfPathConflict(object? arg0, object? arg1, object? arg2) => Format(nameof(Gpu_IntelMultiGpuMdfPathConflict), arg0, arg1, arg2);
     /// <summary>Intel 显示类子键 {0} 存在多卡运行时配置冲突。</summary>
     internal static string Gpu_IntelMultiGpuRuntimeConflict(object? arg0) => Format(nameof(Gpu_IntelMultiGpuRuntimeConflict), arg0);
+    /// <summary>所选分区不可用、已经变化，或不是支持的 Windows 系统分区</summary>
+    internal static string Gpu_InvalidPartition => Get(nameof(Gpu_InvalidPartition));
     /// <summary>目录联接目标位于来宾卷之外：{0}</summary>
     internal static string Gpu_JunctionTargetOutsideGuestVolume(object? arg0) => Format(nameof(Gpu_JunctionTargetOutsideGuestVolume), arg0);
     /// <summary>无法打开已加载的离线注册表。</summary>
@@ -543,6 +867,26 @@ internal static partial class SR
     internal static string Gpu_SkippingNonDisplayCopyInf(object? arg0) => Format(nameof(Gpu_SkippingNonDisplayCopyInf), arg0);
     /// <summary>拒绝用源文件覆盖自身：{0}</summary>
     internal static string Gpu_SourceFileSelfOverwriteRefused(object? arg0) => Format(nameof(Gpu_SourceFileSelfOverwriteRefused), arg0);
+    /// <summary>虚拟机“{0}”存在残缺的 GPU 分区，或分配的 GPU 在当前宿主机已不存在，导致无法开机。  是否清除并重试？</summary>
+    internal static string Gpu_StaleMessage => Get(nameof(Gpu_StaleMessage));
+    /// <summary>虚拟机“{0}”的 GPU 仍在宿主机上，但设备路径已变化，导致无法开机。  是否更新指向并重试？</summary>
+    internal static string Gpu_StalePathMessage => Get(nameof(Gpu_StalePathMessage));
+    /// <summary>检测到 GPU 路径变化</summary>
+    internal static string Gpu_StalePathTitle => Get(nameof(Gpu_StalePathTitle));
+    /// <summary>更新并重试</summary>
+    internal static string Gpu_StaleRebindConfirm => Get(nameof(Gpu_StaleRebindConfirm));
+    /// <summary>已更新 {0} 个 GPU 指向，正在重试开机…</summary>
+    internal static string Gpu_StaleRebound(object? arg0) => Format(nameof(Gpu_StaleRebound), arg0);
+    /// <summary>清除并重试</summary>
+    internal static string Gpu_StaleRemoveConfirm => Get(nameof(Gpu_StaleRemoveConfirm));
+    /// <summary>已清除 {0} 个失效 GPU 分区，正在重试开机…</summary>
+    internal static string Gpu_StaleRemovedMsg(object? arg0) => Format(nameof(Gpu_StaleRemovedMsg), arg0);
+    /// <summary>修复失效 GPU 分区失败</summary>
+    internal static string Gpu_StaleRepairFail => Get(nameof(Gpu_StaleRepairFail));
+    /// <summary>已修复 GPU 配置，正在重试开机…</summary>
+    internal static string Gpu_StaleRepaired => Get(nameof(Gpu_StaleRepaired));
+    /// <summary>检测到失效的 GPU 分区</summary>
+    internal static string Gpu_StaleTitle => Get(nameof(Gpu_StaleTitle));
     /// <summary>目标目录位于来宾卷之外。</summary>
     internal static string Gpu_TargetDirectoryOutsideGuestVolume => Get(nameof(Gpu_TargetDirectoryOutsideGuestVolume));
     /// <summary>目标是目录而非文件：{0}</summary>
@@ -561,7 +905,7 @@ internal static partial class SR
     internal static string Gpu_TargetUnverifiedReparsePoint(object? arg0) => Format(nameof(Gpu_TargetUnverifiedReparsePoint), arg0);
     /// <summary>目标虚拟机已不存在。</summary>
     internal static string Gpu_TargetVmNotFound => Get(nameof(Gpu_TargetVmNotFound));
-    /// <summary>临时磁盘资源尚未恢复，请调用 RetryCleanupAsync。</summary>
+    /// <summary>虚拟磁盘尚未卸载，请重试清理。</summary>
     internal static string Gpu_TemporaryDiskNotRestoredCallRetry => Get(nameof(Gpu_TemporaryDiskNotRestoredCallRetry));
     /// <summary>临时磁盘资源尚未恢复，请核实后重试清理。</summary>
     internal static string Gpu_TemporaryDiskNotRestoredVerifyCleanup => Get(nameof(Gpu_TemporaryDiskNotRestoredVerifyCleanup));
@@ -599,7 +943,7 @@ internal static partial class SR
     internal static string Gpu_VmConfigNotFound => Get(nameof(Gpu_VmConfigNotFound));
     /// <summary>虚拟机必须处于关闭状态。</summary>
     internal static string Gpu_VmMustBeOff => Get(nameof(Gpu_VmMustBeOff));
-    /// <summary>恢复磁盘前需要虚拟机保持关闭，Core 未自动关机。</summary>
+    /// <summary>请先关闭虚拟机，再恢复磁盘。</summary>
     internal static string Gpu_VmMustBeOffForDiskRestore => Get(nameof(Gpu_VmMustBeOffForDiskRestore));
     /// <summary>扫描分区前必须关闭虚拟机。</summary>
     internal static string Gpu_VmMustBeOffForPartitionScan => Get(nameof(Gpu_VmMustBeOffForPartitionScan));
@@ -679,6 +1023,10 @@ internal static partial class SR
     internal static string HostGpu_HardwareGpuSchedulingKeyOpenFailed => Get(nameof(HostGpu_HardwareGpuSchedulingKeyOpenFailed));
     /// <summary>未找到宿主 NUMA 设置。</summary>
     internal static string HostMemory_NumaSettingsNotFound => Get(nameof(HostMemory_NumaSettingsNotFound));
+    /// <summary>Hypervisor 未激活</summary>
+    internal static string HostPageViewModel_HypervisorInactive => Get(nameof(HostPageViewModel_HypervisorInactive));
+    /// <summary>vmms 服务缺失</summary>
+    internal static string HostPageViewModel_VmmsMissing => Get(nameof(HostPageViewModel_VmmsMissing));
     /// <summary>无法排除已有别名挂载：</summary>
     internal static string HostStorage_AliasMountUnverified => Get(nameof(HostStorage_AliasMountUnverified));
     /// <summary>同一映像文件对应多个不同挂载，无法确定唯一目标。</summary>
@@ -989,6 +1337,14 @@ internal static partial class SR
     internal static string Iso_SourceDirectoryNotFound(object? arg0) => Format(nameof(Iso_SourceDirectoryNotFound), arg0);
     /// <summary>至少需要一个 ISO 源目录。</summary>
     internal static string Iso_SourceDirectoryRequired => Get(nameof(Iso_SourceDirectoryRequired));
+    /// <summary>显卡</summary>
+    internal static string Label_Gpu => Get(nameof(Label_Gpu));
+    /// <summary>IP 地址</summary>
+    internal static string Label_IpAddress => Get(nameof(Label_IpAddress));
+    /// <summary>IPsec 任务卸载</summary>
+    internal static string Label_Ipsec => Get(nameof(Label_Ipsec));
+    /// <summary>请选择要安装驱动的分区</summary>
+    internal static string Label_SelectPart => Get(nameof(Label_SelectPart));
     /// <summary>不支持的内存访问跟踪粒度编码。</summary>
     internal static string Memory_AccessTrackingGranularityUnsupported => Get(nameof(Memory_AccessTrackingGranularityUnsupported));
     /// <summary>不支持的内存访问跟踪状态编码。</summary>
@@ -1003,8 +1359,9 @@ internal static partial class SR
     internal static string Memory_BufferPercentageOutOfRange => Get(nameof(Memory_BufferPercentageOutOfRange));
     /// <summary>动态内存最小值与最大值必须大于 0 MiB。</summary>
     internal static string Memory_DynamicBoundsMustBePositive => Get(nameof(Memory_DynamicBoundsMustBePositive));
-    /// <summary>动态内存最小值不能大于最大值。</summary>
+    /// <summary>运行时只能调高最大内存。请先关机再调低。</summary>
     internal static string Memory_LiveMaximumDecrease => Get(nameof(Memory_LiveMaximumDecrease));
+    /// <summary>动态内存最小值不能大于最大值。</summary>
     internal static string Memory_DynamicMinimumExceedsMaximum => Get(nameof(Memory_DynamicMinimumExceedsMaximum));
     /// <summary>开启 CXL 失败，Hyper-V 服务已自动恢复且配置未发生变更。</summary>
     internal static string Memory_EnableCxlFailedServiceRecovered => Get(nameof(Memory_EnableCxlFailedServiceRecovered));
@@ -1066,6 +1423,68 @@ internal static partial class SR
     internal static string Mmio_PropertyUnsupported => Get(nameof(Mmio_PropertyUnsupported));
     /// <summary>虚拟机 GUID 和 MMIO 配置不能为空。</summary>
     internal static string Mmio_VmGuidAndConfigRequired => Get(nameof(Mmio_VmGuidAndConfigRequired));
+    /// <summary>GPU 分区已成功创建</summary>
+    internal static string Msg_Gpu_AssignOk => Get(nameof(Msg_Gpu_AssignOk));
+    /// <summary>正在分配临时盘符（磁盘 {0}，分区 {1}）…</summary>
+    internal static string Msg_Gpu_AssignTempDrive(object? arg0, object? arg1) => Format(nameof(Msg_Gpu_AssignTempDrive), arg0, arg1);
+    /// <summary>检测到目标分区已开启 BitLocker 保护，请先解除 BitLocker 后再继续，或选择跳过驱动</summary>
+    internal static string Msg_Gpu_BitLockerRequired => Get(nameof(Msg_Gpu_BitLockerRequired));
+    /// <summary>检查虚拟机电源状态…</summary>
+    internal static string Msg_Gpu_CheckingPower => Get(nameof(Msg_Gpu_CheckingPower));
+    /// <summary>虚拟机设置OK</summary>
+    internal static string Msg_Gpu_ConfigOk => Get(nameof(Msg_Gpu_ConfigOk));
+    /// <summary>正在创建 GPU 分区…</summary>
+    internal static string Msg_Gpu_Creating => Get(nameof(Msg_Gpu_Creating));
+    /// <summary>[物理磁盘] 正在锁定并剥离磁盘 {0}…</summary>
+    internal static string Msg_Gpu_DismountingDisk(object? arg0) => Format(nameof(Msg_Gpu_DismountingDisk), arg0);
+    /// <summary>Windows 驱动安装成功</summary>
+    internal static string Msg_Gpu_DriverOk => Get(nameof(Msg_Gpu_DriverOk));
+    /// <summary>已跳过</summary>
+    internal static string Msg_Gpu_DriverSkipped => Get(nameof(Msg_Gpu_DriverSkipped));
+    /// <summary>正在执行: {0}…</summary>
+    internal static string Msg_Gpu_ExecTask(object? arg0) => Format(nameof(Msg_Gpu_ExecTask), arg0);
+    /// <summary>正在注入 GPU 注册表项…</summary>
+    internal static string Msg_Gpu_InjectingReg => Get(nameof(Msg_Gpu_InjectingReg));
+    /// <summary>检测到 Linux 分区与 BitLocker 分区，暂不支持向 Linux 分区注入驱动，BitLocker 分区需先解除保护。</summary>
+    internal static string Msg_Gpu_LinuxAndBitLockerUnsupported => Get(nameof(Msg_Gpu_LinuxAndBitLockerUnsupported));
+    /// <summary>请手动选择操作系统所在的分区…</summary>
+    internal static string Msg_Gpu_ManualSelect => Get(nameof(Msg_Gpu_ManualSelect));
+    /// <summary>正在配置 MMIO 地址空间…</summary>
+    internal static string Msg_Gpu_Mmio => Get(nameof(Msg_Gpu_Mmio));
+    /// <summary>MMIO 地址空间配置完成</summary>
+    internal static string Msg_Gpu_MmioOk => Get(nameof(Msg_Gpu_MmioOk));
+    /// <summary>未检测到可用的 Windows 系统分区。请检查分区或选择跳过驱动。</summary>
+    internal static string Msg_Gpu_NoUsableWindowsPart => Get(nameof(Msg_Gpu_NoUsableWindowsPart));
+    /// <summary>虚拟机已关机</summary>
+    internal static string Msg_Gpu_Off => Get(nameof(Msg_Gpu_Off));
+    /// <summary>正在扫描所有挂载硬盘的分区…</summary>
+    internal static string Msg_Gpu_Scanning => Get(nameof(Msg_Gpu_Scanning));
+    /// <summary>请选择未加密的 Windows 系统分区。已开启 BitLocker 的分区需先解除 BitLocker。</summary>
+    internal static string Msg_Gpu_SelectPartWithBitLocker => Get(nameof(Msg_Gpu_SelectPartWithBitLocker));
+    /// <summary>请选择目标 Windows 系统分区。暂不支持向 Linux 分区自动注入驱动。</summary>
+    internal static string Msg_Gpu_SelectPartWithLinux => Get(nameof(Msg_Gpu_SelectPartWithLinux));
+    /// <summary>请选择未加密的 Windows 系统分区。暂不支持向 Linux 分区注入驱动，BitLocker 分区需先解除保护。</summary>
+    internal static string Msg_Gpu_SelectPartWithLinuxAndBitLocker => Get(nameof(Msg_Gpu_SelectPartWithLinuxAndBitLocker));
+    /// <summary>正在同步驱动文件…</summary>
+    internal static string Msg_Gpu_SyncingFiles => Get(nameof(Msg_Gpu_SyncingFiles));
+    /// <summary>[成功] {0}: {1}</summary>
+    internal static string Msg_Gpu_TaskOk(object? arg0, object? arg1) => Format(nameof(Msg_Gpu_TaskOk), arg0, arg1);
+    /// <summary>等待扫描分区…</summary>
+    internal static string Msg_Gpu_WaitingScan => Get(nameof(Msg_Gpu_WaitingScan));
+    /// <summary>请先创建虚拟交换机</summary>
+    internal static string Msg_Net_CreateSwitchFirst => Get(nameof(Msg_Net_CreateSwitchFirst));
+    /// <summary>NPU 分区已成功创建</summary>
+    internal static string Msg_Npu_AssignOk => Get(nameof(Msg_Npu_AssignOk));
+    /// <summary>正在创建 NPU 分区…</summary>
+    internal static string Msg_Npu_Creating => Get(nameof(Msg_Npu_Creating));
+    /// <summary>正在关闭虚拟机…</summary>
+    internal static string Msg_PCIe_ShuttingDownVm => Get(nameof(Msg_PCIe_ShuttingDownVm));
+    /// <summary>已跳过</summary>
+    internal static string Msg_Skip => Get(nameof(Msg_Skip));
+    /// <summary>设备已移除</summary>
+    internal static string Msg_Storage_Removed => Get(nameof(Msg_Storage_Removed));
+    /// <summary>网络适配器</summary>
+    internal static string Net_DefaultAdapterName => Get(nameof(Net_DefaultAdapterName));
     /// <summary>初始化前网卡已存在其他附属资源，未继续创建连接资源。</summary>
     internal static string Network_AdapterHasDependentResources => Get(nameof(Network_AdapterHasDependentResources));
     /// <summary>初始化前网卡已不存在或配置已变化，未继续创建连接资源。</summary>
@@ -1098,8 +1517,14 @@ internal static partial class SR
     internal static string Network_Gen1UnconfirmedForLegacyAdapter => Get(nameof(Network_Gen1UnconfirmedForLegacyAdapter));
     /// <summary>第 2 代虚拟机不支持添加旧版网卡。</summary>
     internal static string Network_Gen2LegacyAdapterUnsupported => Get(nameof(Network_Gen2LegacyAdapterUnsupported));
+    /// <summary>移动热点已开启或正在切换状态。请自行在 Windows 设置中关闭移动热点，再重试 NAT 配置。</summary>
+    internal static string Network_HotspotConflict => Get(nameof(Network_HotspotConflict));
+    /// <summary>无法检查移动热点状态，尚未修改交换机：{0}</summary>
+    internal static string Network_HotspotUnknown(object? arg0) => Format(nameof(Network_HotspotUnknown), arg0);
     /// <summary>无法确认本次新网卡的身份。</summary>
     internal static string Network_NewAdapterIdentityUnconfirmed => Get(nameof(Network_NewAdapterIdentityUnconfirmed));
+    /// <summary>无法读取端口配置，请刷新后重试</summary>
+    internal static string Network_PortStateUnavailable => Get(nameof(Network_PortStateUnavailable));
     /// <summary>无法确认自动撤销后的资源状态：</summary>
     internal static string Network_PostRollbackStateUnconfirmed => Get(nameof(Network_PostRollbackStateUnconfirmed));
     /// <summary>无法核对初始化前的网卡状态：</summary>
@@ -1134,12 +1559,56 @@ internal static partial class SR
     internal static string Network_TargetVmNotFoundAfterCreate => Get(nameof(Network_TargetVmNotFoundAfterCreate));
     /// <summary>底层未完成移除。</summary>
     internal static string Network_UnderlyingRemovalIncomplete => Get(nameof(Network_UnderlyingRemovalIncomplete));
+    /// <summary>所选网卡已不可用，请刷新后重新选择</summary>
+    internal static string Network_UpstreamMissing => Get(nameof(Network_UpstreamMissing));
     /// <summary>VLAN ID 必须为 0 至 4094。</summary>
     internal static string Network_VlanIdOutOfRange => Get(nameof(Network_VlanIdOutOfRange));
     /// <summary>VLAN 模式无效。</summary>
     internal static string Network_VlanModeInvalid => Get(nameof(Network_VlanModeInvalid));
     /// <summary>无法读取当前虚拟机配置。</summary>
     internal static string Network_VmConfigReadFailed => Get(nameof(Network_VmConfigReadFailed));
+    /// <summary>{0} 正被占用，无法停用，请关闭占用程序或重启后重试。</summary>
+    internal static string PCIePage_Error_DeviceBusy(object? arg0) => Format(nameof(PCIePage_Error_DeviceBusy), arg0);
+    /// <summary>执行时遇到错误：  {0}</summary>
+    internal static string PCIePage_Error_ExecutionGeneric(object? arg0) => Format(nameof(PCIePage_Error_ExecutionGeneric), arg0);
+    /// <summary>{0} 直通失败：{1}，已还给宿主机。 自动启用失败，请在设备管理器中启用或重启。</summary>
+    internal static string PCIePage_Error_FailedEnableAfterReturn(object? arg0, object? arg1) => Format(nameof(PCIePage_Error_FailedEnableAfterReturn), arg0, arg1);
+    /// <summary>{0} 直通失败：{1}，已还给宿主机。</summary>
+    internal static string PCIePage_Error_FailedRestoredToHost(object? arg0, object? arg1) => Format(nameof(PCIePage_Error_FailedRestoredToHost), arg0, arg1);
+    /// <summary>{0} 直通失败：{1}。 还给宿主机失败，设备当前处于已卸除状态，请手动归还或重启。</summary>
+    internal static string PCIePage_Error_FailedReturnToHost(object? arg0, object? arg1) => Format(nameof(PCIePage_Error_FailedReturnToHost), arg0, arg1);
+    /// <summary>pcip.sys 加载失败，请重启宿主机后重试</summary>
+    internal static string PCIePage_Error_PcipLoadFailedRestart => Get(nameof(PCIePage_Error_PcipLoadFailedRestart));
+    /// <summary>pcip.sys 加载失败（{0}）</summary>
+    internal static string PCIePage_Error_PcipLoadFailedWithReason(object? arg0) => Format(nameof(PCIePage_Error_PcipLoadFailedWithReason), arg0);
+    /// <summary>{0} 还关联以下设备：  {1}  是否同样连接到“{2}”？</summary>
+    internal static string PCIePage_Msg_CompanionDevice(object? arg0, object? arg1, object? arg2) => Format(nameof(PCIePage_Msg_CompanionDevice), arg0, arg1, arg2);
+    /// <summary>更新 MMIO 会关闭虚拟机“{0}”。如果宿主机没有已保存的上限，还会修改 MMIO 配置并启停虚拟机进行探测。结束后虚拟机保持关机，之后拒绝其他设备确认，不会撤销这些修改。是否继续？</summary>
+    internal static string PCIePage_Msg_ConfirmMmioUpdate(object? arg0) => Format(nameof(PCIePage_Msg_ConfirmMmioUpdate), arg0);
+    /// <summary>“{0}”还连接着以下设备：  {1}  直通后宿主机将无法使用这些设备。是否继续？</summary>
+    internal static string PCIePage_Msg_InputDeviceWarning(object? arg0, object? arg1) => Format(nameof(PCIePage_Msg_InputDeviceWarning), arg0, arg1);
+    /// <summary>“{0}”是宿主机当前唯一的 GPU。 直通后宿主机将失去视频输出，物理屏幕可能黑屏。 是否继续？</summary>
+    internal static string PCIePage_Msg_LastGpuWarning(object? arg0) => Format(nameof(PCIePage_Msg_LastGpuWarning), arg0);
+    /// <summary>“{0}”是宿主机当前的主显示输出 GPU。 直通后接在该卡上的物理屏幕可能黑屏。 是否继续？</summary>
+    internal static string PCIePage_Msg_PostPathGpuWarning(object? arg0) => Format(nameof(PCIePage_Msg_PostPathGpuWarning), arg0);
+    /// <summary>该存储控制器包含分页文件、休眠文件或转储磁盘：  {0}  不能从宿主机卸下。</summary>
+    internal static string PCIePage_Msg_StorageHasSpecialDisk(object? arg0) => Format(nameof(PCIePage_Msg_StorageHasSpecialDisk), arg0);
+    /// <summary>该存储控制器挂着系统盘或启动盘：  {0}  无法直通（直通会使主机无法启动）。</summary>
+    internal static string PCIePage_Msg_StorageHasSystemDisk(object? arg0) => Format(nameof(PCIePage_Msg_StorageHasSystemDisk), arg0);
+    /// <summary>该存储控制器挂着以下在线磁盘：  {0}  直通前需先将它们脱机（脱机后主机将无法访问这些盘）。是否继续？</summary>
+    internal static string PCIePage_Msg_StorageOffline(object? arg0) => Format(nameof(PCIePage_Msg_StorageOffline), arg0);
+    /// <summary>关联设备确认</summary>
+    internal static string PCIePage_Title_CompanionDevice => Get(nameof(PCIePage_Title_CompanionDevice));
+    /// <summary>警告：主机可能会失去输入控制！</summary>
+    internal static string PCIePage_Title_InputDeviceWarning => Get(nameof(PCIePage_Title_InputDeviceWarning));
+    /// <summary>警告：主机可能会失去视频输出！</summary>
+    internal static string PCIePage_Title_LastGpuWarning => Get(nameof(PCIePage_Title_LastGpuWarning));
+    /// <summary>MMIO 空间过小</summary>
+    internal static string PCIePage_Title_MmioSpaceTooSmall => Get(nameof(PCIePage_Title_MmioSpaceTooSmall));
+    /// <summary>脱机磁盘后直通</summary>
+    internal static string PCIePage_Title_StorageOffline => Get(nameof(PCIePage_Title_StorageOffline));
+    /// <summary>修改虚拟机的关机动作为强制断电…</summary>
+    internal static string PCIeService_SetShutdownToTurnOff => Get(nameof(PCIeService_SetShutdownToTurnOff));
     /// <summary>PCIe 分配目标必须是宿主或虚拟机，未分配只能表示当前状态。</summary>
     internal static string Pcie_AssignmentTargetCannotBeUnassigned => Get(nameof(Pcie_AssignmentTargetCannotBeUnassigned));
     /// <summary>未知的 PCIe 分配归属。</summary>
@@ -1236,15 +1705,15 @@ internal static partial class SR
     internal static string Power_GpuSelectionNotApplicable => Get(nameof(Power_GpuSelectionNotApplicable));
     /// <summary>（原启动错误：{0}）</summary>
     internal static string Power_OriginalStartErrorSuffix(object? arg0) => Format(nameof(Power_OriginalStartErrorSuffix), arg0);
-
+    /// <summary>虚拟机已重启，但重新挂载保存前的 GPU 分区失败：</summary>
     internal static string Power_RestartRemountGpuFailed => Get(nameof(Power_RestartRemountGpuFailed));
-
+    /// <summary>虚拟机已恢复运行，但重新挂载保存前的 GPU 分区失败：</summary>
     internal static string Power_ResumedRemountGpuFailed => Get(nameof(Power_ResumedRemountGpuFailed));
-
+    /// <summary>保存虚拟机状态失败，且重新挂载 GPU 分区失败。保存错误：{0}，重挂错误：{1}</summary>
     internal static string Power_SaveAndRemountGpuFailed(object? arg0, object? arg1) => Format(nameof(Power_SaveAndRemountGpuFailed), arg0, arg1);
-
+    /// <summary>保存前记录 GPU 分区配置失败：</summary>
     internal static string Power_SavePersistGpuFailed => Get(nameof(Power_SavePersistGpuFailed));
-
+    /// <summary>虚拟机已关闭，但重新挂载保存前的 GPU 分区失败：</summary>
     internal static string Power_TurnOffRemountGpuFailed => Get(nameof(Power_TurnOffRemountGpuFailed));
     /// <summary>未能在限定时间内确认虚拟机已完全关机。</summary>
     internal static string Power_ShutdownConfirmationTimedOut => Get(nameof(Power_ShutdownConfirmationTimedOut));
@@ -1788,6 +2257,7 @@ internal static partial class SR
     internal static string Query_GpuPerformance_AdapterGpu3d => Get(nameof(Query_GpuPerformance_AdapterGpu3d));
     /// <summary>单卡计算引擎使用率</summary>
     internal static string Query_GpuPerformance_AdapterGpuCompute => Get(nameof(Query_GpuPerformance_AdapterGpuCompute));
+    /// <summary>适配器各物理引擎占用率</summary>
     internal static string Query_GpuPerformance_AdapterGpuNodes => Get(nameof(Query_GpuPerformance_AdapterGpuNodes));
     /// <summary>单卡 GPU 复制引擎使用率</summary>
     internal static string Query_GpuPerformance_AdapterGpuCopy => Get(nameof(Query_GpuPerformance_AdapterGpuCopy));
@@ -2361,6 +2831,92 @@ internal static partial class SR
     internal static string Security_UnrecognizedGuardianXml => Get(nameof(Security_UnrecognizedGuardianXml));
     /// <summary>仅第 2 代虚拟机支持 vTPM。</summary>
     internal static string Security_VtpmRequiresGen2 => Get(nameof(Security_VtpmRequiresGen2));
+    /// <summary>当前宿主不支持修改串口 DebuggerMode。</summary>
+    internal static string Serial_Error_DebuggerModeUnsupported => Get(nameof(Serial_Error_DebuggerModeUnsupported));
+    /// <summary>开启内核调试模式需要先指定命名管道。</summary>
+    internal static string Serial_Error_DebuggerRequiresPipe => Get(nameof(Serial_Error_DebuggerRequiresPipe));
+    /// <summary>虚拟机 GUID 不能为空。</summary>
+    internal static string Serial_Error_EmptyVmGuid => Get(nameof(Serial_Error_EmptyVmGuid));
+    /// <summary>串口编号必须为 1（COM 1）或 2（COM 2）。</summary>
+    internal static string Serial_Error_InvalidPortNumber => Get(nameof(Serial_Error_InvalidPortNumber));
+    /// <summary>仅支持本机命名管道，示例：\\.\pipe\my-vm-com1。</summary>
+    internal static string Serial_Error_LocalPipeOnly => Get(nameof(Serial_Error_LocalPipeOnly));
+    /// <summary>命名管道名称包含无效字符。</summary>
+    internal static string Serial_Error_PipeInvalidChars => Get(nameof(Serial_Error_PipeInvalidChars));
+    /// <summary>命名管道路径包含无效分段。</summary>
+    internal static string Serial_Error_PipeInvalidSegment => Get(nameof(Serial_Error_PipeInvalidSegment));
+    /// <summary>命名管道名称不能为空。</summary>
+    internal static string Serial_Error_PipeNameEmpty => Get(nameof(Serial_Error_PipeNameEmpty));
+    /// <summary>未找到串口 COM {0}。</summary>
+    internal static string Serial_Error_PortNotFound(object? arg0) => Format(nameof(Serial_Error_PortNotFound), arg0);
+    /// <summary>请指定虚拟机和有效串口。</summary>
+    internal static string Serial_Error_VmAndPortRequired => Get(nameof(Serial_Error_VmAndPortRequired));
+    /// <summary>找不到虚拟机配置。</summary>
+    internal static string Serial_Error_VmConfigNotFound => Get(nameof(Serial_Error_VmConfigNotFound));
+    /// <summary>未找到虚拟机。</summary>
+    internal static string Serial_Error_VmNotFound => Get(nameof(Serial_Error_VmNotFound));
+    /// <summary>已推迟</summary>
+    internal static string Status_Deferred => Get(nameof(Status_Deferred));
+    /// <summary>禁用设备中…</summary>
+    internal static string Status_DisablingDevice => Get(nameof(Status_DisablingDevice));
+    /// <summary>#已卸除</summary>
+    internal static string Status_Dismounted => Get(nameof(Status_Dismounted));
+    /// <summary>卸载设备中…</summary>
+    internal static string Status_DismountingDevices => Get(nameof(Status_DismountingDevices));
+    /// <summary>启用设备中…</summary>
+    internal static string Status_EnablingDevice => Get(nameof(Status_EnablingDevice));
+    /// <summary>快速保存</summary>
+    internal static string Status_FastSaved => Get(nameof(Status_FastSaved));
+    /// <summary>快速保存中</summary>
+    internal static string Status_FastSaving => Get(nameof(Status_FastSaving));
+    /// <summary>强制重启中</summary>
+    internal static string Status_ForceReboot => Get(nameof(Status_ForceReboot));
+    /// <summary>强制关机中</summary>
+    internal static string Status_ForceShutdown => Get(nameof(Status_ForceShutdown));
+    /// <summary>已休眠</summary>
+    internal static string Status_Hibernated => Get(nameof(Status_Hibernated));
+    /// <summary>测试中</summary>
+    internal static string Status_InTest => Get(nameof(Status_InTest));
+    /// <summary>正在合并磁盘</summary>
+    internal static string Status_MergingDisks => Get(nameof(Status_MergingDisks));
+    /// <summary>挂载设备中…</summary>
+    internal static string Status_MountingDevice => Get(nameof(Status_MountingDevice));
+    /// <summary>不适用</summary>
+    internal static string Status_NotApplicable => Get(nameof(Status_NotApplicable));
+    /// <summary>已关机</summary>
+    internal static string Status_Off => Get(nameof(Status_Off));
+    /// <summary>其他</summary>
+    internal static string Status_Other => Get(nameof(Status_Other));
+    /// <summary>正在处理</summary>
+    internal static string Status_Processing => Get(nameof(Status_Processing));
+    /// <summary>正在重启</summary>
+    internal static string Status_Restarting => Get(nameof(Status_Restarting));
+    /// <summary>正在恢复</summary>
+    internal static string Status_Resuming => Get(nameof(Status_Resuming));
+    /// <summary>正在运行</summary>
+    internal static string Status_Running => Get(nameof(Status_Running));
+    /// <summary>已保存</summary>
+    internal static string Status_Saved => Get(nameof(Status_Saved));
+    /// <summary>正在保存</summary>
+    internal static string Status_Saving => Get(nameof(Status_Saving));
+    /// <summary>正在关机</summary>
+    internal static string Status_ShuttingDown => Get(nameof(Status_ShuttingDown));
+    /// <summary>正在启动</summary>
+    internal static string Status_Starting => Get(nameof(Status_Starting));
+    /// <summary>正在停止</summary>
+    internal static string Status_Stopping => Get(nameof(Status_Stopping));
+    /// <summary>已暂停</summary>
+    internal static string Status_Suspended => Get(nameof(Status_Suspended));
+    /// <summary>正在暂停</summary>
+    internal static string Status_Suspending => Get(nameof(Status_Suspending));
+    /// <summary>未连接</summary>
+    internal static string Status_Unconnected => Get(nameof(Status_Unconnected));
+    /// <summary>未知</summary>
+    internal static string Status_Unknown => Get(nameof(Status_Unknown));
+    /// <summary>未知状态 ({0})</summary>
+    internal static string Status_UnknownCode(object? arg0) => Format(nameof(Status_UnknownCode), arg0);
+    /// <summary>等待启动</summary>
+    internal static string Status_WaitingToStart => Get(nameof(Status_WaitingToStart));
     /// <summary>请等待虚拟机彻底关机后再添加存储设备。</summary>
     internal static string Storage_AddRequiresVmShutDown => Get(nameof(Storage_AddRequiresVmShutDown));
     /// <summary>已分配给当前虚拟机。</summary>
@@ -2431,6 +2987,14 @@ internal static partial class SR
     internal static string Storage_DiskIdentityChangedStayedOffline => Get(nameof(Storage_DiskIdentityChangedStayedOffline));
     /// <summary>磁盘身份已经改变，挂接已移除但未修改替代设备。</summary>
     internal static string Storage_DiskIdentityChangedUnmodified => Get(nameof(Storage_DiskIdentityChangedUnmodified));
+    /// <summary>已分配给 {0}</summary>
+    internal static string Storage_DiskStatus_Assigned => Get(nameof(Storage_DiskStatus_Assigned));
+    /// <summary>可用</summary>
+    internal static string Storage_DiskStatus_Available => Get(nameof(Storage_DiskStatus_Available));
+    /// <summary>只读，不可直通</summary>
+    internal static string Storage_DiskStatus_ReadOnly => Get(nameof(Storage_DiskStatus_ReadOnly));
+    /// <summary>系统/启动盘</summary>
+    internal static string Storage_DiskStatus_System => Get(nameof(Storage_DiskStatus_System));
     /// <summary>所选驱动器类型与修改入口不符。</summary>
     internal static string Storage_DriveTypeEntryPointMismatch => Get(nameof(Storage_DriveTypeEntryPointMismatch));
     /// <summary>已确认动态磁盘尚未分配任何数据块。</summary>
@@ -2557,6 +3121,8 @@ internal static partial class SR
     internal static string Storage_PassthroughReferenceInvalid => Get(nameof(Storage_PassthroughReferenceInvalid));
     /// <summary>物理设备不能同时请求创建新介质。</summary>
     internal static string Storage_PhysicalDeviceCannotCreateMedia => Get(nameof(Storage_PhysicalDeviceCannotCreateMedia));
+    /// <summary>失效的存储介质</summary>
+    internal static string Storage_PhysicalDisk => Get(nameof(Storage_PhysicalDisk));
     /// <summary>未能唯一定位指定虚拟机的物理磁盘挂接，请重新查询设备状态。</summary>
     internal static string Storage_PhysicalDiskAttachmentAmbiguous => Get(nameof(Storage_PhysicalDiskAttachmentAmbiguous));
     /// <summary>物理磁盘身份已变化，未对替换设备执行恢复。</summary>
@@ -2569,6 +3135,8 @@ internal static partial class SR
     internal static string Storage_PhysicalDiskIdentityUnconfirmed => Get(nameof(Storage_PhysicalDiskIdentityUnconfirmed));
     /// <summary>物理硬盘编号与所选磁盘记录不一致。</summary>
     internal static string Storage_PhysicalDiskNumberMismatch => Get(nameof(Storage_PhysicalDiskNumberMismatch));
+    /// <summary>物理磁盘 {0}</summary>
+    internal static string Storage_PhysicalDiskNumbered(object? arg0) => Format(nameof(Storage_PhysicalDiskNumbered), arg0);
     /// <summary>物理磁盘状态未完全恢复：{0} {1}</summary>
     internal static string Storage_PhysicalDiskPartiallyRestored(object? arg0, object? arg1) => Format(nameof(Storage_PhysicalDiskPartiallyRestored), arg0, arg1);
     /// <summary>物理磁盘状态恢复失败：</summary>
@@ -2623,6 +3191,16 @@ internal static partial class SR
     internal static string Storage_SlotSwitchedVerifyLeftoverFiles(object? arg0) => Format(nameof(Storage_SlotSwitchedVerifyLeftoverFiles), arg0);
     /// <summary>源盘已并入目标父盘。</summary>
     internal static string Storage_SourceDiskMergedIntoParent => Get(nameof(Storage_SourceDiskMergedIntoParent));
+    /// <summary>移除并启动</summary>
+    internal static string Storage_StaleDiskConfirm => Get(nameof(Storage_StaleDiskConfirm));
+    /// <summary>虚拟机“{0}”直通的物理磁盘（{1}）已被拔出或从主机移除，导致无法开机。  是否将其从存储中移除并重试开机？取消则可重新插入设备后再试。</summary>
+    internal static string Storage_StaleDiskMessage(object? arg0, object? arg1) => Format(nameof(Storage_StaleDiskMessage), arg0, arg1);
+    /// <summary>移除失效物理磁盘失败</summary>
+    internal static string Storage_StaleDiskRemoveFail => Get(nameof(Storage_StaleDiskRemoveFail));
+    /// <summary>已移除 {0} 块失效物理磁盘，正在重试开机…</summary>
+    internal static string Storage_StaleDiskRemoved(object? arg0) => Format(nameof(Storage_StaleDiskRemoved), arg0);
+    /// <summary>检测到失效的物理磁盘</summary>
+    internal static string Storage_StaleDiskTitle => Get(nameof(Storage_StaleDiskTitle));
     /// <summary>独立磁盘无法重连父盘。</summary>
     internal static string Storage_StandaloneDiskCannotReconnect => Get(nameof(Storage_StandaloneDiskCannotReconnect));
     /// <summary>检查期间虚拟机或磁盘状态已变化，请重新检测。</summary>
@@ -2651,11 +3229,13 @@ internal static partial class SR
     internal static string Storage_VhdCreateOptionsSourceMismatch => Get(nameof(Storage_VhdCreateOptionsSourceMismatch));
     /// <summary>请选择虚拟硬盘文件。</summary>
     internal static string Storage_VirtualDiskFileRequired => Get(nameof(Storage_VirtualDiskFileRequired));
+    /// <summary>这块硬盘已挂载到当前虚拟机。</summary>
     internal static string Storage_DiskAlreadyAttached => Get(nameof(Storage_DiskAlreadyAttached));
+    /// <summary>父盘和差异磁盘不能同时挂载到这台虚拟机。</summary>
     internal static string Storage_ParentAlreadyAttached => Get(nameof(Storage_ParentAlreadyAttached));
-    /// <summary>VHD 虚拟块大小无效。</summary>
+    /// <summary>VHD 请使用默认虚拟块大小。如需自定义，请使用动态扩展的 VHDX。</summary>
     internal static string Storage_VhdBlockSizeInvalid => Get(nameof(Storage_VhdBlockSizeInvalid));
-    /// <summary>VHD 仅允许默认扇区格式。</summary>
+    /// <summary>VHD 仅允许默认扇区格式。如需指定扇区格式，请使用 VHDX。</summary>
     internal static string Storage_VhdDefaultSectorOnly => Get(nameof(Storage_VhdDefaultSectorOnly));
     /// <summary>虚拟磁盘类型、扇区格式或块大小无效。</summary>
     internal static string Storage_VirtualDiskFormatOptionsInvalid => Get(nameof(Storage_VirtualDiskFormatOptionsInvalid));
@@ -2673,6 +3253,24 @@ internal static partial class SR
     internal static string Storage_VmGenerationUnconfirmed => Get(nameof(Storage_VmGenerationUnconfirmed));
     /// <summary>虚拟机 GUID 和物理磁盘不能为空。</summary>
     internal static string Storage_VmGuidAndPhysicalDiskRequired => Get(nameof(Storage_VmGuidAndPhysicalDiskRequired));
+    /// <summary>x64 中断控制器模式</summary>
+    internal static string Suspect_ApicMode => Get(nameof(Suspect_ApicMode));
+    /// <summary>CXL 内存扩展</summary>
+    internal static string Suspect_CXL => Get(nameof(Suspect_CXL));
+    /// <summary>1 GB 巨大页</summary>
+    internal static string Suspect_HugePages1Gb => Get(nameof(Suspect_HugePages1Gb));
+    /// <summary>硬件隔离扩展</summary>
+    internal static string Suspect_HwIsolation => Get(nameof(Suspect_HwIsolation));
+    /// <summary>Intel 硬件性能计数器</summary>
+    internal static string Suspect_IntelPerfmon => Get(nameof(Suspect_IntelPerfmon));
+    /// <summary>ARM64 局部外设中断</summary>
+    internal static string Suspect_LpiMode => Get(nameof(Suspect_LpiMode));
+    /// <summary>始终启用内存加密</summary>
+    internal static string Suspect_MemEncryption => Get(nameof(Suspect_MemEncryption));
+    /// <summary>嵌套虚拟化</summary>
+    internal static string Suspect_NestedVirt => Get(nameof(Suspect_NestedVirt));
+    /// <summary>SGX</summary>
+    internal static string Suspect_SGX => Get(nameof(Suspect_SGX));
     /// <summary>存在同名交换机，请使用 GUID 指定目标。</summary>
     internal static string Switch_DuplicateNameUseGuid => Get(nameof(Switch_DuplicateNameUseGuid));
     /// <summary>交换机 GUID 不能为空。</summary>
@@ -2693,6 +3291,22 @@ internal static partial class SR
     internal static string Switch_PreviousNetworkOperationAbnormal => Get(nameof(Switch_PreviousNetworkOperationAbnormal));
     /// <summary>恢复失败：</summary>
     internal static string Switch_RestoreFailedPrefix => Get(nameof(Switch_RestoreFailedPrefix));
+    /// <summary>添加 GPU</summary>
+    internal static string Task_Gpu_Assign => Get(nameof(Task_Gpu_Assign));
+    /// <summary>查找系统分区</summary>
+    internal static string Task_Gpu_DetectPartition => Get(nameof(Task_Gpu_DetectPartition));
+    /// <summary>安装驱动</summary>
+    internal static string Task_Gpu_Driver => Get(nameof(Task_Gpu_Driver));
+    /// <summary>挂载光盘</summary>
+    internal static string Task_Gpu_MountIso => Get(nameof(Task_Gpu_MountIso));
+    /// <summary>参数调整</summary>
+    internal static string Task_Gpu_Opt => Get(nameof(Task_Gpu_Opt));
+    /// <summary>关闭虚拟机</summary>
+    internal static string Task_Gpu_Power => Get(nameof(Task_Gpu_Power));
+    /// <summary>选择分区</summary>
+    internal static string Task_Gpu_SelectPartition => Get(nameof(Task_Gpu_SelectPartition));
+    /// <summary>添加 NPU</summary>
+    internal static string Task_Npu_Assign => Get(nameof(Task_Npu_Assign));
     /// <summary>备份 GPT 分区表尚未位于磁盘末尾，请先在系统内完成扩容后再收缩。</summary>
     internal static string Vhd_BackupGptNotAtDiskEnd => Get(nameof(Vhd_BackupGptNotAtDiskEnd));
     /// <summary>压缩虚拟磁盘失败</summary>
@@ -2761,6 +3375,72 @@ internal static partial class SR
     internal static string Vhd_VhdxActiveHeaderNotUnique => Get(nameof(Vhd_VhdxActiveHeaderNotUnique));
     /// <summary>无法验证 VHDX 活动标头。</summary>
     internal static string Vhd_VhdxActiveHeaderVerifyFailed => Get(nameof(Vhd_VhdxActiveHeaderVerifyFailed));
+    /// <summary>请输入有效分辨率，如 1280 x 720</summary>
+    internal static string VmAdvanced_ResolutionInvalid => Get(nameof(VmAdvanced_ResolutionInvalid));
+    /// <summary>系统内置引导项</summary>
+    internal static string VmBootService_SystemBuiltinBootEntry => Get(nameof(VmBootService_SystemBuiltinBootEntry));
+    /// <summary>Windows 启动管理器</summary>
+    internal static string VmBootService_WindowsBootManager => Get(nameof(VmBootService_WindowsBootManager));
+    /// <summary>无法确定磁盘目录</summary>
+    internal static string VmCheckpointService_ErrCannotDetermineDiskDir => Get(nameof(VmCheckpointService_ErrCannotDetermineDiskDir));
+    /// <summary>不能合并到初始节点或包含其他分支的父节点</summary>
+    internal static string VmCheckpointService_ErrCannotMerge => Get(nameof(VmCheckpointService_ErrCannotMerge));
+    /// <summary>创建临时差异盘失败: {0}</summary>
+    internal static string VmCheckpointService_ErrCreateDiffDiskFailed(object? arg0) => Format(nameof(VmCheckpointService_ErrCreateDiffDiskFailed), arg0);
+    /// <summary>创建快照失败: {0}</summary>
+    internal static string VmCheckpointService_ErrCreateFailed(object? arg0) => Format(nameof(VmCheckpointService_ErrCreateFailed), arg0);
+    /// <summary>删除快照失败: {0}</summary>
+    internal static string VmCheckpointService_ErrDeleteFailed(object? arg0) => Format(nameof(VmCheckpointService_ErrDeleteFailed), arg0);
+    /// <summary>卸载历史磁盘异常: {0}</summary>
+    internal static string VmCheckpointService_ErrDismountHistoricalDiskException(object? arg0) => Format(nameof(VmCheckpointService_ErrDismountHistoricalDiskException), arg0);
+    /// <summary>已有激活的历史磁盘挂接，请先卸载后再挂接其他快照</summary>
+    internal static string VmCheckpointService_ErrHistoricalDiskAlreadyExists => Get(nameof(VmCheckpointService_ErrHistoricalDiskAlreadyExists));
+    /// <summary>该快照没有激活的磁盘挂接</summary>
+    internal static string VmCheckpointService_ErrNoActiveHistoricalDisk => Get(nameof(VmCheckpointService_ErrNoActiveHistoricalDisk));
+    /// <summary>没有可用的 SCSI 插槽</summary>
+    internal static string VmCheckpointService_ErrNoScsiSlot => Get(nameof(VmCheckpointService_ErrNoScsiSlot));
+    /// <summary>该快照已有激活的磁盘挂接</summary>
+    internal static string VmCheckpointService_ErrNodeHasHistoricalDisk => Get(nameof(VmCheckpointService_ErrNodeHasHistoricalDisk));
+    /// <summary>此操作仅适用于历史快照</summary>
+    internal static string VmCheckpointService_ErrOnlyHistoricalNode => Get(nameof(VmCheckpointService_ErrOnlyHistoricalNode));
+    /// <summary>只能挂接历史快照磁盘</summary>
+    internal static string VmCheckpointService_ErrOnlySnapshotNode => Get(nameof(VmCheckpointService_ErrOnlySnapshotNode));
+    /// <summary>操作异常: {0}</summary>
+    internal static string VmCheckpointService_ErrOperationException(object? arg0) => Format(nameof(VmCheckpointService_ErrOperationException), arg0);
+    /// <summary>初始节点与当前节点不可删除</summary>
+    internal static string VmCheckpointService_ErrOriginCurrentNoDelete => Get(nameof(VmCheckpointService_ErrOriginCurrentNoDelete));
+    /// <summary>该节点位于当前分支父链上，无法作为辅助磁盘挂接</summary>
+    internal static string VmCheckpointService_ErrParentChainNode => Get(nameof(VmCheckpointService_ErrParentChainNode));
+    /// <summary>重命名服务异常: {0}</summary>
+    internal static string VmCheckpointService_ErrRenameException(object? arg0) => Format(nameof(VmCheckpointService_ErrRenameException), arg0);
+    /// <summary>快照磁盘路径无效</summary>
+    internal static string VmCheckpointService_ErrSnapshotPathInvalid => Get(nameof(VmCheckpointService_ErrSnapshotPathInvalid));
+    /// <summary>更新失败: WMI 错误代码: {0}</summary>
+    internal static string VmCheckpointService_ErrUpdateWmiCode(object? arg0) => Format(nameof(VmCheckpointService_ErrUpdateWmiCode), arg0);
+    /// <summary>找不到指定的虚拟机</summary>
+    internal static string VmCheckpointService_ErrVmCarrierNotFound => Get(nameof(VmCheckpointService_ErrVmCarrierNotFound));
+    /// <summary>找不到虚拟机</summary>
+    internal static string VmCheckpointService_ErrVmNotFound => Get(nameof(VmCheckpointService_ErrVmNotFound));
+    /// <summary>存在已挂载的历史磁盘，请先卸载后再创建、删除或合并快照</summary>
+    internal static string VmCheckpointService_HintDismountHistoricalDiskFirst => Get(nameof(VmCheckpointService_HintDismountHistoricalDiskFirst));
+    /// <summary>已创建快照</summary>
+    internal static string VmCheckpointService_MsgCreated => Get(nameof(VmCheckpointService_MsgCreated));
+    /// <summary>快照分支已删除</summary>
+    internal static string VmCheckpointService_MsgDeleted => Get(nameof(VmCheckpointService_MsgDeleted));
+    /// <summary>历史磁盘已卸载</summary>
+    internal static string VmCheckpointService_MsgHistoricalDiskDismounted => Get(nameof(VmCheckpointService_MsgHistoricalDiskDismounted));
+    /// <summary>历史磁盘已挂接</summary>
+    internal static string VmCheckpointService_MsgHistoricalDiskMounted => Get(nameof(VmCheckpointService_MsgHistoricalDiskMounted));
+    /// <summary>快照已合并</summary>
+    internal static string VmCheckpointService_MsgMerged => Get(nameof(VmCheckpointService_MsgMerged));
+    /// <summary>名称已成功更新</summary>
+    internal static string VmCheckpointService_MsgNameUpdated => Get(nameof(VmCheckpointService_MsgNameUpdated));
+    /// <summary>当前</summary>
+    internal static string VmCheckpointService_NodeLabelCurrent => Get(nameof(VmCheckpointService_NodeLabelCurrent));
+    /// <summary>初始状态</summary>
+    internal static string VmCheckpointService_NodeLabelOrigin => Get(nameof(VmCheckpointService_NodeLabelOrigin));
+    /// <summary>未找到默认模板: {0} {1}</summary>
+    internal static string VmConsole_TemplateNotFound(object? arg0, object? arg1) => Format(nameof(VmConsole_TemplateNotFound), arg0, arg1);
     /// <summary>配置操作尚需核查或清理，已保留本次创建的虚拟机和相关路径，未继续回滚。</summary>
     internal static string VmCreate_ConfigurationPendingRetained => Get(nameof(VmCreate_ConfigurationPendingRetained));
     /// <summary>动态内存下限不能大于启动内存。</summary>
@@ -2785,6 +3465,10 @@ internal static partial class SR
     internal static string VmCreate_SubmissionUnconfirmedRetained => Get(nameof(VmCreate_SubmissionUnconfirmedRetained));
     /// <summary>交换机 GUID 不能为全零，不连接时使用 null。</summary>
     internal static string VmCreate_SwitchGuidAllZeros => Get(nameof(VmCreate_SwitchGuidAllZeros));
+    /// <summary>无法确定虚拟机“{0}”的配置目录，因此不能保留可重新导入的完整配置</summary>
+    internal static string VmDelete_ConfigRootMissing(object? arg0) => Format(nameof(VmDelete_ConfigRootMissing), arg0);
+    /// <summary>引擎报成功但虚拟机 '{0}' 仍在册（可能是保存态/受 TPM 保护，未能彻底销毁）</summary>
+    internal static string VmDelete_DestroyVerifyFail(object? arg0) => Format(nameof(VmDelete_DestroyVerifyFail), arg0);
     /// <summary>磁盘依赖无法确认，已保留。</summary>
     internal static string VmDelete_DiskDependenciesUnconfirmed => Get(nameof(VmDelete_DiskDependenciesUnconfirmed));
     /// <summary>待删除磁盘文件已被替换，已保留。</summary>
@@ -2795,6 +3479,8 @@ internal static partial class SR
     internal static string VmDelete_RecoveryExportStatusUnconfirmed => Get(nameof(VmDelete_RecoveryExportStatusUnconfirmed));
     /// <summary>目标路径存在未受信任内容或重解析点，无法恢复虚拟机配置：{0}</summary>
     internal static string VmDelete_RestoreTargetUnsafe(object? arg0) => Format(nameof(VmDelete_RestoreTargetUnsafe), arg0);
+    /// <summary>虚拟机 '{0}' 未能进入关机状态</summary>
+    internal static string VmDelete_TurnOffFail(object? arg0) => Format(nameof(VmDelete_TurnOffFail), arg0);
     /// <summary>：清理期间发现未批准删除的内容，已保留。</summary>
     internal static string VmDelete_UnapprovedContentRetained => Get(nameof(VmDelete_UnapprovedContentRetained));
     /// <summary>注销操作的最终结果尚未确认，未继续处理相关文件。</summary>
@@ -2809,12 +3495,24 @@ internal static partial class SR
     internal static string VmExport_Aes256RequiresPassword => Get(nameof(VmExport_Aes256RequiresPassword));
     /// <summary>归档必须位于源目录之外，避免归档被自身打包或随源目录删除。</summary>
     internal static string VmExport_ArchiveMustBeOutsideSource => Get(nameof(VmExport_ArchiveMustBeOutsideSource));
+    /// <summary>请选择要导出的快照</summary>
+    internal static string VmExport_CheckpointSelectionRequired => Get(nameof(VmExport_CheckpointSelectionRequired));
+    /// <summary>当前系统不支持导出指定的快照</summary>
+    internal static string VmExport_CheckpointSelectionUnsupported => Get(nameof(VmExport_CheckpointSelectionUnsupported));
+    /// <summary>所选快照已不存在，或不属于这台虚拟机</summary>
+    internal static string VmExport_CheckpointUnavailable => Get(nameof(VmExport_CheckpointUnavailable));
+    /// <summary>Hyper-V 已完成虚拟机“{0}”（{1}）的导出，但未找到与其 ID 对应的当前配置文件，导出内容不完整</summary>
+    internal static string VmExport_ConfigurationMissing(object? arg0, object? arg1) => Format(nameof(VmExport_ConfigurationMissing), arg0, arg1);
     /// <summary>无法读取当前用户身份。</summary>
     internal static string VmExport_CurrentUserReadFailed => Get(nameof(VmExport_CurrentUserReadFailed));
     /// <summary>导出目录中存在重解析点，未跟随：</summary>
     internal static string VmExport_DirectoryContainsReparsePoint => Get(nameof(VmExport_DirectoryContainsReparsePoint));
+    /// <summary>导出快照时必须包括全部虚拟硬盘</summary>
+    internal static string VmExport_DiskSelectionCheckpointsConflict => Get(nameof(VmExport_DiskSelectionCheckpointsConflict));
     /// <summary>无法取得导出对象的独占修改保护：</summary>
     internal static string VmExport_ExclusiveProtectionFailed => Get(nameof(VmExport_ExclusiveProtectionFailed));
+    /// <summary>导出的虚拟机目录不存在</summary>
+    internal static string VmExport_ExportDirectoryMissing => Get(nameof(VmExport_ExportDirectoryMissing));
     /// <summary>无法取得完整访问控制列表，未修改权限。</summary>
     internal static string VmExport_FullAclUnavailable => Get(nameof(VmExport_FullAclUnavailable));
     /// <summary>归档模式无效。</summary>
@@ -2827,10 +3525,18 @@ internal static partial class SR
     internal static string VmExport_ObjectIdentityChangedAfterAcl => Get(nameof(VmExport_ObjectIdentityChangedAfterAcl));
     /// <summary>导出对象类型发生变化：</summary>
     internal static string VmExport_ObjectTypeChanged => Get(nameof(VmExport_ObjectTypeChanged));
+    /// <summary>所选位置已经存在名为“{0}”的 ZIP 文件</summary>
+    internal static string VmExport_PackageExists(object? arg0) => Format(nameof(VmExport_PackageExists), arg0);
+    /// <summary>ZIP 完整性校验失败，原始导出文件已保留</summary>
+    internal static string VmExport_PackageValidationFailed => Get(nameof(VmExport_PackageValidationFailed));
     /// <summary>提供密码时必须明确选择 AES-256 加密。</summary>
     internal static string VmExport_PasswordRequiresAes256 => Get(nameof(VmExport_PasswordRequiresAes256));
     /// <summary>导出路径包含重解析点，未跟随：</summary>
     internal static string VmExport_PathContainsReparsePoint => Get(nameof(VmExport_PathContainsReparsePoint));
+    /// <summary>请选择有效的导出位置</summary>
+    internal static string VmExport_PathRequired => Get(nameof(VmExport_PathRequired));
+    /// <summary>当前系统不支持选择性导出虚拟硬盘</summary>
+    internal static string VmExport_SelectDisksUnsupported => Get(nameof(VmExport_SelectDisksUnsupported));
     /// <summary>源目录不能是卷或共享根目录。</summary>
     internal static string VmExport_SourceDirectoryCannotBeRoot => Get(nameof(VmExport_SourceDirectoryCannotBeRoot));
     /// <summary>导出源文件含多个硬链接，未追加权限或删除：</summary>
@@ -2839,8 +3545,20 @@ internal static partial class SR
     internal static string VmExport_StagingManifestChanged => Get(nameof(VmExport_StagingManifestChanged));
     /// <summary>导出暂存目录新增了未打包对象，源目录已保留：</summary>
     internal static string VmExport_StagingUnpackagedObjectsAdded => Get(nameof(VmExport_StagingUnpackagedObjectsAdded));
+    /// <summary>所选位置已经存在名为“{0}”的目录</summary>
+    internal static string VmExport_TargetExists(object? arg0) => Format(nameof(VmExport_TargetExists), arg0);
     /// <summary>同名临时归档已存在，未覆盖：</summary>
     internal static string VmExport_TempArchiveAlreadyExists => Get(nameof(VmExport_TempArchiveAlreadyExists));
+    /// <summary>该关系会形成循环，或不符合分组类型</summary>
+    internal static string VmGroup_Cycle => Get(nameof(VmGroup_Cycle));
+    /// <summary>无法核实缺失的分组引用，已停止导入</summary>
+    internal static string VmGroup_InvalidImportReference => Get(nameof(VmGroup_InvalidImportReference));
+    /// <summary>分组已不存在，请刷新后重试</summary>
+    internal static string VmGroup_NoLongerExists => Get(nameof(VmGroup_NoLongerExists));
+    /// <summary>操作失败，原有分组关系未能完全恢复。请刷新并检查分组后再重试。</summary>
+    internal static string VmGroup_RecoveryFailed => Get(nameof(VmGroup_RecoveryFailed));
+    /// <summary>未能确认分组状态，请刷新后重试</summary>
+    internal static string VmGroup_VerifyFailed => Get(nameof(VmGroup_VerifyFailed));
     /// <summary>来源中存在多个同名虚拟硬盘，无法确定引用：{0}</summary>
     internal static string VmImport_AmbiguousSourceDiskName(object? arg0) => Format(nameof(VmImport_AmbiguousSourceDiskName), arg0);
     /// <summary>ZIP 中存在多个同名虚拟硬盘，无法确定引用：{0}</summary>
@@ -2857,16 +3575,28 @@ internal static partial class SR
     internal static string VmImport_DirectoryDiskNotFound => Get(nameof(VmImport_DirectoryDiskNotFound));
     /// <summary>导入目录必须是完整的绝对路径。</summary>
     internal static string VmImport_DirectoryMustBeAbsolute => Get(nameof(VmImport_DirectoryMustBeAbsolute));
+    /// <summary>差异</summary>
+    internal static string VmImport_DiskDifferencing => Get(nameof(VmImport_DiskDifferencing));
+    /// <summary>动态</summary>
+    internal static string VmImport_DiskDynamic => Get(nameof(VmImport_DiskDynamic));
+    /// <summary>固定</summary>
+    internal static string VmImport_DiskFixed => Get(nameof(VmImport_DiskFixed));
     /// <summary>虚拟磁盘元数据范围超出文件大小。</summary>
     internal static string VmImport_DiskMetadataOutOfRange => Get(nameof(VmImport_DiskMetadataOutOfRange));
     /// <summary>虚拟硬盘目标路径越界。</summary>
     internal static string VmImport_DiskTargetPathOutOfBounds => Get(nameof(VmImport_DiskTargetPathOutOfBounds));
     /// <summary>多个源磁盘会写入同一目标：{0}</summary>
     internal static string VmImport_DuplicateDiskTarget(object? arg0) => Format(nameof(VmImport_DuplicateDiskTarget), arg0);
+    /// <summary>{0:N0} MB（{1:N0}–{2:N0} MB）</summary>
+    internal static string VmImport_DynamicMemoryFormat => Get(nameof(VmImport_DynamicMemoryFormat));
     /// <summary>解压文件不在导入暂存目录中：{0}</summary>
     internal static string VmImport_ExtractedFileOutsideStaging(object? arg0) => Format(nameof(VmImport_ExtractedFileOutsideStaging), arg0);
+    /// <summary>导入失败</summary>
+    internal static string VmImport_Failed => Get(nameof(VmImport_Failed));
     /// <summary>所选文件夹中没有找到可导入的虚拟机配置文件。</summary>
     internal static string VmImport_FolderConfigFileNotFound => Get(nameof(VmImport_FolderConfigFileNotFound));
+    /// <summary>第 {0} 代</summary>
+    internal static string VmImport_GenerationFormat => Get(nameof(VmImport_GenerationFormat));
     /// <summary>宿主未提供有效默认目录，请明确指定目标目录。</summary>
     internal static string VmImport_HostDefaultDirectoryInvalid => Get(nameof(VmImport_HostDefaultDirectoryInvalid));
     /// <summary>目标驱动器 {0} 空间不足，需要至少 {1}，当前可用 {2}。</summary>
@@ -2889,6 +3619,8 @@ internal static partial class SR
     internal static string VmImport_NameCannotBeWhitespace => Get(nameof(VmImport_NameCannotBeWhitespace));
     /// <summary>未能在限定时间内确认导入原生任务结束。</summary>
     internal static string VmImport_NativeTaskCompletionTimeout => Get(nameof(VmImport_NativeTaskCompletionTimeout));
+    /// <summary>无</summary>
+    internal static string VmImport_No => Get(nameof(VmImport_No));
     /// <summary>{0} 返回错误码 {1}。</summary>
     internal static string VmImport_OperationErrorCode(object? arg0, object? arg1) => Format(nameof(VmImport_OperationErrorCode), arg0, arg1);
     /// <summary>{0} 没有返回原生作业身份。</summary>
@@ -2923,6 +3655,8 @@ internal static partial class SR
     internal static string VmImport_PreviousCleanupPending => Get(nameof(VmImport_PreviousCleanupPending));
     /// <summary>此前原生操作状态尚未确认，不能重复执行导入。</summary>
     internal static string VmImport_PreviousNativeOperationUnconfirmed => Get(nameof(VmImport_PreviousNativeOperationUnconfirmed));
+    /// <summary>{0} 核 / {1:0.#} GB</summary>
+    internal static string VmImport_ProcessorMemoryFormat => Get(nameof(VmImport_ProcessorMemoryFormat));
     /// <summary>使用原目录注册必须保留原 GUID，且不能指定配置或磁盘目标目录。</summary>
     internal static string VmImport_RegisterInPlaceInvalidOptions => Get(nameof(VmImport_RegisterInPlaceInvalidOptions));
     /// <summary>宿主已存在 GUID 为 {0:D} 的虚拟机或导入计划，保留身份的导入未执行。</summary>
@@ -2941,10 +3675,14 @@ internal static partial class SR
     internal static string VmImport_SessionDisposing => Get(nameof(VmImport_SessionDisposing));
     /// <summary>同一导入会话已有正在进行的操作。</summary>
     internal static string VmImport_SessionOperationInProgress => Get(nameof(VmImport_SessionOperationInProgress));
+    /// <summary>文件夹</summary>
+    internal static string VmImport_SourceFolder => Get(nameof(VmImport_SourceFolder));
     /// <summary>没有取得源 GUID，不能选择保留原身份。</summary>
     internal static string VmImport_SourceGuidMissingForRetain => Get(nameof(VmImport_SourceGuidMissingForRetain));
     /// <summary>请选择导入来源。</summary>
     internal static string VmImport_SourceRequired => Get(nameof(VmImport_SourceRequired));
+    /// <summary>{0:N0} MB</summary>
+    internal static string VmImport_StaticMemoryFormat => Get(nameof(VmImport_StaticMemoryFormat));
     /// <summary>交换机清单包含无效或重复身份，未执行导入。</summary>
     internal static string VmImport_SwitchListInvalidIdentities => Get(nameof(VmImport_SwitchListInvalidIdentities));
     /// <summary>交换机映射不能使用空 GUID，断开连接请使用 null。</summary>
@@ -2981,6 +3719,8 @@ internal static partial class SR
     internal static string VmImport_WorkingFilesRetained => Get(nameof(VmImport_WorkingFilesRetained));
     /// <summary>部分导入工作资源未能删除。</summary>
     internal static string VmImport_WorkingResourcesDeleteFailed => Get(nameof(VmImport_WorkingResourcesDeleteFailed));
+    /// <summary>有</summary>
+    internal static string VmImport_Yes => Get(nameof(VmImport_Yes));
     /// <summary>ZIP 中没有找到可导入的虚拟机配置文件。</summary>
     internal static string VmImport_ZipConfigFileNotFound => Get(nameof(VmImport_ZipConfigFileNotFound));
     /// <summary>ZIP 配置暂存目录不存在。</summary>
@@ -2999,6 +3739,7 @@ internal static partial class SR
     internal static string VmImport_ZipPrimaryConfigNotFound => Get(nameof(VmImport_ZipPrimaryConfigNotFound));
     /// <summary>缺少 ZIP 读取选项。</summary>
     internal static string VmImport_ZipReadOptionsMissing => Get(nameof(VmImport_ZipReadOptionsMissing));
+    /// <summary>源 ZIP 在预览后已更改。请重新生成预览后再导入。</summary>
     internal static string VmImport_ZipSourceChanged => Get(nameof(VmImport_ZipSourceChanged));
     /// <summary>ZIP 来源只能导入主机目录。</summary>
     internal static string VmImport_ZipRequiresHostDirectory => Get(nameof(VmImport_ZipRequiresHostDirectory));
@@ -3008,6 +3749,32 @@ internal static partial class SR
     internal static string VmImport_ZipTargetDirectoryNotReady => Get(nameof(VmImport_ZipTargetDirectoryNotReady));
     /// <summary>ZIP 包含不安全路径：{0}</summary>
     internal static string VmImport_ZipUnsafePath(object? arg0) => Format(nameof(VmImport_ZipUnsafePath), arg0);
+    /// <summary>无法识别当前 Windows 用户</summary>
+    internal static string VmPage_CurrentUserUnavailable => Get(nameof(VmPage_CurrentUserUnavailable));
+    /// <summary>指定的现有虚拟硬盘文件不存在，请检查路径</summary>
+    internal static string VmPage_ExistVhdNotFound => Get(nameof(VmPage_ExistVhdNotFound));
+    /// <summary>CPU 数量必须为大于 0 的整数</summary>
+    internal static string VmPage_InvalidCpuCount => Get(nameof(VmPage_InvalidCpuCount));
+    /// <summary>磁盘容量必须为大于 0 的整数（GB）</summary>
+    internal static string VmPage_InvalidDiskSize => Get(nameof(VmPage_InvalidDiskSize));
+    /// <summary>启动内存必须为不小于 32 的整数（MB）</summary>
+    internal static string VmPage_InvalidMemory => Get(nameof(VmPage_InvalidMemory));
+    /// <summary>指定的 ISO 镜像文件不存在</summary>
+    internal static string VmPage_IsoNotFound => Get(nameof(VmPage_IsoNotFound));
+    /// <summary>虚拟机名称不能为空</summary>
+    internal static string VmPage_NameEmpty => Get(nameof(VmPage_NameEmpty));
+    /// <summary>OpenHCL 需要有效的 IGVM 镜像文件</summary>
+    internal static string VmPage_OpenHclIgvmRequired => Get(nameof(VmPage_OpenHclIgvmRequired));
+    /// <summary>OpenHCL 要求虚拟机配置版本不低于 12.0</summary>
+    internal static string VmPage_OpenHclRequiresV12 => Get(nameof(VmPage_OpenHclRequiresV12));
+    /// <summary>请选择现有的虚拟硬盘文件 (.vhdx)</summary>
+    internal static string VmPage_SelectExistVhdPath => Get(nameof(VmPage_SelectExistVhdPath));
+    /// <summary>已启用</summary>
+    internal static string VmPcie_Enabled => Get(nameof(VmPcie_Enabled));
+    /// <summary>未找到虚拟机设置</summary>
+    internal static string VmPcie_SettingsNotFound => Get(nameof(VmPcie_SettingsNotFound));
+    /// <summary>异常: {0}</summary>
+    internal static string VmProcessor_Exception(object? arg0) => Format(nameof(VmProcessor_Exception), arg0);
     /// <summary>路径包含重解析点，未执行配置清理：{0}</summary>
     internal static string Vm_ConfigCleanupReparsePointSkipped(object? arg0) => Format(nameof(Vm_ConfigCleanupReparsePointSkipped), arg0);
     /// <summary>无法创建虚拟机目录“{0}”。</summary>
@@ -3052,6 +3819,8 @@ internal static partial class SR
     internal static string Vmcx_DeviceKindRejectsHostPath => Get(nameof(Vmcx_DeviceKindRejectsHostPath));
     /// <summary>磁盘路径不能为空。</summary>
     internal static string Vmcx_DiskPathRequired => Get(nameof(Vmcx_DiskPathRequired));
+    /// <summary>无法加载 VmDataStore.dll(需在 Hyper-V 主机上运行)</summary>
+    internal static string Vmcx_DllLoadFail => Get(nameof(Vmcx_DllLoadFail));
     /// <summary>设备数据根重复。</summary>
     internal static string Vmcx_DuplicateDeviceDataRoot => Get(nameof(Vmcx_DuplicateDeviceDataRoot));
     /// <summary>字段重复:</summary>
@@ -3134,6 +3903,8 @@ internal static partial class SR
     internal static string Vmcx_NodeStateEmpty => Get(nameof(Vmcx_NodeStateEmpty));
     /// <summary>缺失</summary>
     internal static string Vmcx_NodeStateMissing => Get(nameof(Vmcx_NodeStateMissing));
+    /// <summary>{0} 失败 hr=0x{1}</summary>
+    internal static string Vmcx_OpFailHr(object? arg0, object? arg1) => Format(nameof(Vmcx_OpFailHr), arg0, arg1);
     /// <summary>，原文件哈希未变。</summary>
     internal static string Vmcx_OriginalFileHashUnchangedSuffix => Get(nameof(Vmcx_OriginalFileHashUnchangedSuffix));
     /// <summary>孤儿数据节点: /_{0}_ 有残留数据但无 manifest 条目(真孤儿,应清除)</summary>
@@ -3186,6 +3957,14 @@ internal static partial class SR
     internal static string Vmms_StoppedAfterStarting => Get(nameof(Vmms_StoppedAfterStarting));
     /// <summary>vmms 服务已运行，但 Hyper-V WMI 提供程序暂未就绪。</summary>
     internal static string Vmms_WmiProviderNotReady => Get(nameof(Vmms_WmiProviderNotReady));
+    /// <summary>启用动态内存时，无法在虚拟机运行时修改启动内存</summary>
+    internal static string Warn_DynRamRunning => Get(nameof(Warn_DynRamRunning));
+    /// <summary>无法识别本次创建的 GPU 分区，如果后续步骤失败，将跳过自动回滚</summary>
+    internal static string Warn_Gpu_RollbackAdapterNotIdentified => Get(nameof(Warn_Gpu_RollbackAdapterNotIdentified));
+    /// <summary>此设置项要求虚拟机处于关机状态</summary>
+    internal static string Warn_VmOffRequired => Get(nameof(Warn_VmOffRequired));
+    /// <summary>默认交换机，无法修改设定</summary>
+    internal static string Warning_CannotModifyDefaultSwitch => Get(nameof(Warning_CannotModifyDefaultSwitch));
     /// <summary>WMI 方法已提交异步任务，但没有返回作业身份，无法确认最终结果。</summary>
     internal static string Wmi_AsyncTaskJobIdMissing => Get(nameof(Wmi_AsyncTaskJobIdMissing));
     /// <summary>创建已完成，但未获得可确认归属的资源身份。</summary>

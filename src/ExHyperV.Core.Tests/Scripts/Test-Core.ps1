@@ -70,7 +70,6 @@ try {
         if (!$NoCoverage) {
             $testArguments += @('--coverlet', '--coverlet-output-format', 'cobertura',
                 '--coverlet-include', '[ExHyperV.Core]*',
-                '--coverlet-exclude-by-file', '**/Resources.Designer.cs',
                 '--coverlet-exclude-by-attribute', 'GeneratedCodeAttribute')
         }
         & $dotnet @testArguments 2>&1 | Tee-Object -FilePath (Join-Path $results 'test.log')

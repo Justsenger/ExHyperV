@@ -55,7 +55,7 @@ public static partial class VmStorageService
             var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!vmState.HasData)
                 return vmState.Success
-                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(vmState);
 
             var currentSetting = await WmiApi.QueryFirstAsync(
@@ -65,7 +65,7 @@ public static partial class VmStorageService
                     CurrentlyEnabled: obj.TryGet<bool>("AllowFullSCSICommandSet") == true)).ConfigureAwait(false);
             if (!currentSetting.HasData)
                 return currentSetting.Success
-                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(currentSetting);
 
             bool available = currentSetting.Data.Available;

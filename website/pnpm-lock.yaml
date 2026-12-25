@@ -23,6 +23,9 @@ importers:
       '@astrojs/starlight':
         specifier: 0.43.4
         version: 0.43.4(astro@7.5.3(@types/node@26.6.11)(yaml@2.9.1))
+      '@babel/parser':
+        specifier: 7.29.9
+        version: 7.29.9
       astro:
         specifier: 7.5.3
         version: 7.5.3(@types/node@26.6.11)(yaml@2.9.1)

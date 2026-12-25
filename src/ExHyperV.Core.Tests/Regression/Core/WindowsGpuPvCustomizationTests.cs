@@ -589,7 +589,7 @@ public sealed class WindowsGpuPvCustomizationTests
         finally { Directory.Delete(root, true); }
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("display.inf", "display.inf_amd64_current", "SUCCESS", true)]
     [DataRow("other.inf", "display.inf_amd64_current", "SUCCESS", false)]
     [DataRow("display.inf", "display.inf_amd64_old", "SUCCESS", false)]

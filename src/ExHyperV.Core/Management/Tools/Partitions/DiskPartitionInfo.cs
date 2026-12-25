@@ -76,7 +76,7 @@ namespace ExHyperV.Models
         public double SizeGiB => SizeInBytes / (1024.0 * 1024.0 * 1024.0);
 
         /// <summary>包含磁盘名称、分区编号和容量的本地化显示文本。</summary>
-        public string DisplayName => string.Format(Properties.Resources.Format_PartitionDesc, DiskDisplayName, PartitionNumber, SizeGiB);
+        public string DisplayName => SR.Format_PartitionDesc(DiskDisplayName, PartitionNumber, SizeGiB);
 
     }
 }

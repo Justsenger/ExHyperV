@@ -22,8 +22,8 @@ public static partial class VmStorageService
             if (Extension(childPath) != ".vhdx" || ContainerExtension(parentPath) != ".vhdx")
                 return Invalid(SR.Storage_VirtualDiskFileRequired);
             if (File.Exists(childPath) || Directory.Exists(childPath))
-                return Conflict(Properties.Resources.Error_Storage_FileExists);
-            if (!File.Exists(parentPath)) return Invalid(Properties.Resources.Error_Storage_FileNotExist);
+                return Conflict(SR.Error_Storage_FileExists);
+            if (!File.Exists(parentPath)) return Invalid(SR.Error_Storage_FileNotExist);
             using var svcForScope = WmiApi.GetVirtualSystemManagementService();
             using var settingClass = new ManagementClass(
                 svcForScope.Scope,

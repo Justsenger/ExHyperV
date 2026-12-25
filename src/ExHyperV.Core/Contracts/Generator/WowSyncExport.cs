@@ -4,13 +4,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using ExHyperV.Properties;
 
 internal static class WowSyncExport
 {
     private static readonly string[] ResourcePaths =
     [
         "ExHyperV.App/Localization/Strings",
-        "ExHyperV.Core/Properties/Resources",
         "ExHyperV.Core/Properties/RuntimeStrings",
         "ExHyperV.Server/Localization/Strings"
     ];
@@ -21,8 +21,11 @@ internal static class WowSyncExport
         ["Console_Title", "Common_WithParen", "Common_LabeledValue", "Common_ListSeparator", "Common_Completed",
             "DevicePage_UsbReturn", "Net_Legacy", "Net_Teaming", "Net_MirrorSourceSummary",
             "Net_MirrorDestinationSummary", "Net_MirrorSource", "Net_MirrorDestination", "Common_CommaSeparator"],
-        ["Label_IpAddress", "Label_Ipsec", "Btn_Refresh", "Label_Gpu", "VmImport_GenerationFormat"],
-        ["QueryCategory_BasicInfo"],
+        [nameof(SR.Label_IpAddress), nameof(SR.Label_Ipsec), nameof(SR.Btn_Refresh), nameof(SR.Label_Gpu),
+            nameof(SR.VmImport_GenerationFormat), nameof(SR.QueryCategory_BasicInfo),
+            // These shared translations are consumed only by WoW, via their Chinese labels.
+            nameof(SR.Common_Empty), nameof(SR.Default_VhdName), nameof(SR.Status_Restarting),
+            nameof(SR.Task_Gpu_MountIso), nameof(SR.VmImport_SourceFolder), nameof(SR.VmPcie_Enabled)],
         []
     ];
 

@@ -64,7 +64,7 @@ public static class VmGroupService
 
     private static VmGroup Require(VmGroupSnapshot snapshot, Guid id) =>
         snapshot.Groups.FirstOrDefault(g => g.Id == id)
-        ?? throw new InvalidOperationException(Properties.Resources.VmGroup_NoLongerExists);
+        ?? throw new InvalidOperationException(SR.VmGroup_NoLongerExists);
 
     private static Task MemberAsync(string method, string groupPath, string memberPath) =>
         InvokeAsync(method, p => { p["Collection"] = groupPath; p["Member"] = memberPath; });
@@ -104,7 +104,7 @@ public static class VmGroupService
             var items = moves.Distinct().ToArray();
             var before = await ReadAsync();
             if (!VmGroupMoveRules.CanMove(before, items, targetId))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_Cycle);
+                throw new InvalidOperationException(SR.VmGroup_Cycle);
             var paths = new Dictionary<(Guid, bool), string>();
             foreach (var item in items)
             {
@@ -137,7 +137,7 @@ public static class VmGroupService
                 {
                     var current = Require(await ReadAsync(), target.Id);
                     if (items.Any(i => !(i.IsGroup ? current.ChildIds : current.VmIds).Contains(i.Id)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                 }
                 foreach (var item in items)
                     if (item.SourceParentId is Guid source && source != targetId)
@@ -150,9 +150,9 @@ public static class VmGroupService
                 {
                     if (item.SourceParentId is Guid source && source != targetId &&
                         (item.IsGroup ? Require(after, source).ChildIds : Require(after, source).VmIds).Contains(item.Id))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     if (targetId is Guid destination && !(item.IsGroup ? Require(after, destination).ChildIds : Require(after, destination).VmIds).Contains(item.Id))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                 }
             }
             catch (Exception error) when (error is not OperationOutcomeUnknownException)
@@ -166,7 +166,7 @@ public static class VmGroupService
                     throw new OperationOutcomeUnknownException(ApiResponse.Fail(error.Message + Environment.NewLine + recovery.Message,
                         recovery.Result.Code, recovery.Result.ErrorSource, new AggregateException(error, recovery), ApiErrorKind.OutcomeUnknown));
                 }
-                catch (Exception recovery) { throw new AggregateException(Properties.Resources.VmGroup_RecoveryFailed, error, recovery); }
+                catch (Exception recovery) { throw new AggregateException(SR.VmGroup_RecoveryFailed, error, recovery); }
                 throw;
             }
         }
@@ -187,7 +187,7 @@ public static class VmGroupService
         {
             var group = Require(await ReadAsync(), id);
             await InvokeAsync("RenameCollection", p => { p["Collection"] = group.Path; p["NewName"] = name.Trim(); });
-            if (Require(await ReadAsync(), id).Name != name.Trim()) throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+            if (Require(await ReadAsync(), id).Name != name.Trim()) throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
         }
         finally { Writes.Release(); }
     }
@@ -215,7 +215,7 @@ public static class VmGroupService
             var args = root.Elements("PROPERTY.ARRAY").FirstOrDefault(p => (string?)p.Attribute("NAME") == "MessageArguments")
                 ?.Element("VALUE.ARRAY")?.Elements("VALUE").Select(v => v.Value).ToArray();
             if (args?.Length != 4 || !Guid.TryParse(args[1], out var vmId) || vmId != plannedId || !Guid.TryParse(args[3], out var groupId))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_InvalidImportReference);
+                throw new InvalidOperationException(SR.VmGroup_InvalidImportReference);
             ids.Add(groupId);
         }
         return ids.ToList();

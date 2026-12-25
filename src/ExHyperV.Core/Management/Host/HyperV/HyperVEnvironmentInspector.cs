@@ -81,7 +81,7 @@ internal static class HyperVEnvironmentInspector
             {
                 true => Passed(HyperVCheckStage.Hypervisor),
                 false => new(HyperVCheckStage.Hypervisor, HyperVCheckState.NotReady, HyperVDiagnosticKind.NotRunning,
-                    Properties.Resources.HostPageViewModel_HypervisorInactive),
+                    SR.HostPageViewModel_HypervisorInactive),
                 null => new(HyperVCheckStage.Hypervisor, HyperVCheckState.Unknown, HyperVDiagnosticKind.InvalidData,
                     SR.HyperV_HypervisorStateUnconfirmed)
             };
@@ -97,7 +97,7 @@ internal static class HyperVEnvironmentInspector
             var service = await backend.ReadVmmsAsync().WaitAsync(timeout).ConfigureAwait(false);
             if (service == null)
                 return (new(HyperVCheckStage.Vmms, HyperVCheckState.NotReady, HyperVDiagnosticKind.NotFound,
-                    Properties.Resources.HostPageViewModel_VmmsMissing), null);
+                    SR.HostPageViewModel_VmmsMissing), null);
             if (string.IsNullOrWhiteSpace(service.State))
                 return (new(HyperVCheckStage.Vmms, HyperVCheckState.Unknown, HyperVDiagnosticKind.InvalidData,
                     SR.HyperV_VmmsStateInvalid), service);

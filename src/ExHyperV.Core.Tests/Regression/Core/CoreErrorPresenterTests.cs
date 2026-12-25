@@ -111,12 +111,12 @@ public sealed class CoreErrorPresenterTests
     [TestMethod]
     public void Presenter_RespectsProcessResourceCultureWhenThreadCultureDiffers()
     {
-        var previousResourceCulture = ExHyperV.Properties.Resources.Culture;
+        var previousResourceCulture = ExHyperV.Properties.SR.Culture;
         var previousThreadCulture = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-            ExHyperV.Properties.Resources.Culture = CultureInfo.GetCultureInfo("en-US");
+            ExHyperV.Properties.SR.Culture = CultureInfo.GetCultureInfo("en-US");
 
             string? reason = CoreErrorPresenter.ResolveConditionReason(ExHyperV.Models.VmModificationCondition.RequiresHardwareIsolation());
             Assert.AreEqual("Host lacks hardware isolation support.", reason);
@@ -129,7 +129,7 @@ public sealed class CoreErrorPresenterTests
         }
         finally
         {
-            ExHyperV.Properties.Resources.Culture = previousResourceCulture;
+            ExHyperV.Properties.SR.Culture = previousResourceCulture;
             CultureInfo.CurrentUICulture = previousThreadCulture;
         }
     }

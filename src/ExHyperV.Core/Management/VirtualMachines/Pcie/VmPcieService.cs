@@ -81,7 +81,7 @@ public static class VmPcieService
             return ApiResponse<VmPcieSettings>.Fail(
                 vssdResponse.Error, vssdResponse.Code, vssdResponse.ErrorSource, vssdResponse.Exception, vssdResponse.ErrorKind);
         if (!vssdResponse.HasData)
-            return ApiResponse<VmPcieSettings>.Fail(Properties.Resources.VmPcie_SettingsNotFound, kind: ApiErrorKind.NotFound);
+            return ApiResponse<VmPcieSettings>.Fail(SR.VmPcie_SettingsNotFound, kind: ApiErrorKind.NotFound);
 
         string settingId = vssdResponse.Data!.InstanceId;
         string escapedSettingId = WmiApi.Escape(settingId);
@@ -205,7 +205,7 @@ public static class VmPcieService
                 return ApiResponse.Fail(
                     id.Error.Length > 0
                         ? id.Error
-                        : Properties.Resources.VmPcie_SettingsNotFound, id.Code, id.ErrorSource, id.Exception,
+                        : SR.VmPcie_SettingsNotFound, id.Code, id.ErrorSource, id.Exception,
                     id.Success ? ApiErrorKind.NotFound : id.ErrorKind);
 
             string escapedId = WmiApi.Escape(id.Data!);

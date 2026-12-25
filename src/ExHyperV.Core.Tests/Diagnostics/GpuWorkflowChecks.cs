@@ -1,7 +1,7 @@
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
+using ExHyperV.Properties;
 
 internal static class GpuWorkflowChecks
 {
@@ -65,6 +65,12 @@ internal static class GpuWorkflowChecks
         check(finished.AddedAdapterId == "new-adapter" && finished.AddedAdapterIds.SequenceEqual(["new-adapter"])
             && finished.PendingCleanupAdapterId == null, "Success keeps history but releases cleanup intent");
 
+        var metadataFailure = new Backend { FailRecordMetadata = true };
+        var metadataResult = await new GpuDeploymentSession(metadataFailure).StartAsync();
+        check(metadataResult.State == GpuDeploymentState.Failed && metadataFailure.MetadataRecordedCount == 0
+            && metadataFailure.Removed.SequenceEqual(["new-adapter"]),
+            "A failed metadata write rolls back the new adapter");
+
         var declined = new Backend { Off = false };
         var declinedSession = new GpuDeploymentSession(declined);
         var decline = await declinedSession.StartAsync();
@@ -92,7 +98,7 @@ internal static class GpuWorkflowChecks
             var choice = await unsupported.StartAsync();
             check(choice.State == GpuDeploymentState.WaitingForDecision
                 && choice.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
-                && choice.PendingDecision?.Message == R.Msg_Gpu_NoUsableWindowsPart
+                && choice.PendingDecision?.Message == SR.Msg_Gpu_NoUsableWindowsPart
                 && await Rejected(() => unsupported.SubmitDecisionAsync(new GpuPartitionSelection(choice.PendingDecision!.Id, choice.PendingDecision.Partitions[0].Id))),
                 "Unsupported non-OS partition cannot be reported as successful: " + os);
             await unsupported.CancelAsync();
@@ -101,7 +107,7 @@ internal static class GpuWorkflowChecks
         var singleLinuxDecision = await singleLinuxUnsupported.StartAsync();
         check(singleLinuxDecision.State == GpuDeploymentState.WaitingForDecision
             && singleLinuxDecision.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
-            && singleLinuxDecision.PendingDecision?.Message == R.Msg_Gpu_NoUsableWindowsPart
+            && singleLinuxDecision.PendingDecision?.Message == SR.Msg_Gpu_NoUsableWindowsPart
             && await Rejected(() => singleLinuxUnsupported.SubmitDecisionAsync(new GpuPartitionSelection(singleLinuxDecision.PendingDecision!.Id, singleLinuxDecision.PendingDecision.Partitions[0].Id))),
             "Single Linux partition is rejected for automatic driver injection and offers skip fallback");
         await singleLinuxUnsupported.CancelAsync();
@@ -111,8 +117,8 @@ internal static class GpuWorkflowChecks
         string? bitlockerError = null;
         try { await encryptedSession.SubmitDecisionAsync(new GpuPartitionSelection(encrypted.PendingDecision!.Id, encrypted.PendingDecision.Partitions[0].Id)); }
         catch (ArgumentException ex) { bitlockerError = ex.Message; }
-        check(bitlockerError == R.Error_Gpu_BitLocker
-            && encrypted.PendingDecision?.Message == R.Msg_Gpu_BitLockerRequired,
+        check(bitlockerError == SR.Error_Gpu_BitLocker
+            && encrypted.PendingDecision?.Message == SR.Msg_Gpu_BitLockerRequired,
             "Core rejects encrypted partitions and prompts to remove BitLocker first");
         var skippedResult = await encryptedSession.SubmitDecisionAsync(
             new GpuDriverFallbackSelection(encrypted.PendingDecision!.Id, GpuDriverFallbackAction.SkipDriver));
@@ -129,7 +135,7 @@ internal static class GpuWorkflowChecks
         var mixedAllSession = new GpuDeploymentSession(mixedLinuxAndBitlocker);
         var mixedAllWaiting = await mixedAllSession.StartAsync();
         check(mixedAllWaiting.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
-            && mixedAllWaiting.PendingDecision.Message == R.Msg_Gpu_LinuxAndBitLockerUnsupported,
+            && mixedAllWaiting.PendingDecision.Message == SR.Msg_Gpu_LinuxAndBitLockerUnsupported,
             "Linux and BitLocker partitions without usable Windows prompt both reasons cleanly");
         await mixedAllSession.CancelAsync();
 
@@ -260,22 +266,22 @@ internal static class GpuWorkflowChecks
         var progress = new List<GpuDeploymentSnapshot>();
         single.WindowsPause = () =>
         {
-            check(singleUpdate.GetStatus().Steps.Last().Name == R.Task_Gpu_Driver,
+            check(singleUpdate.GetStatus().Steps.Last().Name == SR.Task_Gpu_Driver,
                 "The installation title is published before Windows sync emits its first log");
             return Task.CompletedTask;
         };
         var singleResult = await singleUpdate.StartAsync(progress.Add);
         check(singleResult.State == GpuDeploymentState.Completed
-            && progress.Any(s => s.Steps.Last().Name == R.Task_Gpu_DetectPartition
+            && progress.Any(s => s.Steps.Last().Name == SR.Task_Gpu_DetectPartition
                 && s.Steps.Last().Status == GpuDeploymentStepStatus.Running)
-            && progress.All(s => s.Steps.Last().Name != R.Task_Gpu_SelectPartition && s.PendingDecision == null),
+            && progress.All(s => s.Steps.Last().Name != SR.Task_Gpu_SelectPartition && s.PendingDecision == null),
             "Driver-only update detects the sole Windows partition without prompting for selection");
 
         var update = new Backend { FailDrivers = true, MultiplePartitions = true };
         var updateSession = new GpuDeploymentSession(update, GpuDeploymentMode.UpdateDrivers);
         var updating = await updateSession.StartAsync();
         check(updating.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
-            && updating.Steps.Last().Name == R.Task_Gpu_SelectPartition,
+            && updating.Steps.Last().Name == SR.Task_Gpu_SelectPartition,
             "Multiple systems show the selection title while waiting for input");
         await updateSession.SubmitDecisionAsync(new GpuPartitionSelection(updating.PendingDecision!.Id, updating.PendingDecision.Partitions[0].Id));
         check(updating.Steps.Select(s => s.Type).SequenceEqual([GpuDeploymentStepKind.PowerCheck, GpuDeploymentStepKind.Driver])
@@ -449,7 +455,7 @@ internal static class GpuWorkflowChecks
             && fullFallbackWait.PendingDecision.AllowSkipDriver
             && !fullFallbackWait.PendingDecision.CanGoBack
             && fullFallbackWait.PendingDecision.FallbackReasonCode == "DEPENDENCY_AMBIGUOUS"
-            && fullFallbackWait.PendingDecision.Message == R.Gpu_ConfirmFullDriverFallback
+            && fullFallbackWait.PendingDecision.Message == SR.Gpu_ConfirmFullDriverFallback
             && fullFallbackBackend.Removed.Count == 0,
             "Tier-2 closure blocker pauses in DriverFallback with AllowFullRepositoryFallback and AllowSkipDriver");
         var fullFallbackDone = await fullFallbackSession.SubmitDecisionAsync(
@@ -512,7 +518,6 @@ internal static class GpuWorkflowChecks
         public int MetadataRecordedCount { get; private set; }
         public bool FailDrivers, FailRecordMetadata, MultiplePartitions, IncludeEfiPartition, UnidentifiedAssignment, TargetChanged, FailRemoval, BitLocker, BitLockerAtSync, InvalidSystemPartAtSync, RequireFullFallback;
         public int WindowsFullFallbackCalls { get; private set; }
-        public bool FailNextBundleOnce;
         public bool ExtraWindowsPartition { get; set; } = true;
         public bool ConcurrentAssignment, FailAssignmentBeforeCreation, FailAssignmentAfterCreation, ThrowAssignment;
         public bool OmitCreatedIdentity, OutcomeUnknown;
@@ -523,7 +528,7 @@ internal static class GpuWorkflowChecks
         public Func<Task>? AssignPause, WindowsPause;
         private readonly HashSet<string> assignedIds = new(StringComparer.OrdinalIgnoreCase);
         private bool unrelatedAssigned;
-        internal bool ReconciliationComplete;
+        internal bool ReconciliationComplete { get; set; }
         internal Func<GpuAssignmentAttempt>? CustomReconcile;
 
         public Task<GpuAssignmentAttempt> ReconcileAssignmentAsync() => Task.FromResult(
@@ -589,8 +594,8 @@ internal static class GpuWorkflowChecks
             Calls.Add("Windows");
             if (allowFullRepositoryFallback) WindowsFullFallbackCalls++;
             if (WindowsPause != null) await WindowsPause();
-            if (BitLockerAtSync) return new(false, R.Error_Gpu_BitLocker);
-            if (InvalidSystemPartAtSync) return new(false, string.Format(R.Error_Gpu_InvalidSystemPart, @"Z:\"));
+            if (BitLockerAtSync) return new(false, SR.Error_Gpu_BitLocker);
+            if (InvalidSystemPartAtSync) return new(false, string.Format(SR.Error_Gpu_InvalidSystemPart, @"Z:\"));
             if (RequireFullFallback && !allowFullRepositoryFallback)
                 return new(false, "[GPU DriverStore] DEPENDENCY_AMBIGUOUS: ambiguous", RequiresFullFallback: true, FallbackReasonCode: "DEPENDENCY_AMBIGUOUS");
             return new(!FailDrivers, FailDrivers ? "failed" : "OK");

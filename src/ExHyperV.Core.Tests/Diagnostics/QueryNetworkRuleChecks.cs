@@ -2,7 +2,7 @@ using System.Globalization;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
+using ExHyperV.Properties;
 
 internal static class QueryNetworkRuleChecks
 {
@@ -37,14 +37,14 @@ internal static class QueryNetworkRuleChecks
         check(first.Name == "First GPU" && assignments[1].Name == "First GPU",
             "GPU assignment results do not share host or other assignment state");
 
-        var originalCulture = R.Culture;
+        var originalCulture = SR.Culture;
         try
         {
             foreach (string culture in new[] { "en-US", "zh-CN" })
             {
-                R.Culture = CultureInfo.GetCultureInfo(culture);
+                SR.Culture = CultureInfo.GetCultureInfo(culture);
                 void Verify(bool result, string name) => check(result, "Network/video rules: " + name + " (" + culture + ")");
-                Verify(VmNetworkService.GetConnectionError(true, 0) == R.Msg_Net_CreateSwitchFirst,
+                Verify(VmNetworkService.GetConnectionError(true, 0) == SR.Msg_Net_CreateSwitchFirst,
                     "connecting without switches gives the original guidance");
                 Verify(VmNetworkService.GetConnectionError(false, 0) == null &&
                     VmNetworkService.GetConnectionError(true, 1) == null,
@@ -53,7 +53,7 @@ internal static class QueryNetworkRuleChecks
                 var failedSwitchQuery = ApiResponse<List<string?>>.Fail("switch query failed");
                 Verify(VmNetworkService.GetConnectionError(true, failedSwitchQuery) == failedSwitchQuery.Error,
                     "failed switch query preserves its error instead of claiming no switch exists");
-                Verify(VmNetworkService.GetConnectionError(true, ApiResponse<List<string?>>.Empty()) == R.Msg_Net_CreateSwitchFirst,
+                Verify(VmNetworkService.GetConnectionError(true, ApiResponse<List<string?>>.Empty()) == SR.Msg_Net_CreateSwitchFirst,
                     "only a successful empty switch query gives create-switch guidance");
                 Verify(VmNetworkService.GetConnectionError(true, ApiResponse<List<string?>>.Ok([null, "", "existing switch"])) == null &&
                     VmNetworkService.GetConnectionError(false, failedSwitchQuery) == null,
@@ -72,13 +72,13 @@ internal static class QueryNetworkRuleChecks
                 }
                 var securityFailure = await VmNetworkService.ApplySecurityAndOffloadSettingsAsync(
                     () => Security(false), () => Offload(true));
-                Verify(!securityFailure.Success && securityFailure.Error == string.Format(R.Error_Net_Security, "security-detail") &&
+                Verify(!securityFailure.Success && securityFailure.Error == SR.Error_Net_Security("security-detail") &&
                     steps.SequenceEqual(["security"]), "security failure stops before offload with the original error");
 
                 steps.Clear();
                 var offloadFailure = await VmNetworkService.ApplySecurityAndOffloadSettingsAsync(
                     () => Security(true), () => Offload(false));
-                Verify(!offloadFailure.Success && offloadFailure.Error == string.Format(R.Error_Net_Offload, "offload-detail") &&
+                Verify(!offloadFailure.Success && offloadFailure.Error == SR.Error_Net_Offload("offload-detail") &&
                     steps.SequenceEqual(["security", "offload"]), "offload failure preserves security-first partial application");
 
                 steps.Clear();
@@ -103,7 +103,7 @@ internal static class QueryNetworkRuleChecks
                 var invalidMacAdd = await VmNetworkService.AddNetworkAdapterAsync(Guid.NewGuid(), Guid.NewGuid(), isConnected: true, staticMacAddress: "invalid-mac");
                 Verify(!invalidMacAdd.Success
                     && invalidMacAdd.AdapterState == VmNetworkAdapterCreationState.NotCreated
-                    && invalidMacAdd.Error == R.Error_Net_MacInvalid
+                    && invalidMacAdd.Error == SR.Error_Net_MacInvalid
                     && invalidMacAdd.ErrorKind == ApiErrorKind.InvalidArgument,
                     "adding an adapter with invalid static MAC fails before querying the VM");
 
@@ -120,7 +120,7 @@ internal static class QueryNetworkRuleChecks
                 foreach (var (width, height) in new[] { (199, 1080), (7681, 1080), (1920, 199), (1920, 4321) })
                 {
                     var invalid = await VmDisplaySettingsService.SetResolutionAsync(Guid.NewGuid(), 3, width, height);
-                    Verify(!invalid.Success && invalid.Error == R.VmAdvanced_ResolutionInvalid,
+                    Verify(!invalid.Success && invalid.Error == SR.VmAdvanced_ResolutionInvalid,
                         $"public video setter rejects {width}x{height} before querying the VM");
                 }
                 Verify(VmDisplaySettingsService.GetResolutionError(2, 0, 0) == null &&
@@ -128,6 +128,6 @@ internal static class QueryNetworkRuleChecks
                     "maximum and automatic video modes continue to ignore fixed dimensions");
             }
         }
-        finally { R.Culture = originalCulture; }
+        finally { SR.Culture = originalCulture; }
     }
 }

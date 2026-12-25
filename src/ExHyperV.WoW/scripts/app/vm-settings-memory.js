@@ -376,7 +376,7 @@ export function createVmSettingsMemory({ appCtx }) {
       <div class="proc-group-stack">
         ${sgxInfoBannerHtml}
         ${bodyGridHtml}
-        ${changes.length ? `<label class="winui-floating-banner is-inline is-warning"><input type="checkbox" data-confirm-alignment /> <span>${appCtx.escapeHtmlText(t('确认调整') + ' · ' + changes.join(' · '))}</span></label>` : ''}
+        ${changes.length ? `<label class="winui-floating-banner is-inline is-warning"><input type="checkbox" data-confirm-alignment /> <span>${appCtx.escapeHtmlText([t('确认调整'), ...changes].join(' / '))}</span></label>` : ''}
         ${isMemoryCompute ? `<div class="winui-floating-banner is-inline is-warning" data-maximum-warning role="status" hidden><span class="winui-floating-banner-text">${t('运行时只能调高最大内存。请先关机再调低。')}</span></div>` : ''}
       </div>
     `;

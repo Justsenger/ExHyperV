@@ -16,7 +16,7 @@ internal static class PowerWorkflowChecks
         await operation.RunAsync();
         Verify(operation.Stage == VmPowerOperationStage.AwaitingConfirmation && backend.Executions == 1 && backend.Repaired.Count == 0,
             "headless driver pauses before any unapproved repair");
-        Verify(operation.Confirmation?.Title == ExHyperV.Properties.Resources.Gpu_StalePathTitle && backend.DiskQueries == 0,
+        Verify(operation.Confirmation?.Title == ExHyperV.Properties.SR.Gpu_StalePathTitle && backend.DiskQueries == 0,
             "only implicated GPU is considered and GPU diagnosis precedes disk diagnosis");
         var requestId = operation.Confirmation!.RequestId;
         await operation.SubmitDecisionAsync(Guid.NewGuid(), true);

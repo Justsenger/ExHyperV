@@ -244,12 +244,12 @@ namespace ExHyperV.Services
                 using var vmSettings = vmSearcher.Get();
                 using var vmSetting = FirstOrDefaultDisposingRest(vmSettings);
                 if (vmSetting == null)
-                    return ApiResponse<(string, string[])>.Fail(Properties.Resources.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
+                    return ApiResponse<(string, string[])>.Fail(SR.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
                 string vmSettingPath = vmSetting.Path.Path;
 
                 using var baseTemplate = FindDefaultPartitionTemplate(ms);
                 if (baseTemplate == null)
-                    return ApiResponse<(string, string[])>.Fail(Properties.Resources.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
+                    return ApiResponse<(string, string[])>.Fail(SR.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
 
                 var xmls = new string[partitions.Count];
                 for (int i = 0; i < partitions.Count; i++)

@@ -34,7 +34,7 @@ namespace ExHyperV.Services
                     HighBaseMiB = obj.TryGet<ulong>("HighMmioGapBase")
                 });
 
-            return response.IsEmpty ? ApiResponse<VmMmioSettings>.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound) : response;
+            return response.IsEmpty ? ApiResponse<VmMmioSettings>.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound) : response;
         }
 
         /// <summary>核对虚拟机未运行后，只写入指定的一个 MMIO 属性。</summary>
@@ -53,7 +53,7 @@ namespace ExHyperV.Services
                 var state = await VmConfigurationState.ReadAsync(vmId);
                 if (!state.HasData)
                     return state.Success
-                        ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                        ? ApiResponse.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound)
                         : ApiResponse.FromFailure(state);
                 var condition = GetModificationCondition(state.Data!.State);
                 if (!condition.CanModify) return condition.ToResponse();
@@ -140,7 +140,7 @@ namespace ExHyperV.Services
                 var state = await VmConfigurationState.ReadAsync(vmId);
                 if (!state.HasData)
                     return state.Success
-                        ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                        ? ApiResponse.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound)
                         : ApiResponse.FromFailure(state);
                 var condition = GetModificationCondition(state.Data!.State);
                 if (!condition.CanModify) return condition.ToResponse();

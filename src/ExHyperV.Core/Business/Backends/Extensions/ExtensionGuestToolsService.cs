@@ -102,7 +102,7 @@ internal static class ExtensionGuestToolsService
 
         var slotPlan = VmStorageService.GetBestSlot(vmState.Data.Generation, vmState.Data.IsRunning, "DvdDrive", storage.Data);
         if (slotPlan.Slot is null)
-            return ApiResponse.Fail(slotPlan.Error ?? Properties.Resources.Error_Storage_Gen1Dvd, kind: ApiErrorKind.InvalidState);
+            return ApiResponse.Fail(slotPlan.Error ?? SR.Error_Storage_Gen1Dvd, kind: ApiErrorKind.InvalidState);
 
         var prep = VmStorageService.PrepareAddRequest(
             new VmStorageAddRequest
@@ -119,7 +119,7 @@ internal static class ExtensionGuestToolsService
             vmState.Data.IsRunning,
             storage.Data);
         if (!prep.Success || prep.Request is null)
-            return ApiResponse.Fail(prep.Error ?? Properties.Resources.Error_Storage_Gen1Dvd, kind: ApiErrorKind.InvalidState);
+            return ApiResponse.Fail(prep.Error ?? SR.Error_Storage_Gen1Dvd, kind: ApiErrorKind.InvalidState);
 
         var addResult = await VmStorageService.AddDriveAsync(vmId, prep.Request).ConfigureAwait(false);
         return addResult.Success ? ApiResponse.Ok() : ApiResponse.FromFailure(addResult);

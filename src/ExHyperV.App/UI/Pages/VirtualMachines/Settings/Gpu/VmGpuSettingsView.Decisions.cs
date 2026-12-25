@@ -83,7 +83,7 @@ public sealed partial class VmGpuSettingsView
     private (UIElement Body, FrameworkElement HeaderActions) BuildFullFallbackDecisionPanel(GpuDecisionRequest request)
     {
         string bannerText = string.IsNullOrWhiteSpace(request.Message)
-            ? ExHyperV.Properties.Resources.Gpu_ConfirmFullDriverFallback
+            ? ExHyperV.Properties.SR.Gpu_ConfirmFullDriverFallback
             : request.Message;
         var banner = DeviceWorkbench.InlineBanner(this, bannerText, InfoBarSeverity.Warning);
         banner.Margin = new Thickness(0);

@@ -219,7 +219,7 @@ public sealed class ArchitectureTests
                 string relative = Path.GetRelativePath(projectRoot, file).Replace('\\', '/');
                 if (relative.Split('/').Any(part => part is "bin" or "obj" or ".cache")
                     || relative.StartsWith("Contracts/", StringComparison.Ordinal)
-                    || relative is "Properties/Resources.Designer.cs" or "Properties/SR.Keys.cs" or "UI/Schema/UiSchemaCatalog.g.cs")
+                    || relative is "Properties/SR.Keys.cs" or "UI/Schema/UiSchemaCatalog.g.cs")
                     continue;
                 int budget = splitFiles.IsMatch(Path.GetFileName(file)) ? 800
                     : project == "ExHyperV.App" && relative.StartsWith("Backend/", StringComparison.Ordinal) ? 500

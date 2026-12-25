@@ -38,7 +38,7 @@ namespace ExHyperV.Services
                 {
                     using var key = baseKey.CreateSubKey(VirtualizationKey, writable: true);
                     if (key == null)
-                        return (false, Properties.Resources.Error_Host_OpenHclRegistryUnavailable);
+                        return (false, SR.Error_Host_OpenHclRegistryUnavailable);
 
                     key.SetValue(AllowFirmwareLoadFromFileValue, 1, RegistryValueKind.DWord);
                 }
@@ -68,7 +68,7 @@ namespace ExHyperV.Services
                 {
                     var file = new FileInfo(filePath);
                     if (!file.Exists)
-                        return (false, Properties.Resources.VmPage_OpenHclIgvmRequired);
+                        return (false, SR.VmPage_OpenHclIgvmRequired);
 
                     FileSecurity security = file.GetAccessControl(AccessControlSections.Access);
                     var rules = security.GetAccessRules(

@@ -1,6 +1,7 @@
 using System.IO.MemoryMappedFiles;
+using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography.Pkcs;
 using System.Threading.Channels;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.ConsoleIpc;
@@ -148,13 +149,28 @@ public sealed class DesktopConsoleIpcTests
         for (uint pid = 2; pid <= 17; pid++) Assert.IsTrue(cache.Contains(key with { Pid = pid }));
     }
 
+    // Read the test image's embedded signer independently of the WinTrust code under test.
+    private static string SignerThumbprint(string image)
+    {
+        using var pe = new PEReader(File.OpenRead(image));
+        var directory = pe.PEHeaders.PEHeader!.CertificateTableDirectory;
+        // The certificate directory uses a file offset, followed by a WIN_CERTIFICATE header.
+        var reader = pe.GetEntireImage().GetReader(directory.RelativeVirtualAddress, directory.Size);
+        int length = reader.ReadInt32();
+        Assert.AreEqual(0x0200, reader.ReadUInt16()); // WIN_CERT_REVISION_2_0
+        Assert.AreEqual(0x0002, reader.ReadUInt16()); // WIN_CERT_TYPE_PKCS_SIGNED_DATA
+        var signature = new SignedCms();
+        signature.Decode(reader.ReadBytes(length - reader.Offset));
+        using var signer = signature.SignerInfos[0].Certificate;
+        Assert.IsNotNull(signer);
+        return signer.GetCertHashString(HashAlgorithmName.SHA256);
+    }
+
     [TestMethod]
     public void VerifyImageRechecksSignatureAfterSameSizeEdit()
     {
         string signed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
-        using var certificate = X509Certificate.CreateFromSignedFile(signed);
-        var endpoint = ConsoleIpcDiscovery.Validate("test", null, "S-1-5-18",
-            certificate.GetCertHashString(HashAlgorithmName.SHA256), false);
+        var endpoint = ConsoleIpcDiscovery.Validate("test", null, "S-1-5-18", SignerThumbprint(signed), false);
         string copy = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid() + ".exe");
         try
         {
@@ -195,8 +211,7 @@ public sealed class DesktopConsoleIpcTests
     public void AuthenticodeRequiresTheLeafFromTheVerifiedSignature()
     {
         string image = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
-        using var certificate = X509Certificate.CreateFromSignedFile(image);
-        string pin = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+        string pin = SignerThumbprint(image);
         var endpoint = ConsoleIpcDiscovery.Validate("test", null, "S-1-5-18", pin.ToLowerInvariant(), true);
         ConsoleIpcTrust.VerifyImage(image, endpoint);
         string other = (pin[0] == 'A' ? "B" : "A") + pin[1..];

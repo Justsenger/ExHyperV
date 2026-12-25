@@ -99,7 +99,7 @@ public sealed class ConsoleFrameContractTests
 
             int requestCpuCalls = 0;
             long seq = 0;
-            Func<Action, (Func<(long, ulong, long, ulong, SafeFileHandle, ulong, ulong)?>, Func<ulong>, Action)> binder =
+            Func<Action, (Func<(long, ulong, long, ulong, SafeFileHandle, ulong, ulong)?> TakeLatest, Func<ulong> RequestCpu, Action Dispose)> binder =
                 _ => (
                     TakeLatest: () =>
                     {

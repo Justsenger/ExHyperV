@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Services;
 
@@ -25,12 +24,12 @@ internal static class VmKvpService
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (vmId == Guid.Empty)
-            return ApiResponse<VmKvpExchangeSnapshot>.Fail(R.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<VmKvpExchangeSnapshot>.Fail(SR.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
 
         var vmPath = await QueryVmPathAsync(vmId).ConfigureAwait(false);
         if (!vmPath.HasData || string.IsNullOrWhiteSpace(vmPath.Data))
             return ApiResponse<VmKvpExchangeSnapshot>.Fail(
-                vmPath.Success ? R.Err_NotFound : vmPath.Error,
+                vmPath.Success ? SR.Err_NotFound : vmPath.Error,
                 vmPath.Code, vmPath.ErrorSource, vmPath.Exception,
                 vmPath.Success ? ApiErrorKind.NotFound : vmPath.ErrorKind);
 
@@ -71,7 +70,7 @@ internal static class VmKvpService
         CancellationToken cancellationToken = default)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<int>.Fail(R.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<int>.Fail(SR.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
         ArgumentNullException.ThrowIfNull(items);
         if (items.Count == 0)
             return ApiResponse<int>.Ok(0);
@@ -83,7 +82,7 @@ internal static class VmKvpService
             var vmPath = await QueryVmPathAsync(vmId).ConfigureAwait(false);
             if (!vmPath.HasData || string.IsNullOrWhiteSpace(vmPath.Data))
                 return ApiResponse.Fail(
-                    vmPath.Success ? R.Err_NotFound : vmPath.Error,
+                    vmPath.Success ? SR.Err_NotFound : vmPath.Error,
                     vmPath.Code, vmPath.ErrorSource, vmPath.Exception,
                     vmPath.Success ? ApiErrorKind.NotFound : vmPath.ErrorKind);
 
@@ -136,7 +135,7 @@ internal static class VmKvpService
         CancellationToken cancellationToken = default)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<int>.Fail(R.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<int>.Fail(SR.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
         ArgumentNullException.ThrowIfNull(keys);
         if (keys.Count == 0)
             return ApiResponse<int>.Ok(0);
@@ -148,7 +147,7 @@ internal static class VmKvpService
             var vmPath = await QueryVmPathAsync(vmId).ConfigureAwait(false);
             if (!vmPath.HasData || string.IsNullOrWhiteSpace(vmPath.Data))
                 return ApiResponse.Fail(
-                    vmPath.Success ? R.Err_NotFound : vmPath.Error,
+                    vmPath.Success ? SR.Err_NotFound : vmPath.Error,
                     vmPath.Code, vmPath.ErrorSource, vmPath.Exception,
                     vmPath.Success ? ApiErrorKind.NotFound : vmPath.ErrorKind);
 

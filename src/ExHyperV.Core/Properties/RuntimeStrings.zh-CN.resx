@@ -12,6 +12,24 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Action_EnableCpuCacheControl" xml:space="preserve">
+    <value>让虚拟机可管理 CPU 缓存…</value>
+  </data>
+  <data name="AddSwitch_Validation_AdapterRequiredForExternalOrNat" xml:space="preserve">
+    <value>外部或 NAT 交换机必须选择一个物理网卡</value>
+  </data>
+  <data name="AddSwitch_Validation_NameCannotBeEmpty" xml:space="preserve">
+    <value>交换机名称不能为空</value>
+  </data>
+  <data name="AddSwitch_Validation_NameExists" xml:space="preserve">
+    <value>已存在名为“{0}”的交换机</value>
+  </data>
+  <data name="AddSwitch_Validation_NoAdaptersForExternalOrNat" xml:space="preserve">
+    <value>无法创建外部或 NAT 交换机，因为没有可用的物理网卡</value>
+  </data>
+  <data name="AddSwitch_Validation_OnlyOneNatAllowed" xml:space="preserve">
+    <value>系统只允许存在一个用户创建的 NAT 网络</value>
+  </data>
   <data name="Arp_CaptureHandleMissing" xml:space="preserve">
     <value>接口成功但未返回捕获句柄。</value>
   </data>
@@ -99,6 +117,24 @@
   <data name="Bcd_WriteResultIndeterminate" xml:space="preserve">
     <value>BCD 写入调用未能返回确定结果</value>
   </data>
+  <data name="BootOrderItem_FloppyDisk" xml:space="preserve">
+    <value>软盘</value>
+  </data>
+  <data name="BootOrderItem_IdeHardDisk" xml:space="preserve">
+    <value>IDE 硬盘</value>
+  </data>
+  <data name="BootOrderItem_OpticalDrive" xml:space="preserve">
+    <value>光驱</value>
+  </data>
+  <data name="BootOrderItem_PxeNetworkBoot" xml:space="preserve">
+    <value>PXE 网络引导</value>
+  </data>
+  <data name="BootOrderItem_ScsiHardDisk" xml:space="preserve">
+    <value>SCSI 硬盘</value>
+  </data>
+  <data name="BootOrderItem_UnknownDevice" xml:space="preserve">
+    <value>未知设备</value>
+  </data>
   <data name="Boot_DeviceOrderUnavailable" xml:space="preserve">
     <value>当前配置未提供启动设备顺序。</value>
   </data>
@@ -122,6 +158,12 @@
   </data>
   <data name="Boot_VmGuidAndOrderRequired" xml:space="preserve">
     <value>虚拟机 GUID 和启动顺序不能为空。</value>
+  </data>
+  <data name="Btn_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Btn_Refresh" xml:space="preserve">
+    <value>刷新</value>
   </data>
   <data name="Checkpoint_AppliedGpuRemountFailed" xml:space="preserve">
     <value>快照已应用并重新启动，但重新挂载 GPU 分区失败：</value>
@@ -213,6 +255,9 @@
   <data name="Common_DuplicateVmNameUseGuid" xml:space="preserve">
     <value>存在多个同名虚拟机，请使用 GUID 指定目标。</value>
   </data>
+  <data name="Common_Empty" xml:space="preserve">
+    <value>空</value>
+  </data>
   <data name="Common_Gen1VmOnly" xml:space="preserve">
     <value>仅第 1 代虚拟机支持</value>
   </data>
@@ -224,6 +269,9 @@
   </data>
   <data name="Common_HcsCpuGroupIdentityInvalid" xml:space="preserve">
     <value>HCS CPU 分组身份缺失或重复。</value>
+  </data>
+  <data name="Common_Host" xml:space="preserve">
+    <value>主机</value>
   </data>
   <data name="Common_HostLockOrderViolation" xml:space="preserve">
     <value>宿主资源锁不能重复或逆序嵌套，应预先一次取得资源集合，或调用已持锁的内部实现。</value>
@@ -249,6 +297,18 @@
   <data name="Common_HyperVSchedulerUnknown" xml:space="preserve">
     <value>无法确定当前 Hyper-V 调度器。</value>
   </data>
+  <data name="Common_ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="Common_NoDisk" xml:space="preserve">
+    <value>无磁盘</value>
+  </data>
+  <data name="Common_NoName" xml:space="preserve">
+    <value>（无名称）</value>
+  </data>
+  <data name="Common_None" xml:space="preserve">
+    <value>无</value>
+  </data>
   <data name="Common_OperationFailedFormat" xml:space="preserve">
     <value>{0}失败：{1}</value>
   </data>
@@ -266,6 +326,12 @@
   </data>
   <data name="Common_UndefinedRestartReason" xml:space="preserve">
     <value>包含未定义的重启原因。</value>
+  </data>
+  <data name="Common_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Common_UnknownSwitch" xml:space="preserve">
+    <value>未知交换机</value>
   </data>
   <data name="Common_VhdPathInvalidPrefix" xml:space="preserve">
     <value>虚拟磁盘路径无效：</value>
@@ -290,6 +356,42 @@
   </data>
   <data name="Common_VmmsStartFailed" xml:space="preserve">
     <value>拉起 vmms 服务失败。</value>
+  </data>
+  <data name="Cond_DynRamStartup" xml:space="preserve">
+    <value>开启动态内存时，关机后可改</value>
+  </data>
+  <data name="Cond_HostSettingMissing" xml:space="preserve">
+    <value>当前系统或硬件不支持</value>
+  </data>
+  <data name="Cond_PoweredOff" xml:space="preserve">
+    <value>关机后可修改</value>
+  </data>
+  <data name="Cond_RequiresArm64" xml:space="preserve">
+    <value>仅支持 ARM64 CPU</value>
+  </data>
+  <data name="Cond_RequiresHardwareIsolation" xml:space="preserve">
+    <value>宿主机硬件不支持嵌套隔离</value>
+  </data>
+  <data name="Cond_RequiresIntel" xml:space="preserve">
+    <value>仅支持 Intel CPU</value>
+  </data>
+  <data name="Cond_RequiresPerfmonPmu" xml:space="preserve">
+    <value>需先开启“硬件性能计数器（PMU）”</value>
+  </data>
+  <data name="Cond_RequiresX64" xml:space="preserve">
+    <value>仅支持 x64 CPU</value>
+  </data>
+  <data name="Cond_UnknownSetting" xml:space="preserve">
+    <value>暂不支持此设置</value>
+  </data>
+  <data name="Cond_UnsupportedBackingTypeHybrid" xml:space="preserve">
+    <value>暂不支持全局写入混合后备方式</value>
+  </data>
+  <data name="Cond_UnsupportedTrackingPerNuma" xml:space="preserve">
+    <value>暂不支持按 NUMA 节点配置内存访问跟踪</value>
+  </data>
+  <data name="Cond_UnsupportedVmVersion" xml:space="preserve">
+    <value>当前虚拟机版本不支持</value>
   </data>
   <data name="Console_ComponentIdOnlyForDeploy" xml:space="preserve">
     <value>只有部署动作接受组件标识。</value>
@@ -417,6 +519,374 @@
   <data name="CpuGroup_VmInventoryInvalidGuid" xml:space="preserve">
     <value>虚拟机清单包含无效 GUID。</value>
   </data>
+  <data name="Cpu_PerfmonPmuRequired" xml:space="preserve">
+    <value>请先开启“暴露性能监控单元（PMU）”</value>
+  </data>
+  <data name="Default_VhdName" xml:space="preserve">
+    <value>新建虚拟磁盘.vhdx</value>
+  </data>
+  <data name="Dialog_Title_OperationFailed" xml:space="preserve">
+    <value>操作失败</value>
+  </data>
+  <data name="Err_AccessDenied" xml:space="preserve">
+    <value>权限不足，请以管理员身份运行后重试</value>
+  </data>
+  <data name="Err_Cancelled" xml:space="preserve">
+    <value>已停止等待操作完成，请刷新确认当前状态</value>
+  </data>
+  <data name="Err_DifferencingParentNotFound" xml:space="preserve">
+    <value>差异虚拟硬盘链已断开：找不到父级虚拟硬盘文件</value>
+  </data>
+  <data name="Err_DiskFull" xml:space="preserve">
+    <value>宿主机磁盘空间不足，无法完成此操作</value>
+  </data>
+  <data name="Err_FileInUse" xml:space="preserve">
+    <value>虚拟机使用的磁盘或镜像文件正被其他程序占用，请关闭占用后重试</value>
+  </data>
+  <data name="Err_FileNotFound" xml:space="preserve">
+    <value>找不到虚拟机所需的磁盘、镜像或配置文件，请检查文件路径</value>
+  </data>
+  <data name="Err_GenericDefault" xml:space="preserve">
+    <value>操作未完成</value>
+  </data>
+  <data name="Err_GuardianMetadataRequired" xml:space="preserve">
+    <value>授权此宿主机需要补充 Guardian XML 以核对证书对</value>
+  </data>
+  <data name="Err_InsufficientMemory" xml:space="preserve">
+    <value>宿主机可用内存不足，无法完成操作。请调小虚拟机内存或释放宿主机内存。</value>
+  </data>
+  <data name="Err_InsufficientMemoryDeficit" xml:space="preserve">
+    <value>无法启动：还缺少 {0} MiB 内存</value>
+  </data>
+  <data name="Err_InsufficientMemoryExceedsTotal" xml:space="preserve">
+    <value>无法启动：还缺少 {0} MiB 内存（已超物理内存）</value>
+  </data>
+  <data name="Err_InsufficientMemoryOverhead" xml:space="preserve">
+    <value>无法启动：可用内存不足以支付虚拟化开销</value>
+  </data>
+  <data name="Err_InsufficientMemoryWithSize" xml:space="preserve">
+    <value>无法启动虚拟机：宿主机可用内存不足（当前配置需要 {0} MiB），请调小启动内存或释放宿主机内存</value>
+  </data>
+  <data name="Err_InvalidMacFormat" xml:space="preserve">
+    <value>MAC 地址格式无效</value>
+  </data>
+  <data name="Err_InvalidParameter" xml:space="preserve">
+    <value>参数配置无效或超出宿主机允许范围</value>
+  </data>
+  <data name="Err_InvalidState" xml:space="preserve">
+    <value>虚拟机当前电源状态不允许此操作</value>
+  </data>
+  <data name="Err_InvalidVmGuid" xml:space="preserve">
+    <value>虚拟机 GUID 不能为空</value>
+  </data>
+  <data name="Err_MethodFailed" xml:space="preserve">
+    <value>设置未能写入 Hyper-V，请刷新确认当前状态</value>
+  </data>
+  <data name="Err_NotFound" xml:space="preserve">
+    <value>找不到目标虚拟机或配置，请刷新后重试</value>
+  </data>
+  <data name="Err_PartialVnumaDisable" xml:space="preserve">
+    <value>虚拟 NUMA 已关闭，但内存设置未完成：{0}</value>
+  </data>
+  <data name="Err_PartialVnumaRestore" xml:space="preserve">
+    <value>内存已修改，但恢复虚拟 NUMA 失败：{0}</value>
+  </data>
+  <data name="Err_ReadBackMismatch" xml:space="preserve">
+    <value>{0} 提交后读回 {1}（预期 {2}），请刷新核对</value>
+  </data>
+  <data name="Err_ReadBackUnavailable" xml:space="preserve">
+    <value>设置已提交但回读校验失败，请刷新确认结果</value>
+  </data>
+  <data name="Err_RuntimeMemoryResizeFailed" xml:space="preserve">
+    <value>运行态调整静态内存失败：请确保虚拟机系统已完全启动且支持内存热调整，或先关机后修改</value>
+  </data>
+  <data name="Err_StartFailedGen1OnArm64" xml:space="preserve">
+    <value>ARM64 宿主机未附带第 1 代虚拟机固件，不支持启动第 1 代虚拟机</value>
+  </data>
+  <data name="Err_StartFailedProcessorTopology" xml:space="preserve">
+    <value>无法启动虚拟机：配置的 {0} 个虚拟 CPU 超过了当前宿主机 {1} 个逻辑 CPU 上限</value>
+  </data>
+  <data name="Err_StartFailedUnsupported" xml:space="preserve">
+    <value>无法启动虚拟机：当前宿主机系统或硬件不支持该虚拟机的部分配置</value>
+  </data>
+  <data name="Err_StartUnsupportedWithSuspects" xml:space="preserve">
+    <value>无法启动虚拟机：当前宿主机不支持以下已启用的配置：{0}。请关闭相关设置后重试。</value>
+  </data>
+  <data name="Err_TimedOut" xml:space="preserve">
+    <value>等待系统响应超时，请刷新确认当前状态</value>
+  </data>
+  <data name="Err_Unsupported" xml:space="preserve">
+    <value>当前宿主机系统或硬件不支持此设置</value>
+  </data>
+  <data name="Err_VirtualSwitchNotFound" xml:space="preserve">
+    <value>虚拟机网卡绑定的虚拟交换机已不存在，请检查网卡配置后重试</value>
+  </data>
+  <data name="Err_VmmsCrashedCxlRecovered" xml:space="preserve">
+    <value>CXL 开启失败：当前系统不支持</value>
+  </data>
+  <data name="Err_VmmsCrashedRecovered" xml:space="preserve">
+    <value>修改未生效：Hyper-V 服务异常中断，请重试</value>
+  </data>
+  <data name="Err_VmmsCrashedVnumaUnrestored" xml:space="preserve">
+    <value>修改未生效，且虚拟 NUMA 未能恢复，请刷新核对</value>
+  </data>
+  <data name="Err_VmmsRecoveredOutcomeUnknown" xml:space="preserve">
+    <value>Hyper-V 服务发生中断，结果尚未确认</value>
+  </data>
+  <data name="Err_VmmsRecoveryFailed" xml:space="preserve">
+    <value>Hyper-V 服务已停止，请检查系统服务后刷新</value>
+  </data>
+  <data name="Err_VmmsRecoveryFailedWithDetail" xml:space="preserve">
+    <value>Hyper-V 服务已停止：{0}</value>
+  </data>
+  <data name="Err_VmmsUnavailable" xml:space="preserve">
+    <value>Hyper-V 服务暂不可用，请稍后刷新重试</value>
+  </data>
+  <data name="Error_Common_NoPartitionSelected" xml:space="preserve">
+    <value>未选择分区</value>
+  </data>
+  <data name="Error_Cpu_ConfigNotFound" xml:space="preserve">
+    <value>找不到虚拟机或 CPU 配置</value>
+  </data>
+  <data name="Error_DeviceNotAssignable" xml:space="preserve">
+    <value>此设备不支持直通分配</value>
+  </data>
+  <data name="Error_EmbeddedWpfResourceNotFound" xml:space="preserve">
+    <value>无法找到嵌入的 WPF 资源</value>
+  </data>
+  <data name="Error_ExternalSwitchRequiresPhysicalAdapter" xml:space="preserve">
+    <value>外部交换机必须指定一个物理网卡</value>
+  </data>
+  <data name="Error_Gpu_AssignDriveLetterFailed" xml:space="preserve">
+    <value>无法分配临时盘符</value>
+  </data>
+  <data name="Error_Gpu_BitLocker" xml:space="preserve">
+    <value>目标分区已开启 BitLocker 保护，请先解除 BitLocker</value>
+  </data>
+  <data name="Error_Gpu_DiskNotFound" xml:space="preserve">
+    <value>无法剥离磁盘：未在虚拟机配置中找到该磁盘</value>
+  </data>
+  <data name="Error_Gpu_InjectFailed" xml:space="preserve">
+    <value>注入失败: {0}</value>
+  </data>
+  <data name="Error_Gpu_InvalidSystemPart" xml:space="preserve">
+    <value>安装中止：目标分区 ({0}) 不是有效的系统分区</value>
+  </data>
+  <data name="Error_Gpu_NoPartFound" xml:space="preserve">
+    <value>未能在任何硬盘上识别到有效分区。请确保系统已安装。</value>
+  </data>
+  <data name="Error_Gpu_NoPartition" xml:space="preserve">
+    <value>该 GPU 不支持分区</value>
+  </data>
+  <data name="Error_Gpu_OptFail" xml:space="preserve">
+    <value>优化配置失败，将尝试继续</value>
+  </data>
+  <data name="Error_Gpu_PowerOffTimeout" xml:space="preserve">
+    <value>等待虚拟机关机超时</value>
+  </data>
+  <data name="Error_Host_AutoMountStateMismatch" xml:space="preserve">
+    <value>Windows 未应用请求的卷自动挂载状态</value>
+  </data>
+  <data name="Error_Host_AzureFeatureSetRegistryUnavailable" xml:space="preserve">
+    <value>无法打开 Hyper-V 虚拟化注册表项</value>
+  </data>
+  <data name="Error_Host_DynamicMacRangeInvalid" xml:space="preserve">
+    <value>请输入两个有效的 MAC 地址，每个地址须包含 12 位十六进制字符</value>
+  </data>
+  <data name="Error_Host_DynamicMacRangeOrder" xml:space="preserve">
+    <value>起始地址不能大于结束地址</value>
+  </data>
+  <data name="Error_Host_OpenHclRegistryUnavailable" xml:space="preserve">
+    <value>无法打开 Hyper-V 虚拟化注册表项</value>
+  </data>
+  <data name="Error_Memory_VmNotFound" xml:space="preserve">
+    <value>找不到虚拟机实例</value>
+  </data>
+  <data name="Error_Net_AllocNotFound" xml:space="preserve">
+    <value>找不到分配对象</value>
+  </data>
+  <data name="Error_Net_ConfigObject" xml:space="preserve">
+    <value>无法定位配置对象或创建模板失败</value>
+  </data>
+  <data name="Error_Net_MacInvalid" xml:space="preserve">
+    <value>MAC 地址格式不正确（需 12 位十六进制）</value>
+  </data>
+  <data name="Error_Net_Offload" xml:space="preserve">
+    <value>硬件加速设置应用失败: {0}</value>
+  </data>
+  <data name="Error_Net_Security" xml:space="preserve">
+    <value>安全设置应用失败: {0}</value>
+  </data>
+  <data name="Error_Net_TemplateNotFound" xml:space="preserve">
+    <value>无法获取网卡模板</value>
+  </data>
+  <data name="Error_Net_VmNotFound" xml:space="preserve">
+    <value>[错误] 找不到名为 '{0}' 的虚拟机。请检查虚拟机名称是否正确。</value>
+  </data>
+  <data name="Error_NoAvailableDriveLetters" xml:space="preserve">
+    <value>没有可用的盘符</value>
+  </data>
+  <data name="Error_OnlyOneNatNetworkAllowed" xml:space="preserve">
+    <value>操作失败：系统只允许存在一个 NAT 网络。
+
+已有的 NAT 交换机是：“{0}”</value>
+  </data>
+  <data name="Error_PhysicalAdapterInUse" xml:space="preserve">
+    <value>操作失败：物理网卡“{0}”已被交换机“{1}”使用</value>
+  </data>
+  <data name="Error_Storage_ControllerNotFound" xml:space="preserve">
+    <value>未找到目标存储控制器</value>
+  </data>
+  <data name="Error_Storage_CtrlFull" xml:space="preserve">
+    <value>控制器 {0} #{1} 已满</value>
+  </data>
+  <data name="Error_Storage_DirFail" xml:space="preserve">
+    <value>无法创建输出目录: {0}</value>
+  </data>
+  <data name="Error_Storage_DiskAlreadyAssigned" xml:space="preserve">
+    <value>该物理磁盘已分配给其他虚拟机</value>
+  </data>
+  <data name="Error_Storage_DiskChanged" xml:space="preserve">
+    <value>所选磁盘已发生变化，请刷新列表后重新选择</value>
+  </data>
+  <data name="Error_Storage_DiskNotFound" xml:space="preserve">
+    <value>未找到目标磁盘</value>
+  </data>
+  <data name="Error_Storage_FileExists" xml:space="preserve">
+    <value>目标文件已存在，请改用其他文件名或先删除它</value>
+  </data>
+  <data name="Error_Storage_FileNotExist" xml:space="preserve">
+    <value>找不到要挂载的文件，请检查路径是否正确</value>
+  </data>
+  <data name="Error_Storage_Gen1Dvd" xml:space="preserve">
+    <value>第 1 代虚拟机的光盘无法在运行状态下添加（IDE 不支持热插拔）。请先关机。</value>
+  </data>
+  <data name="Error_Storage_Gen1IdeFull" xml:space="preserve">
+    <value>第 1 代虚拟机的 IDE 控制器已满，无法添加光盘</value>
+  </data>
+  <data name="Error_Storage_IdeHotAdd" xml:space="preserve">
+    <value>IDE 设备无法在虚拟机运行时添加，请先关机</value>
+  </data>
+  <data name="Error_Storage_IsoBuildFail" xml:space="preserve">
+    <value>创建 ISO 镜像失败：{0}</value>
+  </data>
+  <data name="Error_Storage_IsoPath" xml:space="preserve">
+    <value>请指定以 .iso 结尾的绝对路径</value>
+  </data>
+  <data name="Error_Storage_IsoSource" xml:space="preserve">
+    <value>创建 ISO 时必须指定源文件夹</value>
+  </data>
+  <data name="Error_Storage_NoScsi" xml:space="preserve">
+    <value>没有可用的 SCSI 插槽</value>
+  </data>
+  <data name="Error_Storage_NoScsiRunning" xml:space="preserve">
+    <value>运行中的虚拟机没有可用的 SCSI 插槽</value>
+  </data>
+  <data name="Error_Storage_NoSlots" xml:space="preserve">
+    <value>该虚拟机没有可用的存储插槽</value>
+  </data>
+  <data name="Error_Storage_Occupied" xml:space="preserve">
+    <value>该插槽已被占用，请选择其他位置</value>
+  </data>
+  <data name="Error_Storage_ParentRequired" xml:space="preserve">
+    <value>新建差异磁盘需指定存在的父磁盘文件</value>
+  </data>
+  <data name="Error_Storage_PhysDiskNotFound" xml:space="preserve">
+    <value>在 Hyper-V 中未找到物理磁盘 {0}</value>
+  </data>
+  <data name="Error_Storage_PhysicalMod" xml:space="preserve">
+    <value>物理直通磁盘无法修改路径，请移除后重新添加</value>
+  </data>
+  <data name="Error_Storage_ResNotFound" xml:space="preserve">
+    <value>未找到目标存储资源</value>
+  </data>
+  <data name="Error_Storage_ScsiHotAdd" xml:space="preserve">
+    <value>无法在虚拟机运行时添加新的 SCSI 控制器，请先关机</value>
+  </data>
+  <data name="Error_Storage_SelectTarget" xml:space="preserve">
+    <value>请选择存储设备或文件</value>
+  </data>
+  <data name="Error_Storage_SourceNoExist" xml:space="preserve">
+    <value>源文件夹不存在</value>
+  </data>
+  <data name="Error_Title" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="Error_Unknown" xml:space="preserve">
+    <value>未知错误</value>
+  </data>
+  <data name="Error_VerNotSupport" xml:space="preserve">
+    <value>当前虚拟机配置版本不支持此功能</value>
+  </data>
+  <data name="Error_Video_NoController" xml:space="preserve">
+    <value>未找到合成显示控制器</value>
+  </data>
+  <data name="Error_VmCreate_ArtifactCleanupFailed" xml:space="preserve">
+    <value>创建回滚未能删除以下文件或目录，请手动清理：{0}</value>
+  </data>
+  <data name="Error_VmCreate_NoGuid" xml:space="preserve">
+    <value>无法获取新建 VM 的 GUID</value>
+  </data>
+  <data name="Error_VmCreate_NoSecurityService" xml:space="preserve">
+    <value>无法找到 Msvm_SecurityService</value>
+  </data>
+  <data name="Error_VmCreate_NoSecuritySettings" xml:space="preserve">
+    <value>无法找到 VM 的 SecuritySettingData</value>
+  </data>
+  <data name="Error_VmCreate_NoSystemPath" xml:space="preserve">
+    <value>DefineSystem 未返回 VM 路径</value>
+  </data>
+  <data name="Error_VmCreate_OpenHclIgvmPermission" xml:space="preserve">
+    <value>无法授予 Hyper-V 对所选 IGVM 文件的读取权限：{0}</value>
+  </data>
+  <data name="Error_VmPower_StillNotOff" xml:space="preserve">
+    <value>已终止虚拟机“{0}”的工作进程，但虚拟机仍未进入关机状态</value>
+  </data>
+  <data name="Error_VmPower_TerminateWorkerFailed" xml:space="preserve">
+    <value>无法终止虚拟机“{0}”的 Hyper-V 工作进程：{1}</value>
+  </data>
+  <data name="Error_Vm_GetSettings" xml:space="preserve">
+    <value>无法获取虚拟机配置</value>
+  </data>
+  <data name="Error_Vm_NotFound" xml:space="preserve">
+    <value>未找到虚拟机 {0}</value>
+  </data>
+  <data name="Error_Wmi_CreateInstanceFailed" xml:space="preserve">
+    <value>WMI 类“{0}”无法创建实例</value>
+  </data>
+  <data name="Format_PartitionDesc" xml:space="preserve">
+    <value>[{0}] 分区 {1} ({2:F1} GB)</value>
+  </data>
+  <data name="Format_VmSummary" xml:space="preserve">
+    <value>{0} 核 / {1:0.#} GB / {2}</value>
+  </data>
+  <data name="GpuDriverPackage_DisplayClassKeyMissing" xml:space="preserve">
+    <value>所选显示适配器类注册表项不存在</value>
+  </data>
+  <data name="GpuDriverPackage_InfNotFound" xml:space="preserve">
+    <value>SetupAPI 返回的 INF 不存在：{0}</value>
+  </data>
+  <data name="GpuDriverPackage_InstanceMapFailed" xml:space="preserve">
+    <value>无法将所选 GPU-PV 实例映射到显示适配器类注册表项</value>
+  </data>
+  <data name="GpuDriverPackage_InvalidInfPath" xml:space="preserve">
+    <value>无效的 DriverStore INF 路径：{0}</value>
+  </data>
+  <data name="GpuDriverPackage_InvalidPackagePath" xml:space="preserve">
+    <value>无效的 DriverStore 驱动包路径：{0}</value>
+  </data>
+  <data name="GpuDriverPackage_OutsideFileRepository" xml:space="preserve">
+    <value>SetupAPI 返回了 DriverStore\FileRepository 之外的路径：{0}</value>
+  </data>
+  <data name="GpuDriverPackage_PublishedInfMissing" xml:space="preserve">
+    <value>所选显示适配器未提供已发布 INF 名称</value>
+  </data>
+  <data name="GpuRepair_RepairFailed" xml:space="preserve">
+    <value>修复失败:</value>
+  </data>
+  <data name="GpuRepair_VmcxNotFound" xml:space="preserve">
+    <value>找不到该虚拟机的 .vmcx 配置文件</value>
+  </data>
   <data name="Gpu_AdapterIdentityNotUnique" xml:space="preserve">
     <value>GPU 适配器身份不唯一。</value>
   </data>
@@ -441,14 +911,29 @@
   <data name="Gpu_BackupPathDirectoryMismatch" xml:space="preserve">
     <value>备份路径必须与目标位于同一来宾目录。</value>
   </data>
+  <data name="Gpu_CleanupRequired" xml:space="preserve">
+    <value>无法移除本次部署新增的 GPU 分配。请重试清理后再开始新的部署。</value>
+  </data>
   <data name="Gpu_ConfigChangedRescanRequired" xml:space="preserve">
     <value>GPU 配置已变化，请重新扫描。</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallback" xml:space="preserve">
+    <value>无法精确识别所选显卡需要的驱动。是否继续？</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallbackNpu" xml:space="preserve">
+    <value>无法精确识别所选 NPU 需要的驱动。是否继续？</value>
+  </data>
+  <data name="Gpu_ConfirmPowerOff" xml:space="preserve">
+    <value>部署 GPU 驱动需要关闭虚拟机。现在强制关机吗？虚拟机内未保存的数据可能丢失。</value>
   </data>
   <data name="Gpu_CreationReceiptMissing" xml:space="preserve">
     <value>未留下创建回执。</value>
   </data>
   <data name="Gpu_CreationReceiptNotVerifiable" xml:space="preserve">
     <value>本次调用没有可核实的创建回执。</value>
+  </data>
+  <data name="Gpu_DecisionExpired" xml:space="preserve">
+    <value>此操作不适用于当前部署状态。请读取最新状态后重试。</value>
   </data>
   <data name="Gpu_DependencyOutsidePackageDirectory" xml:space="preserve">
     <value>依赖文件未位于 FileRepository 包子目录内: {0}</value>
@@ -536,6 +1021,9 @@
   </data>
   <data name="Gpu_IntelMultiGpuRuntimeConflict" xml:space="preserve">
     <value>Intel 显示类子键 {0} 存在多卡运行时配置冲突。</value>
+  </data>
+  <data name="Gpu_InvalidPartition" xml:space="preserve">
+    <value>所选分区不可用、已经变化，或不是支持的 Windows 系统分区</value>
   </data>
   <data name="Gpu_JunctionTargetOutsideGuestVolume" xml:space="preserve">
     <value>目录联接目标位于来宾卷之外：{0}</value>
@@ -816,6 +1304,40 @@
   <data name="Gpu_SourceFileSelfOverwriteRefused" xml:space="preserve">
     <value>拒绝用源文件覆盖自身：{0}</value>
   </data>
+  <data name="Gpu_StaleMessage" xml:space="preserve">
+    <value>虚拟机“{0}”存在残缺的 GPU 分区，或分配的 GPU 在当前宿主机已不存在，导致无法开机。
+
+是否清除并重试？</value>
+  </data>
+  <data name="Gpu_StalePathMessage" xml:space="preserve">
+    <value>虚拟机“{0}”的 GPU 仍在宿主机上，但设备路径已变化，导致无法开机。
+
+是否更新指向并重试？</value>
+  </data>
+  <data name="Gpu_StalePathTitle" xml:space="preserve">
+    <value>检测到 GPU 路径变化</value>
+  </data>
+  <data name="Gpu_StaleRebindConfirm" xml:space="preserve">
+    <value>更新并重试</value>
+  </data>
+  <data name="Gpu_StaleRebound" xml:space="preserve">
+    <value>已更新 {0} 个 GPU 指向，正在重试开机…</value>
+  </data>
+  <data name="Gpu_StaleRemoveConfirm" xml:space="preserve">
+    <value>清除并重试</value>
+  </data>
+  <data name="Gpu_StaleRemovedMsg" xml:space="preserve">
+    <value>已清除 {0} 个失效 GPU 分区，正在重试开机…</value>
+  </data>
+  <data name="Gpu_StaleRepairFail" xml:space="preserve">
+    <value>修复失效 GPU 分区失败</value>
+  </data>
+  <data name="Gpu_StaleRepaired" xml:space="preserve">
+    <value>已修复 GPU 配置，正在重试开机…</value>
+  </data>
+  <data name="Gpu_StaleTitle" xml:space="preserve">
+    <value>检测到失效的 GPU 分区</value>
+  </data>
   <data name="Gpu_TargetDirectoryOutsideGuestVolume" xml:space="preserve">
     <value>目标目录位于来宾卷之外。</value>
   </data>
@@ -1019,6 +1541,12 @@
   </data>
   <data name="HostMemory_NumaSettingsNotFound" xml:space="preserve">
     <value>未找到宿主 NUMA 设置。</value>
+  </data>
+  <data name="HostPageViewModel_HypervisorInactive" xml:space="preserve">
+    <value>Hypervisor 未激活</value>
+  </data>
+  <data name="HostPageViewModel_VmmsMissing" xml:space="preserve">
+    <value>vmms 服务缺失</value>
   </data>
   <data name="HostStorage_AliasMountUnverified" xml:space="preserve">
     <value>无法排除已有别名挂载：</value>
@@ -1485,6 +2013,18 @@
   <data name="Iso_SourceDirectoryRequired" xml:space="preserve">
     <value>至少需要一个 ISO 源目录。</value>
   </data>
+  <data name="Label_Gpu" xml:space="preserve">
+    <value>显卡</value>
+  </data>
+  <data name="Label_IpAddress" xml:space="preserve">
+    <value>IP 地址</value>
+  </data>
+  <data name="Label_Ipsec" xml:space="preserve">
+    <value>IPsec 任务卸载</value>
+  </data>
+  <data name="Label_SelectPart" xml:space="preserve">
+    <value>请选择要安装驱动的分区</value>
+  </data>
   <data name="Memory_AccessTrackingGranularityUnsupported" xml:space="preserve">
     <value>不支持的内存访问跟踪粒度编码。</value>
   </data>
@@ -1600,6 +2140,99 @@
   <data name="Mmio_VmGuidAndConfigRequired" xml:space="preserve">
     <value>虚拟机 GUID 和 MMIO 配置不能为空。</value>
   </data>
+  <data name="Msg_Gpu_AssignOk" xml:space="preserve">
+    <value>GPU 分区已成功创建</value>
+  </data>
+  <data name="Msg_Gpu_AssignTempDrive" xml:space="preserve">
+    <value>正在分配临时盘符（磁盘 {0}，分区 {1}）…</value>
+  </data>
+  <data name="Msg_Gpu_BitLockerRequired" xml:space="preserve">
+    <value>检测到目标分区已开启 BitLocker 保护，请先解除 BitLocker 后再继续，或选择跳过驱动</value>
+  </data>
+  <data name="Msg_Gpu_CheckingPower" xml:space="preserve">
+    <value>检查虚拟机电源状态…</value>
+  </data>
+  <data name="Msg_Gpu_ConfigOk" xml:space="preserve">
+    <value>虚拟机设置OK</value>
+  </data>
+  <data name="Msg_Gpu_Creating" xml:space="preserve">
+    <value>正在创建 GPU 分区…</value>
+  </data>
+  <data name="Msg_Gpu_DismountingDisk" xml:space="preserve">
+    <value>[物理磁盘] 正在锁定并剥离磁盘 {0}…</value>
+  </data>
+  <data name="Msg_Gpu_DriverOk" xml:space="preserve">
+    <value>Windows 驱动安装成功</value>
+  </data>
+  <data name="Msg_Gpu_DriverSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="Msg_Gpu_ExecTask" xml:space="preserve">
+    <value>正在执行: {0}…</value>
+  </data>
+  <data name="Msg_Gpu_InjectingReg" xml:space="preserve">
+    <value>正在注入 GPU 注册表项…</value>
+  </data>
+  <data name="Msg_Gpu_LinuxAndBitLockerUnsupported" xml:space="preserve">
+    <value>检测到 Linux 分区与 BitLocker 分区，暂不支持向 Linux 分区注入驱动，BitLocker 分区需先解除保护。</value>
+  </data>
+  <data name="Msg_Gpu_ManualSelect" xml:space="preserve">
+    <value>请手动选择操作系统所在的分区…</value>
+  </data>
+  <data name="Msg_Gpu_Mmio" xml:space="preserve">
+    <value>正在配置 MMIO 地址空间…</value>
+  </data>
+  <data name="Msg_Gpu_MmioOk" xml:space="preserve">
+    <value>MMIO 地址空间配置完成</value>
+  </data>
+  <data name="Msg_Gpu_NoUsableWindowsPart" xml:space="preserve">
+    <value>未检测到可用的 Windows 系统分区。请检查分区或选择跳过驱动。</value>
+  </data>
+  <data name="Msg_Gpu_Off" xml:space="preserve">
+    <value>虚拟机已关机</value>
+  </data>
+  <data name="Msg_Gpu_Scanning" xml:space="preserve">
+    <value>正在扫描所有挂载硬盘的分区…</value>
+  </data>
+  <data name="Msg_Gpu_SelectPartWithBitLocker" xml:space="preserve">
+    <value>请选择未加密的 Windows 系统分区。已开启 BitLocker 的分区需先解除 BitLocker。</value>
+  </data>
+  <data name="Msg_Gpu_SelectPartWithLinux" xml:space="preserve">
+    <value>请选择目标 Windows 系统分区。暂不支持向 Linux 分区自动注入驱动。</value>
+  </data>
+  <data name="Msg_Gpu_SelectPartWithLinuxAndBitLocker" xml:space="preserve">
+    <value>请选择未加密的 Windows 系统分区。暂不支持向 Linux 分区注入驱动，BitLocker 分区需先解除保护。</value>
+  </data>
+  <data name="Msg_Gpu_SyncingFiles" xml:space="preserve">
+    <value>正在同步驱动文件…</value>
+  </data>
+  <data name="Msg_Gpu_TaskOk" xml:space="preserve">
+    <value>[成功] {0}: {1}</value>
+  </data>
+  <data name="Msg_Gpu_WaitingScan" xml:space="preserve">
+    <value>等待扫描分区…</value>
+  </data>
+  <data name="Msg_Net_CreateSwitchFirst" xml:space="preserve">
+    <value>请先创建虚拟交换机</value>
+  </data>
+  <data name="Msg_Npu_AssignOk" xml:space="preserve">
+    <value>NPU 分区已成功创建</value>
+  </data>
+  <data name="Msg_Npu_Creating" xml:space="preserve">
+    <value>正在创建 NPU 分区…</value>
+  </data>
+  <data name="Msg_PCIe_ShuttingDownVm" xml:space="preserve">
+    <value>正在关闭虚拟机…</value>
+  </data>
+  <data name="Msg_Skip" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="Msg_Storage_Removed" xml:space="preserve">
+    <value>设备已移除</value>
+  </data>
+  <data name="Net_DefaultAdapterName" xml:space="preserve">
+    <value>网络适配器</value>
+  </data>
   <data name="Network_AdapterHasDependentResources" xml:space="preserve">
     <value>初始化前网卡已存在其他附属资源，未继续创建连接资源。</value>
   </data>
@@ -1648,8 +2281,17 @@
   <data name="Network_Gen2LegacyAdapterUnsupported" xml:space="preserve">
     <value>第 2 代虚拟机不支持添加旧版网卡。</value>
   </data>
+  <data name="Network_HotspotConflict" xml:space="preserve">
+    <value>移动热点已开启或正在切换状态。请自行在 Windows 设置中关闭移动热点，再重试 NAT 配置。</value>
+  </data>
+  <data name="Network_HotspotUnknown" xml:space="preserve">
+    <value>无法检查移动热点状态，尚未修改交换机：{0}</value>
+  </data>
   <data name="Network_NewAdapterIdentityUnconfirmed" xml:space="preserve">
     <value>无法确认本次新网卡的身份。</value>
+  </data>
+  <data name="Network_PortStateUnavailable" xml:space="preserve">
+    <value>无法读取端口配置，请刷新后重试</value>
   </data>
   <data name="Network_PostRollbackStateUnconfirmed" xml:space="preserve">
     <value>无法确认自动撤销后的资源状态：</value>
@@ -1702,6 +2344,9 @@
   <data name="Network_UnderlyingRemovalIncomplete" xml:space="preserve">
     <value>底层未完成移除。</value>
   </data>
+  <data name="Network_UpstreamMissing" xml:space="preserve">
+    <value>所选网卡已不可用，请刷新后重新选择</value>
+  </data>
   <data name="Network_VlanIdOutOfRange" xml:space="preserve">
     <value>VLAN ID 必须为 0 至 4094。</value>
   </data>
@@ -1710,6 +2355,97 @@
   </data>
   <data name="Network_VmConfigReadFailed" xml:space="preserve">
     <value>无法读取当前虚拟机配置。</value>
+  </data>
+  <data name="PCIePage_Error_DeviceBusy" xml:space="preserve">
+    <value>{0} 正被占用，无法停用，请关闭占用程序或重启后重试。</value>
+  </data>
+  <data name="PCIePage_Error_ExecutionGeneric" xml:space="preserve">
+    <value>执行时遇到错误：
+
+{0}</value>
+  </data>
+  <data name="PCIePage_Error_FailedEnableAfterReturn" xml:space="preserve">
+    <value>{0} 直通失败：{1}，已还给宿主机。
+自动启用失败，请在设备管理器中启用或重启。</value>
+  </data>
+  <data name="PCIePage_Error_FailedRestoredToHost" xml:space="preserve">
+    <value>{0} 直通失败：{1}，已还给宿主机。</value>
+  </data>
+  <data name="PCIePage_Error_FailedReturnToHost" xml:space="preserve">
+    <value>{0} 直通失败：{1}。
+还给宿主机失败，设备当前处于已卸除状态，请手动归还或重启。</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedRestart" xml:space="preserve">
+    <value>pcip.sys 加载失败，请重启宿主机后重试</value>
+  </data>
+  <data name="PCIePage_Error_PcipLoadFailedWithReason" xml:space="preserve">
+    <value>pcip.sys 加载失败（{0}）</value>
+  </data>
+  <data name="PCIePage_Msg_CompanionDevice" xml:space="preserve">
+    <value>{0} 还关联以下设备：
+
+{1}
+
+是否同样连接到“{2}”？</value>
+  </data>
+  <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
+    <value>更新 MMIO 会关闭虚拟机“{0}”。如果宿主机没有已保存的上限，还会修改 MMIO 配置并启停虚拟机进行探测。结束后虚拟机保持关机，之后拒绝其他设备确认，不会撤销这些修改。是否继续？</value>
+  </data>
+  <data name="PCIePage_Msg_InputDeviceWarning" xml:space="preserve">
+    <value>“{0}”还连接着以下设备：
+
+{1}
+
+直通后宿主机将无法使用这些设备。是否继续？</value>
+  </data>
+  <data name="PCIePage_Msg_LastGpuWarning" xml:space="preserve">
+    <value>“{0}”是宿主机当前唯一的 GPU。
+直通后宿主机将失去视频输出，物理屏幕可能黑屏。
+是否继续？</value>
+  </data>
+  <data name="PCIePage_Msg_PostPathGpuWarning" xml:space="preserve">
+    <value>“{0}”是宿主机当前的主显示输出 GPU。
+直通后接在该卡上的物理屏幕可能黑屏。
+是否继续？</value>
+  </data>
+  <data name="PCIePage_Msg_StorageHasSpecialDisk" xml:space="preserve">
+    <value>该存储控制器包含分页文件、休眠文件或转储磁盘：
+
+{0}
+
+不能从宿主机卸下。</value>
+  </data>
+  <data name="PCIePage_Msg_StorageHasSystemDisk" xml:space="preserve">
+    <value>该存储控制器挂着系统盘或启动盘：
+
+{0}
+
+无法直通（直通会使主机无法启动）。</value>
+  </data>
+  <data name="PCIePage_Msg_StorageOffline" xml:space="preserve">
+    <value>该存储控制器挂着以下在线磁盘：
+
+{0}
+
+直通前需先将它们脱机（脱机后主机将无法访问这些盘）。是否继续？</value>
+  </data>
+  <data name="PCIePage_Title_CompanionDevice" xml:space="preserve">
+    <value>关联设备确认</value>
+  </data>
+  <data name="PCIePage_Title_InputDeviceWarning" xml:space="preserve">
+    <value>警告：主机可能会失去输入控制！</value>
+  </data>
+  <data name="PCIePage_Title_LastGpuWarning" xml:space="preserve">
+    <value>警告：主机可能会失去视频输出！</value>
+  </data>
+  <data name="PCIePage_Title_MmioSpaceTooSmall" xml:space="preserve">
+    <value>MMIO 空间过小</value>
+  </data>
+  <data name="PCIePage_Title_StorageOffline" xml:space="preserve">
+    <value>脱机磁盘后直通</value>
+  </data>
+  <data name="PCIeService_SetShutdownToTurnOff" xml:space="preserve">
+    <value>修改虚拟机的关机动作为强制断电…</value>
   </data>
   <data name="Pcie_AssignmentTargetCannotBeUnassigned" xml:space="preserve">
     <value>PCIe 分配目标必须是宿主或虚拟机，未分配只能表示当前状态。</value>
@@ -3546,6 +4282,135 @@
   <data name="Security_VtpmRequiresGen2" xml:space="preserve">
     <value>仅第 2 代虚拟机支持 vTPM。</value>
   </data>
+  <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
+    <value>当前宿主不支持修改串口 DebuggerMode。</value>
+  </data>
+  <data name="Serial_Error_DebuggerRequiresPipe" xml:space="preserve">
+    <value>开启内核调试模式需要先指定命名管道。</value>
+  </data>
+  <data name="Serial_Error_EmptyVmGuid" xml:space="preserve">
+    <value>虚拟机 GUID 不能为空。</value>
+  </data>
+  <data name="Serial_Error_InvalidPortNumber" xml:space="preserve">
+    <value>串口编号必须为 1（COM 1）或 2（COM 2）。</value>
+  </data>
+  <data name="Serial_Error_LocalPipeOnly" xml:space="preserve">
+    <value>仅支持本机命名管道，示例：\\.\pipe\my-vm-com1。</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidChars" xml:space="preserve">
+    <value>命名管道名称包含无效字符。</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidSegment" xml:space="preserve">
+    <value>命名管道路径包含无效分段。</value>
+  </data>
+  <data name="Serial_Error_PipeNameEmpty" xml:space="preserve">
+    <value>命名管道名称不能为空。</value>
+  </data>
+  <data name="Serial_Error_PortNotFound" xml:space="preserve">
+    <value>未找到串口 COM {0}。</value>
+  </data>
+  <data name="Serial_Error_VmAndPortRequired" xml:space="preserve">
+    <value>请指定虚拟机和有效串口。</value>
+  </data>
+  <data name="Serial_Error_VmConfigNotFound" xml:space="preserve">
+    <value>找不到虚拟机配置。</value>
+  </data>
+  <data name="Serial_Error_VmNotFound" xml:space="preserve">
+    <value>未找到虚拟机。</value>
+  </data>
+  <data name="Status_Deferred" xml:space="preserve">
+    <value>已推迟</value>
+  </data>
+  <data name="Status_DisablingDevice" xml:space="preserve">
+    <value>禁用设备中…</value>
+  </data>
+  <data name="Status_Dismounted" xml:space="preserve">
+    <value>#已卸除</value>
+  </data>
+  <data name="Status_DismountingDevices" xml:space="preserve">
+    <value>卸载设备中…</value>
+  </data>
+  <data name="Status_EnablingDevice" xml:space="preserve">
+    <value>启用设备中…</value>
+  </data>
+  <data name="Status_FastSaved" xml:space="preserve">
+    <value>快速保存</value>
+  </data>
+  <data name="Status_FastSaving" xml:space="preserve">
+    <value>快速保存中</value>
+  </data>
+  <data name="Status_ForceReboot" xml:space="preserve">
+    <value>强制重启中</value>
+  </data>
+  <data name="Status_ForceShutdown" xml:space="preserve">
+    <value>强制关机中</value>
+  </data>
+  <data name="Status_Hibernated" xml:space="preserve">
+    <value>已休眠</value>
+  </data>
+  <data name="Status_InTest" xml:space="preserve">
+    <value>测试中</value>
+  </data>
+  <data name="Status_MergingDisks" xml:space="preserve">
+    <value>正在合并磁盘</value>
+  </data>
+  <data name="Status_MountingDevice" xml:space="preserve">
+    <value>挂载设备中…</value>
+  </data>
+  <data name="Status_NotApplicable" xml:space="preserve">
+    <value>不适用</value>
+  </data>
+  <data name="Status_Off" xml:space="preserve">
+    <value>已关机</value>
+  </data>
+  <data name="Status_Other" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="Status_Processing" xml:space="preserve">
+    <value>正在处理</value>
+  </data>
+  <data name="Status_Restarting" xml:space="preserve">
+    <value>正在重启</value>
+  </data>
+  <data name="Status_Resuming" xml:space="preserve">
+    <value>正在恢复</value>
+  </data>
+  <data name="Status_Running" xml:space="preserve">
+    <value>正在运行</value>
+  </data>
+  <data name="Status_Saved" xml:space="preserve">
+    <value>已保存</value>
+  </data>
+  <data name="Status_Saving" xml:space="preserve">
+    <value>正在保存</value>
+  </data>
+  <data name="Status_ShuttingDown" xml:space="preserve">
+    <value>正在关机</value>
+  </data>
+  <data name="Status_Starting" xml:space="preserve">
+    <value>正在启动</value>
+  </data>
+  <data name="Status_Stopping" xml:space="preserve">
+    <value>正在停止</value>
+  </data>
+  <data name="Status_Suspended" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="Status_Suspending" xml:space="preserve">
+    <value>正在暂停</value>
+  </data>
+  <data name="Status_Unconnected" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="Status_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Status_UnknownCode" xml:space="preserve">
+    <value>未知状态 ({0})</value>
+  </data>
+  <data name="Status_WaitingToStart" xml:space="preserve">
+    <value>等待启动</value>
+  </data>
   <data name="Storage_AddRequiresVmShutDown" xml:space="preserve">
     <value>请等待虚拟机彻底关机后再添加存储设备。</value>
   </data>
@@ -3650,6 +4515,18 @@
   </data>
   <data name="Storage_DiskIdentityChangedUnmodified" xml:space="preserve">
     <value>磁盘身份已经改变，挂接已移除但未修改替代设备。</value>
+  </data>
+  <data name="Storage_DiskStatus_Assigned" xml:space="preserve">
+    <value>已分配给 {0}</value>
+  </data>
+  <data name="Storage_DiskStatus_Available" xml:space="preserve">
+    <value>可用</value>
+  </data>
+  <data name="Storage_DiskStatus_ReadOnly" xml:space="preserve">
+    <value>只读，不可直通</value>
+  </data>
+  <data name="Storage_DiskStatus_System" xml:space="preserve">
+    <value>系统/启动盘</value>
   </data>
   <data name="Storage_DriveTypeEntryPointMismatch" xml:space="preserve">
     <value>所选驱动器类型与修改入口不符。</value>
@@ -3840,6 +4717,9 @@
   <data name="Storage_PhysicalDeviceCannotCreateMedia" xml:space="preserve">
     <value>物理设备不能同时请求创建新介质。</value>
   </data>
+  <data name="Storage_PhysicalDisk" xml:space="preserve">
+    <value>失效的存储介质</value>
+  </data>
   <data name="Storage_PhysicalDiskAttachmentAmbiguous" xml:space="preserve">
     <value>未能唯一定位指定虚拟机的物理磁盘挂接，请重新查询设备状态。</value>
   </data>
@@ -3857,6 +4737,9 @@
   </data>
   <data name="Storage_PhysicalDiskNumberMismatch" xml:space="preserve">
     <value>物理硬盘编号与所选磁盘记录不一致。</value>
+  </data>
+  <data name="Storage_PhysicalDiskNumbered" xml:space="preserve">
+    <value>物理磁盘 {0}</value>
   </data>
   <data name="Storage_PhysicalDiskPartiallyRestored" xml:space="preserve">
     <value>物理磁盘状态未完全恢复：{0} {1}</value>
@@ -3939,6 +4822,23 @@
   <data name="Storage_SourceDiskMergedIntoParent" xml:space="preserve">
     <value>源盘已并入目标父盘。</value>
   </data>
+  <data name="Storage_StaleDiskConfirm" xml:space="preserve">
+    <value>移除并启动</value>
+  </data>
+  <data name="Storage_StaleDiskMessage" xml:space="preserve">
+    <value>虚拟机“{0}”直通的物理磁盘（{1}）已被拔出或从主机移除，导致无法开机。
+
+是否将其从存储中移除并重试开机？取消则可重新插入设备后再试。</value>
+  </data>
+  <data name="Storage_StaleDiskRemoveFail" xml:space="preserve">
+    <value>移除失效物理磁盘失败</value>
+  </data>
+  <data name="Storage_StaleDiskRemoved" xml:space="preserve">
+    <value>已移除 {0} 块失效物理磁盘，正在重试开机…</value>
+  </data>
+  <data name="Storage_StaleDiskTitle" xml:space="preserve">
+    <value>检测到失效的物理磁盘</value>
+  </data>
   <data name="Storage_StandaloneDiskCannotReconnect" xml:space="preserve">
     <value>独立磁盘无法重连父盘。</value>
   </data>
@@ -4011,6 +4911,33 @@
   <data name="Storage_VmGuidAndPhysicalDiskRequired" xml:space="preserve">
     <value>虚拟机 GUID 和物理磁盘不能为空。</value>
   </data>
+  <data name="Suspect_ApicMode" xml:space="preserve">
+    <value>x64 中断控制器模式</value>
+  </data>
+  <data name="Suspect_CXL" xml:space="preserve">
+    <value>CXL 内存扩展</value>
+  </data>
+  <data name="Suspect_HugePages1Gb" xml:space="preserve">
+    <value>1 GB 巨大页</value>
+  </data>
+  <data name="Suspect_HwIsolation" xml:space="preserve">
+    <value>硬件隔离扩展</value>
+  </data>
+  <data name="Suspect_IntelPerfmon" xml:space="preserve">
+    <value>Intel 硬件性能计数器</value>
+  </data>
+  <data name="Suspect_LpiMode" xml:space="preserve">
+    <value>ARM64 局部外设中断</value>
+  </data>
+  <data name="Suspect_MemEncryption" xml:space="preserve">
+    <value>始终启用内存加密</value>
+  </data>
+  <data name="Suspect_NestedVirt" xml:space="preserve">
+    <value>嵌套虚拟化</value>
+  </data>
+  <data name="Suspect_SGX" xml:space="preserve">
+    <value>SGX</value>
+  </data>
   <data name="Switch_DuplicateNameUseGuid" xml:space="preserve">
     <value>存在同名交换机，请使用 GUID 指定目标。</value>
   </data>
@@ -4041,6 +4968,30 @@
   <data name="Switch_RestoreFailedPrefix" xml:space="preserve">
     <value>
 恢复失败：</value>
+  </data>
+  <data name="Task_Gpu_Assign" xml:space="preserve">
+    <value>添加 GPU</value>
+  </data>
+  <data name="Task_Gpu_DetectPartition" xml:space="preserve">
+    <value>查找系统分区</value>
+  </data>
+  <data name="Task_Gpu_Driver" xml:space="preserve">
+    <value>安装驱动</value>
+  </data>
+  <data name="Task_Gpu_MountIso" xml:space="preserve">
+    <value>挂载光盘</value>
+  </data>
+  <data name="Task_Gpu_Opt" xml:space="preserve">
+    <value>参数调整</value>
+  </data>
+  <data name="Task_Gpu_Power" xml:space="preserve">
+    <value>关闭虚拟机</value>
+  </data>
+  <data name="Task_Gpu_SelectPartition" xml:space="preserve">
+    <value>选择分区</value>
+  </data>
+  <data name="Task_Npu_Assign" xml:space="preserve">
+    <value>添加 NPU</value>
   </data>
   <data name="Vhd_BackupGptNotAtDiskEnd" xml:space="preserve">
     <value>备份 GPT 分区表尚未位于磁盘末尾，请先在系统内完成扩容后再收缩。</value>
@@ -4144,6 +5095,105 @@
   <data name="Vhd_VhdxActiveHeaderVerifyFailed" xml:space="preserve">
     <value>无法验证 VHDX 活动标头。</value>
   </data>
+  <data name="VmAdvanced_ResolutionInvalid" xml:space="preserve">
+    <value>请输入有效分辨率，如 1280 x 720</value>
+  </data>
+  <data name="VmBootService_SystemBuiltinBootEntry" xml:space="preserve">
+    <value>系统内置引导项</value>
+  </data>
+  <data name="VmBootService_WindowsBootManager" xml:space="preserve">
+    <value>Windows 启动管理器</value>
+  </data>
+  <data name="VmCheckpointService_ErrCannotDetermineDiskDir" xml:space="preserve">
+    <value>无法确定磁盘目录</value>
+  </data>
+  <data name="VmCheckpointService_ErrCannotMerge" xml:space="preserve">
+    <value>不能合并到初始节点或包含其他分支的父节点</value>
+  </data>
+  <data name="VmCheckpointService_ErrCreateDiffDiskFailed" xml:space="preserve">
+    <value>创建临时差异盘失败: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrCreateFailed" xml:space="preserve">
+    <value>创建快照失败: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrDeleteFailed" xml:space="preserve">
+    <value>删除快照失败: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrDismountHistoricalDiskException" xml:space="preserve">
+    <value>卸载历史磁盘异常: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrHistoricalDiskAlreadyExists" xml:space="preserve">
+    <value>已有激活的历史磁盘挂接，请先卸载后再挂接其他快照</value>
+  </data>
+  <data name="VmCheckpointService_ErrNoActiveHistoricalDisk" xml:space="preserve">
+    <value>该快照没有激活的磁盘挂接</value>
+  </data>
+  <data name="VmCheckpointService_ErrNoScsiSlot" xml:space="preserve">
+    <value>没有可用的 SCSI 插槽</value>
+  </data>
+  <data name="VmCheckpointService_ErrNodeHasHistoricalDisk" xml:space="preserve">
+    <value>该快照已有激活的磁盘挂接</value>
+  </data>
+  <data name="VmCheckpointService_ErrOnlyHistoricalNode" xml:space="preserve">
+    <value>此操作仅适用于历史快照</value>
+  </data>
+  <data name="VmCheckpointService_ErrOnlySnapshotNode" xml:space="preserve">
+    <value>只能挂接历史快照磁盘</value>
+  </data>
+  <data name="VmCheckpointService_ErrOperationException" xml:space="preserve">
+    <value>操作异常: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrOriginCurrentNoDelete" xml:space="preserve">
+    <value>初始节点与当前节点不可删除</value>
+  </data>
+  <data name="VmCheckpointService_ErrParentChainNode" xml:space="preserve">
+    <value>该节点位于当前分支父链上，无法作为辅助磁盘挂接</value>
+  </data>
+  <data name="VmCheckpointService_ErrRenameException" xml:space="preserve">
+    <value>重命名服务异常: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrSnapshotPathInvalid" xml:space="preserve">
+    <value>快照磁盘路径无效</value>
+  </data>
+  <data name="VmCheckpointService_ErrUpdateWmiCode" xml:space="preserve">
+    <value>更新失败: WMI 错误代码: {0}</value>
+  </data>
+  <data name="VmCheckpointService_ErrVmCarrierNotFound" xml:space="preserve">
+    <value>找不到指定的虚拟机</value>
+  </data>
+  <data name="VmCheckpointService_ErrVmNotFound" xml:space="preserve">
+    <value>找不到虚拟机</value>
+  </data>
+  <data name="VmCheckpointService_HintDismountHistoricalDiskFirst" xml:space="preserve">
+    <value>存在已挂载的历史磁盘，请先卸载后再创建、删除或合并快照</value>
+  </data>
+  <data name="VmCheckpointService_MsgCreated" xml:space="preserve">
+    <value>已创建快照</value>
+  </data>
+  <data name="VmCheckpointService_MsgDeleted" xml:space="preserve">
+    <value>快照分支已删除</value>
+  </data>
+  <data name="VmCheckpointService_MsgHistoricalDiskDismounted" xml:space="preserve">
+    <value>历史磁盘已卸载</value>
+  </data>
+  <data name="VmCheckpointService_MsgHistoricalDiskMounted" xml:space="preserve">
+    <value>历史磁盘已挂接</value>
+  </data>
+  <data name="VmCheckpointService_MsgMerged" xml:space="preserve">
+    <value>快照已合并</value>
+  </data>
+  <data name="VmCheckpointService_MsgNameUpdated" xml:space="preserve">
+    <value>名称已成功更新</value>
+  </data>
+  <data name="VmCheckpointService_NodeLabelCurrent" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="VmCheckpointService_NodeLabelOrigin" xml:space="preserve">
+    <value>初始状态</value>
+  </data>
+  <data name="VmConsole_TemplateNotFound" xml:space="preserve">
+    <value>未找到默认模板: {0} {1}</value>
+  </data>
   <data name="VmCreate_ConfigurationPendingRetained" xml:space="preserve">
     <value>配置操作尚需核查或清理，已保留本次创建的虚拟机和相关路径，未继续回滚。</value>
   </data>
@@ -4180,6 +5230,12 @@
   <data name="VmCreate_SwitchGuidAllZeros" xml:space="preserve">
     <value>交换机 GUID 不能为全零，不连接时使用 null。</value>
   </data>
+  <data name="VmDelete_ConfigRootMissing" xml:space="preserve">
+    <value>无法确定虚拟机“{0}”的配置目录，因此不能保留可重新导入的完整配置</value>
+  </data>
+  <data name="VmDelete_DestroyVerifyFail" xml:space="preserve">
+    <value>引擎报成功但虚拟机 '{0}' 仍在册（可能是保存态/受 TPM 保护，未能彻底销毁）</value>
+  </data>
   <data name="VmDelete_DiskDependenciesUnconfirmed" xml:space="preserve">
     <value>磁盘依赖无法确认，已保留。</value>
   </data>
@@ -4194,6 +5250,9 @@
   </data>
   <data name="VmDelete_RestoreTargetUnsafe" xml:space="preserve">
     <value>目标路径存在未受信任内容或重解析点，无法恢复虚拟机配置：{0}</value>
+  </data>
+  <data name="VmDelete_TurnOffFail" xml:space="preserve">
+    <value>虚拟机 '{0}' 未能进入关机状态</value>
   </data>
   <data name="VmDelete_UnapprovedContentRetained" xml:space="preserve">
     <value>：清理期间发现未批准删除的内容，已保留。</value>
@@ -4216,14 +5275,32 @@
   <data name="VmExport_ArchiveMustBeOutsideSource" xml:space="preserve">
     <value>归档必须位于源目录之外，避免归档被自身打包或随源目录删除。</value>
   </data>
+  <data name="VmExport_CheckpointSelectionRequired" xml:space="preserve">
+    <value>请选择要导出的快照</value>
+  </data>
+  <data name="VmExport_CheckpointSelectionUnsupported" xml:space="preserve">
+    <value>当前系统不支持导出指定的快照</value>
+  </data>
+  <data name="VmExport_CheckpointUnavailable" xml:space="preserve">
+    <value>所选快照已不存在，或不属于这台虚拟机</value>
+  </data>
+  <data name="VmExport_ConfigurationMissing" xml:space="preserve">
+    <value>Hyper-V 已完成虚拟机“{0}”（{1}）的导出，但未找到与其 ID 对应的当前配置文件，导出内容不完整</value>
+  </data>
   <data name="VmExport_CurrentUserReadFailed" xml:space="preserve">
     <value>无法读取当前用户身份。</value>
   </data>
   <data name="VmExport_DirectoryContainsReparsePoint" xml:space="preserve">
     <value>导出目录中存在重解析点，未跟随：</value>
   </data>
+  <data name="VmExport_DiskSelectionCheckpointsConflict" xml:space="preserve">
+    <value>导出快照时必须包括全部虚拟硬盘</value>
+  </data>
   <data name="VmExport_ExclusiveProtectionFailed" xml:space="preserve">
     <value>无法取得导出对象的独占修改保护：</value>
+  </data>
+  <data name="VmExport_ExportDirectoryMissing" xml:space="preserve">
+    <value>导出的虚拟机目录不存在</value>
   </data>
   <data name="VmExport_FullAclUnavailable" xml:space="preserve">
     <value>无法取得完整访问控制列表，未修改权限。</value>
@@ -4243,11 +5320,23 @@
   <data name="VmExport_ObjectTypeChanged" xml:space="preserve">
     <value>导出对象类型发生变化：</value>
   </data>
+  <data name="VmExport_PackageExists" xml:space="preserve">
+    <value>所选位置已经存在名为“{0}”的 ZIP 文件</value>
+  </data>
+  <data name="VmExport_PackageValidationFailed" xml:space="preserve">
+    <value>ZIP 完整性校验失败，原始导出文件已保留</value>
+  </data>
   <data name="VmExport_PasswordRequiresAes256" xml:space="preserve">
     <value>提供密码时必须明确选择 AES-256 加密。</value>
   </data>
   <data name="VmExport_PathContainsReparsePoint" xml:space="preserve">
     <value>导出路径包含重解析点，未跟随：</value>
+  </data>
+  <data name="VmExport_PathRequired" xml:space="preserve">
+    <value>请选择有效的导出位置</value>
+  </data>
+  <data name="VmExport_SelectDisksUnsupported" xml:space="preserve">
+    <value>当前系统不支持选择性导出虚拟硬盘</value>
   </data>
   <data name="VmExport_SourceDirectoryCannotBeRoot" xml:space="preserve">
     <value>源目录不能是卷或共享根目录。</value>
@@ -4261,8 +5350,26 @@
   <data name="VmExport_StagingUnpackagedObjectsAdded" xml:space="preserve">
     <value>导出暂存目录新增了未打包对象，源目录已保留：</value>
   </data>
+  <data name="VmExport_TargetExists" xml:space="preserve">
+    <value>所选位置已经存在名为“{0}”的目录</value>
+  </data>
   <data name="VmExport_TempArchiveAlreadyExists" xml:space="preserve">
     <value>同名临时归档已存在，未覆盖：</value>
+  </data>
+  <data name="VmGroup_Cycle" xml:space="preserve">
+    <value>该关系会形成循环，或不符合分组类型</value>
+  </data>
+  <data name="VmGroup_InvalidImportReference" xml:space="preserve">
+    <value>无法核实缺失的分组引用，已停止导入</value>
+  </data>
+  <data name="VmGroup_NoLongerExists" xml:space="preserve">
+    <value>分组已不存在，请刷新后重试</value>
+  </data>
+  <data name="VmGroup_RecoveryFailed" xml:space="preserve">
+    <value>操作失败，原有分组关系未能完全恢复。请刷新并检查分组后再重试。</value>
+  </data>
+  <data name="VmGroup_VerifyFailed" xml:space="preserve">
+    <value>未能确认分组状态，请刷新后重试</value>
   </data>
   <data name="VmImport_AmbiguousSourceDiskName" xml:space="preserve">
     <value>来源中存在多个同名虚拟硬盘，无法确定引用：{0}</value>
@@ -4288,6 +5395,15 @@
   <data name="VmImport_DirectoryMustBeAbsolute" xml:space="preserve">
     <value>导入目录必须是完整的绝对路径。</value>
   </data>
+  <data name="VmImport_DiskDifferencing" xml:space="preserve">
+    <value>差异</value>
+  </data>
+  <data name="VmImport_DiskDynamic" xml:space="preserve">
+    <value>动态</value>
+  </data>
+  <data name="VmImport_DiskFixed" xml:space="preserve">
+    <value>固定</value>
+  </data>
   <data name="VmImport_DiskMetadataOutOfRange" xml:space="preserve">
     <value>虚拟磁盘元数据范围超出文件大小。</value>
   </data>
@@ -4297,11 +5413,20 @@
   <data name="VmImport_DuplicateDiskTarget" xml:space="preserve">
     <value>多个源磁盘会写入同一目标：{0}</value>
   </data>
+  <data name="VmImport_DynamicMemoryFormat" xml:space="preserve">
+    <value>{0:N0} MB（{1:N0}–{2:N0} MB）</value>
+  </data>
   <data name="VmImport_ExtractedFileOutsideStaging" xml:space="preserve">
     <value>解压文件不在导入暂存目录中：{0}</value>
   </data>
+  <data name="VmImport_Failed" xml:space="preserve">
+    <value>导入失败</value>
+  </data>
   <data name="VmImport_FolderConfigFileNotFound" xml:space="preserve">
     <value>所选文件夹中没有找到可导入的虚拟机配置文件。</value>
+  </data>
+  <data name="VmImport_GenerationFormat" xml:space="preserve">
+    <value>第 {0} 代</value>
   </data>
   <data name="VmImport_HostDefaultDirectoryInvalid" xml:space="preserve">
     <value>宿主未提供有效默认目录，请明确指定目标目录。</value>
@@ -4335,6 +5460,9 @@
   </data>
   <data name="VmImport_NativeTaskCompletionTimeout" xml:space="preserve">
     <value>未能在限定时间内确认导入原生任务结束。</value>
+  </data>
+  <data name="VmImport_No" xml:space="preserve">
+    <value>无</value>
   </data>
   <data name="VmImport_OperationErrorCode" xml:space="preserve">
     <value>{0} 返回错误码 {1}。</value>
@@ -4387,6 +5515,9 @@
   <data name="VmImport_PreviousNativeOperationUnconfirmed" xml:space="preserve">
     <value>此前原生操作状态尚未确认，不能重复执行导入。</value>
   </data>
+  <data name="VmImport_ProcessorMemoryFormat" xml:space="preserve">
+    <value>{0} 核 / {1:0.#} GB</value>
+  </data>
   <data name="VmImport_RegisterInPlaceInvalidOptions" xml:space="preserve">
     <value>使用原目录注册必须保留原 GUID，且不能指定配置或磁盘目标目录。</value>
   </data>
@@ -4414,11 +5545,17 @@
   <data name="VmImport_SessionOperationInProgress" xml:space="preserve">
     <value>同一导入会话已有正在进行的操作。</value>
   </data>
+  <data name="VmImport_SourceFolder" xml:space="preserve">
+    <value>文件夹</value>
+  </data>
   <data name="VmImport_SourceGuidMissingForRetain" xml:space="preserve">
     <value>没有取得源 GUID，不能选择保留原身份。</value>
   </data>
   <data name="VmImport_SourceRequired" xml:space="preserve">
     <value>请选择导入来源。</value>
+  </data>
+  <data name="VmImport_StaticMemoryFormat" xml:space="preserve">
+    <value>{0:N0} MB</value>
   </data>
   <data name="VmImport_SwitchListInvalidIdentities" xml:space="preserve">
     <value>交换机清单包含无效或重复身份，未执行导入。</value>
@@ -4474,6 +5611,9 @@
   <data name="VmImport_WorkingResourcesDeleteFailed" xml:space="preserve">
     <value>部分导入工作资源未能删除。</value>
   </data>
+  <data name="VmImport_Yes" xml:space="preserve">
+    <value>有</value>
+  </data>
   <data name="VmImport_ZipConfigFileNotFound" xml:space="preserve">
     <value>ZIP 中没有找到可导入的虚拟机配置文件。</value>
   </data>
@@ -4515,6 +5655,45 @@
   </data>
   <data name="VmImport_ZipUnsafePath" xml:space="preserve">
     <value>ZIP 包含不安全路径：{0}</value>
+  </data>
+  <data name="VmPage_CurrentUserUnavailable" xml:space="preserve">
+    <value>无法识别当前 Windows 用户</value>
+  </data>
+  <data name="VmPage_ExistVhdNotFound" xml:space="preserve">
+    <value>指定的现有虚拟硬盘文件不存在，请检查路径</value>
+  </data>
+  <data name="VmPage_InvalidCpuCount" xml:space="preserve">
+    <value>CPU 数量必须为大于 0 的整数</value>
+  </data>
+  <data name="VmPage_InvalidDiskSize" xml:space="preserve">
+    <value>磁盘容量必须为大于 0 的整数（GB）</value>
+  </data>
+  <data name="VmPage_InvalidMemory" xml:space="preserve">
+    <value>启动内存必须为不小于 32 的整数（MB）</value>
+  </data>
+  <data name="VmPage_IsoNotFound" xml:space="preserve">
+    <value>指定的 ISO 镜像文件不存在</value>
+  </data>
+  <data name="VmPage_NameEmpty" xml:space="preserve">
+    <value>虚拟机名称不能为空</value>
+  </data>
+  <data name="VmPage_OpenHclIgvmRequired" xml:space="preserve">
+    <value>OpenHCL 需要有效的 IGVM 镜像文件</value>
+  </data>
+  <data name="VmPage_OpenHclRequiresV12" xml:space="preserve">
+    <value>OpenHCL 要求虚拟机配置版本不低于 12.0</value>
+  </data>
+  <data name="VmPage_SelectExistVhdPath" xml:space="preserve">
+    <value>请选择现有的虚拟硬盘文件 (.vhdx)</value>
+  </data>
+  <data name="VmPcie_Enabled" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="VmPcie_SettingsNotFound" xml:space="preserve">
+    <value>未找到虚拟机设置</value>
+  </data>
+  <data name="VmProcessor_Exception" xml:space="preserve">
+    <value>异常: {0}</value>
   </data>
   <data name="Vm_ConfigCleanupReparsePointSkipped" xml:space="preserve">
     <value>路径包含重解析点，未执行配置清理：{0}</value>
@@ -4581,6 +5760,9 @@
   </data>
   <data name="Vmcx_DiskPathRequired" xml:space="preserve">
     <value>磁盘路径不能为空。</value>
+  </data>
+  <data name="Vmcx_DllLoadFail" xml:space="preserve">
+    <value>无法加载 VmDataStore.dll(需在 Hyper-V 主机上运行)</value>
   </data>
   <data name="Vmcx_DuplicateDeviceDataRoot" xml:space="preserve">
     <value>设备数据根重复。</value>
@@ -4705,6 +5887,9 @@
   <data name="Vmcx_NodeStateMissing" xml:space="preserve">
     <value>缺失</value>
   </data>
+  <data name="Vmcx_OpFailHr" xml:space="preserve">
+    <value>{0} 失败 hr=0x{1}</value>
+  </data>
   <data name="Vmcx_OriginalFileHashUnchangedSuffix" xml:space="preserve">
     <value>，原文件哈希未变。</value>
   </data>
@@ -4782,6 +5967,18 @@
   </data>
   <data name="Vmms_WmiProviderNotReady" xml:space="preserve">
     <value>vmms 服务已运行，但 Hyper-V WMI 提供程序暂未就绪。</value>
+  </data>
+  <data name="Warn_DynRamRunning" xml:space="preserve">
+    <value>启用动态内存时，无法在虚拟机运行时修改启动内存</value>
+  </data>
+  <data name="Warn_Gpu_RollbackAdapterNotIdentified" xml:space="preserve">
+    <value>无法识别本次创建的 GPU 分区，如果后续步骤失败，将跳过自动回滚</value>
+  </data>
+  <data name="Warn_VmOffRequired" xml:space="preserve">
+    <value>此设置项要求虚拟机处于关机状态</value>
+  </data>
+  <data name="Warning_CannotModifyDefaultSwitch" xml:space="preserve">
+    <value>默认交换机，无法修改设定</value>
   </data>
   <data name="Wmi_AsyncTaskJobIdMissing" xml:space="preserve">
     <value>WMI 方法已提交异步任务，但没有返回作业身份，无法确认最终结果。</value>

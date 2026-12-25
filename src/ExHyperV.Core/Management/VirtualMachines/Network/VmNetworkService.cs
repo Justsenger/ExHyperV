@@ -152,7 +152,7 @@ public static partial class VmNetworkService
                 obj => obj["Name"]?.ToString());
             if (!vm.Success) return QueryFailure<List<VmNetworkAdapter>, string?>(vm);
             if (!vm.HasData)
-                return ApiResponse<List<VmNetworkAdapter>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse<List<VmNetworkAdapter>>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
             var portsTask = QueryPortsAsync("Msvm_SyntheticEthernetPortSettingData", vmId);
             var emulatedPortsTask = QueryPortsAsync("Msvm_EmulatedEthernetPortSettingData", vmId);
@@ -244,7 +244,7 @@ public static partial class VmNetworkService
     private static Task<ApiResponse<List<NetworkPortSnapshot>>> QueryPortsAsync(string className, Guid vmId) =>
         WmiApi.QueryAsync($"SELECT * FROM {className} WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
             obj => new NetworkPortSnapshot(obj["InstanceID"]?.ToString() ?? string.Empty, obj.Path.Path,
-                obj["ElementName"]?.ToString() ?? Properties.Resources.Common_NoName,
+                obj["ElementName"]?.ToString() ?? SR.Common_NoName,
                 obj["Address"]?.ToString(), obj.TryGet<bool>("StaticMacAddress") ?? false));
 
     private static ApiResponse<TResult> QueryFailure<TResult, TSource>(ApiResponse<TSource> response) =>
@@ -457,7 +457,7 @@ public static partial class VmNetworkService
             var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!vmState.HasData)
                 return vmState.Success
-                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(vmState);
 
             var condition = GetRemoveAdapterModificationCondition(vmState.Data.Generation, IsLegacyAdapterId(id), vmState.Data.State);
@@ -470,7 +470,7 @@ public static partial class VmNetworkService
 
             if (!pathResponse.Success) return Failure(pathResponse);
             if (!pathResponse.HasData)
-                return ApiResponse.Fail(Properties.Resources.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
 
             return await WmiApi.InvokeAsync(
                 ServiceWql,
@@ -529,7 +529,7 @@ public static partial class VmNetworkService
 
             if (!portState.Success) return Failure(portState);
             if (!portState.HasData || string.IsNullOrEmpty(portState.Data.PortPath))
-                return ApiResponse.Fail(Properties.Resources.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
 
             if (!string.IsNullOrEmpty(portState.Data.AllocXml))
             {
@@ -579,7 +579,7 @@ public static partial class VmNetworkService
     /// <param name="availableSwitchCount">当前可用虚拟交换机数量。</param>
     /// <returns>需要交换机但数量为零时返回说明，否则为 null。</returns>
     public static string? GetConnectionError(bool isConnected, int availableSwitchCount) =>
-        isConnected && availableSwitchCount == 0 ? Properties.Resources.Msg_Net_CreateSwitchFirst : null;
+        isConnected && availableSwitchCount == 0 ? SR.Msg_Net_CreateSwitchFirst : null;
 
     internal static string? GetConnectionError(bool isConnected, ApiResponse<List<string?>> switches)
     {
@@ -615,7 +615,7 @@ public static partial class VmNetworkService
             return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         string? norm = string.IsNullOrWhiteSpace(newMac) ? string.Empty : VmNetworkService.NormalizeStaticMac(newMac);
         if (norm == null)
-            return ApiResponse.Fail(Properties.Resources.Error_Net_MacInvalid, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Error_Net_MacInvalid, kind: ApiErrorKind.InvalidArgument);
         string adapterId = adapter.Id;
         return await VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
@@ -628,7 +628,7 @@ public static partial class VmNetworkService
                 obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
             if (!state.Success) return Failure(state);
             if (!state.HasData)
-                return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
             var condition = GetMacModificationCondition(state.Data);
             if (!condition.CanModify) return condition.ToResponse();
 
@@ -753,11 +753,11 @@ public static partial class VmNetworkService
     {
         var security = await applySecurity();
         if (!security.Success)
-            return new(false, string.Format(Properties.Resources.Error_Net_Security, security.Error), false, false) { Failure = ApiFailure.From(security), Security = OperationStepResult.From("Security", security) };
+            return new(false, SR.Error_Net_Security(security.Error), false, false) { Failure = ApiFailure.From(security), Security = OperationStepResult.From("Security", security) };
 
         var offload = await applyOffload();
         if (!offload.Success)
-            return new(false, string.Format(Properties.Resources.Error_Net_Offload, offload.Error), true, false) { Failure = ApiFailure.From(offload), Offload = OperationStepResult.From("Offload", offload) };
+            return new(false, SR.Error_Net_Offload(offload.Error), true, false) { Failure = ApiFailure.From(offload), Offload = OperationStepResult.From("Offload", offload) };
 
         return new(true, string.Empty, true, true);
     }
@@ -783,7 +783,7 @@ public static partial class VmNetworkService
             $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
             obj => obj["Name"]?.ToString());
         if (!vm.Success) return Failure(vm);
-        if (!vm.HasData) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+        if (!vm.HasData) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
         if (!Guid.TryParse(vm.Data, out Guid actualVmId)
             || !id.StartsWith($"Microsoft:{actualVmId:D}\\", StringComparison.OrdinalIgnoreCase))
             return ApiResponse.Fail(SR.Network_AdapterNotOwnedByVm, kind: ApiErrorKind.Conflict);
@@ -837,7 +837,7 @@ public static partial class VmNetworkService
 
             if (!xmlInfo.Success) return Failure(xmlInfo);
             if (!xmlInfo.HasData || xmlInfo.Data == null)
-                return ApiResponse.Fail(Properties.Resources.Error_Net_ConfigObject);
+                return ApiResponse.Fail(SR.Error_Net_ConfigObject);
 
             var info = xmlInfo.Data;
             string method = info.IsNew ? "AddFeatureSettings" : "ModifyFeatureSettings";

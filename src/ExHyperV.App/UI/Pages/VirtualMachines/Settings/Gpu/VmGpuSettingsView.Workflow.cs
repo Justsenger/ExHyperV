@@ -543,7 +543,7 @@ public sealed partial class VmGpuSettingsView
                     reqId,
                     GpuDecisionKind.DriverFallback,
                     stepInstallDrivers,
-                    ExHyperV.Properties.Resources.Gpu_ConfirmFullDriverFallback,
+                    ExHyperV.Properties.SR.Gpu_ConfirmFullDriverFallback,
                     Array.Empty<GpuDeploymentPartition>())
                 {
                     AllowFullRepositoryFallback = true,

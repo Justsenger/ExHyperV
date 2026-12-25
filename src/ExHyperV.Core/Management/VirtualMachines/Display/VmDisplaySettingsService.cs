@@ -40,7 +40,7 @@ public static class VmDisplaySettingsService
             $"SELECT * FROM Msvm_SyntheticDisplayControllerSettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
             ctrl => new VmDisplayResolution(Convert.ToInt32(ctrl["ResolutionType"] ?? (byte)4),
                 Convert.ToInt32(ctrl["HorizontalResolution"] ?? (ushort)0), Convert.ToInt32(ctrl["VerticalResolution"] ?? (ushort)0)));
-        return resp.HasData ? resp : ApiResponse<VmDisplayResolution>.Fail(resp.Success ? Properties.Resources.Error_Video_NoController : resp.Error,
+        return resp.HasData ? resp : ApiResponse<VmDisplayResolution>.Fail(resp.Success ? SR.Error_Video_NoController : resp.Error,
             resp.Code, resp.ErrorSource, resp.Exception, resp.Success ? ApiErrorKind.NotFound : resp.ErrorKind);
     }
 
@@ -52,7 +52,7 @@ public static class VmDisplaySettingsService
     /// <returns>策略无效或固定模式尺寸超出范围时的说明；有效时为 null。</returns>
     public static string? GetResolutionError(int resolutionType, int width, int height) =>
         resolutionType is not (2 or 3 or 4) || resolutionType == 3 && (width < 200 || width > 7680 || height < 200 || height > 4320)
-            ? Properties.Resources.VmAdvanced_ResolutionInvalid
+            ? SR.VmAdvanced_ResolutionInvalid
             : null;
 
     /// <summary>在虚拟机未运行时写入分辨率策略；固定分辨率的宽高会向下取偶数。</summary>
@@ -69,7 +69,7 @@ public static class VmDisplaySettingsService
         return await VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
             var state = await VmConfigurationState.ReadAsync(vmId);
-            if (!state.HasData) return ApiResponse.Fail(state.Success ? Properties.Resources.Error_Net_VmNotFound : state.Error,
+            if (!state.HasData) return ApiResponse.Fail(state.Success ? SR.Error_Net_VmNotFound : state.Error,
                 state.Code, state.ErrorSource, state.Exception, state.Success ? ApiErrorKind.NotFound : state.ErrorKind);
             var condition = GetModificationCondition(state.Data!.State);
             if (!condition.CanModify) return condition.ToResponse();
@@ -88,7 +88,7 @@ public static class VmDisplaySettingsService
                     return ctrl.GetText(TextFormat.CimDtd20);
                 });
             if (!xmlResp.HasData || string.IsNullOrEmpty(xmlResp.Data))
-                return ApiResponse.Fail(xmlResp.Success ? Properties.Resources.Error_Video_NoController : xmlResp.Error,
+                return ApiResponse.Fail(xmlResp.Success ? SR.Error_Video_NoController : xmlResp.Error,
                     xmlResp.Code, xmlResp.ErrorSource, xmlResp.Exception, xmlResp.Success ? ApiErrorKind.NotFound : xmlResp.ErrorKind);
 
             return await WmiApi.InvokeAsync(

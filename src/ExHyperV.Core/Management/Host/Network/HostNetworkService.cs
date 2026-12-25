@@ -31,9 +31,9 @@ public static class HostNetworkService
         string? normalizedMinimum = NormalizeDynamicMacAddress(minimum);
         string? normalizedMaximum = NormalizeDynamicMacAddress(maximum);
         string? error = normalizedMinimum == null || normalizedMaximum == null
-            ? Properties.Resources.Error_Host_DynamicMacRangeInvalid
+            ? SR.Error_Host_DynamicMacRangeInvalid
             : string.CompareOrdinal(normalizedMinimum, normalizedMaximum) > 0
-                ? Properties.Resources.Error_Host_DynamicMacRangeOrder
+                ? SR.Error_Host_DynamicMacRangeOrder
                 : null;
         return (normalizedMinimum, normalizedMaximum, error);
     }

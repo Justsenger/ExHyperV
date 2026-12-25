@@ -1,7 +1,7 @@
 using System.Globalization;
 using ExHyperV.Services;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
+using ExHyperV.Properties;
 
 internal static class HostBusinessRuleChecks
 {
@@ -44,12 +44,12 @@ internal static class HostBusinessRuleChecks
             && !HostProductTypeService.CanApplySwitch(new("WinNT", true, ["recovery"])),
             "Host rules: both known and unknown pending replacements prevent another switch");
 
-        var originalCulture = R.Culture;
+        var originalCulture = SR.Culture;
         try
         {
             foreach (string culture in new[] { "en-US", "zh-CN" })
             {
-                R.Culture = CultureInfo.GetCultureInfo(culture);
+                SR.Culture = CultureInfo.GetCultureInfo(culture);
                 void Verify(bool passed, string name) => check(passed, "Host rules: " + name + " (" + culture + ")");
                 var range = HostNetworkService.ValidateDynamicMacAddressRange(" 00:15:5d:00:00:0a ", "00-15-5D-00-00-FF");
                 Verify(range.Error == null && range.Minimum == "00155D00000A" && range.Maximum == "00155D0000FF",
@@ -59,18 +59,18 @@ internal static class HostBusinessRuleChecks
                 Verify(HostNetworkService.ValidateDynamicMacAddressRange("000000000000", "000000000000").Error == null,
                     "equal MAC endpoints retain the existing accepted behavior");
                 Verify(HostNetworkService.ValidateDynamicMacAddressRange("00155D0000FF", "00155D00000A").Error
-                    == R.Error_Host_DynamicMacRangeOrder, "reversed MAC range keeps the original message");
+                    == SR.Error_Host_DynamicMacRangeOrder, "reversed MAC range keeps the original message");
                 foreach (string? invalid in new string?[] { null, " ", "00155D0000", "00:15:5D:00:00:GG", "00 15 5D 00 00 00", "00155D00000000" })
                     Verify(HostNetworkService.ValidateDynamicMacAddressRange(invalid, "00155D000000").Error
-                        == R.Error_Host_DynamicMacRangeInvalid, "malformed MAC endpoint is rejected before writing: " + (invalid ?? "<null>"));
+                        == SR.Error_Host_DynamicMacRangeInvalid, "malformed MAC endpoint is rejected before writing: " + (invalid ?? "<null>"));
                 Verify(SwitchConfigurationRules.GetDeletionError("{C08CB7B8-9B3C-408E-8E30-5E16A3AEB444}")
-                    == R.Warning_CannotModifyDefaultSwitch, "default switch deletion uses identity and keeps the existing warning");
+                    == SR.Warning_CannotModifyDefaultSwitch, "default switch deletion uses identity and keeps the existing warning");
                 Verify(SwitchConfigurationRules.GetDeletionError("c08cb7b8-9b3c-408e-8e30-5e16a3aeb444")
-                    == R.Warning_CannotModifyDefaultSwitch, "default switch deletion also handles unbraced IDs");
+                    == SR.Warning_CannotModifyDefaultSwitch, "default switch deletion also handles unbraced IDs");
                 Verify(SwitchConfigurationRules.GetDeletionError("10000000-0000-0000-0000-000000000001") == null,
                     "custom switch deletion remains available");
             }
         }
-        finally { R.Culture = originalCulture; }
+        finally { SR.Culture = originalCulture; }
     }
 }

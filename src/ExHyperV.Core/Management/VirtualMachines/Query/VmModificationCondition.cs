@@ -64,7 +64,7 @@ public sealed record VmModificationCondition
     internal static VmModificationCondition Unsupported(
         string? reason = null,
         ConditionReasonCode reasonCode = ConditionReasonCode.UnsupportedVmVersion)
-        => Denied(reason ?? Properties.Resources.Error_VerNotSupport, ApiErrorKind.Unsupported, reasonCode);
+        => Denied(reason ?? SR.Error_VerNotSupport, ApiErrorKind.Unsupported, reasonCode);
 
     internal static VmModificationCondition MissingOnHost()
         => Denied("Not provided on this host.", ApiErrorKind.Unsupported, ConditionReasonCode.HostSettingMissing);
@@ -107,10 +107,10 @@ public sealed record VmModificationCondition
         => Denied("Nested virtualization is not supported on ARM64 hosts.", ApiErrorKind.Unsupported, ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64);
 
     internal static VmModificationCondition RequiresPerfmonPmu()
-        => Denied(Properties.Resources.Cpu_PerfmonPmuRequired, ApiErrorKind.InvalidArgument, ConditionReasonCode.RequiresPerfmonPmu);
+        => Denied(SR.Cpu_PerfmonPmuRequired, ApiErrorKind.InvalidArgument, ConditionReasonCode.RequiresPerfmonPmu);
 
     internal static VmModificationCondition RequiresPerfmonPmuAndPoweredOff()
-        => new(false, Properties.Resources.Cpu_PerfmonPmuRequired, ApiErrorKind.InvalidState, VmState.PoweredOff, ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff);
+        => new(false, SR.Cpu_PerfmonPmuRequired, ApiErrorKind.InvalidState, VmState.PoweredOff, ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff);
 
     internal static VmModificationCondition PoweredOff(
         VmState state,
@@ -118,7 +118,7 @@ public sealed record VmModificationCondition
         ConditionReasonCode reasonCode = ConditionReasonCode.PoweredOffRequired)
         => state == VmState.PoweredOff
             ? Allowed
-            : new(false, reason ?? Properties.Resources.Warn_VmOffRequired, ApiErrorKind.InvalidState, VmState.PoweredOff, reasonCode);
+            : new(false, reason ?? SR.Warn_VmOffRequired, ApiErrorKind.InvalidState, VmState.PoweredOff, reasonCode);
 
     internal static VmModificationCondition PoweredOffOrRunning(VmState state)
         => state is VmState.PoweredOff or VmState.Running
