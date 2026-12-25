@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -230,7 +231,10 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             if (accepted && operation is Guid operationId && operationResult != null)
             {
                 try { pending = operationResult(operationId); }
-                catch { /* Preserve the Accepted receipt if the operation is no longer available. */ }
+                catch (Exception ex)
+                {
+                    if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpJournalOperationLookupFailed", TraceEventType.Verbose, error: ex);
+                }
             }
             var identifiers = new Dictionary<string, string>(receipt.ResourceIds ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
             if (data is { ValueKind: JsonValueKind.Object } payload)
@@ -267,7 +271,10 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 using (AcquireDiskGateScope(finishing: true))
                     TryUpdate(file, receipt, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow });
             }
-            catch { /* Preserve the original invocation error. */ }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("McpJournalFailureSaveFailed", TraceEventType.Warning, error: ex);
+            }
             lock (gate)
             {
                 running.Remove(receipt.Id);
@@ -289,7 +296,11 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 state = result.IsError == true ? "RequiresVerification" : "Completed";
                 disk = Ownership(receipt, result);
             }
-            catch { state = "RequiresVerification"; }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpJournalOperationFault", TraceEventType.Verbose, error: ex);
+                state = "RequiresVerification";
+            }
             using (AcquireDiskGateScope(finishing: true))
             {
                 lock (gate)
@@ -299,7 +310,10 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 }
             }
         }
-        catch { /* The durable Accepted receipt remains available for reconciliation. */ }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("McpJournalCompletionSaveFailed", TraceEventType.Warning, error: ex);
+        }
         finally
         {
             lock (gate) FinishTracking();

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Collections.Immutable;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -307,6 +309,11 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             { JsonSerializer.Serialize(stream, diskCopy, Json.McpTaskInfo); stream.Flush(flushToDisk: true); }
             File.Move(temporary, file, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("McpTaskSaveFailed", TraceEventType.Warning, error: ex);
+            throw;
         }
         finally
         {

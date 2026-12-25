@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -247,7 +248,10 @@ public sealed partial class ManagedSerialSession : IAsyncDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpSerialReadFailed", TraceEventType.Warning, error: ex);
+        }
         finally
         {
             lock (gate)
@@ -577,9 +581,7 @@ public sealed class SerialConsoleSessions
                 }
             }
         }
-        catch
-        {
-        }
+        catch (Exception ex) { CoreDiagnostics.Report("McpSerialProcessProbeFailed", TraceEventType.Verbose, error: ex); }
         return null;
     }
 

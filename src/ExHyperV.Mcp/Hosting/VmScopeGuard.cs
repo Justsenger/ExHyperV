@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Text.RegularExpressions;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
@@ -199,8 +201,9 @@ public sealed class VmScopeGuard
             if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
             return reply.Data.VirtualMachines[0].Get(VmIdentityFields.Name)?.Value;
         }
-        catch
+        catch (Exception ex)
         {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpVmNameQueryFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }

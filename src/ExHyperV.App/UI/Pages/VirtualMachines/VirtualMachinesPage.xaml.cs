@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
@@ -908,7 +910,8 @@ public sealed partial class VirtualMachinesPage : Page
             foreach (var p in paths)
             {
                 string sizeText = "";
-                try { if (File.Exists(p)) sizeText = FormatBytes(new FileInfo(p).Length); } catch { }
+                try { if (File.Exists(p)) sizeText = FormatBytes(new FileInfo(p).Length); }
+                catch (Exception ex) { AppDiagnostics.Failure("VirtualMachines", "FileSizeReadFailed", ex, TraceEventType.Warning); }
                 var row = new Grid { ColumnSpacing = 8 };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

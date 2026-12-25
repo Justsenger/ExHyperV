@@ -17,6 +17,8 @@ public sealed class VmGpuTelemetryTests
     public void WddmQueriesMatchTheNative64BitLayout()
     {
         Assert.AreEqual(808, Unsafe.SizeOf<D3dkmtQueryStatistics>());
+        Assert.AreEqual(4096, Unsafe.SizeOf<D3dkmtQueryStatisticsBuffer>());
+        Assert.AreEqual((nint)0, Marshal.OffsetOf<D3dkmtQueryStatisticsBuffer>(nameof(D3dkmtQueryStatisticsBuffer.Query)));
         Assert.AreEqual(776, Unsafe.SizeOf<StatisticsResult>());
         Assert.AreEqual(8, Unsafe.SizeOf<StatisticsInput>());
         Assert.IsFalse(RuntimeHelpers.IsReferenceOrContainsReferences<D3dkmtQueryStatistics>());
@@ -49,6 +51,53 @@ public sealed class VmGpuTelemetryTests
         Assert.AreEqual(80, Unsafe.SizeOf<NodeMetadataBuffer>());
         Assert.AreEqual((nint)4, Marshal.OffsetOf<NodeMetadata>(nameof(NodeMetadata.EngineType)));
         Assert.AreEqual((nint)8, Marshal.OffsetOf<NodeMetadata>(nameof(NodeMetadata.FriendlyName)));
+    }
+
+    [TestMethod]
+    [DataRow(unchecked((int)0xC000000D), true)]
+    [DataRow(0, false)]
+    [DataRow(1, false)]
+    public void WddmInvalidNodeCanaryCachesTheFirstResult(int status, bool compatible)
+    {
+        var abi = new StatisticsAbi();
+        var events = new List<CoreDiagnosticEvent>();
+        int calls = 0;
+        int Query(ref D3dkmtQueryStatisticsBuffer buffer)
+        {
+            calls++;
+            Assert.AreEqual(StatisticsType.Node, buffer.Query.Type);
+            Assert.AreEqual(-1, buffer.Query.AdapterLuid.High);
+            Assert.AreEqual(17u, buffer.Query.AdapterLuid.Low);
+            var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref buffer, 1));
+            Assert.AreEqual(0xFFFFu, BinaryPrimitives.ReadUInt32LittleEndian(bytes[800..]));
+            Assert.IsFalse(bytes[804..].ContainsAnyExcept((byte)0));
+            return status;
+        }
+        void Observe(CoreDiagnosticEvent item)
+        {
+            if (item.EventName is "WddmQueryStatisticsAbiChanged" or "WddmQueryStatisticsLayoutRejected")
+                events.Add(item);
+        }
+
+        CoreDiagnostics.Reported += Observe;
+        try
+        {
+            abi.Probe(0, 0, 0, Query);
+            abi.Probe(0, 0, 129, Query);
+            Assert.IsFalse(abi.Compatible);
+            Assert.AreEqual(0, calls);
+            abi.Probe(uint.MaxValue, 17, 128, Query);
+            abi.Probe(0, 1, 1, Query);
+            Assert.AreEqual(1, calls);
+            Assert.AreEqual(compatible, abi.Compatible);
+            if (compatible) Assert.IsEmpty(events);
+            else
+            {
+                Assert.AreEqual("WddmQueryStatisticsAbiChanged", events.Single().EventName);
+                Assert.AreEqual(status, events.Single().ErrorCode);
+            }
+        }
+        finally { CoreDiagnostics.Reported -= Observe; }
     }
 
     [TestMethod]

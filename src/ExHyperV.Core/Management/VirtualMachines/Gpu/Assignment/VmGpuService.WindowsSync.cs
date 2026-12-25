@@ -552,7 +552,10 @@ namespace ExHyperV.Services
                                 procResp.Data.Values.Limit);
                         }
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        if (ex is not OperationCanceledException) CoreDiagnostics.Report("GpuVmProcessorCountProbeFailed", TraceEventType.Verbose, error: ex);
+                    }
                 }
 
                 await Task.Run(() =>

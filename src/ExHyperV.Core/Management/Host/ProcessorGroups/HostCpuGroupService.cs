@@ -103,7 +103,7 @@ public static class HostCpuGroupService
             return await HostResourceLock.RunAsync(Resource, async () =>
             {
                 token.ThrowIfCancellationRequested();
-                if (HyperVSchedulerService.GetSchedulerType() is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core))
+                if (await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false) is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core))
                     return ApiResponse<HostCpuGroupInfo>.Fail(SR.CpuGroup_SchedulerPolicyModifyUnsupported, kind: ApiErrorKind.Unsupported);
                 var current = Find(await CaptureAsync(token).ConfigureAwait(false), groupId);
                 RequireWritable(current, revision, property, value);

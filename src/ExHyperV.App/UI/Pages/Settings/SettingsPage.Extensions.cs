@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Net.NetworkInformation;
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
@@ -275,6 +277,9 @@ public sealed partial class SettingsPage
             await bitmap.SetSourceAsync(stream).AsTask(token);
             if (!token.IsCancellationRequested) target.Child = new Image { Source = bitmap };
         }
-        catch (Exception) { /* Keep the standard glyph if an icon cannot be decoded. */ }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.Failure("Extensions", "IconDecodeFailed", ex, TraceEventType.Warning);
+        }
     }
 }

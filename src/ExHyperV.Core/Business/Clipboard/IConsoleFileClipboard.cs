@@ -14,9 +14,7 @@ internal interface IConsoleFileClipboard
     // Transfers ownership of the pinned selection, including on failure.
     Task<bool> AnnounceAsync(ConsoleLocalFiles files, CancellationToken token);
     bool IsCurrent(ConsoleLocalFiles selection);
-    bool PasteIfCurrent(ConsoleLocalFiles selection);
-    Task<bool> PasteIfCurrentAsync(ConsoleLocalFiles selection, CancellationToken token) =>
-        Task.FromResult(PasteIfCurrent(selection));
+    Task<bool> PasteIfCurrentAsync(ConsoleLocalFiles selection, CancellationToken token);
     void RevokeFiles();
 }
 

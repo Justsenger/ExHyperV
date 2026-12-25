@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
@@ -250,8 +251,9 @@ internal static class VmKvpService
                 if (!string.IsNullOrEmpty(name))
                     target[name] = data ?? string.Empty;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("GuestKvpRecordParseFailed", TraceEventType.Verbose, error: ex);
                 // Ignore malformed individual KVP XML records reported by guest agents.
             }
         }

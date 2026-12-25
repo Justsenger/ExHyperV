@@ -11,18 +11,14 @@ internal static class HypervisorPlatformInfo
         !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915);
 
     // 来宾也可能报告 HypervisorPresent。管理能力仍须由 VMMS 和 WMI 分别确认。
-    internal static bool? Read() => Read(
+    internal static Task<bool?> ReadAsync() => ReadAsync(
         !LegacyArm64 && RuntimeInformation.OSArchitecture == RuntimeInformation.ProcessArchitecture,
-        Query, TryReadWmiHypervisorPresent);
+        Query, TryReadWmiHypervisorPresentAsync);
 
-    internal static bool? Read(bool canUseWhp, Func<(int Status, uint Written, ulong Value)> query,
-        Func<bool?> fallback) => canUseWhp ? Read(query, fallback) : fallback();
-
-    internal static bool? Read(Func<(int Status, uint Written, ulong Value)> query)
-        => Read(query, fallback: null);
-
-    internal static bool? Read(Func<(int Status, uint Written, ulong Value)> query, Func<bool?>? fallback)
+    internal static async Task<bool?> ReadAsync(bool canUseWhp, Func<(int Status, uint Written, ulong Value)> query,
+        Func<Task<bool?>> fallback)
     {
+        if (!canUseWhp) return await fallback().ConfigureAwait(false);
         try
         {
             var result = query();
@@ -34,7 +30,7 @@ internal static class HypervisorPlatformInfo
         catch (Exception error) when (error is BadImageFormatException or DllNotFoundException)
         {
             CoreDiagnostics.Report("PlatformQueryUnavailable", error: error);
-            return fallback?.Invoke();
+            return await fallback().ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -43,14 +39,14 @@ internal static class HypervisorPlatformInfo
         }
     }
 
-    private static bool? TryReadWmiHypervisorPresent()
+    private static async Task<bool?> TryReadWmiHypervisorPresentAsync()
     {
         try
         {
-            var response = WmiApi.QueryAsync(
+            var response = await WmiApi.QueryAsync(
                 "SELECT HypervisorPresent FROM Win32_ComputerSystem",
                 obj => obj["HypervisorPresent"] as bool?,
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
             if (!response.Success || response.Data is null)
                 return null;
             foreach (bool? present in response.Data)

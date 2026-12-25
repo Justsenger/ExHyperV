@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.InteropServices;
@@ -170,8 +172,9 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("ServerH264ProbeFailed", TraceEventType.Verbose, error: ex);
             // Media Foundation or video encoder MFT unavailable on this host.
         }
         return new ProbeResult(false, false, ["bgra", "deflate", "png"]);
@@ -252,8 +255,9 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
                     var span = new ReadOnlySpan<byte>(pendingBgra, pendingBgraLength);
                     pendingEncodeResult = EncodeOnWorker(span, pendingStride, pendingTimestampUs, pendingForceKeyFrame, out pendingOutput, out pendingIsKeyFrame);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    CoreDiagnostics.Report("ServerH264WorkerFailed", TraceEventType.Verbose, error: ex);
                     pendingOutput = null;
                     pendingIsKeyFrame = false;
                     pendingEncodeResult = false;
@@ -677,8 +681,9 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
                 ? EncodeAsync(sample, out annexB, out isKeyFrame)
                 : EncodeSync(sample, out annexB, out isKeyFrame);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("ServerH264EncodeFailed", TraceEventType.Verbose, error: ex);
             return false;
         }
         finally { ReleaseCom(ref inputSample); ReleaseCom(ref inputBuffer); }

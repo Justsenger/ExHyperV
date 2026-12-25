@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
@@ -704,8 +705,9 @@ public sealed class ConsoleInputExecutor
         {
             ocr = await session.RecognizeOcrAsync(ocrEngine, crop, ocrLanguage, includeWords: false, cancellationToken);
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpConsoleOcrSummaryFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
         if (ocr is null || ocr.Lines.Count == 0) return null;

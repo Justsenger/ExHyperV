@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Extensions;
 using ExHyperV.Server.Localization;
@@ -77,7 +79,11 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
             return access with { Snapshot = safe, Modes = SafeModes(access.Modes) };
         }
         catch (UnauthorizedAccessException) { return Offline(ConsoleExtensionStateCode.AccessDenied); }
-        catch (Exception) { return Offline(ConsoleExtensionStateCode.Unreachable); }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("ServerConsoleInspectionFailed", TraceEventType.Verbose, error: ex);
+            return Offline(ConsoleExtensionStateCode.Unreachable);
+        }
     }
 
     internal static ConsoleDisplayMode[] SafeModes(IReadOnlyList<ConsoleDisplayMode> modes)

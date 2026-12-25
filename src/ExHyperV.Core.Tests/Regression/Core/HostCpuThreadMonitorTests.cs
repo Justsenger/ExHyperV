@@ -294,7 +294,7 @@ public sealed class HostCpuThreadMonitorTests
         var baseTime = DateTimeOffset.UtcNow;
 
         var backend = new HostCpuThreadMonitorService.Backend(
-            ReadSchedulerType: () => HyperVSchedulerType.Root,
+            SchedulerType: HyperVSchedulerType.Root,
             ReadTopology: () => [new(0, 0, 0, CpuCoreType.Performance)],
             StartKernelTrace: _ => (null, 5, "Access is denied."),
             SnapshotProcesses: () => new ProcessThreadSnapshot(new Dictionary<int, ProcessSnapshotItem>(), new Dictionary<int, int>()),
@@ -339,7 +339,7 @@ public sealed class HostCpuThreadMonitorTests
         int step = 0;
 
         var backend = new HostCpuThreadMonitorService.Backend(
-            ReadSchedulerType: () => HyperVSchedulerType.NotRunning,
+            SchedulerType: HyperVSchedulerType.NotRunning,
             ReadTopology: () =>
             [
                 new(0, 0, 0, CpuCoreType.Performance),

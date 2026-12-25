@@ -1,3 +1,4 @@
+using ExHyperV.App.Diagnostics;
 using System.Diagnostics;
 using System.IO;
 using System.Security.AccessControl;
@@ -131,8 +132,9 @@ internal static class FileShell
                 if (StartExplorer(fullPath, selectFile: true))
                     return;
             }
-            catch
+            catch (Exception ex)
             {
+                AppDiagnostics.Failure("FileShell", "ExplorerSelectionFailed", ex, TraceEventType.Warning);
                 // 回退到 WinRT 文件夹定位
             }
 
@@ -148,8 +150,9 @@ internal static class FileShell
                         return;
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                if (ex is not OperationCanceledException) AppDiagnostics.Failure("FileShell", "FileSelectionFailed", ex, TraceEventType.Warning);
                 // 若文件正被独占锁定或跨权限，回退到打开所在目录
             }
         }
@@ -169,8 +172,9 @@ internal static class FileShell
             if (await Launcher.LaunchFolderAsync(folder))
                 return;
         }
-        catch
+        catch (Exception ex)
         {
+            if (ex is not OperationCanceledException) AppDiagnostics.Failure("FileShell", "FolderLaunchFailed", ex, TraceEventType.Warning);
             // 提权进程中 WinRT Launcher 可能被拒，改用 explorer.exe 直接打开目录
         }
 

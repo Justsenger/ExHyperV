@@ -23,7 +23,7 @@ internal static class HyperVEnvironmentInspector
         Task<bool> ReadWmiAsync();
     }
 
-    internal static async Task<HyperVEnvironmentStatus> GetAsync(Func<bool?> hypervisor)
+    internal static async Task<HyperVEnvironmentStatus> GetAsync(Func<Task<bool?>> hypervisor)
     {
         var status = await GetAsync(new WindowsBackend(hypervisor), DefaultTimeout).ConfigureAwait(false);
         if (!HypervisorPlatformInfo.LegacyArm64) return status;
@@ -67,10 +67,10 @@ internal static class HyperVEnvironmentInspector
     }
 
     internal static Task<(HyperVCheckResult Check, VmmsServiceInfo? Service)> GetVmmsAsync()
-        => GetVmmsAsync(new WindowsBackend(() => null), DefaultTimeout);
+        => GetVmmsAsync(new WindowsBackend(() => Task.FromResult<bool?>(null)), DefaultTimeout);
 
     internal static Task<HyperVCheckResult> GetWmiAsync()
-        => GetWmiAsync(new WindowsBackend(() => null), DefaultTimeout);
+        => GetWmiAsync(new WindowsBackend(() => Task.FromResult<bool?>(null)), DefaultTimeout);
 
     private static async Task<HyperVCheckResult> GetHypervisorAsync(IBackend backend, TimeSpan timeout)
     {
@@ -262,9 +262,9 @@ internal static class HyperVEnvironmentInspector
         }
     }
 
-    private sealed class WindowsBackend(Func<bool?> hypervisor) : IBackend
+    private sealed class WindowsBackend(Func<Task<bool?>> hypervisor) : IBackend
     {
-        public Task<bool?> ReadHypervisorAsync() => HypervisorFlight.Run(() => Task.FromResult(hypervisor()));
+        public Task<bool?> ReadHypervisorAsync() => HypervisorFlight.Run(hypervisor);
         public Task<VmmsServiceInfo?> ReadVmmsAsync() => VmmsFlight.Run(() => Task.FromResult(ReadVmms()));
         public Task<bool> ReadWmiAsync() => WmiFlight.Run(() => Task.FromResult(ReadWmi()));
 

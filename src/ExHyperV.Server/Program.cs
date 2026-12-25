@@ -47,7 +47,7 @@ internal static class Program
                 case Command.Install: case Command.Uninstall:
                     return await ServiceCommandBuilder.Execute(options, args);
                 case Command.SetPassword:
-                    new PasswordStore(options.StateDirectory).Save(PasswordHash.Create(options.Password ?? ReadPassword()));
+                    await Authentication.SetPasswordAsync(options.StateDirectory, options.Password ?? await ReadPasswordAsync());
                     Console.WriteLine(L.Get("Cli_PasswordSaved")); return 0;
                 case Command.ClearPassword:
                     new PasswordStore(options.StateDirectory).Clear();
@@ -71,9 +71,9 @@ internal static class Program
         }
     }
 
-    private static string ReadPassword()
+    private static async Task<string> ReadPasswordAsync()
     {
-        if (Console.IsInputRedirected) return Console.ReadLine() ?? throw new ArgumentException(L.Get("Cli_StdinPasswordRequired"));
+        if (Console.IsInputRedirected) return await Console.In.ReadLineAsync() ?? throw new ArgumentException(L.Get("Cli_StdinPasswordRequired"));
         Console.Error.Write(L.Get("Cli_PasswordPrompt"));
         var password = new System.Text.StringBuilder();
         while (true)

@@ -513,7 +513,10 @@ public static class WindowsUnattendedInstallService
                     }
                 }
             }
-            catch (Exception) { /* Durable state remains available for an explicit reattach. */ }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("WindowsInstallObserverFault", TraceEventType.Warning, error: ex);
+            }
             finally { Observers.TryRemove(vm, out _); }
         });
     }

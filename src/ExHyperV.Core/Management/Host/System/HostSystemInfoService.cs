@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExHyperV.Tools;
 using System.Runtime.InteropServices;
 using System.Management;
@@ -83,8 +84,9 @@ namespace ExHyperV.Services
                 const ulong mib = 1024UL * 1024UL;
                 return ((long)(status.ullAvailPhys / mib), (long)(status.ullTotalPhys / mib));
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("HostMemoryProbeFailed", TraceEventType.Verbose, error: ex);
                 return null;
             }
         }
@@ -284,8 +286,9 @@ namespace ExHyperV.Services
                 }
                 return string.Join(Environment.NewLine, order.Select(name => $"{name} × {counts[name]}"));
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("ProcessorNameQueryFailed", TraceEventType.Verbose, error: ex);
                 return ReadRegistryProcessorDisplayName();
             }
         }
@@ -298,8 +301,9 @@ namespace ExHyperV.Services
                     @"HARDWARE\Description\System\CentralProcessor\0");
                 return key?.GetValue("ProcessorNameString")?.ToString()?.Trim() ?? string.Empty;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("ProcessorNameRegistryReadFailed", TraceEventType.Verbose, error: ex);
                 return string.Empty;
             }
         }
@@ -328,8 +332,9 @@ namespace ExHyperV.Services
                 }
                 return FormatMemoryDisplaySpec(modules);
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("MemoryModuleProbeFailed", TraceEventType.Verbose, error: ex);
                 return string.Empty;
             }
         }

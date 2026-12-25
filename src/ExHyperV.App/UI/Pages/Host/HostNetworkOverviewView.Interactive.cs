@@ -1,3 +1,4 @@
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using System.Diagnostics;
 using ExHyperV.App.Localization;
@@ -901,8 +902,9 @@ internal sealed partial class HostNetworkOverviewView
                                 PatchLocalSwitchName(sw.Id, previousName);
                                 rolledBack = true;
                             }
-                            catch
+                            catch (Exception rollbackError)
                             {
+                                if (rollbackError is not OperationCanceledException) AppDiagnostics.Failure("Network", "SwitchRenameRollbackFailed", rollbackError, TraceEventType.Warning);
                                 // Keep patched local name until inventory refresh reconciles actual host state.
                             }
                         }
@@ -916,7 +918,10 @@ internal sealed partial class HostNetworkOverviewView
                         if (InventoryRefreshRequested != null)
                         {
                             try { await InventoryRefreshRequested.Invoke(); }
-                            catch { }
+                            catch (Exception ex)
+                            {
+                                if (ex is not OperationCanceledException) AppDiagnostics.Failure("Network", "InventoryRefreshFailed", ex, TraceEventType.Warning);
+                            }
                         }
                         if (renamed && !rolledBack)
                         {

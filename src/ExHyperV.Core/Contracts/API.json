@@ -3,7 +3,7 @@
   "version": "2.0.0-Beta1216",
   "source": {
     "revision": null,
-    "contentSha256": "87e1de00d3e0b86b6ba5b2e12b470d02f2e45de835ecf393608533af2daa2333"
+    "contentSha256": "7e7be7bd59ac2cf44efb5f24100775d18997cc148dc38cbf6d5510aba61c8050"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -73685,7 +73685,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 730,
+          "order": 744,
           "signature": "public void Dispose();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E Dispose();",
           "presentation": {
@@ -73742,7 +73742,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 733,
+          "order": 747,
           "signature": "public ValueTask DisposeAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E ValueTask DisposeAsync();",
           "presentation": {
@@ -73799,7 +73799,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 174,
+          "order": 180,
           "signature": "public HostCpuThreadReport GetThreadUsage();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-b68a3c52cb41b509\u0022\u003EHostCpuThreadReport\u003C/a\u003E GetThreadUsage();",
           "presentation": {
@@ -73866,7 +73866,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 154,
+          "order": 160,
           "signature": "public static async Task\u003CHostCpuThreadReport\u003E SampleAsync(TimeSpan duration, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-b68a3c52cb41b509\u0022\u003EHostCpuThreadReport\u003C/a\u003E\u0026gt; SampleAsync(TimeSpan duration, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -79924,7 +79924,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1046,
+          "order": 1047,
           "signature": "public static Task\u003CApiResponse\u003E ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress\u003Cstring\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecutePCIeOperationAsync(\u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target, \u003Ca href=\u0022#api-fe8aa8e3a41ef0fc\u0022\u003EPcieAssignmentTarget\u003C/a\u003E current, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E instanceId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -80089,7 +80089,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 422,
+          "order": 423,
           "signature": "public static Task\u003CApiResponse\u003CPcieHostInfo\u003E\u003E GetPCIeInfoAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-8c62d8d2a672175b\u0022\u003EPcieHostInfo\u003C/a\u003E\u0026gt;\u0026gt; GetPCIeInfoAsync();",
           "presentation": {
@@ -80734,7 +80734,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 25,
+          "order": 26,
           "signature": "public HostProductTypePendingSwitch(string TargetType, bool IsConfirmed, IReadOnlyList\u003Cstring\u003E RecoveryPaths);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E TargetType, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsConfirmed, IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RecoveryPaths);",
           "presentation": {
@@ -80791,7 +80791,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 25,
+          "order": 26,
           "signature": "public bool IsConfirmed { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsConfirmed { get; init; }",
           "presentation": {
@@ -80848,7 +80848,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 25,
+          "order": 26,
           "signature": "public IReadOnlyList\u003Cstring\u003E RecoveryPaths { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RecoveryPaths { get; init; }",
           "presentation": {
@@ -80905,7 +80905,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 25,
+          "order": 26,
           "signature": "public string TargetType { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E TargetType { get; init; }",
           "presentation": {
@@ -81003,7 +81003,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 169,
+          "order": 178,
           "signature": "public static HostProductTypeSwitchResult ApplySwitch(bool toServer);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-9f55bd406a2d2ac3\u0022\u003EHostProductTypeSwitchResult\u003C/a\u003E ApplySwitch(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E toServer);",
           "presentation": {
@@ -81075,7 +81075,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 157,
+          "order": 166,
           "signature": "public static bool CanApplySwitch(HostProductTypePendingSwitch? pending);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanApplySwitch(\u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E? pending);",
           "presentation": {
@@ -81207,7 +81207,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 152,
+          "order": 161,
           "signature": "public static ApiResponse\u003CHostProductTypePendingSwitch\u003E GetPendingSwitch();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E ApiResponse\u0026lt;\u003Ca href=\u0022#api-5e4d7f06de4c8c7b\u0022\u003EHostProductTypePendingSwitch\u003C/a\u003E\u0026gt; GetPendingSwitch();",
           "presentation": {
@@ -81275,7 +81275,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 126,
+          "order": 135,
           "signature": "public static bool IsGenuineServerSystem();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsGenuineServerSystem();",
           "presentation": {
@@ -81340,7 +81340,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 135,
+          "order": 144,
           "signature": "public static bool IsServerSwitchApplicable();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServerSwitchApplicable();",
           "presentation": {
@@ -81405,7 +81405,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 101,
+          "order": 102,
           "signature": "public static bool IsServerSystem();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServerSystem();",
           "presentation": {
@@ -81470,7 +81470,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 113,
+          "order": 118,
           "signature": "public static string ReadEditionId();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ReadEditionId();",
           "presentation": {
@@ -81641,7 +81641,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 57,
+          "order": 58,
           "signature": "public string? MountedHiveKey { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? MountedHiveKey { get; }",
           "presentation": {
@@ -81698,7 +81698,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 51,
+          "order": 52,
           "signature": "public IReadOnlyList\u003Cstring\u003E RecoveryPaths { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RecoveryPaths { get; }",
           "presentation": {
@@ -81755,7 +81755,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 63,
+          "order": 64,
           "signature": "public bool ReplacementSubmitted { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ReplacementSubmitted { get; }",
           "presentation": {
@@ -81812,7 +81812,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 69,
+          "order": 70,
           "signature": "public bool RequiresRestart { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RequiresRestart { get; }",
           "presentation": {
@@ -81869,7 +81869,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 39,
+          "order": 40,
           "signature": "public ApiResponse Response { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E ApiResponse Response { get; }",
           "presentation": {
@@ -81928,7 +81928,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 34,
+          "order": 35,
           "signature": "public HostProductTypeSwitchState State { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-2ced745c4ac2dd94\u0022\u003EHostProductTypeSwitchState\u003C/a\u003E State { get; }",
           "presentation": {
@@ -81987,7 +81987,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 75,
+          "order": 76,
           "signature": "public bool Success { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Success { get; }",
           "presentation": {
@@ -82044,7 +82044,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 45,
+          "order": 46,
           "signature": "public string TargetType { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E TargetType { get; }",
           "presentation": {
@@ -82135,7 +82135,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 14,
+          "order": 15,
           "signature": "AlreadyPending = 1",
           "signatureHtml": "AlreadyPending = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
           "presentation": {
@@ -82194,7 +82194,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 18,
+          "order": 19,
           "signature": "CleanupRequired = 3",
           "signatureHtml": "CleanupRequired = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
           "presentation": {
@@ -82253,7 +82253,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 16,
+          "order": 17,
           "signature": "Failed = 2",
           "signatureHtml": "Failed = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
           "presentation": {
@@ -82312,7 +82312,7 @@
           "source": "Management/Host/ProductType/HostProductTypeService.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 12,
+          "order": 13,
           "signature": "SubmittedAwaitingRestart = 0",
           "signatureHtml": "SubmittedAwaitingRestart = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
           "presentation": {
@@ -82417,7 +82417,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 41,
+          "order": 42,
           "signature": "public static Task\u003Cstring\u003E GetMemoryDisplaySpecAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; GetMemoryDisplaySpecAsync();",
           "presentation": {
@@ -82482,7 +82482,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 37,
+          "order": 38,
           "signature": "public static Task\u003Cstring\u003E GetProcessorDisplayNameAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; GetProcessorDisplayNameAsync();",
           "presentation": {
@@ -82547,7 +82547,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 33,
+          "order": 34,
           "signature": "public static Task\u003CSystemInfo\u003E GetSystemInfoAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-0f0119c09ea17f4b\u0022\u003ESystemInfo\u003C/a\u003E\u0026gt; GetSystemInfoAsync();",
           "presentation": {
@@ -82614,7 +82614,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 75,
+          "order": 76,
           "signature": "public static (long AvailableMiB, long TotalMiB)? TryReadHostMemoryMiB();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E (\u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E AvailableMiB, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E TotalMiB)? TryReadHostMemoryMiB();",
           "presentation": {
@@ -82679,7 +82679,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 94,
+          "order": 96,
           "signature": "public static IReadOnlyList\u003CHostMemoryNodeUsage\u003E TryReadHostMemoryNodes();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-32c5526b116474d6\u0022\u003EHostMemoryNodeUsage\u003C/a\u003E\u0026gt; TryReadHostMemoryNodes();",
           "presentation": {
@@ -82746,7 +82746,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 135,
+          "order": 137,
           "signature": "public static IReadOnlyDictionary\u003Cstring, VmMemoryNodePlacement\u003E TryReadVmMemoryNodePlacements();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Ca href=\u0022#api-edc64c8331faec15\u0022\u003EVmMemoryNodePlacement\u003C/a\u003E\u0026gt; TryReadVmMemoryNodePlacements();",
           "presentation": {
@@ -82847,7 +82847,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 65,
+          "order": 66,
           "signature": "public HostMemoryNodeUsage(int NodeIndex, long AvailableMiB, long TotalMiB);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-32c5526b116474d6\u0022\u003EHostMemoryNodeUsage\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E NodeIndex, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E AvailableMiB, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E TotalMiB);",
           "presentation": {
@@ -82904,7 +82904,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 65,
+          "order": 66,
           "signature": "public long AvailableMiB { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E AvailableMiB { get; init; }",
           "presentation": {
@@ -82961,7 +82961,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 65,
+          "order": 66,
           "signature": "public int NodeIndex { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E NodeIndex { get; init; }",
           "presentation": {
@@ -83018,7 +83018,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 65,
+          "order": 66,
           "signature": "public long TotalMiB { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E TotalMiB { get; init; }",
           "presentation": {
@@ -83133,7 +83133,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 18,
+          "order": 19,
           "signature": "public SystemInfo(string Caption, string OSArchitecture, string CpuModel, string MemCap);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-0f0119c09ea17f4b\u0022\u003ESystemInfo\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Caption, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E OSArchitecture, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E CpuModel, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E MemCap);",
           "presentation": {
@@ -83190,7 +83190,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 19,
+          "order": 20,
           "signature": "public string Caption { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Caption { get; init; }",
           "presentation": {
@@ -83258,7 +83258,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 21,
+          "order": 22,
           "signature": "public string CpuModel { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E CpuModel { get; init; }",
           "presentation": {
@@ -83326,7 +83326,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 22,
+          "order": 23,
           "signature": "public string MemCap { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E MemCap { get; init; }",
           "presentation": {
@@ -83394,7 +83394,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 20,
+          "order": 21,
           "signature": "public string OSArchitecture { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E OSArchitecture { get; init; }",
           "presentation": {
@@ -83496,7 +83496,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 71,
+          "order": 72,
           "signature": "public VmMemoryNodePlacement(int PreferredNodeIndex, long PhysicalPagesAllocated, long RemotePhysicalPages);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-edc64c8331faec15\u0022\u003EVmMemoryNodePlacement\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E PreferredNodeIndex, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E PhysicalPagesAllocated, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E RemotePhysicalPages);",
           "presentation": {
@@ -83553,7 +83553,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 71,
+          "order": 72,
           "signature": "public long PhysicalPagesAllocated { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E PhysicalPagesAllocated { get; init; }",
           "presentation": {
@@ -83610,7 +83610,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 71,
+          "order": 72,
           "signature": "public int PreferredNodeIndex { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E PreferredNodeIndex { get; init; }",
           "presentation": {
@@ -83667,7 +83667,7 @@
           "source": "Management/Host/System/HostSystemInfoService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 71,
+          "order": 72,
           "signature": "public long RemotePhysicalPages { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E RemotePhysicalPages { get; init; }",
           "presentation": {
@@ -86518,7 +86518,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 114,
+          "order": 144,
           "signature": "public static Task\u003CHyperVEnvironmentStatus\u003E GetHyperVDiagnosticsAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-ea63144f831629dc\u0022\u003EHyperVEnvironmentStatus\u003C/a\u003E\u0026gt; GetHyperVDiagnosticsAsync();",
           "presentation": {
@@ -86585,7 +86585,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 120,
+          "order": 150,
           "signature": "public static async Task\u003C(bool IsReady, bool IsInstalled, string StatusText)\u003E GetHyperVStatusAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsReady, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsInstalled, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E StatusText)\u0026gt; GetHyperVStatusAsync();",
           "presentation": {
@@ -86650,7 +86650,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 88,
+          "order": 111,
           "signature": "public static int GetVmmsStatus();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E GetVmmsStatus();",
           "presentation": {
@@ -86715,7 +86715,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 97,
+          "order": 123,
           "signature": "public static bool IsHyperVWmiNamespaceAvailable();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsHyperVWmiNamespaceAvailable();",
           "presentation": {
@@ -86780,7 +86780,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 56,
+          "order": 65,
           "signature": "public static bool IsHypervisorPresent();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsHypervisorPresent();",
           "presentation": {
@@ -86845,7 +86845,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 72,
+          "order": 88,
           "signature": "public static bool IsIommuEnabled();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsIommuEnabled();",
           "presentation": {
@@ -86910,7 +86910,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 14,
+          "order": 15,
           "signature": "public static bool IsVirtualizationEnabled();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsVirtualizationEnabled();",
           "presentation": {
@@ -86975,7 +86975,7 @@
           "source": "Management/Host/HyperV/HyperVHostService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 132,
+          "order": 162,
           "signature": "public static async Task\u003CApiResponse\u003E SetHyperVEnabledAsync(bool enabled);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetHyperVEnabledAsync(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
           "presentation": {
@@ -87936,7 +87936,7 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 67,
+          "order": 70,
           "signature": "public static HyperVSchedulerType GetConfiguredSchedulerType();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E GetConfiguredSchedulerType();",
           "presentation": {
@@ -88006,7 +88006,7 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 16,
+          "order": 17,
           "signature": "public static HyperVSchedulerType GetSchedulerType();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E GetSchedulerType();",
           "presentation": {
@@ -88073,7 +88073,7 @@
           "source": "Management/Host/Scheduler/HyperVSchedulerService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 182,
+          "order": 190,
           "signature": "public static Task\u003CApiResponse\u003E SetSchedulerTypeAsync(HyperVSchedulerType type);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetSchedulerTypeAsync(\u003Ca href=\u0022#api-e49e9732156bd92c\u0022\u003EHyperVSchedulerType\u003C/a\u003E type);",
           "presentation": {
@@ -96617,7 +96617,7 @@
           "source": "Management/VirtualMachines/Boot/VmBootService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 341,
+          "order": 318,
           "signature": "public static async Task\u003CApiResponse\u003Cbool\u003E\u003E GetBootNumLockAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; GetBootNumLockAsync(Guid vmId);",
           "presentation": {
@@ -96882,7 +96882,7 @@
           "source": "Management/VirtualMachines/Boot/VmBootService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 364,
+          "order": 341,
           "signature": "public static async Task\u003CApiResponse\u003E SetBootNumLockAsync(Guid vmId, bool enable);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetBootNumLockAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enable);",
           "presentation": {
@@ -96950,7 +96950,7 @@
           "source": "Management/VirtualMachines/Boot/VmBootService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 170,
+          "order": 147,
           "signature": "public static async Task\u003CApiResponse\u003E SetBootOrderAsync(Guid vmId, List\u003CBootOrderItem\u003E items);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetBootOrderAsync(Guid vmId, List\u0026lt;\u003Ca href=\u0022#api-e91e11a676cd0968\u0022\u003EBootOrderItem\u003C/a\u003E\u0026gt; items);",
           "presentation": {
@@ -97020,7 +97020,7 @@
           "source": "Management/VirtualMachines/Boot/VmBootService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 298,
+          "order": 275,
           "signature": "public static Task\u003CApiResponse\u003E SetIsoFirstAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetIsoFirstAsync(Guid vmId);",
           "presentation": {
@@ -147932,7 +147932,7 @@
           "source": "Business/Video/VmScreenshotSource.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 36,
+          "order": 37,
           "signature": "public static async Task\u003CVmScreenshotImage?\u003E CaptureAsync(Guid vmId, int desiredWidth, int desiredHeight);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3580d41605c9185d\u0022\u003EVmScreenshotImage\u003C/a\u003E?\u0026gt; CaptureAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E desiredWidth, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E desiredHeight);",
           "presentation": {
@@ -154894,7 +154894,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 520,
+          "order": 512,
           "signature": "public static Task\u003CApiResponse\u003CVmStorageSlot\u003E\u003E AddDriveAsync(Guid vmId, VmStorageAddRequest request);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-cc76a9e383bed2e6\u0022\u003EVmStorageSlot\u003C/a\u003E\u0026gt;\u0026gt; AddDriveAsync(Guid vmId, \u003Ca href=\u0022#api-889fbbb37ca39d32\u0022\u003EVmStorageAddRequest\u003C/a\u003E request);",
           "presentation": {
@@ -155034,7 +155034,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 366,
+          "order": 358,
           "signature": "public static async Task\u003CApiResponse\u003E CompactDiskAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; CompactDiskAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {
@@ -155104,7 +155104,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 392,
+          "order": 384,
           "signature": "public static async Task\u003CApiResponse\u003E CompactDiskAsync(string vhdPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; CompactDiskAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vhdPath);",
           "presentation": {
@@ -155389,7 +155389,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1346,
+          "order": 1338,
           "signature": "public static async Task\u003CApiResponse\u003CVmStorageSlot\u003E\u003E DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-cc76a9e383bed2e6\u0022\u003EVmStorageSlot\u003C/a\u003E\u0026gt;\u0026gt; DetachPhysicalDiskAsync(Guid vmId, \u003Ca href=\u0022#api-4999a42e73dce6e6\u0022\u003EHostDiskInfo\u003C/a\u003E disk);",
           "presentation": {
@@ -155538,7 +155538,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 99,
+          "order": 92,
           "signature": "public static async Task\u003CApiResponse\u003CList\u003CVmStorageAttachment\u003E\u003E\u003E FindStalePassthroughDisksAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;List\u0026lt;\u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E\u0026gt;\u0026gt;\u0026gt; FindStalePassthroughDisksAsync(Guid vmId);",
           "presentation": {
@@ -156540,7 +156540,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 443,
+          "order": 435,
           "signature": "public static Task\u003CIReadOnlyDictionary\u003Cstring, long\u003E\u003E GetVirtualDiskSizesAsync(IEnumerable\u003Cstring\u003E paths);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E\u0026gt;\u0026gt; GetVirtualDiskSizesAsync(IEnumerable\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; paths);",
           "presentation": {
@@ -157042,7 +157042,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1236,
+          "order": 1228,
           "signature": "public static Task\u003CApiResponse\u003E ModifyDvdDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newIsoPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyDvdDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newIsoPath);",
           "presentation": {
@@ -157116,7 +157116,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1245,
+          "order": 1237,
           "signature": "public static Task\u003CApiResponse\u003E ModifyHardDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyHardDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newPath);",
           "presentation": {
@@ -157348,7 +157348,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1121,
+          "order": 1113,
           "signature": "public static async Task\u003CApiResponse\u003E RemoveDriveAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; RemoveDriveAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {

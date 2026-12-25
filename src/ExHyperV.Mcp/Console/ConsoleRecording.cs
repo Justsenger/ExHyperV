@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Diagnostics;
 using System.Threading.Channels;
 using ExHyperV.Mcp.Hosting;
@@ -64,7 +65,11 @@ internal static class ConsoleRecording
                         Stop("FrameQueueFull");
                     else { next++; retained = null; }
                 }
-                catch { Stop("FrameUnavailable"); }
+                catch (Exception ex)
+                {
+                    CoreDiagnostics.Report("McpRecordingFrameUnavailable", TraceEventType.Warning, error: ex);
+                    Stop("FrameUnavailable");
+                }
                 finally { retained?.Dispose(); }
             }
         }

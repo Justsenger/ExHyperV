@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Text;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
@@ -637,7 +639,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                     input.SendPointer(1, 1, ConsolePointerButton.None, false, 0);
                     input.SendPointer(2, 2, ConsolePointerButton.None, false, 0);
                 }
-                catch { }
+                catch (Exception ex) { CoreDiagnostics.Report("McpConsoleWakeFailed", TraceEventType.Verbose, error: ex); }
             }
         }
 

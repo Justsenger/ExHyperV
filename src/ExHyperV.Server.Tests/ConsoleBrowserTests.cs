@@ -107,14 +107,14 @@ public sealed partial class ConsoleFanoutTests
             Assert.AreEqual(1, fake.FrameListeners);
             var auth = host.App.Services.GetRequiredService<Authentication>();
             var removed = auth.Subscribers(b.SessionId).Single();
-            Assert.IsTrue(auth.Revoke(b.SessionId));
+            Assert.IsTrue(await auth.RevokeAsync(b.SessionId));
             long count = removed.DeliveredFrames;
             Interlocked.Increment(ref sequence);
             using (var frame = fake.Capture()) fake.Publish(frame);
             await Frame(0, sequence);
             await Task.Delay(ConsoleSocket.IdleLosslessCompensationMs + 50);
             Assert.AreEqual(count, removed.DeliveredFrames);
-            Assert.IsTrue(auth.Revoke(a.SessionId));
+            Assert.IsTrue(await auth.RevokeAsync(a.SessionId));
             Assert.AreEqual(0, fake.LiveFrames);
         }
         finally

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 
 using System.Text.RegularExpressions;
@@ -426,7 +428,7 @@ public sealed partial class VmDashboardView
                         map[norm] = ver;
                 }
             }
-            catch { }
+            catch (Exception ex) { AppDiagnostics.FailureOnce("Dashboard", "DriverVersionReadFailed", ex, TraceEventType.Warning); }
         }
         return map;
     }
@@ -545,7 +547,7 @@ public sealed partial class VmDashboardView
                 var info = new System.IO.FileInfo(path);
                 if (info.Exists) results.Add((key, info.Length));
             }
-            catch { }
+            catch (Exception ex) { AppDiagnostics.FailureOnce("Dashboard", "DiskSizeReadFailed", ex, TraceEventType.Warning); }
         }
         return results;
     }

@@ -23,10 +23,12 @@ internal sealed class D3dkmtTelemetryReader
     private const int StatusInvalidParameter = unchecked((int)0xC000000D);
     private const int StatusBufferTooSmall = unchecked((int)0xC0000023);
     private static int layoutRejectionReported;
+    private static readonly StatisticsAbi statisticsAbi = new();
 
     static D3dkmtTelemetryReader()
     {
         Debug.Assert(Unsafe.SizeOf<D3dkmtQueryStatistics>() == 808);
+        Debug.Assert(Unsafe.SizeOf<D3dkmtQueryStatisticsBuffer>() == 4096);
         Debug.Assert(Unsafe.SizeOf<NodeMetadata>() == 78 && Unsafe.SizeOf<NodeMetadataBuffer>() == 80);
     }
 
@@ -135,8 +137,9 @@ internal sealed class D3dkmtTelemetryReader
                 _ = Native.D3DKMTCloseAdapter(ref handle);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("WddmAdapterTypeQueryFailed", TraceEventType.Verbose, error: ex);
             return false;
         }
     }
@@ -379,8 +382,40 @@ internal sealed class D3dkmtTelemetryReader
         return true;
     }
 
-    private static bool TryQueryStatistics(ref D3dkmtQueryStatistics query)
-        => CheckStatisticsStatus(Native.D3DKMTQueryStatistics(ref query), ref layoutRejectionReported);
+    internal delegate int StatisticsQuery(ref D3dkmtQueryStatisticsBuffer buffer);
+
+    internal sealed class StatisticsAbi
+    {
+        private readonly Lock gate = new();
+        private int state; // 0 = unchecked, 1 = compatible, -1 = disabled for this process
+
+        internal bool Compatible => Volatile.Read(ref state) == 1;
+
+        internal void Probe(uint high, uint low, uint nodeCount, StatisticsQuery query)
+        {
+            if (nodeCount is 0 or > 128 || Volatile.Read(ref state) != 0) return;
+            int status;
+            lock (gate)
+            {
+                if (state != 0) return;
+                D3dkmtQueryStatisticsBuffer buffer = default;
+                buffer.Query = new(StatisticsType.Node, high, low);
+                // A moved input union reads zero (a valid node) from the cleared tail.
+                // Expected rejection must bypass the normal layout failure diagnostic.
+                buffer.Query.Input.NodeId = 0xFFFFu;
+                status = query(ref buffer);
+                Volatile.Write(ref state, status < 0 ? 1 : -1);
+            }
+            if (status >= 0)
+                CoreDiagnostics.Report("WddmQueryStatisticsAbiChanged", errorCode: status);
+        }
+    }
+
+    private static bool TryQueryStatistics(ref D3dkmtQueryStatisticsBuffer buffer)
+    {
+        if (buffer.Query.Type != StatisticsType.Adapter && !statisticsAbi.Compatible) return false;
+        return CheckStatisticsStatus(Native.D3DKMTQueryStatistics(ref buffer), ref layoutRejectionReported);
+    }
 
     internal static bool CheckStatisticsStatus(int status, ref int rejectionReported)
     {
@@ -394,20 +429,24 @@ internal sealed class D3dkmtTelemetryReader
     private static bool TryQueryAdapterCounts(uint high, uint low, out uint segmentCount, out uint nodeCount)
     {
         segmentCount = nodeCount = 0;
-        var query = new D3dkmtQueryStatistics(StatisticsType.Adapter, high, low);
-        if (!TryQueryStatistics(ref query)) return false;
-        segmentCount = query.Result.Adapter.NbSegments;
-        nodeCount = query.Result.Adapter.NodeCount;
-        return segmentCount <= 64 && nodeCount <= 128;
+        D3dkmtQueryStatisticsBuffer buffer = default;
+        buffer.Query = new(StatisticsType.Adapter, high, low);
+        if (!TryQueryStatistics(ref buffer)) return false;
+        segmentCount = buffer.Query.Result.Adapter.NbSegments;
+        nodeCount = buffer.Query.Result.Adapter.NodeCount;
+        if (segmentCount > 64 || nodeCount > 128) return false;
+        statisticsAbi.Probe(high, low, nodeCount, Native.D3DKMTQueryStatistics);
+        return true;
     }
 
     internal static bool TryQueryNodeRunningTime(uint high, uint low, uint nodeId, out long runningTime100ns)
     {
         runningTime100ns = 0;
-        var query = new D3dkmtQueryStatistics(StatisticsType.Node, high, low);
-        query.Input.NodeId = nodeId;
-        if (!TryQueryStatistics(ref query)) return false;
-        runningTime100ns = query.Result.Node.RunningTime;
+        D3dkmtQueryStatisticsBuffer buffer = default;
+        buffer.Query = new(StatisticsType.Node, high, low);
+        buffer.Query.Input.NodeId = nodeId;
+        if (!TryQueryStatistics(ref buffer)) return false;
+        runningTime100ns = buffer.Query.Result.Node.RunningTime;
         return runningTime100ns >= 0;
     }
 
@@ -426,12 +465,13 @@ internal sealed class D3dkmtTelemetryReader
 
         for (uint seg = 0; seg < segmentCount; seg++)
         {
-            var query = new D3dkmtQueryStatistics(StatisticsType.Segment, high, low);
-            query.Input.SegmentId = seg;
-            if (!TryQueryStatistics(ref query)) continue;
+            D3dkmtQueryStatisticsBuffer buffer = default;
+            buffer.Query = new(StatisticsType.Segment, high, low);
+            buffer.Query.Input.SegmentId = seg;
+            if (!TryQueryStatistics(ref buffer)) continue;
 
             anySuccess = true;
-            ref readonly var segment = ref query.Result.Segment;
+            ref readonly var segment = ref buffer.Query.Result.Segment;
             // Aperture segments or system-memory virtual segments (CommitLimit >= 1 TiB) count toward shared memory.
             bool isShared = segment.Aperture != 0 || segment.CommitLimit >= (1UL << 40);
             committedBytes += segment.BytesCommitted;
@@ -467,6 +507,10 @@ internal sealed class D3dkmtTelemetryReader
             AdapterLuid = new Luid { High = unchecked((int)high), Low = low };
         }
     }
+
+    // Leave room for a larger native result union even on the initial adapter query.
+    [StructLayout(LayoutKind.Sequential, Size = 4096)]
+    internal struct D3dkmtQueryStatisticsBuffer { internal D3dkmtQueryStatistics Query; }
 
     [StructLayout(LayoutKind.Explicit, Size = 776)]
     internal struct StatisticsResult
@@ -544,7 +588,7 @@ internal sealed class D3dkmtTelemetryReader
         internal static extern int D3DKMTQueryAdapterInfo(ref QueryAdapter query);
         [DllImport("gdi32.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTQueryStatistics(ref D3dkmtQueryStatistics stats);
+        internal static extern int D3DKMTQueryStatistics(ref D3dkmtQueryStatisticsBuffer buffer);
         [DllImport("gdi32.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern int D3DKMTCloseAdapter(ref uint handle);

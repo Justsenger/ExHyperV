@@ -89,7 +89,11 @@ namespace ExHyperV.Tools
                 int bps = BitConverter.ToInt32(geometry, 20);
                 return (bps == 512 || bps == 4096) ? bps : (int?)null;
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("DiskGeometryProbeFailed", TraceEventType.Verbose, error: ex);
+                return null;
+            }
         }
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -108,7 +112,11 @@ namespace ExHyperV.Tools
                 // "EFI PART" 的十六进制
                 return BitConverter.ToUInt64(sig, 0) == 0x5452415020494645;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("GptSignatureProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         private bool IsGptProtectiveMbr(byte[] mbrBuffer)
@@ -131,7 +139,11 @@ namespace ExHyperV.Tools
                 return boot[3] == (byte)'-' && boot[4] == (byte)'F' && boot[5] == (byte)'V' && boot[6] == (byte)'E'
                     && boot[7] == (byte)'-' && boot[8] == (byte)'F' && boot[9] == (byte)'S' && boot[10] == (byte)'-';
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("BitLockerSignatureProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         private List<DiskPartitionInfo> ParseGptPartitions(FileStream diskStream, int sectorSize)

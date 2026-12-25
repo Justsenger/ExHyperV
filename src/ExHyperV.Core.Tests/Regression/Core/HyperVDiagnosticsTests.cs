@@ -12,21 +12,21 @@ public sealed class HyperVDiagnosticsTests
     [DataRow(true)]
     [DataRow(false)]
     [DataRow(null)]
-    public void LegacyArm64DoesNotCallWhp(bool? present)
+    public async Task LegacyArm64DoesNotCallWhp(bool? present)
     {
         int calls = 0;
-        var result = HypervisorPlatformInfo.Read(false,
+        var result = await HypervisorPlatformInfo.ReadAsync(false,
             () => throw new AssertFailedException("WHP is unavailable"),
-            () => { calls++; return present; });
+            () => { calls++; return Task.FromResult(present); });
         Assert.AreEqual(1, calls);
         Assert.AreEqual(present, result);
     }
 
     [TestMethod]
-    public void NativeWhpResultTakesPriorityOverGuestPresence()
+    public async Task NativeWhpResultTakesPriorityOverGuestPresence()
     {
-        Assert.AreEqual(false, HypervisorPlatformInfo.Read(true, () => (0, 4, 0), () => true));
-        Assert.IsNull(HypervisorPlatformInfo.Read(true, () => (-1, 0, 0), () => true));
+        Assert.AreEqual(false, await HypervisorPlatformInfo.ReadAsync(true, () => (0, 4, 0), () => Task.FromResult<bool?>(true)));
+        Assert.IsNull(await HypervisorPlatformInfo.ReadAsync(true, () => (-1, 0, 0), () => Task.FromResult<bool?>(true)));
     }
 
     [TestMethod]
@@ -282,7 +282,7 @@ public sealed class HyperVDiagnosticsTests
         public Task<ApiResponse> EnableFeaturesAsync() { FeatureCalls++; return Task.FromResult(Features); }
         public ApiResponse<ulong> ReadLaunchType() { BootReads++; return ApiResponse<ulong>.Ok(Launch); }
         public Task<ApiResponse> WriteLaunchTypeAsync(bool enabled) { BootWrites++; LastWrite = enabled; return Task.FromResult(ApiResponse.Ok()); }
-        public bool? ReadHypervisorState() => Active;
+        public Task<bool?> ReadHypervisorStateAsync() => Task.FromResult(Active);
         public Task<HyperVEnvironmentStatus> GetDiagnosticsAsync()
         {
             DiagnosticsCalls++;

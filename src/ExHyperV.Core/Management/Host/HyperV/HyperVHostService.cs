@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using ExHyperV.Tools;
@@ -12,82 +13,107 @@ namespace ExHyperV.Services
         /// <summary>检查宿主是否具备已启用的硬件虚拟化扩展。</summary>
         /// <returns>检测为可用时为 true；不满足条件或读取异常时为 false。</returns>
         public static bool IsVirtualizationEnabled()
+            => IsVirtualizationEnabledAsync().GetAwaiter().GetResult();
+
+        internal static async Task<bool> IsVirtualizationEnabledAsync()
         {
             try
             {
                 // ARM 无 CPUID；该标志不被 hypervisor 掩盖，主机 true / 来宾无嵌套 false。
                 if (RuntimeInformation.OSArchitecture == Architecture.Arm64)
-                    return VmMonitorModeExtensionsEnabled();
+                    return await VmMonitorModeExtensionsEnabledAsync().ConfigureAwait(false);
 
                 if (!CpuId.Supported)   // 保持仅 x64 进程使用 CPUID 的支持范围。
-                    return IsHypervisorPresent() || VirtualizationFirmwareEnabled();
+                    return await IsHypervisorPresentAsync().ConfigureAwait(false) ||
+                           await VirtualizationFirmwareEnabledAsync().ConfigureAwait(false);
 
                 if (!CpuId.HypervisorPresent())         // 物理机无 Hyper-V → 读 BIOS 标志
-                    return VirtualizationFirmwareEnabled();
+                    return await VirtualizationFirmwareEnabledAsync().ConfigureAwait(false);
                 if (CpuId.IsHyperVRootPartition())      // 物理机跑着 Hyper-V（VFE/VMX 被掩盖）→ 已启用
                     return true;
                 return CpuId.HardwareVirtualizationExposed();   // 来宾：VMX/SVM 反映嵌套是否透传
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("VirtualizationProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         // Win32_Processor.VirtualizationFirmwareEnabled：固件/BIOS 是否启用虚拟化。x64 物理机无 Hyper-V 时用。
-        private static bool VirtualizationFirmwareEnabled()
+        private static async Task<bool> VirtualizationFirmwareEnabledAsync()
         {
-            var response = WmiApi.QueryAsync(
+            var response = await WmiApi.QueryAsync(
                 "SELECT VirtualizationFirmwareEnabled FROM Win32_Processor",
                 obj => obj["VirtualizationFirmwareEnabled"] is bool enabled && enabled,
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
             return response.Success && (response.Data?.Any(x => x) ?? false);
         }
 
         // Win32_Processor.VMMonitorModeExtensions：ARM64 用。主机 true / 来宾无嵌套 false，不被 hypervisor 掩盖。
-        private static bool VmMonitorModeExtensionsEnabled()
+        private static async Task<bool> VmMonitorModeExtensionsEnabledAsync()
         {
-            var response = WmiApi.QueryAsync(
+            var response = await WmiApi.QueryAsync(
                 "SELECT VMMonitorModeExtensions FROM Win32_Processor",
                 obj => obj["VMMonitorModeExtensions"] is bool enabled && enabled,
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
             return response.Success && (response.Data?.Any(x => x) ?? false);
         }
 
         /// <summary>检测系统是否上报存在监控程序。</summary>
         /// <returns>检测为可用时为 true；不满足条件或读取异常时为 false。</returns>
         public static bool IsHypervisorPresent()
+            => IsHypervisorPresentAsync().GetAwaiter().GetResult();
+
+        internal static async Task<bool> IsHypervisorPresentAsync()
         {
             try
             {
-                var response = WmiApi.QueryAsync(
+                var response = await WmiApi.QueryAsync(
                     "SELECT HypervisorPresent FROM Win32_ComputerSystem",
                     obj => obj["HypervisorPresent"] is bool present && present,
-                    WmiScope.CimV2).GetAwaiter().GetResult();
+                    WmiScope.CimV2).ConfigureAwait(false);
                 return response.Success && (response.Data?.Any(x => x) ?? false);
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("HypervisorPresenceProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         /// <summary>检查 Device Guard 的可用安全属性中是否包含 DMA 保护。</summary>
         /// <returns>检测为可用时为 true；不满足条件或读取异常时为 false。</returns>
         /// <remarks>以 Windows Device Guard 上报的 DMA 保护能力判断。</remarks>
         public static bool IsIommuEnabled()
+            => IsIommuEnabledAsync().GetAwaiter().GetResult();
+
+        internal static async Task<bool> IsIommuEnabledAsync()
         {
             try
             {
-                var response = WmiApi.QueryAsync(
+                var response = await WmiApi.QueryAsync(
                     "SELECT AvailableSecurityProperties FROM Win32_DeviceGuard",
                     obj => obj["AvailableSecurityProperties"] as int[],
-                    WmiScope.DeviceGuard).GetAwaiter().GetResult();
+                    WmiScope.DeviceGuard).ConfigureAwait(false);
                 return response.Success &&
                        (response.Data?.Any(props => props?.Contains(3) ?? false) ?? false);
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("IommuProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         /// <summary>读取宿主 VMMS 服务的运行状态代码。</summary>
         /// <returns>0：未找到或无法查询；1：Running；2：服务存在但未运行。详细诊断见 GetHyperVDiagnosticsAsync。</returns>
         public static int GetVmmsStatus()
+            => GetVmmsStatusAsync().GetAwaiter().GetResult();
+
+        internal static async Task<int> GetVmmsStatusAsync()
         {
-            var result = HyperVEnvironmentInspector.GetVmmsAsync().GetAwaiter().GetResult();
+            var result = await HyperVEnvironmentInspector.GetVmmsAsync().ConfigureAwait(false);
             return result.Service == null || result.Check.State == HyperVCheckState.Unknown ? 0
                 : string.Equals(result.Service.State, "Running", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
         }
@@ -97,22 +123,26 @@ namespace ExHyperV.Services
         public static bool IsHyperVWmiNamespaceAvailable()
             => HyperVEnvironmentInspector.GetWmiAsync().GetAwaiter().GetResult().State == HyperVCheckState.Passed;
 
-        private static bool? IsHypervisorActive()
+        private static async Task<bool?> IsHypervisorActiveAsync()
         {
             try
             {
                 if (RuntimeInformation.OSArchitecture == Architecture.Arm64 || !CpuId.Supported)
-                    return HypervisorPlatformInfo.Read();
+                    return await HypervisorPlatformInfo.ReadAsync().ConfigureAwait(false);
                 return CpuId.IsHyperVRootPartition();
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("HypervisorStateProbeFailed", TraceEventType.Verbose, error: ex);
+                return null;
+            }
         }
 
         /// <summary>取得 Hyper-V 运行环境的结构化检查结果，按监控程序、VMMS、WMI 顺序报告首个问题。</summary>
         /// <returns>各阶段状态、首个问题、原始错误和 VMMS 服务详情；未执行的阶段为 NotChecked。</returns>
         /// <remarks>每阶段最多等待 10 秒，前一阶段未通过时停止后续检查。超时结束等待，底层查询继续；重复调用共用仍在进行的查询。</remarks>
         public static Task<HyperVEnvironmentStatus> GetHyperVDiagnosticsAsync()
-            => HyperVEnvironmentInspector.GetAsync(IsHypervisorActive);
+            => HyperVEnvironmentInspector.GetAsync(IsHypervisorActiveAsync);
 
         /// <summary>读取 Hyper-V 环境是否就绪、是否查到 VMMS 及首个问题说明。</summary>
         /// <returns>IsReady 表示三项均通过；IsInstalled 只在本次确认 VMMS 存在时为 true，未检查、查询失败和不存在均为 false。StatusText 只报告首个问题，正常就绪时为空。</returns>
@@ -150,7 +180,7 @@ namespace ExHyperV.Services
             Task<ApiResponse> WriteLaunchTypeAsync(bool enabled);
             Task<HyperVEnvironmentStatus> GetDiagnosticsAsync();
             Task<VmmsRecoveryResult> StartVmmsIfStoppedAsync() => Task.FromResult(new VmmsRecoveryResult(false, false, null));
-            bool? ReadHypervisorState();
+            Task<bool?> ReadHypervisorStateAsync();
         }
 
         internal static async Task<ApiResponse> SetHyperVEnabledAsync(bool enabled, IConfigurationBackend backend)
@@ -181,8 +211,12 @@ namespace ExHyperV.Services
                 ulong expected = enabled ? 1ul : 0ul;
                 bool changed = !current.HasData || current.Data != expected;
                 bool? active;
-                try { active = backend.ReadHypervisorState(); }
-                catch { active = null; } // 运行状态读取失败不改写为未运行，稍后保留详细诊断。
+                try { active = await backend.ReadHypervisorStateAsync().ConfigureAwait(false); }
+                catch (Exception ex)
+                {
+                    CoreDiagnostics.Report("HypervisorStateReadFailed", TraceEventType.Verbose, error: ex);
+                    active = null; // 运行状态读取失败不改写为未运行，稍后保留详细诊断。
+                }
                 if (changed)
                 {
                     submitted = true;
@@ -252,7 +286,7 @@ namespace ExHyperV.Services
             public Task<ApiResponse> WriteLaunchTypeAsync(bool enabled) => BcdStoreClient.SetAsync(BcdSetting.HypervisorLaunchType, enabled ? 1ul : 0ul);
             public Task<HyperVEnvironmentStatus> GetDiagnosticsAsync() => GetHyperVDiagnosticsAsync();
             public Task<VmmsRecoveryResult> StartVmmsIfStoppedAsync() => VmmsServiceRecovery.TryRecoverIfStoppedAsync();
-            public bool? ReadHypervisorState() => IsHypervisorActive();
+            public Task<bool?> ReadHypervisorStateAsync() => IsHypervisorActiveAsync();
         }
     }
 }

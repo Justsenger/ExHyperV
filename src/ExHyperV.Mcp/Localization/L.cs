@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Globalization;
 using System.Resources;
 
@@ -92,8 +94,9 @@ internal static class L
         {
             Apply(langArg ?? "auto");
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("McpLanguageSelectionFailed", TraceEventType.Verbose, error: ex);
             Apply("auto");
         }
     }
@@ -115,8 +118,9 @@ internal static class L
                 var culture = CultureInfo.GetCultureInfo(token);
                 return ResolveCulture("auto", culture);
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("McpLanguageProbeFailed", TraceEventType.Verbose, error: ex);
                 // Try next language range in Accept-Language.
             }
         }

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Xml.Linq;
@@ -130,7 +132,7 @@ internal static unsafe class StartupRegistration
                     if (previousTaskXml != null) store.RegisterXml(TaskName, previousTaskXml);
                     else if (enabled) store.Delete(TaskName);
                 }
-                catch { }
+                catch (Exception ex) { AppDiagnostics.Failure("Startup", "RegistrationRollbackFailed", ex, TraceEventType.Warning); }
             }
         }
 
@@ -207,8 +209,9 @@ internal static unsafe class StartupRegistration
             if (!string.Equals(args, LoginArgument, StringComparison.Ordinal)) return false;
             return string.IsNullOrEmpty(principalSid) || string.Equals(principalSid, userSid, StringComparison.OrdinalIgnoreCase);
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Startup", "TaskInspectionFailed", ex, TraceEventType.Warning);
             return false;
         }
     }

@@ -5,7 +5,7 @@ namespace ExHyperV.App.Backend;
 
 internal interface IHostBackend
 {
-    IHostCpuThreadMonitor CreateCpuThreadMonitor();
+    Task<IHostCpuThreadMonitor> CreateCpuThreadMonitorAsync();
     IHostDeviceTelemetry CreateDeviceTelemetry();
     Task<BackendResult> DismountVhdxAsync(string imagePath);
     Task<BackendResult<List<HostDiskInfo>>> GetHostDisksAsync();
@@ -56,15 +56,15 @@ internal interface IHostBackend
     Task<BackendResult> SetVolumeAutoMountEnabledAsync(bool enabled);
     CpuCoreType GetCoreType(int coreId);
     Task<HyperVEnvironmentStatus> GetHyperVDiagnosticsAsync();
-    bool IsIommuEnabled();
-    bool IsVirtualizationEnabled();
+    Task<bool> IsIommuEnabledAsync();
+    Task<bool> IsVirtualizationEnabledAsync();
     Task<BackendResult> SetHyperVEnabledAsync(bool enabled);
     Task<HyperVHostSettings?> GetHostSettingsAsync();
     Task<BackendResult> SetDefaultVirtualMachinePathAsync(string path);
     Task<BackendResult<bool>> GetNumaSpanningEnabledAsync();
     Task<BackendResult> SetNumaSpanningEnabledAsync(bool enabled);
     HyperVSchedulerType GetConfiguredSchedulerType();
-    HyperVSchedulerType GetSchedulerType();
+    Task<HyperVSchedulerType> GetSchedulerTypeAsync();
     Task<BackendResult> SetSchedulerTypeAsync(HyperVSchedulerType type);
     Task CreateSwitchAsync(string name, SwitchMode mode, SwitchUpstreamAdapter? upstream);
     Task DeleteSwitchAsync(Guid switchId);

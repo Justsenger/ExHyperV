@@ -38,7 +38,13 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSourc
     public void ReportPublishResult(ConsoleRemoteFiles files, bool accepted) { }
     bool IConsoleFileClipboard.IsCurrent(ConsoleLocalFiles files) { lock (gate) return FileChannelReady && files == localFiles; }
 
-    public bool PasteIfCurrent(ConsoleLocalFiles selection)
+    public Task<bool> PasteIfCurrentAsync(ConsoleLocalFiles selection, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(PasteIfCurrent(selection));
+    }
+
+    private bool PasteIfCurrent(ConsoleLocalFiles selection)
     {
         lock (gate)
         {

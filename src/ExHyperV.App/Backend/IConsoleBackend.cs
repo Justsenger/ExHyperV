@@ -39,6 +39,6 @@ internal interface IConsoleDesktopControls
 
     bool AllowsDesktopInput(ConsoleCapabilities capability, ulong generation);
     Task<bool> TakeControlAsync();
-    ConsoleDisplayModeResult SetResolution(string id);
-    ConsoleDisplayModeResult ResizeDisplay(int width, int height, uint desktopScale, bool dynamic);
+    Task<ConsoleDisplayModeResult> SetResolutionAsync(string id);
+    Task<ConsoleDisplayModeResult> ResizeDisplayAsync(int width, int height, uint desktopScale, bool dynamic);
 }

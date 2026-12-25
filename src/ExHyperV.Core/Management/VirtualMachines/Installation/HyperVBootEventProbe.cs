@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -39,9 +41,10 @@ internal static partial class HyperVBootEventProbe
         {
             return SelectBootEvents(ReadNewestFirst(query), vmId, minRecordId);
         }
-        catch
+        catch (Exception ex)
         {
-            // 事件日志通道不可用时静默降级，不阻断主引导流程。
+            CoreDiagnostics.Report("BootEventQueryFailed", TraceEventType.Verbose, error: ex);
+            // 事件日志通道不可用时降级，不阻断主引导流程。
         }
         finally
         {
@@ -153,8 +156,9 @@ internal static partial class HyperVBootEventProbe
                     string path = detailDoc.Elements().FirstOrDefault(e => e.Name.LocalName == "DevicePath")?.Value?.Trim() ?? "";
                     details.Add(new BootFailureDetail(status, ext, path));
                 }
-                catch
+                catch (Exception ex)
                 {
+                    CoreDiagnostics.Report("BootEventDetailParseFailed", TraceEventType.Verbose, error: ex);
                     // 忽略非预期格式的单个启动项明细，仍保留事件本身作为失败信号。
                 }
             }
@@ -162,8 +166,9 @@ internal static partial class HyperVBootEventProbe
             failure = new BootFailureEvent(recordId, details);
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("BootEventParseFailed", TraceEventType.Verbose, error: ex);
             return false;
         }
     }

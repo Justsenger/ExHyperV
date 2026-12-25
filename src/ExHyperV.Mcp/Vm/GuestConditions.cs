@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -54,7 +55,7 @@ public sealed class GuestConditions
         if (state.Data.Power == VmState.Running)
         {
             try { data = (await kvp.ReadAsync(vm, token).WaitAsync(token)).Intrinsic; }
-            catch (Exception e) when (e is not OperationCanceledException) { }
+            catch (Exception e) when (e is not OperationCanceledException) { CoreDiagnostics.Report("McpGuestKvpProbeFailed", TraceEventType.Verbose, error: e); }
         }
         string? Get(string key) => data?.GetValueOrDefault(key);
         string[]? addresses = null;

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -228,13 +230,15 @@ internal static unsafe class ConsoleAppShortcutService
                 CleanupStaleVersionedIcons(iconDir, normalized + ".*.ico", versionedPath);
                 if (File.Exists(legacyCachePath))
                 {
-                    try { WriteFileAtomicIfChanged(legacyCachePath, icoBytes); } catch { }
+                    try { WriteFileAtomicIfChanged(legacyCachePath, icoBytes); }
+                    catch (Exception ex) { AppDiagnostics.Failure("Shortcuts", "LegacyIconWriteFailed", ex, TraceEventType.Warning); }
                 }
                 return versionedPath;
             }
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Shortcuts", "IconCacheUpdateFailed", ex, TraceEventType.Warning);
             if (TryFindAnyVersionedIcon(iconDir, normalized + ".*.ico", out string fallbackVersioned))
                 return fallbackVersioned;
             if (File.Exists(legacyCachePath)) return legacyCachePath;
@@ -297,7 +301,7 @@ internal static unsafe class ConsoleAppShortcutService
     internal static void InitializeHostProcessAppUserModelId()
     {
         try { _ = SetCurrentProcessExplicitAppUserModelID(HostAppUserModelId); }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Shortcuts", "HostAppIdFailed", ex, TraceEventType.Warning); }
     }
 
     internal static void ApplyHostWindowTaskbarIdentity(nint hwnd)
@@ -568,7 +572,7 @@ internal static unsafe class ConsoleAppShortcutService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Shortcuts", "IconLookupFailed", ex, TraceEventType.Warning); }
         return false;
     }
 
@@ -593,8 +597,9 @@ internal static unsafe class ConsoleAppShortcutService
             path = best ?? "";
             return path.Length > 0;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Shortcuts", "VersionedIconLookupFailed", ex, TraceEventType.Warning);
             return false;
         }
     }
@@ -606,8 +611,9 @@ internal static unsafe class ConsoleAppShortcutService
             byte[] bytes = File.ReadAllBytes(icoPath);
             return bytes.AsSpan().IndexOf(ConsoleOsIconStyleMarker) >= 0;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Shortcuts", "IconMarkerReadFailed", ex, TraceEventType.Warning);
             return false;
         }
     }

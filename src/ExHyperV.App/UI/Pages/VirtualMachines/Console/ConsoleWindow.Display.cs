@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
@@ -879,7 +880,10 @@ public sealed partial class ConsoleWindow
             resizeFreezeActive = true;
             AppDiagnostics.Write("Resize", "FreezeShown", $"captured={w}x{h} target={targetW}x{targetH}");
         }
-        catch (Exception) { }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Resize", "FreezeCaptureFailed", ex, TraceEventType.Warning);
+        }
         return token;
     }
 
@@ -986,8 +990,9 @@ public sealed partial class ConsoleWindow
             ShowSwitchFreeze(wb);
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Resize", "SwitchFreezeFailed", ex, TraceEventType.Warning);
             return false;
         }
     }
@@ -1185,8 +1190,12 @@ public sealed partial class ConsoleWindow
                 bool dynamic = req.Width == 0 ? fixedSize == null : req.Dynamic;
                 bool wasFullscreen = fullscreen;
                 ConsoleDisplayModeResult result;
-                try { result = await Task.Run(() => controls.ResizeDisplay(req.Width, req.Height, req.Scale, dynamic)); }
-                catch (Exception) { result = new(false, null); }
+                try { result = await controls.ResizeDisplayAsync(req.Width, req.Height, req.Scale, dynamic); }
+                catch (Exception ex)
+                {
+                    if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Resize", "DisplayRequestFailed", ex, TraceEventType.Warning);
+                    result = new(false, null);
+                }
 
                 string activeMode = result.ActiveMode is { } mode ? $"{mode.Width}x{mode.Height}" : "none";
                 AppDiagnostics.Write("Resize", "ExternalResize", $"target={req.Width}x{req.Height} scale={req.Scale} dynamic={dynamic} fullscreen={wasFullscreen} accepted={result.Accepted} active={activeMode}");

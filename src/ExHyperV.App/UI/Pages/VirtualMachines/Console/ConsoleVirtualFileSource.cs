@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
@@ -101,8 +103,9 @@ internal sealed unsafe partial class ConsoleVirtualFileSource : IDisposable
 
             ConsoleFileDescriptor[] entries;
             try { entries = AppBackend.Current.Console.DecodeFileDescriptors(rawDescriptor); }
-            catch (Exception)
+            catch (Exception ex)
             {
+                AppDiagnostics.Failure("Clipboard", "FileDescriptorDecodeFailed", ex, TraceEventType.Warning);
                 ready.TrySetResult(null);
                 return;
             }

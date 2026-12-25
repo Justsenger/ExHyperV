@@ -35,7 +35,7 @@ namespace ExHyperV.Services
                             WmiApi.PropStr(obj, "Parent"), WmiApi.PropStr(obj, "AddressOnParent"),
                             (obj["HostResource"] as string[])?.ToArray() ?? [],
                             WmiApi.PropStr(obj, "ResourceSubType"), obj.Path.Path),
-                        WmiScope.HyperV);
+                        WmiScope.HyperV).ConfigureAwait(false);
                     var sasdResp = await WmiApi.QueryRelatedCimAsync(
                         settings,
                         "Msvm_VirtualSystemSettingDataComponent",
@@ -46,10 +46,10 @@ namespace ExHyperV.Services
                             WmiApi.PropStr(obj, "Parent"), WmiApi.PropStr(obj, "AddressOnParent"),
                             (obj["HostResource"] as string[])?.ToArray() ?? [],
                             WmiApi.PropStr(obj, "ResourceSubType"), obj.Path.Path),
-                        WmiScope.HyperV);
+                        WmiScope.HyperV).ConfigureAwait(false);
                     return (rasdResp, sasdResp);
                 },
-                WmiScope.HyperV);
+                WmiScope.HyperV).ConfigureAwait(false);
 
             if (!resp.HasData) return ApiResponse<List<VmStorageAttachment>>.Fail(resp.Error, resp.Code, resp.ErrorSource,
                 resp.Exception, resp.Success ? ApiErrorKind.NotFound : resp.ErrorKind);
@@ -58,16 +58,9 @@ namespace ExHyperV.Services
             if (!sasdResp.Success) return ApiResponse<List<VmStorageAttachment>>.Fail(sasdResp.Error, sasdResp.Code, sasdResp.ErrorSource, sasdResp.Exception, sasdResp.ErrorKind);
 
             var allResources = (rasdResp.Data ?? []).Concat(sasdResp.Data ?? []).ToList();
-            // BuildStorageItems→BuildDiskMaps 内含同步 WMI(.GetAwaiter().GetResult())，挪线程池，别在 UI 线程跑。
-            // ref 局部声明在 lambda 内规避"ref 变量不能被闭包捕获"。
             try
             {
-                var items = await Task.Run(() =>
-                {
-                    Dictionary<string, int>? hvDiskMap = null;
-                    Dictionary<int, HostDiskInfoCache>? osDiskMap = null;
-                    return BuildStorageItems(allResources, ref hvDiskMap, ref osDiskMap, vmId, readMetadata);
-                }).ConfigureAwait(false);
+                var items = await BuildStorageItemsAsync(allResources, vmId, readMetadata).ConfigureAwait(false);
                 return ApiResponse<List<VmStorageAttachment>>.Ok(items.OrderBy(i => i.ControllerType).ThenBy(i => i.ControllerNumber).ThenBy(i => i.ControllerLocation).ToList());
             }
             catch (CoreOperationException ex)
@@ -91,7 +84,7 @@ namespace ExHyperV.Services
         }
 
         // 该 VM 悬空的直通物理硬盘(HostResource 钉的盘已从可直通池 Msvm_DiskDrive 消失——被拔出/联机)。
-        // 无副作用(不动 vm.StorageItems)，复用 BuildStorageItems 的 stale 检测，供开机失败反应式清理用。
+        // 无副作用(不动 vm.StorageItems)，复用 BuildStorageItemsAsync 的 stale 检测，供开机失败反应式清理用。
         /// <summary>查找主机物理磁盘身份或编号已变化的直通挂接，供启动修复流程处理。</summary>
         /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
         /// <returns>需要核对或重新挂接的磁盘列表；失败时返回原因。</returns>
@@ -112,12 +105,11 @@ namespace ExHyperV.Services
             return response.Data ?? [];
         }
 
-        private static List<VmStorageAttachment> BuildStorageItems(
-            List<StorageResource> allResources,
-            ref Dictionary<string, int>? hvDiskMap,
-            ref Dictionary<int, HostDiskInfoCache>? osDiskMap,
-            Guid vmId, bool readMetadata)
+        private static async Task<List<VmStorageAttachment>> BuildStorageItemsAsync(
+            List<StorageResource> allResources, Guid vmId, bool readMetadata)
         {
+            Dictionary<string, int>? hvDiskMap = null;
+            Dictionary<int, HostDiskInfoCache>? osDiskMap = null;
             var resultList = new List<VmStorageAttachment>();
             var parentRegex = new Regex("InstanceID=\"([^\"]+)\"", RegexOptions.Compiled);
             var deviceIdRegex = new Regex("DeviceID=\"([^\"]+)\"", RegexOptions.Compiled);
@@ -207,7 +199,7 @@ namespace ExHyperV.Services
                                 try
                                 {
                                     if (hvDiskMap == null)
-                                        (hvDiskMap, osDiskMap) = BuildDiskMaps();
+                                        (hvDiskMap, osDiskMap) = await BuildDiskMapsAsync().ConfigureAwait(false);
 
                                     var devMatch = deviceIdRegex.Match(rawPath);
                                     int dNum = -1;
@@ -291,13 +283,13 @@ namespace ExHyperV.Services
             return resultList;
         }
 
-        private static (Dictionary<string, int> hvDiskMap, Dictionary<int, HostDiskInfoCache> osDiskMap)
-            BuildDiskMaps()
+        private static async Task<(Dictionary<string, int> hvDiskMap, Dictionary<int, HostDiskInfoCache> osDiskMap)>
+            BuildDiskMapsAsync()
         {
             var hvMap = new Dictionary<string, int>();
             var osMap = new Dictionary<int, HostDiskInfoCache>();
 
-            var hvResp = WmiApi.QueryAsync(
+            var hvResp = await WmiApi.QueryAsync(
                 "SELECT DeviceID, DriveNumber FROM Msvm_DiskDrive",
                 obj =>
                 {
@@ -305,13 +297,13 @@ namespace ExHyperV.Services
                     int dnum = WmiApi.Prop<int>(obj, "DriveNumber", -1);
                     return (did, dnum);
                 },
-                WmiScope.HyperV).GetAwaiter().GetResult();
+                WmiScope.HyperV).ConfigureAwait(false);
 
             foreach (var (did, dnum) in RequireDiskMap(hvResp))
-                    if (!string.IsNullOrEmpty(did) && dnum >= 0)
-                        hvMap[did] = dnum;
+                if (!string.IsNullOrEmpty(did) && dnum >= 0)
+                    hvMap[did] = dnum;
 
-            var osResp = WmiApi.QueryAsync(
+            var osResp = await WmiApi.QueryAsync(
                 "SELECT Index, Model, Size, SerialNumber FROM Win32_DiskDrive",
                 obj =>
                 {
@@ -321,32 +313,32 @@ namespace ExHyperV.Services
                     long.TryParse(obj["Size"]?.ToString(), out long sizeBytes);
                     return (idx, model, serial, sizeBytes);
                 },
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
 
             foreach (var (idx, model, serial, sizeBytes) in RequireDiskMap(osResp))
-                    if (idx >= 0)
-                        osMap[idx] = new HostDiskInfoCache
-                        {
-                            Model = model,
-                            SerialNumber = serial,
-                            SizeGiB = Math.Round(sizeBytes / 1073741824.0, 2)
-                        };
+                if (idx >= 0)
+                    osMap[idx] = new HostDiskInfoCache
+                    {
+                        Model = model,
+                        SerialNumber = serial,
+                        SizeGiB = Math.Round(sizeBytes / 1073741824.0, 2)
+                    };
 
             // 选择身份与执行时复核统一使用 MSFT_Disk，不能混比不同 provider 的序列号格式。
             // 每次物理盘清单只批量读取一次，显示型号仍沿用 Win32_DiskDrive。
-            var identities = WmiApi.QueryCimAsync(
+            var identities = await WmiApi.QueryCimAsync(
                 "SELECT Number, UniqueId, SerialNumber, Size, IsOffline, IsReadOnly, IsSystem, IsBoot FROM MSFT_Disk",
                 obj => new HostDiskSnapshot(Convert.ToInt32(obj["Number"]), obj["UniqueId"]?.ToString() ?? "",
                     obj["SerialNumber"]?.ToString()?.Trim() ?? "", Convert.ToInt64(obj["Size"]),
                     Convert.ToBoolean(obj["IsOffline"]), Convert.ToBoolean(obj["IsReadOnly"]),
                     Convert.ToBoolean(obj["IsSystem"]), Convert.ToBoolean(obj["IsBoot"])),
-                WmiScope.Storage).GetAwaiter().GetResult();
+                WmiScope.Storage).ConfigureAwait(false);
             foreach (var identity in RequireDiskMap(identities))
-                {
-                    if (!osMap.TryGetValue(identity.Number, out var info))
-                        osMap[identity.Number] = info = new HostDiskInfoCache();
-                    info.Identity = identity;
-                }
+            {
+                if (!osMap.TryGetValue(identity.Number, out var info))
+                    osMap[identity.Number] = info = new HostDiskInfoCache();
+                info.Identity = identity;
+            }
 
             return (hvMap, osMap);
         }

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.Services;
 
 namespace ExHyperV.App.Backend.Local;
@@ -21,9 +23,7 @@ internal interface IConsoleHostExtensionConnector
     }
 
     // A connector must positively confirm the same guest session and equivalent rights.
-    bool AllowsFallback(Guid vmId, string targetBackend) => false;
-    Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token) =>
-        Task.FromResult(AllowsFallback(vmId, targetBackend));
+    Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token) => Task.FromResult(false);
 }
 
 internal sealed class ConsoleExtensionCatalog
@@ -54,7 +54,11 @@ internal sealed class ConsoleExtensionCatalog
     {
         try { return connector?.Inspect(vmId) ?? Offline(ConsoleExtensionStateCode.Unreachable); }
         catch (UnauthorizedAccessException) { return Offline(ConsoleExtensionStateCode.AccessDenied); }
-        catch (Exception) { return Offline(ConsoleExtensionStateCode.Unreachable); }
+        catch (Exception ex)
+        {
+            AppDiagnostics.FailureOnce("Extensions", "InspectionFailed", ex, TraceEventType.Warning);
+            return Offline(ConsoleExtensionStateCode.Unreachable);
+        }
     }
 
     internal async Task<ConsoleExtensionSnapshot> InspectForConnectionAsync(Guid vmId, CancellationToken token)
@@ -64,19 +68,21 @@ internal sealed class ConsoleExtensionCatalog
         try { return await provider.InspectForConnectionAsync(vmId, token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (UnauthorizedAccessException) { return Offline(ConsoleExtensionStateCode.AccessDenied); }
-        catch (Exception) { return Offline(ConsoleExtensionStateCode.Unreachable); }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.Failure("Extensions", "ConnectionInspectionFailed", ex, TraceEventType.Warning);
+            return Offline(ConsoleExtensionStateCode.Unreachable);
+        }
     }
 
     internal IReadOnlyList<ConsoleDisplayMode> GetModes(Guid vmId)
     {
         try { return connector?.GetModes(vmId) ?? []; }
-        catch (Exception) { return []; }
-    }
-
-    internal bool AllowsFallback(Guid vmId, string targetBackend)
-    {
-        try { return connector?.AllowsFallback(vmId, targetBackend) == true; }
-        catch (Exception) { return false; }
+        catch (Exception ex)
+        {
+            AppDiagnostics.FailureOnce("Extensions", "ModesReadFailed", ex, TraceEventType.Warning);
+            return [];
+        }
     }
 
     internal async Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token)
@@ -85,7 +91,11 @@ internal sealed class ConsoleExtensionCatalog
         if (provider == null) return false;
         try { return await provider.AllowsFallbackAsync(vmId, targetBackend, token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception) { return false; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.Failure("Extensions", "FallbackProbeFailed", ex, TraceEventType.Warning);
+            return false;
+        }
     }
 
     internal Task<IConsoleConnection> ConnectAsync(string backend, ConsoleConnectionOptions options, CancellationToken token) =>

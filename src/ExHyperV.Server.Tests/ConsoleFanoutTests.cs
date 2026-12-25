@@ -165,7 +165,7 @@ public sealed partial class ConsoleFanoutTests
         var auth = host.App.Services.GetRequiredService<Authentication>();
         var revoked = auth.Subscribers(a.SessionId).Single();
         var survivor = auth.Subscribers(b.SessionId).Single();
-        Assert.IsTrue(auth.Revoke(a.SessionId));
+        Assert.IsTrue(await auth.RevokeAsync(a.SessionId));
         long final = revoked.DeliveredFrames, other = survivor.DeliveredFrames;
         for (int i = 11; i < 19; i++) { fake.Emit(i); await fast.Binary(); }
         await Task.Delay(ConsoleSocket.IdleLosslessCompensationMs + 50);
@@ -219,7 +219,7 @@ public sealed partial class ConsoleFanoutTests
         Assert.AreEqual(1, (await v1.Binary())[2]);
         Assert.AreEqual(4, (await v2.Binary())[2]);
         var auth = host.App.Services.GetRequiredService<Authentication>();
-        auth.SetPassword("new password value");
+        await auth.SetPasswordAsync("new password value");
         Assert.IsEmpty(auth.Subscribers(a.SessionId));
         Assert.IsEmpty(auth.Subscribers(b.SessionId));
         Assert.AreEqual(0, fake.LiveFrames);

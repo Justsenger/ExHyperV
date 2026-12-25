@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExHyperV.App.Backend;
 using System.Buffers.Binary;
 using System.Globalization;
@@ -280,7 +281,7 @@ public sealed partial class VmAddView
             if (File.Exists(LivePreviewPreferencePath))
                 return !string.Equals(File.ReadAllText(LivePreviewPreferencePath).Trim(), "0", StringComparison.Ordinal);
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Installation", "PreviewPreferenceReadFailed", ex, TraceEventType.Warning); }
         return true;
     }
 
@@ -291,7 +292,7 @@ public sealed partial class VmAddView
             Directory.CreateDirectory(AppDiagnostics.DataDirectory);
             File.WriteAllText(LivePreviewPreferencePath, enabled ? "1" : "0");
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Installation", "PreviewPreferenceWriteFailed", ex, TraceEventType.Warning); }
     }
 
     private void ToggleInstallLivePreview()
@@ -401,7 +402,7 @@ public sealed partial class VmAddView
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                catch { }
+                catch (Exception ex) { AppDiagnostics.FailureOnce("Installation", "PreviewRefreshFailed", ex, TraceEventType.Warning); }
 
                 try { await Task.Delay(1200, token).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }

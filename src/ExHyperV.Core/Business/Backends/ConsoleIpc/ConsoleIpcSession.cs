@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using ExHyperV.Services;
 using Microsoft.Win32.SafeHandles;
 
@@ -260,7 +262,11 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         }
         catch (IpcFailure error) { end = new(error.Code, "EXT-IPC"); }
         catch (UnauthorizedAccessException) { end = new(IpcFailure.Denied, "EXT-TRUST-02"); }
-        catch (Exception) { end = new(IpcFailure.Unavailable, "EXT-001"); }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("ConsoleIpcSessionFault", TraceEventType.Warning, error: ex);
+            end = new(IpcFailure.Unavailable, "EXT-001");
+        }
         finally
         {
             Raise(ViewEnded);
@@ -344,7 +350,11 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private async Task Send(ConsoleIpcChannel channel, IpcMessage type, Action<BinaryWriter> payload)
     {
         try { await channel.Notify(type, session, payload).ConfigureAwait(false); }
-        catch (Exception) { channel.Dispose(); }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("ConsoleIpcSendFailed", TraceEventType.Verbose, error: ex);
+            channel.Dispose();
+        }
         finally { lock (gate) queued--; }
     }
 
@@ -572,13 +582,15 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private static void Raise(Action? handlers)
     {
         foreach (var handler in Delegate.EnumerateInvocationList(handlers))
-            try { handler(); } catch (Exception) { }
+            try { handler(); }
+            catch (Exception ex) { CoreDiagnostics.Report("ConsoleIpcCallbackFault", TraceEventType.Warning, error: ex); }
     }
 
     private static void Raise<T>(Action<T>? handlers, T value)
     {
         foreach (var handler in Delegate.EnumerateInvocationList(handlers))
-            try { handler(value); } catch (Exception) { }
+            try { handler(value); }
+            catch (Exception ex) { CoreDiagnostics.Report("ConsoleIpcCallbackFault", TraceEventType.Warning, error: ex); }
     }
 
     [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]

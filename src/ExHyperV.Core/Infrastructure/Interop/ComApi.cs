@@ -428,7 +428,7 @@ internal static class IcsCore
                     if (ni.Supports(NetworkInterfaceComponent.IPv6))
                         liveIndices.Add(props.GetIPv6Properties().Index);
                 }
-                catch { }
+                catch (Exception ex) { CoreDiagnostics.Report("NetworkInterfaceIndexProbeFailed", TraceEventType.Verbose, error: ex); }
             }
             if (liveIndices.Count == 0) return 0;
 

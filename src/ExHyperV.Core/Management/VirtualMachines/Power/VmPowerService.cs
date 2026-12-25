@@ -250,7 +250,7 @@ namespace ExHyperV.Services
         {
             try
             {
-                if (HyperVSchedulerService.GetSchedulerType() != HyperVSchedulerType.Root) return;
+                if (await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false) != HyperVSchedulerType.Root) return;
                 var vm = await WmiApi.QueryFirstAsync($"SELECT Name FROM Msvm_ComputerSystem WHERE {predicate}",
                     obj => Guid.Parse(obj.Required<string>("Name")));
                 if (!vm.HasData) return;

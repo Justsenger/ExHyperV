@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
@@ -180,7 +182,10 @@ public sealed partial class VmStorageSettingsView
                     d.Candidates = latest;
                     RenderCandidateList(latest, dvd);
                 }
-                catch { /* Silent background poll; keep last known list */ }
+                catch (Exception ex)
+                {
+                    if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Storage", "PassthroughRefreshFailed", ex, TraceEventType.Warning);
+                }
                 finally { passthroughPollBusy = false; }
             };
             passthroughPollTimer.Tick += passthroughPollHandler;

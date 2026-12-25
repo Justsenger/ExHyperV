@@ -85,8 +85,8 @@ internal sealed class LocalConsoleDesktopControls(ConsoleIpcSession session) : I
 
     public Task<bool> TakeControlAsync() => session.TakeControlAsync();
 
-    public ConsoleDisplayModeResult SetResolution(string id) => session.SetResolution(id);
+    public Task<ConsoleDisplayModeResult> SetResolutionAsync(string id) => session.SetResolutionAsync(id);
 
-    public ConsoleDisplayModeResult ResizeDisplay(int width, int height, uint desktopScale, bool dynamic) =>
-        session.ResizeDisplay(width, height, desktopScale, dynamic);
+    public Task<ConsoleDisplayModeResult> ResizeDisplayAsync(int width, int height, uint desktopScale, bool dynamic) =>
+        session.ResizeDisplayAsync(width, height, desktopScale, dynamic);
 }

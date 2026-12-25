@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Buffers.Binary;
 using System.Text;
 using ExHyperV.Services;
@@ -193,8 +195,9 @@ internal sealed partial class ConsoleIpcSession
         {
             entryCount = BinaryPrimitives.ReadInt32LittleEndian(descriptor);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("ConsoleIpcFileDescriptorInvalid", TraceEventType.Verbose, error: ex);
             files.Dispose();
             return false;
         }
@@ -278,9 +281,6 @@ internal sealed partial class ConsoleIpcSession
         if (shouldRevoke) RevokeFiles();
         return false;
     }
-
-    public bool PasteIfCurrent(ConsoleLocalFiles selection) =>
-        PasteIfCurrentAsync(selection, default).GetAwaiter().GetResult();
 
     public async Task<bool> PasteIfCurrentAsync(ConsoleLocalFiles selection, CancellationToken token)
     {
@@ -1013,8 +1013,9 @@ internal sealed partial class ConsoleIpcSession
             {
                 await channel.Notify(msgType, sessionId, msgPayload).ConfigureAwait(false);
             }
-            catch
+            catch (Exception ex)
             {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("ConsoleIpcFileNotificationFailed", TraceEventType.Verbose, error: ex);
                 channel.Dispose();
                 return;
             }

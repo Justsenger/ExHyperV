@@ -12,7 +12,7 @@ public static class HostProcessorService
         /// <remarks>保存亲和性时使用返回项的 Index：Classic/Core 为 HCS 逻辑处理器编号，Root 为 Windows 处理器组内编号。</remarks>
         public static async Task<ApiResponse<IReadOnlyList<HostAffinityProcessor>>> GetAffinityProcessorsAsync()
         {
-            var scheduler = HyperVSchedulerService.GetSchedulerType();
+            var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
             if (scheduler == HyperVSchedulerType.Root)
             {
                 var root = await Task.Run(ProcessAffinityService.GetTopology).ConfigureAwait(false);

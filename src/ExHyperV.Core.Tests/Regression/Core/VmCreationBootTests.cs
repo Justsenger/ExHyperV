@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -8,6 +9,26 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class VmCreationBootTests
 {
+    [TestMethod]
+    public async Task BootOrderDistinguishesMissingSettingsFromQueryFailure()
+    {
+        var vm = Guid.NewGuid();
+        using (WmiApi.UseQuerySource((_, _) => new()))
+        {
+            var missing = await VmBootService.GetBootOrderAsync(vm);
+            Assert.AreEqual(ApiErrorKind.NotFound, missing.ErrorKind);
+            Assert.IsNull(missing.Data);
+        }
+
+        using var fault = WmiApi.UseQuerySource((_, _) =>
+            new(new ApiFailure(ApiErrorKind.AccessDenied, 5, ApiErrorSource.Wmi, "denied")));
+        var failed = await VmBootService.GetBootOrderAsync(vm);
+        Assert.AreEqual(ApiErrorKind.AccessDenied, failed.ErrorKind);
+        Assert.AreEqual(ApiErrorSource.Wmi, failed.ErrorSource);
+        Assert.AreEqual(5, failed.Code);
+        Assert.IsNull(failed.Data);
+    }
+
     [TestMethod]
     public void SystemDiskPrecedesPxeAndPreservesOtherSources()
     {

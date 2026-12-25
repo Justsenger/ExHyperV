@@ -451,7 +451,11 @@ public sealed class ConsoleVisionTools
             if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
             return FormatHostDiagnostic(reply.Data.VirtualMachines[0]);
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpConsoleHostProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
     }
 
     internal static object FormatHostDiagnostic(VmQueryRow vm)

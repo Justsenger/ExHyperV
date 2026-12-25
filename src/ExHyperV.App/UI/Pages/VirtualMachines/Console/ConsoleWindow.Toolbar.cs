@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
@@ -515,7 +517,11 @@ public sealed partial class ConsoleWindow
         {
             IReadOnlyList<ConsoleDisplayMode> choices;
             try { choices = modes.GetModes(); }
-            catch (Exception) { ResizeRejected(); return; }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) AppDiagnostics.Failure("Console", "DisplayModesReadFailed", ex, TraceEventType.Warning);
+                ResizeRejected(); return;
+            }
             var anchor = sender as FrameworkElement ?? Resolution;
             var controls = ConsoleBackend.GetDesktopControls(modes as IConsoleConnection);
             if (controls is { CanDynamicDisplay: true })
@@ -534,8 +540,17 @@ public sealed partial class ConsoleWindow
                         return;
                     }
                     ConsoleDisplayModeResult result;
-                    try { result = await Task.Run(() => controls?.SetResolution(mode.Id) ?? modes.SetMode(mode.Id)); }
-                    catch (Exception) { ResizeRejected(); return; }
+                    try
+                    {
+                        result = controls != null
+                            ? await controls.SetResolutionAsync(mode.Id)
+                            : await Task.Run(() => modes.SetMode(mode.Id));
+                    }
+                    catch (Exception ex)
+                    {
+                        if (ex is not OperationCanceledException) AppDiagnostics.Failure("Console", "ResolutionChangeFailed", ex, TraceEventType.Warning);
+                        ResizeRejected(); return;
+                    }
                     if (source != connection) return;
                     if (!result.Accepted || result.ActiveMode is not { } applied) { ResizeRejected(); return; }
                     requestedSize = (applied.Width, applied.Height);
@@ -766,7 +781,7 @@ public sealed partial class ConsoleWindow
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.FailureOnce("Console", "GuestToolsStatusFailed", ex, TraceEventType.Warning); }
     }
 
     private void OnStateGuestToolsAction(object sender, RoutedEventArgs e)

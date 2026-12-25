@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
@@ -241,8 +243,9 @@ public sealed partial class ConsoleWindow
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Console", "EnhancedSessionProbeFailed", ex, TraceEventType.Warning);
             hostEnhancedEnabled = null;
         }
     }

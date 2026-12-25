@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -384,7 +385,11 @@ internal static class VirtualDiskLinkage
         else if (trimmed.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
             trimmed = trimmed[4..];
         try { return Path.GetFullPath(trimmed); }
-        catch (Exception) { return trimmed; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("VirtualDiskLinkPathNormalizationFailed", TraceEventType.Verbose, error: ex);
+            return trimmed;
+        }
     }
 
     private static unsafe string? TryResolveMountedVolumePath(string volumeGuidPath)
@@ -413,8 +418,9 @@ internal static class VirtualDiskLinkage
                 ? Path.GetFullPath(mountPoint)
                 : Path.GetFullPath(Path.Combine(mountPoint, relativeTail));
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("VirtualDiskMountPathResolutionFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }

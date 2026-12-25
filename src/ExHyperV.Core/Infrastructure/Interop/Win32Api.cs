@@ -31,8 +31,9 @@ internal static class Win32Api
                     : GetDevNodeStringListProperty(node, id, key, pid),
                 GetInfDriverStoreLocation);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("GpuDriverDependencyProbeFailed", TraceEventType.Verbose, error: ex);
             return (false, Array.Empty<string>(), Array.Empty<string>());
         }
     }
@@ -907,8 +908,9 @@ internal static class Win32Api
                 if (!unsupportedFlags)
                     return null;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("DisplayConfigRefreshRateProbeFailed", TraceEventType.Verbose, error: ex);
                 return null;
             }
         }
@@ -966,7 +968,7 @@ internal static class Win32Api
                 dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
             }
         }
-        catch { }
+        catch (Exception ex) { CoreDiagnostics.Report("DisplayModeRefreshRateProbeFailed", TraceEventType.Verbose, error: ex); }
 
         return maxHz > 0 ? maxHz : null;
     }
@@ -992,8 +994,9 @@ internal static class Win32Api
             }
             return SelectMaxRefreshRateFromWmiSamples(samples);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("DisplayWmiRefreshRateProbeFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }
@@ -1006,8 +1009,9 @@ internal static class Win32Api
             if (raw == null) return null;
             return Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("DisplayRefreshRatePropertyReadFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }

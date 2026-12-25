@@ -500,7 +500,11 @@ internal static unsafe class HostCpuEtwNative
                 finally { Marshal.FreeHGlobal(buf); }
             }
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("CpuProcessOwnerProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
     }
 
     internal static bool TryStartKernelThreadTrace(

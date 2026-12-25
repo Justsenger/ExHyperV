@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -133,13 +134,18 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         if (string.IsNullOrWhiteSpace(directParent))
         {
             try { directParent = ReadParentLocator(imagePath); }
-            catch (Exception) { directParent = ReadParentPath(imagePath); }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("VirtualDiskParentLocatorReadFailed", TraceEventType.Verbose, error: ex);
+                directParent = ReadParentPath(imagePath);
+            }
         }
         if (string.IsNullOrWhiteSpace(directParent))
             return (null, null, null);
 
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        try { visited.Add(Path.GetFullPath(imagePath)); } catch (Exception) { }
+        try { visited.Add(Path.GetFullPath(imagePath)); }
+        catch (Exception ex) { CoreDiagnostics.Report("VirtualDiskPathNormalizationFailed", TraceEventType.Verbose, error: ex); }
 
         int depth = 1;
         string current = directParent;
@@ -148,7 +154,11 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         {
             string normalized;
             try { normalized = Path.GetFullPath(current); }
-            catch (Exception) { break; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("VirtualDiskParentPathNormalizationFailed", TraceEventType.Verbose, error: ex);
+                break;
+            }
             if (!visited.Add(normalized)) break;
 
             try
@@ -174,7 +184,7 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
                         continue;
                     }
                 }
-                catch (Exception) { }
+                catch (Exception ex) { CoreDiagnostics.Report("VirtualDiskAncestorReadFailed", TraceEventType.Verbose, error: ex); }
                 break;
             }
         }

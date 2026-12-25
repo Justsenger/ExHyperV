@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using ExHyperV.Tools;
 using Microsoft.Win32;
@@ -307,7 +308,7 @@ internal static class GpuDriverPromotionBuilder
                         isPrimary ? plan.PrimaryInfSectionExt : null);
                     rules.AddRange(parsed);
                 }
-                catch { }
+                catch (Exception ex) { CoreDiagnostics.Report("GpuDriverPromotionRuleReadFailed", TraceEventType.Verbose, error: ex); }
             }
         }
         return rules.GroupBy(r => $"{r.PreferredPackageNames?.SingleOrDefault()}|{r.TargetSubDir}|{r.TargetName}|{r.SourceName}", StringComparer.OrdinalIgnoreCase)

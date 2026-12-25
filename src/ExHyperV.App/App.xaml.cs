@@ -1,3 +1,4 @@
+using System.Diagnostics;
 
 using System.Runtime.InteropServices;
 using ExHyperV.App.Diagnostics;
@@ -57,10 +58,12 @@ public partial class App : Microsoft.UI.Xaml.Application
     {
         ipcClient = new ConsoleIpcClient(new ConsoleIpcDiscovery(), 1);
         ConsoleExtensionCatalog.Local.Register(new ConsoleIpcHostConnector(ipcClient));
-        settings = AppearanceSettings.Load();
+        settings = AppearanceSettings.Load(out var loadError);
         L10n.ApplyLanguage(settings.Language);
-        SyncWinUiLanguageOverride();
         AppDiagnostics.Start(settings);
+        if (loadError != null)
+            AppDiagnostics.Failure("Appearance", "SettingsReadFailed", loadError, TraceEventType.Warning);
+        SyncWinUiLanguageOverride();
         UnhandledException += (_, args) => AppDiagnostics.Crash("WinUIUnhandledException", args.Exception);
         AppDiagnostics.StartupHeader(settings);
 #if DEBUG
@@ -82,9 +85,9 @@ public partial class App : Microsoft.UI.Xaml.Application
             Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride =
                 L10n.CurrentPreference == "system" ? string.Empty : L10n.UiCulture.Name;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Ignore when MRT primary language override is unavailable in the current host environment.
+            AppDiagnostics.Failure("Appearance", "LanguageOverrideFailed", ex, TraceEventType.Warning);
         }
     }
 

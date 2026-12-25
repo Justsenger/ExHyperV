@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -114,7 +116,7 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
             if (fallbackToCpu)
             {
                 try { _ = fallbackRequestCpu(); }
-                catch { }
+                catch (Exception ex) { CoreDiagnostics.Report("ConsoleGpuCpuFallbackFailed", TraceEventType.Warning, error: ex); }
             }
         }
 

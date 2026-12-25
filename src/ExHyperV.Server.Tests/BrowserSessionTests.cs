@@ -27,7 +27,7 @@ public sealed partial class BusinessWorkflowTests
         });
         var http = host.Http;
         Assert.AreEqual("ok", (await http.GetFromJsonAsync<JsonElement>("health")).GetProperty("status").GetString());
-        host.App.Services.GetRequiredService<Authentication>().SetPassword("browser test password");
+        await host.App.Services.GetRequiredService<Authentication>().SetPasswordAsync("browser test password");
         http.DefaultRequestHeaders.Add("Origin", Origin);
         Assert.IsTrue((await http.GetFromJsonAsync<JsonElement>("health")).GetProperty("authRequired").GetBoolean());
         var session = await Post(http, "auth/login", new { password = "browser test password", clientName = "browser" });

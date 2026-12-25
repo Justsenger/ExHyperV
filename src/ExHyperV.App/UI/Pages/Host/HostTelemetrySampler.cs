@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
@@ -17,8 +19,9 @@ internal sealed class HostTelemetrySampler
                 @"HARDWARE\Description\System\CentralProcessor\0");
             return key?.GetValue("ProcessorNameString")?.ToString()?.Trim() ?? string.Empty;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.FailureOnce("Host", "CpuNameReadFailed", ex, TraceEventType.Warning);
             return string.Empty;
         }
     });
@@ -90,17 +93,17 @@ internal sealed class HostTelemetrySampler
         bool? hagsEnabled = baseSnap.HardwareGpuSchedulingEnabled;
         bool? openHcl = baseSnap.OpenHclFromFileEnabled;
 
-        var syncTask = Task.Run(() =>
+        var policyTask = Task.Run(async () =>
         {
             if (needEnvFlags)
             {
-                cpuVirtOk = AppBackend.Current.Host.IsVirtualizationEnabled();
+                cpuVirtOk = await AppBackend.Current.Host.IsVirtualizationEnabledAsync().ConfigureAwait(false);
                 gpuPv = AppBackend.Current.Host.IsGpuPartitioningVersionSupported();
-                iommuOk = AppBackend.Current.Host.IsIommuEnabled();
+                iommuOk = await AppBackend.Current.Host.IsIommuEnabledAsync().ConfigureAwait(false);
             }
             if (needSched)
             {
-                runSched = AppBackend.Current.Host.GetSchedulerType();
+                runSched = await AppBackend.Current.Host.GetSchedulerTypeAsync().ConfigureAwait(false);
                 if (needHostSettings)
                     cfgSched = AppBackend.Current.Host.GetConfiguredSchedulerType();
             }
@@ -152,7 +155,7 @@ internal sealed class HostTelemetrySampler
             }
         }, cancellationToken);
 
-        var tasks = new List<Task> { syncTask };
+        var tasks = new List<Task> { policyTask };
         if (sysTask != null) tasks.Add(sysTask);
         if (memSpecTask != null) tasks.Add(memSpecTask);
         if (diagTask != null) tasks.Add(diagTask);
@@ -295,7 +298,11 @@ internal sealed class HostTelemetrySampler
             var res = await AppBackend.Current.Host.GetHostGpusAsync().ConfigureAwait(false);
             return res.HasData ? res.Data! : [];
         }
-        catch { return []; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Host", "GpuInventoryFailed", ex, TraceEventType.Warning);
+            return [];
+        }
     }
 
     private static async Task<IReadOnlyList<HostDiskInfo>> SafeGetDisksAsync()
@@ -305,7 +312,11 @@ internal sealed class HostTelemetrySampler
             var res = await AppBackend.Current.Host.GetHostDisksAsync().ConfigureAwait(false);
             return res.HasData ? res.Data! : [];
         }
-        catch { return []; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Host", "DiskInventoryFailed", ex, TraceEventType.Warning);
+            return [];
+        }
     }
 
     private static async Task<HostNetworkInventory> SafeGetNetworkAsync(CancellationToken token)
@@ -331,7 +342,11 @@ internal sealed class HostTelemetrySampler
     private static async Task<HyperVHostSettings?> SafeGetHostSettingsAsync()
     {
         try { return await AppBackend.Current.Host.GetHostSettingsAsync().ConfigureAwait(false); }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Host", "SettingsReadFailed", ex, TraceEventType.Warning);
+            return null;
+        }
     }
 
     private static async Task<bool?> SafeGetNumaAsync()
@@ -341,7 +356,11 @@ internal sealed class HostTelemetrySampler
             var res = await AppBackend.Current.Host.GetNumaSpanningEnabledAsync().ConfigureAwait(false);
             return res.HasData ? res.Data : null;
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) AppDiagnostics.FailureOnce("Host", "NumaStateReadFailed", ex, TraceEventType.Warning);
+            return null;
+        }
     }
 
     private static async Task<HostVmSummary?> ReadVmSummaryAsync(CancellationToken cancellationToken) =>

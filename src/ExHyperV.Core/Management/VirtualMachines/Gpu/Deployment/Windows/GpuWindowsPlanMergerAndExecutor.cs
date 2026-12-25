@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Diagnostics;
 using System.IO;
 
@@ -538,8 +539,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 cmp = lv.FilePrivatePart.CompareTo(rv.FilePrivatePart);
                 if (cmp != 0) return cmp;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("GpuFileVersionComparisonFailed", TraceEventType.Verbose, error: ex);
                 // Fall back to timestamp and canonical path tie-breaker.
             }
         }

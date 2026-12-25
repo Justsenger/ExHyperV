@@ -247,7 +247,11 @@ public sealed partial class SettingsPage : Page
             if (PrepareLanguageChange != null) await PrepareLanguageChange();
             Apply(appearance.Settings with { Language = preference });
         }
-        catch (Exception error) { Notice.Show(CoreMessageResolver.ResolveException(error)); }
+        catch (Exception error)
+        {
+            AppDiagnostics.Failure("Settings", "LanguageChangeFailed", error);
+            Notice.Show(CoreMessageResolver.ResolveException(error));
+        }
         finally { Refresh(); }
     });
 

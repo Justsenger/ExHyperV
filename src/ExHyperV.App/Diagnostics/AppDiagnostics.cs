@@ -9,12 +9,11 @@ using ExHyperV.Tools;
 
 namespace ExHyperV.App.Diagnostics;
 
-internal static class AppDiagnostics
+internal static partial class AppDiagnostics
 {
     internal static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExHyperV");
     internal static string DirectoryPath => Path.Combine(DataDirectory, "Logs");
     private static RollingLog? log;
-    private static LocalTraceListener? recorder;
     private static int shutdownOnce;
 
     internal static void Start(AppearanceSettings settings)
@@ -50,9 +49,6 @@ internal static class AppDiagnostics
     internal static void Write(string category, string name, string? fields = null, TraceEventType level = TraceEventType.Information) =>
         log?.Write(level, category, name, fields);
 
-    internal static void Failure(string category, string name, Exception? error, TraceEventType level = TraceEventType.Error) =>
-        recorder?.Failure(category, name, error, level);
-
     internal static void Crash(string name, Exception? error) => Failure("App", name, error, TraceEventType.Critical);
 
     private static string EnvironmentHeader(AppearanceSettings settings)
@@ -85,11 +81,11 @@ internal static class AppDiagnostics
                 var status = await HyperVHostService.GetHyperVDiagnosticsAsync().ConfigureAwait(false);
                 hypervisor = status.Hypervisor.State.ToString();
                 vmms = status.Vmms.State == HyperVCheckState.NotChecked
-                    ? HyperVHostService.GetVmmsStatus() switch { 1 => "Running", 2 => "NotRunning", _ => "UnknownOrMissing" }
+                    ? (await HyperVHostService.GetVmmsStatusAsync().ConfigureAwait(false)) switch { 1 => "Running", 2 => "NotRunning", _ => "UnknownOrMissing" }
                     : $"{status.Vmms.State} ({status.Vmms.DiagnosticKind})";
             }
             catch (Exception ex) { Failure("Environment", "HyperVQueryFailed", ex); }
-            try { scheduler = HyperVSchedulerService.GetSchedulerType().ToString(); }
+            try { scheduler = (await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false)).ToString(); }
             catch (Exception ex) { Failure("Environment", "SchedulerQueryFailed", ex); }
 
             DiagnosticBundle.Export(log!, Path.Combine(DataDirectory, "Config.xml"), destination,

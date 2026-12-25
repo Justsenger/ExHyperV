@@ -331,7 +331,7 @@ namespace ExHyperV.Services
                         TryAddDriveLetter(name, driveLetters);
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PciePageFileProbeFailed", TraceEventType.Verbose, error: ex); }
 
             try
             {
@@ -342,7 +342,7 @@ namespace ExHyperV.Services
                     TryAddDriveLetter(dumpFile, driveLetters);
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieCrashDumpProbeFailed", TraceEventType.Verbose, error: ex); }
 
             try
             {
@@ -350,7 +350,7 @@ namespace ExHyperV.Services
                 if (powerKey?.GetValue("HibernateEnabled") is int hiberEnabled && hiberEnabled != 0)
                     TryAddDriveLetter(Environment.SystemDirectory, driveLetters);
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieHibernationProbeFailed", TraceEventType.Verbose, error: ex); }
 
             var diskNumbers = new HashSet<int>();
             if (driveLetters.Count == 0) return diskNumbers;
@@ -370,7 +370,7 @@ namespace ExHyperV.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieSystemDiskMappingFailed", TraceEventType.Verbose, error: ex); }
 
             return diskNumbers;
         }
@@ -398,7 +398,7 @@ namespace ExHyperV.Services
                         return true;
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieIovCapabilityProbeFailed", TraceEventType.Verbose, error: ex); }
             return false;
         }
 
@@ -411,8 +411,9 @@ namespace ExHyperV.Services
                 using var svcKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\pcip");
                 return svcKey is null;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("PcipDriverProbeFailed", TraceEventType.Verbose, error: ex);
                 return false;
             }
         }
@@ -1153,7 +1154,7 @@ namespace ExHyperV.Services
                     if (!vm.HasData) return ApiResponse.Fail(SR.Pcie_AssignmentVmNotFound, kind: ApiErrorKind.NotFound);
                 }
                 if (string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase)) return ApiResponse.Ok();
-                var operations = PCIeCommands(targetKey, instanceId, path, currentKey);
+                var operations = await PCIeCommandsAsync(targetKey, instanceId, path, currentKey).ConfigureAwait(false);
                 // 仅当操作含必须关机才能修改的静态设置（如 SetGuestCache）时强制关闭目标 VM。
                 if (operations.Any(op => op.RequiresVmOff) && Guid.TryParse(targetKey, out var targetId))
                 {
@@ -1216,7 +1217,7 @@ namespace ExHyperV.Services
                 if (!string.IsNullOrWhiteSpace(match?.FriendlyName))
                     return match.FriendlyName;
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieDeviceNameLookupFailed", TraceEventType.Verbose, error: ex); }
             return instanceId;
         }
 
@@ -1381,7 +1382,7 @@ namespace ExHyperV.Services
 
             string? vmmsReason = null;
             try { vmmsReason = readVmmsReason(); }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieVmmsReasonReadFailed", TraceEventType.Verbose, error: ex); }
 
             string message = !string.IsNullOrWhiteSpace(vmmsReason)
                 ? SR.PCIePage_Error_PcipLoadFailedWithReason(vmmsReason.Trim())
@@ -1413,7 +1414,7 @@ namespace ExHyperV.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieVmmsEventReadFailed", TraceEventType.Verbose, error: ex); }
             return null;
         }
 
@@ -1526,7 +1527,7 @@ namespace ExHyperV.Services
             }
         }
 
-        private static List<PCIeOperation> PCIeCommands(string targetKey, string instanceId, string path, string currentKey)
+        private static async Task<List<PCIeOperation>> PCIeCommandsAsync(string targetKey, string instanceId, string path, string currentKey)
         {
             var ops = new List<PCIeOperation>();
 
@@ -1707,11 +1708,11 @@ namespace ExHyperV.Services
             bool guestCacheAlreadySet = false;
             if (targetKey != HostKey)
             {
-                var cacheResp = WmiApi.QueryAsync(
+                var cacheResp = await WmiApi.QueryAsync(
                     $"SELECT GuestControlledCacheTypes FROM Msvm_VirtualSystemSettingData " +
                     $"WHERE {VmIdentity.SettingsPredicate(Guid.Parse(targetKey))}",
                     obj => obj["GuestControlledCacheTypes"] is bool b && b,
-                    WmiScope.HyperV).GetAwaiter().GetResult();
+                    WmiScope.HyperV).ConfigureAwait(false);
                 if (!cacheResp.Success) throw new InvalidOperationException(cacheResp.Error);
                 if (cacheResp.Data is not { Count: > 0 }) throw new InvalidOperationException(SR.Pcie_TargetVmConfigNotFound);
                 guestCacheAlreadySet = cacheResp.Data.Any(x => x);

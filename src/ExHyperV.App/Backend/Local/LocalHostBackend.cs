@@ -5,8 +5,9 @@ namespace ExHyperV.App.Backend.Local;
 
 internal sealed class LocalHostBackend : IHostBackend
 {
-    public IHostCpuThreadMonitor CreateCpuThreadMonitor() =>
-        BackendMapping.Run(() => new LocalHostCpuThreadMonitor(new HostCpuThreadMonitorService()));
+    public Task<IHostCpuThreadMonitor> CreateCpuThreadMonitorAsync() =>
+        BackendMapping.RunAsync<IHostCpuThreadMonitor>(async () =>
+            new LocalHostCpuThreadMonitor(await HostCpuThreadMonitorService.CreateAsync().ConfigureAwait(false)));
 
     public IHostDeviceTelemetry CreateDeviceTelemetry() =>
         BackendMapping.Run(() => new LocalHostDeviceTelemetry(new HostDeviceTelemetryService()));
@@ -149,11 +150,11 @@ internal sealed class LocalHostBackend : IHostBackend
     public Task<HyperVEnvironmentStatus> GetHyperVDiagnosticsAsync() =>
         BackendMapping.RunAsync(() => HyperVHostService.GetHyperVDiagnosticsAsync());
 
-    public bool IsIommuEnabled() =>
-        BackendMapping.Run(() => HyperVHostService.IsIommuEnabled());
+    public Task<bool> IsIommuEnabledAsync() =>
+        BackendMapping.RunAsync(() => HyperVHostService.IsIommuEnabledAsync());
 
-    public bool IsVirtualizationEnabled() =>
-        BackendMapping.Run(() => HyperVHostService.IsVirtualizationEnabled());
+    public Task<bool> IsVirtualizationEnabledAsync() =>
+        BackendMapping.RunAsync(() => HyperVHostService.IsVirtualizationEnabledAsync());
 
     public Task<BackendResult> SetHyperVEnabledAsync(bool enabled) =>
         BackendMapping.MapAsync(() => HyperVHostService.SetHyperVEnabledAsync(enabled));
@@ -173,8 +174,8 @@ internal sealed class LocalHostBackend : IHostBackend
     public HyperVSchedulerType GetConfiguredSchedulerType() =>
         BackendMapping.Run(() => HyperVSchedulerService.GetConfiguredSchedulerType());
 
-    public HyperVSchedulerType GetSchedulerType() =>
-        BackendMapping.Run(() => HyperVSchedulerService.GetSchedulerType());
+    public Task<HyperVSchedulerType> GetSchedulerTypeAsync() =>
+        BackendMapping.RunAsync(() => HyperVSchedulerService.GetSchedulerTypeAsync());
 
     public Task<BackendResult> SetSchedulerTypeAsync(HyperVSchedulerType type) =>
         BackendMapping.MapAsync(() => HyperVSchedulerService.SetSchedulerTypeAsync(type));

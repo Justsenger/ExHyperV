@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -108,7 +109,7 @@ namespace ExHyperV.Services
                 using RegistryKey? check = SafeOfflineRegistry.OpenVerifiedSubKey(systemRoot, mountKeyName, candidate, writable: false);
                 if (check != null) return candidate;
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("GpuMetadataControlSetProbeFailed", TraceEventType.Verbose, error: ex); }
             return "ControlSet001";
         }
 

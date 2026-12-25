@@ -47,7 +47,7 @@ public sealed partial class VmProcessorSettingsView
         var contextTask = ReadFormAsync(VmSettingsCache.Context);
         var maxCpuTask = ReadFormAsync(VmSettingsCache.MaxProcessors);
         var memTask = ReadFormAsync(VmSettingsCache.Memory);
-        var schedulerTask = Task.Run(AppBackend.Current.Host.GetSchedulerType);
+        var schedulerTask = AppBackend.Current.Host.GetSchedulerTypeAsync();
         await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask, memTask, schedulerTask).WaitAsync(CancellationToken);
         if (!CanApplyForm(version)) return;
         var observation = await settingsTask;

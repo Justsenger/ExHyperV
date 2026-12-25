@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using ExHyperV.ConsoleIpc;
 using System.Diagnostics;
 using System.Diagnostics.Tracing;
@@ -72,7 +73,11 @@ internal sealed class ConsoleMediaGroup
         if (encoding == "h264" && ConsoleH264Encoder.HardwareAvailable && ConsoleCoreGpuSource.Wrap(video) is { } provider)
         {
             try { gpu = provider.OpenDelivery(); gpu.Available += GpuAvailable; }
-            catch (Exception) { gpu?.Dispose(); gpu = null; cpuFallback = true; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("ServerConsoleGpuDeliveryFailed", TraceEventType.Verbose, error: ex);
+                gpu?.Dispose(); gpu = null; cpuFallback = true;
+            }
         }
         if (video != null) video.FrameReceived += Frame;
     }
@@ -214,8 +219,9 @@ internal sealed class ConsoleMediaGroup
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception)
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("ServerConsoleMediaFault", TraceEventType.Warning, error: ex);
             ConsoleSocket[] targets;
             lock (gate) targets = viewers.ToArray();
             foreach (var viewer in targets) viewer.MediaFailed();

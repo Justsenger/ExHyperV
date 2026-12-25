@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Buffers;
 using System.Diagnostics;
 using System.IO;
@@ -391,8 +392,9 @@ internal sealed class GpuQuotaExtensionCoordinator(
                 if (reconciled.Outcome is GpuQuotaOutcome.Completed or GpuQuotaOutcome.Skipped or GpuQuotaOutcome.Unconfirmed or GpuQuotaOutcome.Failed)
                     return reconciled;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("GpuQuotaReconciliationFailed", TraceEventType.Warning, error: ex);
                 // Preserve OutcomeUnknown so Core keeps recovery safeguards before releasing the disk.
             }
         }

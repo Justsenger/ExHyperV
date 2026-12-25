@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -15,8 +16,9 @@ internal static class ProcessSignature
             using var current = Process.GetCurrentProcess();
             return FormattableString.Invariant($"{Environment.ProcessId}:{current.StartTime.ToUniversalTime().Ticks}");
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("McpProcessStartTimeProbeFailed", TraceEventType.Verbose, error: ex);
             return Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
         }
     }

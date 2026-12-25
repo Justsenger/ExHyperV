@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.ComponentModel;
 using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
@@ -486,6 +487,10 @@ public sealed class ConsoleSessionTools
             var cell = reply.Data.VirtualMachines[0].Get(VmIdentityFields.State);
             return cell is { HasValue: true } ? cell.Value : null;
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpConsoleStateProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
     }
 }

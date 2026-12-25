@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Security.Principal;
 using ExHyperV.App.Localization;
 using ExHyperV.ConsoleIpc;
@@ -52,7 +54,11 @@ internal sealed class LocalExtensionBackend : IExtensionBackend
                     snapshot = await directory.InspectAsync(Subject(), language, token).WaitAsync(token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                catch (Exception) { snapshot = null; }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.FailureOnce("Extensions", "SnapshotReadFailed", ex, TraceEventType.Warning);
+                    snapshot = null;
+                }
                 if (token.IsCancellationRequested) return;
                 var previous = Interlocked.Exchange(ref current, snapshot);
                 failed = snapshot == null;

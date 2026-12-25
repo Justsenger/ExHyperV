@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -103,7 +105,7 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.FailureOnce("Console", "MouseChildHookFailed", ex, TraceEventType.Warning); }
         return 1;
     }
 
@@ -197,7 +199,7 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
                 else if (msg == 0x0082) host.childHwnds.Remove(hwnd);
             }
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.FailureOnce("Console", "RelativeMouseCallbackFault", ex, TraceEventType.Warning); }
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 

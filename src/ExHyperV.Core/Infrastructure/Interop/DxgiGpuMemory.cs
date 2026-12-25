@@ -191,7 +191,7 @@ internal static class DxgiGpuMemory
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { CoreDiagnostics.Report("DxgiAdapterEnumerationFailed", TraceEventType.Verbose, error: ex); }
         finally { Release(factory); }
 
         var wddm = D3dkmtTelemetryReader.EnumerateWddmAdapters();

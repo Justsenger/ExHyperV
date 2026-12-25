@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using System.ComponentModel;
 using System.Buffers.Binary;
@@ -42,7 +44,10 @@ internal sealed unsafe partial class ConsoleFileDropHost : IDisposable
         if (msg == DropFiles)
         {
             try { host.dropped(ReadPaths((nint)wp)); }
-            catch (Exception) { /* Invalid or expired HDROP. Never unwind into user32. */ }
+            catch (Exception ex)
+            {
+                AppDiagnostics.Failure("Clipboard", "FileDropFailed", ex, TraceEventType.Warning);
+            }
             finally { DragFinish((nint)wp); }
             return 0;
         }

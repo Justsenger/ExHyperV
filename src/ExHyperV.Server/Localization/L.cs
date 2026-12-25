@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Globalization;
 using System.Resources;
 
@@ -106,8 +108,9 @@ internal static class L
         {
             Apply(langArg ?? "auto");
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("ServerLanguageSelectionFailed", TraceEventType.Verbose, error: ex);
             Apply("auto");
         }
     }
