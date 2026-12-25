@@ -44,7 +44,7 @@
       "HvRDP": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "EXMAhfOe/7wZmH2ITtaJwbntss5J9YMAKFN59vrKgFM5q3xkHLJ9IBOK5hvDpwWSAzqj7hDP+4XZcNJ4POcAgQ=="
+        "contentHash": "snPkQLnpQOLqnGVzYiKYnzpnL18MjSZUncjdBs2aYCHTOSKxTZ7E5IgOfw96yKjyBQY00SeZto+sct7Yb0dA3w=="
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
