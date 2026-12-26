@@ -157,6 +157,7 @@ public sealed class HvRdpTransportTests
         Assert.AreEqual(0u, Map(HvRdpErrorCode.Cancelled, 5, true, true));
         Assert.AreEqual(0xfffffffeu, Map(HvRdpErrorCode.Timeout));
         Assert.AreEqual(0x10005u, Map(HvRdpErrorCode.None, 5, true));
+        Assert.AreEqual(0x10019u, Map(HvRdpErrorCode.None, 0x19, false));
         Assert.AreEqual(0x1112fu, Map(HvRdpErrorCode.ProtocolViolation, 0x112f));
         Assert.AreEqual(0x80004005u, Map(HvRdpErrorCode.InternalError, 0x80004005));
         foreach (var error in new[] { HvRdpErrorCode.TlsHandshakeFailed, HvRdpErrorCode.ProtocolViolation,

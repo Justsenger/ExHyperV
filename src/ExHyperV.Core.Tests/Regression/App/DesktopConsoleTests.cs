@@ -378,6 +378,10 @@ public sealed class DesktopConsoleTests
         state.Clear();
         Assert.IsNull(state.ActiveBackend);
         state.Activate("RdpEnhanced", caps, caps, new(true, true, 1));
+        foreach (uint transientCode in new uint[] { 0x00010019, 0x0002000D, 0xFFFFFFFE })
+            Assert.AreEqual(ConsoleBackendFailure.BackendUnavailable, ConsoleSessionState.Classify("RdpEnhanced", transientCode));
+        foreach (uint terminalCode in new uint[] { 0x00010005, 0x0001000C, 0x0002000C })
+            Assert.AreEqual(ConsoleBackendFailure.Unknown, ConsoleSessionState.Classify("RdpEnhanced", terminalCode));
         Assert.IsTrue(state.TryFallback(ConsoleBackendFailure.BackendUnavailable, true));
         Assert.AreEqual(ConsoleSessionMode.RdpBasic, state.Target);
         Assert.AreEqual(ConsoleSessionMode.External, state.Preference);

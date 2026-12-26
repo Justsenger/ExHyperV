@@ -85,8 +85,8 @@ internal sealed class ConsoleSessionState
     internal static ConsoleBackendFailure Classify(string backend, uint code) => backend switch
     {
         ConsoleBackendIds.External when Enum.IsDefined((ConsoleBackendFailure)code) => (ConsoleBackendFailure)code,
-        // HvRDP CONNECT_TRANSPORT_FAILED and the Core handshake timeout.
-        "RdpEnhanced" when code is 0x0002000D or 0xFFFFFFFE => ConsoleBackendFailure.BackendUnavailable,
+        // HvRDP CONNECT_TRANSPORT_FAILED, ERRINFO_LICENSE_NO_REMOTE_CONNECTIONS during boot/restart, and Core handshake timeout.
+        "RdpEnhanced" when code is 0x00010019 or 0x0002000D or 0xFFFFFFFE => ConsoleBackendFailure.BackendUnavailable,
         _ => ConsoleBackendFailure.Unknown
     };
 
