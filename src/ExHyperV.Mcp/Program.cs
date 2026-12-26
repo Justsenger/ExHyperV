@@ -121,6 +121,7 @@ catch (ArgumentException error)
     return;
 }
 Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", null);
+using var diagnostics = ExHyperV.Tools.GatewayDiagnostics.Start("Mcp");
 
 if (launch.Transport == "http")
 {

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 
@@ -114,23 +115,30 @@ internal static class BackendMapping
         RestartReasons = Array.AsReadOnly(step.RestartReasons.Select(reason => (RestartReason)reason).ToArray())
     };
 
-    internal static Task<BackendResult<T>> MapAsync<T>(Func<Task<ApiResponse<T>>> call) =>
-        MapAsync(call, FromCore);
+    internal static Task<BackendResult<T>> MapAsync<T>(Func<Task<ApiResponse<T>>> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") =>
+        MapAsync(call, FromCore, caller, file);
 
-    internal static Task<BackendResult> MapAsync(Func<Task<ApiResponse>> call) =>
-        MapAsync(call, FromCore);
+    internal static Task<BackendResult> MapAsync(Func<Task<ApiResponse>> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") =>
+        MapAsync(call, FromCore, caller, file);
 
-    internal static Task<TOutput> MapAsync<TInput, TOutput>(Func<Task<TInput>> call, Func<TInput, TOutput> map) =>
-        MapResultAsync(RunAsync(call), map);
+    internal static Task<TOutput> MapAsync<TInput, TOutput>(Func<Task<TInput>> call, Func<TInput, TOutput> map,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") =>
+        MapResultAsync(RunAsync(call, caller, file), map);
 
     private static async Task<TOutput> MapResultAsync<TInput, TOutput>(Task<TInput> task, Func<TInput, TOutput> map) =>
         map(await task.ConfigureAwait(false));
 
-    internal static BackendResult<T> Map<T>(Func<ApiResponse<T>> call) => Run(call).FromCore();
+    internal static BackendResult<T> Map<T>(Func<ApiResponse<T>> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") => Run(call, caller, file).FromCore();
 
-    internal static BackendResult Map(Func<ApiResponse> call) => Run(call).FromCore();
+    internal static BackendResult Map(Func<ApiResponse> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") => Run(call, caller, file).FromCore();
 
-    internal static Task<T> RunAsync<T>(Func<Task<T>> call) => AwaitCoreAsync(Run(call));
+    internal static Task<T> RunAsync<T>(Func<Task<T>> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") =>
+        AwaitCoreAsync(Run(call, caller, file));
 
     private static async Task<T> AwaitCoreAsync<T>(Task<T> task)
     {
@@ -138,7 +146,9 @@ internal static class BackendMapping
         catch (CoreOperationException exception) { throw FromCore(exception); }
     }
 
-    internal static Task RunAsync(Func<Task> call) => AwaitCoreAsync(Run(call));
+    internal static Task RunAsync(Func<Task> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "") =>
+        AwaitCoreAsync(Run(call, caller, file));
 
     private static async Task AwaitCoreAsync(Task task)
     {
@@ -146,8 +156,11 @@ internal static class BackendMapping
         catch (CoreOperationException exception) { throw FromCore(exception); }
     }
 
-    internal static T Run<T>(Func<T> call)
+    internal static T Run<T>(Func<T> call,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "")
     {
+        // Capture the caller before the delegate starts. Async continuations inherit this context.
+        using var entry = DiagnosticScope.Context(caller, file);
         try { return call(); }
         catch (CoreOperationException exception) { throw FromCore(exception); }
     }

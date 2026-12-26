@@ -134,6 +134,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
             operations[operation.Id] = operation;
             operation.Task = Task.Run(async () =>
             {
+                using var diagnostics = guest ? null : ExHyperV.Tools.GatewayDiagnostics.Operation("Mcp");
                 var response = await ToolReply.Run(async () =>
                 {
                     bool entered = false;
@@ -225,7 +226,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                         return ToolReply.Error(L.Get("Exec_CancelledMessage"), ExHyperV.Tools.ApiErrorKind.Cancelled);
                     }
                     catch (TargetInvocationException error) when (error.InnerException != null)
-                    { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException).Throw(); throw; }
+                    { ExHyperV.Tools.GatewayDiagnostics.Error(error.InnerException); System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException).Throw(); throw; }
                     finally
                     {
                         lock (operation) objects.Return(operation.Held);
@@ -233,6 +234,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                         operation.CompletedAt = DateTimeOffset.UtcNow;
                     }
                     });
+                if (!guest && response.IsError == true) ExHyperV.Tools.CoreDiagnostics.Report("ExecutionFailed", System.Diagnostics.TraceEventType.Error);
                 if (response.StructuredContent is { } body)
                 {
                     string? kind = ToolReply.FailureField(body, "errorKind");
@@ -264,6 +266,9 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         foreach (string name in inputs.Keys)
             if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(L.Format("Exec_InvalidParamName", name));
         object?[] values = parameters.Select(parameter => Argument(parameter, inputs, operation)).ToArray();
+        int vmIndex = ExHyperV.Tools.DiagnosticScope.Current == null ? -1 : Array.FindIndex(parameters, static p => p.Name == "vmId" && p.ParameterType == typeof(Guid));
+        using var invocation = ExHyperV.Tools.GatewayDiagnostics.Invocation(definition.DeclaringType?.Name, definition.Name,
+            vmIndex >= 0 && values[vmIndex] is Guid vm ? vm : null, ExHyperV.Tools.DiagnosticScope.Current != null && catalog.IsReadOnly(definition));
 
         Guid[] lockIds;
         lock (operation)

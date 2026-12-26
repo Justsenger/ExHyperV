@@ -235,7 +235,7 @@ namespace ExHyperV.Services
                 WmiScope.CimV2);
 
             if (!resp.Success)
-                return ApiResponse<List<HostOpticalDriveInfo>>.Fail(resp.Error, resp.Code, resp.ErrorSource, resp.Exception, resp.ErrorKind);
+                return ApiResponse<List<HostOpticalDriveInfo>>.FromFailure(resp);
 
             var result = (resp.Data ?? new List<HostOpticalDriveInfo>())
                 .Where(o => !string.IsNullOrWhiteSpace(o.PnpDeviceId))
@@ -249,6 +249,7 @@ namespace ExHyperV.Services
         /// <param name="isOffline">true 脱机，false 联机。</param>
         public static async Task<ApiResponse> SetDiskOfflineStatusAsync(HostDiskReference disk, bool isOffline)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             if (disk is not { IsValid: true }) return ApiResponse.Fail(SR.HostStorage_CompleteDiskIdentityRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
@@ -280,6 +281,7 @@ namespace ExHyperV.Services
         /// <param name="isReadOnly">true 设置只读，false 取消只读。</param>
         public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference disk, bool isReadOnly)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             if (disk is not { IsValid: true }) return ApiResponse.Fail(SR.HostStorage_CompleteDiskIdentityRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
@@ -369,6 +371,7 @@ namespace ExHyperV.Services
         private static async Task<HostDiskMountResult> MountImageCoreAsync(string imagePath, bool hyperV,
             bool readOnly, CancellationToken token)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             HostResourceLock.AssertHeld(HostDiskResource.Image(imagePath));
             token.ThrowIfCancellationRequested();
             var before = await ReadImageAsync(imagePath);
@@ -539,6 +542,7 @@ namespace ExHyperV.Services
         /// <remarks>用于有意结束现存挂载。临时使用请释放 HostDiskMountLease，不要在持有同一映像使用期时调用此入口。</remarks>
         public static async Task<ApiResponse> DismountVhdxAsync(string imagePath)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             try
             {
                 return await WithImageLockAsync(imagePath, async () =>
@@ -575,7 +579,7 @@ namespace ExHyperV.Services
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
                 var before = await readImage(imagePath);
-                if (!before.Success) return ApiResponse.Fail(before.Error, before.Code, before.ErrorSource, before.Exception, before.ErrorKind);
+                if (!before.Success) return ApiResponse.FromFailure(before);
                 if (!before.HasData || !before.Data!.Attached) return ApiResponse.Ok();
                 if (before.Data.Number != expectedDiskNumber)
                 {
@@ -708,7 +712,7 @@ namespace ExHyperV.Services
                 return await WithDiskLockAsync(partition.Disk.Number, async () =>
                 {
                     var result = await ModifyPartitionAccessPathAsync(partition, driveLetter, true);
-                    return result.Success ? ApiResponse<char>.Ok(char.ToUpperInvariant(driveLetter)) : ApiResponse<char>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                    return result.Success ? ApiResponse<char>.Ok(char.ToUpperInvariant(driveLetter)) : ApiResponse<char>.FromFailure(result);
                 });
             }
             catch (Exception error)
@@ -728,7 +732,7 @@ namespace ExHyperV.Services
                 $"SELECT * FROM MSFT_Partition WHERE DiskNumber = {diskNumber} AND PartitionNumber = {partitionNumber}",
                 "AddAccessPath", p => p["AccessPath"] = $"{driveLetter}:\\", WmiScope.Storage);
             return result.Success ? ApiResponse<char>.Ok(driveLetter) :
-                ApiResponse<char>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                ApiResponse<char>.FromFailure(result);
         }
 
         /// <summary>移除宿主分区的指定盘符访问路径，不删除分区。</summary>
@@ -758,7 +762,7 @@ namespace ExHyperV.Services
             var part = await WmiApi.QueryFirstCimAsync(
                 $"SELECT PartitionNumber FROM MSFT_Partition WHERE DiskNumber = {diskNumber} AND PartitionNumber = {partitionNumber}",
                 obj => Convert.ToInt32(obj["PartitionNumber"]), WmiScope.Storage);
-            if (!part.Success) return ApiResponse.Fail(part.Error, part.Code, part.ErrorSource, part.Exception, part.ErrorKind);
+            if (!part.Success) return ApiResponse.FromFailure(part);
             if (!part.HasData) return ApiResponse.Ok();
             return await WmiApi.InvokeAsync(
                 $"SELECT * FROM MSFT_Partition WHERE DiskNumber = {diskNumber} AND PartitionNumber = {partitionNumber}",

@@ -366,7 +366,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u57FA\u672C": "Basic",
   "\u57FA\u672C\u4F1A\u8BDD": "Basic session",
   "\u57FA\u672C\u4FE1\u606F": "Basic info",
-  "\u57FA\u672C\u6A21\u5F0F\u8BB0\u5F55\u64CD\u4F5C\u548C\u5F02\u5E38\uFF0C\u8BE6\u7EC6\u6A21\u5F0F\u8FD8\u4F1A\u8BB0\u5F55\u76D1\u63A7\u91C7\u6837\u3002": "Basic logs operations and errors. Detailed also records monitoring samples.",
+  "\u57FA\u672C\u6A21\u5F0F\u8BB0\u5F55\u64CD\u4F5C\u4E0E\u9519\u8BEF\u7801\uFF0C\u8BE6\u7EC6\u6A21\u5F0F\u8FD8\u4F1A\u8BB0\u5F55\u6B65\u9AA4\u8017\u65F6\u4E0E\u5BBF\u4E3B\u673A\u5185\u6838\u4E8B\u4EF6\u3002": "Basic logs operations and error codes. Detailed also records step timings and host kernel events.",
   "\u57FA\u672C\u8981\u6C42": "Basic Requirements",
   "\u589E\u5F3A\u4F1A\u8BDD": "Enhanced session",
   "\u589E\u5F3A\u4F1A\u8BDD\u526A\u8D34\u677F\u5171\u4EAB": "Enhanced session clipboard",

@@ -220,9 +220,9 @@ export function createAppSettings(appCtx) {
         ${rowCard(t('开机自启动'), t('登录 Windows 时自动启动 ExHyperV，可选择显示主窗口或静默进入托盘。Windows 可能会请求管理员授权。'), c.autoStartCtrl)}
         ${rowCard(t('关闭主窗口时'), t('选择关闭主窗口后直接退出应用，或最小化到系统托盘继续运行'), c.closeBehaviorCtrl)}
         <h2 class="app-settings-heading">${t('日志')}</h2>
-        ${rowCard(t('日志记录'), t('基本模式记录操作和异常，详细模式还会记录监控采样。'), c.loggingCtrl)}
+        ${rowCard(t('日志记录'), t('基本模式记录操作与错误码，详细模式还会记录步骤耗时与宿主机内核事件。'), c.loggingCtrl)}
         ${rowCard(t('日志导出'), t('导出脱敏的 ZIP 诊断包，供开发者排查问题。'),
-          `<button type="button" class="winui-btn accent" id="settingsExportLogsBtn" style="min-width:96px">${t('导出')}</button>`)}`;
+          `<button type="button" class="winui-btn accent" id="settingsExportLogsBtn" style="min-width:96px"${appCtx.state.loggingEnabled ? '' : ' disabled'}>${t('导出')}</button>`)}`;
     } else if (appCtx.state.appSettingsSub === 'extensions') {
       bodyHtml = appCtx.extensions.render(c.switchHtml);
     } else {
@@ -400,6 +400,7 @@ export function createAppSettings(appCtx) {
       });
     });
     root.querySelector('#settingsExportLogsBtn')?.addEventListener('click', () => {
+      if (!appCtx.state.loggingEnabled) return;
       if (appCtx.serverAdapter.isLive) {
         appCtx.showNotice(t('请用宿主机上的桌面版导出诊断包'), 'info');
         return;

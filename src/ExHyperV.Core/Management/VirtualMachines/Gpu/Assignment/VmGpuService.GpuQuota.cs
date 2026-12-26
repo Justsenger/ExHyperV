@@ -106,7 +106,7 @@ namespace ExHyperV.Services
 
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId).ConfigureAwait(false);
             if (!storage.HasData)
-                return ApiResponse<GpuQuotaExecutionResult>.Fail(storage.Error, storage.Code, storage.ErrorSource, storage.Exception, storage.ErrorKind);
+                return ApiResponse<GpuQuotaExecutionResult>.FromFailure(storage);
             if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
                 (item.DiskType == "Physical") == selectedPartition.IsPhysicalDisk &&
                 (selectedPartition.IsPhysicalDisk

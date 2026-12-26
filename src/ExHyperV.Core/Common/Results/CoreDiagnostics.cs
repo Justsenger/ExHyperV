@@ -10,6 +10,10 @@ public static class CoreDiagnostics
     /// <summary>操作、探测或错误发生时通知订阅者，单个订阅者异常不会影响操作或其他订阅者。</summary>
     public static event Action<CoreDiagnosticEvent>? Reported;
 
+    // The persistence channel never receives stack or free-form detail strings.
+    internal static event Action<CoreDiagnosticEvent>? Structured;
+    internal static bool Observed => Reported != null || Structured != null;
+
     [ThreadStatic] private static bool publishing;
 
     // All details at this boundary must be selected from numbers, enums and fixed labels.
@@ -17,30 +21,47 @@ public static class CoreDiagnostics
     internal static void Report(string eventName, TraceEventType level = TraceEventType.Warning,
         Exception? error = null, string? details = null, Guid? vmId = null,
         ApiErrorKind? errorKind = null, ApiErrorSource? errorSource = null, int? errorCode = null, CoreErrorCode? diagnostic = null,
-        [CallerMemberName] string caller = "", [CallerFilePath] string file = "")
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "", DiagnosticMetrics metrics = default)
     {
         var subscribers = Reported;
-        if (subscribers == null || publishing) return;
+        var structured = Structured;
+        if ((subscribers == null && structured == null) || publishing) return;
         publishing = true;
         try
         {
-            var stack = error == null ? null : new StackTrace(error, false).ToString();
-            if (errorKind.HasValue && string.IsNullOrWhiteSpace(stack))
-                stack = new StackTrace(2, false).ToString();
-            var item = new CoreDiagnosticEvent
+            var scope = DiagnosticScope.Current;
+            var failure = eventName == "ApiResponse.Fail" && scope != null;
+            var now = DateTimeOffset.UtcNow;
+            CoreDiagnosticEvent Create(string? selectedDetails, string? stack) => new()
             {
-                Timestamp = DateTimeOffset.UtcNow, Level = level, Category = Path.GetFileNameWithoutExtension(file),
-                EventName = eventName, Caller = caller, Details = details, VmId = vmId,
+                Timestamp = now, Level = level, Category = failure ? scope!.Module : DiagnosticScope.ModuleName(file),
+                EventName = eventName, Caller = failure ? scope!.Operation : caller, Details = selectedDetails, VmId = vmId ?? scope?.VmId,
+                OperationId = scope?.OperationId, Entry = scope?.Entry, EntryModule = scope?.EntryModule, Metrics = metrics,
                 ErrorKind = errorKind, ErrorSource = errorSource, ErrorCode = errorCode, Diagnostic = diagnostic,
                 ExceptionType = error?.GetType().FullName, HResult = error?.HResult, Stack = stack
             };
-            foreach (var subscriber in Delegate.EnumerateInvocationList(subscribers))
+            if (structured != null) Notify(structured, Create(null, null));
+            if (subscribers == null) return;
+            string? stack = null;
+            try
             {
-                try { subscriber(item); }
-                catch (Exception) { /* Host observers are isolated from the operation and each other. */ }
+                if (error != null) stack = new StackTrace(error, false).ToString();
+                if (errorKind.HasValue && string.IsNullOrWhiteSpace(stack))
+                    stack = new StackTrace(2, false).ToString();
             }
+            catch (Exception) { /* An AOT runtime can lack stack metadata. */ }
+            Notify(subscribers, Create(details, stack));
         }
         finally { publishing = false; }
+    }
+
+    private static void Notify(Action<CoreDiagnosticEvent> subscribers, CoreDiagnosticEvent item)
+    {
+        foreach (var subscriber in Delegate.EnumerateInvocationList(subscribers))
+        {
+            try { subscriber(item); }
+            catch (Exception) { /* Host observers are isolated from the operation and each other. */ }
+        }
     }
 }
 
@@ -48,6 +69,11 @@ public static class CoreDiagnostics
 public sealed class CoreDiagnosticEvent
 {
     internal CoreDiagnosticEvent() { }
+    internal (ResourceKind Kind, Guid Id)? Resource { get; init; }
+    internal Guid? OperationId { get; init; }
+    internal string? Entry { get; init; }
+    internal string? EntryModule { get; init; }
+    internal DiagnosticMetrics Metrics { get; init; }
     /// <summary>事件产生的 UTC 时间。</summary>
     public DateTimeOffset Timestamp { get; internal init; }
     /// <summary>诊断等级。Verbose 表示详细采样。</summary>

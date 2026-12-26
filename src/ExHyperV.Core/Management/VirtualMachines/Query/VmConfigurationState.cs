@@ -58,11 +58,15 @@ public sealed record VmConfigurationState
             $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
             Read);
 
+    internal static int ParseGeneration(string? subtype)
+        => subtype?.EndsWith(":1", StringComparison.Ordinal) == true ? 1
+            : subtype?.EndsWith(":2", StringComparison.Ordinal) == true ? 2 : 0;
+
     internal static VmConfigurationState Read(ManagementObject vm)
     {
         using var settings = WmiApi.GetVmSettings(vm);
         string subtype = settings?["VirtualSystemSubType"]?.ToString() ?? "";
-        int generation = subtype.EndsWith(":1") ? 1 : subtype.EndsWith(":2") ? 2 : 0;
+        int generation = ParseGeneration(subtype);
         string version = settings?["Version"]?.ToString() ?? "";
         return new(vm["Name"]?.ToString() ?? "", generation, Convert.ToUInt16(vm["EnabledState"]), version);
     }

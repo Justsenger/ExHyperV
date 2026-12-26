@@ -113,11 +113,12 @@ internal static class QueryNetworkRuleChecks
                     && invalidLegacyAdd.ErrorKind == ApiErrorKind.InvalidArgument,
                     "adding a connected legacy adapter without a switch GUID fails before any WMI creation");
 
-                Verify(VmDisplaySettingsService.GetResolutionError(3, 200, 200) == null &&
+                Verify(VmDisplaySettingsService.GetResolutionError(3, 100, 100) == null &&
+                    VmDisplaySettingsService.GetResolutionError(3, 2160, 5120) == null &&
                     VmDisplaySettingsService.GetResolutionError(3, 7680, 4320) == null &&
                     VmDisplaySettingsService.GetResolutionError(3, 201, 201) == null,
                     "fixed video limits are inclusive and odd values remain eligible for existing rounding");
-                foreach (var (width, height) in new[] { (199, 1080), (7681, 1080), (1920, 199), (1920, 4321) })
+                foreach (var (width, height) in new[] { (99, 1080), (7681, 1080), (1920, 99), (1920, 7681), (4322, 4322) })
                 {
                     var invalid = await VmDisplaySettingsService.SetResolutionAsync(Guid.NewGuid(), 3, width, height);
                     Verify(!invalid.Success && invalid.Error == SR.VmAdvanced_ResolutionInvalid,

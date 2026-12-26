@@ -525,7 +525,7 @@ internal static class CpuGroupAffinityTransaction
 
     private static ApiResponse CopyFailure<T>(ApiResponse<T> response, string emptyMessage)
         => !response.Success
-            ? ApiResponse.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind)
+            ? ApiResponse.FromFailure(response)
             : Failure(emptyMessage, ApiErrorKind.InvalidState);
 
     private static ApiResponse Failure(string message, ApiErrorKind kind)

@@ -235,7 +235,8 @@ namespace ExHyperV.Services
                 var meta = await VmMetadataService.UpsertGpuDriverVersionsAsync(vmId, [(matchedInstanceId, matchedDriverVersion)]).ConfigureAwait(false);
                 if (!meta.Success)
                 {
-                    CoreDiagnostics.Report("GpuDriverMetadataUpdateFailed", details: $"vm={vmId:D}, error={meta.Error}");
+                    CoreDiagnostics.Report("GpuDriverMetadataUpdateFailed", vmId: vmId, errorKind: meta.ErrorKind, errorSource: meta.ErrorSource,
+                        errorCode: meta.Code, diagnostic: meta.DiagnosticCode);
                     progressCallback?.Invoke(SR.Gpu_OptionalMetadataUpdateFailed(meta.Error));
                 }
             }
@@ -268,7 +269,7 @@ namespace ExHyperV.Services
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData || !state.Data!.IsPoweredOff) return ApiResponse.Fail(SR.Gpu_VmMustBeOff, kind: ApiErrorKind.InvalidState);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
-            if (!storage.HasData) return ApiResponse.Fail(storage.Error, storage.Code, storage.ErrorSource, storage.Exception, storage.ErrorKind);
+            if (!storage.HasData) return ApiResponse.FromFailure(storage);
             if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
                 (item.DiskType == "Physical") == selectedPartition.IsPhysicalDisk &&
                 (selectedPartition.IsPhysicalDisk

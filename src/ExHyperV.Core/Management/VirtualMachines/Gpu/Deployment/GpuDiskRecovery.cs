@@ -5,8 +5,8 @@ namespace ExHyperV.Services;
 
 internal static class GpuDiskRecovery
 {
-    private static ApiResponse<bool> Fail(ApiResponse result) => ApiResponse<bool>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
-    private static ApiResponse Failure<T>(ApiResponse<T> result) => ApiResponse.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+    private static ApiResponse<bool> Fail(ApiResponse result) => ApiResponse<bool>.FromFailure(result);
+    private static ApiResponse Failure<T>(ApiResponse<T> result) => ApiResponse.FromFailure(result);
     private static ApiResponse Conflict(string text) => ApiResponse.Fail(text, kind: ApiErrorKind.Conflict);
 
     internal static void DiskState(Guid vmId, HostDiskSnapshot original)

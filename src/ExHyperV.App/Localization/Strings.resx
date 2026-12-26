@@ -3925,7 +3925,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Settings_Enhanced" xml:space="preserve"><value>Enhanced session</value></data>
   <data name="Settings_LogBasic" xml:space="preserve"><value>Basic</value></data>
   <data name="Settings_LogDetailed" xml:space="preserve"><value>Detailed</value></data>
-  <data name="Settings_LoggingHelp" xml:space="preserve"><value>Basic logs operations and errors. Detailed also records monitoring samples.</value></data>
+  <data name="Settings_LoggingHelp" xml:space="preserve"><value>Basic logs operations and error codes. Detailed also records step timings and host kernel events.</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>Include routine monitoring samples to help investigate performance and sampling problems</value></data>
   <data name="Settings_VerboseRequiresLogging" xml:space="preserve"><value>Enable Runtime logging first</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>Log management</value></data>

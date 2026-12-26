@@ -103,6 +103,14 @@ public sealed class ApiResponse<T>
     /// <summary>配合 DiagnosticCode 使用的结构化上下文参数。</summary>
     public IReadOnlyList<string> DiagnosticArgs { get; private init; } = Array.Empty<string>();
 
+    internal static ApiResponse<T> FromFailure(ApiResponse source) =>
+        Restore(false, false, default, source.Error, source.Code, source.ErrorSource, source.ErrorKind,
+            source.Exception, source.DiagnosticCode, source.DiagnosticArgs);
+
+    internal static ApiResponse<T> FromFailure<TSource>(ApiResponse<TSource> source) =>
+        Restore(false, false, default, source.Error, source.Code, source.ErrorSource, source.ErrorKind,
+            source.Exception, source.DiagnosticCode, source.DiagnosticArgs);
+
     internal ApiResponse<T> WithDiagnostic(CoreErrorCode diagnosticCode, params string[] args) => new()
     {
         Success = Success,
@@ -322,12 +330,13 @@ public sealed class ApiResponse
         RestartReasons = RestartReasons
     };
 
+    internal static ApiResponse FromFailure(ApiResponse failure) => failure;
+
     internal static ApiResponse FromFailure<T>(ApiResponse<T> failure)
     {
-        var result = Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
-        return failure.DiagnosticCode == CoreErrorCode.None
-            ? result
-            : result.WithDiagnostic(failure.DiagnosticCode, failure.DiagnosticArgs.ToArray());
+        // The original Fail already emitted the diagnostic. Conversion is lossless and silent.
+        return Restore(false, failure.Error, failure.Code, failure.ErrorSource, failure.ErrorKind,
+            failure.Exception, failure.DiagnosticCode, failure.DiagnosticArgs, [], false, []);
     }
 
     /// <summary>创建不携带数据的成功响应。</summary>

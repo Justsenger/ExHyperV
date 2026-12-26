@@ -3926,7 +3926,7 @@
   <data name="Settings_Enhanced" xml:space="preserve"><value>增强会话</value></data>
   <data name="Settings_LogBasic" xml:space="preserve"><value>基本</value></data>
   <data name="Settings_LogDetailed" xml:space="preserve"><value>详细</value></data>
-  <data name="Settings_LoggingHelp" xml:space="preserve"><value>基本模式记录操作和异常，详细模式还会记录监控采样。</value></data>
+  <data name="Settings_LoggingHelp" xml:space="preserve"><value>基本模式记录操作与错误码，详细模式还会记录步骤耗时与宿主机内核事件。</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>额外记录常规监控采样，用于排查性能或采样异常</value></data>
   <data name="Settings_VerboseRequiresLogging" xml:space="preserve"><value>需要先开启“运行日志”</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>日志管理</value></data>

@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 84a0ff06148bdac7536f39ff9cbfa30e57c6562438c3cd0da4e55d09bbfbf906 -->
+<!-- source-sha256: 22409009286428ce7214a4b27cad6b22ce3d5904f03f0e70955ed6c2cdf0ab28 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -32337,7 +32337,7 @@ public int Width { get; init; }
 | --- | --- |
 | [` public static VmModificationCondition GetModificationCondition(VmState state) `](#api-559afe2ce11ec9a8) | 评估显示配置的修改条件。 |
 | [` public static async Task<ApiResponse<VmDisplayResolution>> GetResolutionAsync(Guid vmId) `](#api-aa378b3abc854dae) | 读取虚拟显示设备的分辨率策略和像素尺寸。 |
-| [` public static string? GetResolutionError(int resolutionType, int width, int height) `](#api-1709fcff18c53f85) | 固定分辨率模式下检查宽度 200 至 7680、高度 200 至 4320 像素的范围。 |
+| [` public static string? GetResolutionError(int resolutionType, int width, int height) `](#api-1709fcff18c53f85) | 固定分辨率模式下检查两边均为 100 至 7680 像素，向下取偶后至少一边不超过 4320。 |
 | [` public static async Task<ApiResponse> SetResolutionAsync(Guid vmId, int resolutionType, int width, int height) `](#api-96463d85dd12d1fa) | 在虚拟机未运行时写入分辨率策略；固定分辨率的宽高会向下取偶数。 |
 
 #### 详细说明
@@ -32394,13 +32394,13 @@ public static string? GetResolutionError(int resolutionType, int width, int heig
 
 功能归属：管理层面 / 虚拟机 / 显示。
 
-固定分辨率模式下检查宽度 200 至 7680、高度 200 至 4320 像素的范围。
+固定分辨率模式下检查两边均为 100 至 7680 像素，向下取偶后至少一边不超过 4320。
 
 | 参数 | 说明 |
 | --- | --- |
 | `resolutionType` | Hyper-V 分辨率类型：2 为最大分辨率，3 为固定分辨率，4 为默认策略。 |
-| `width` | 固定模式下要求 200 至 7680 像素宽。 |
-| `height` | 固定模式下要求 200 至 4320 像素高。 |
+| `width` | 固定模式下要求 100 至 7680 像素宽。 |
+| `height` | 固定模式下要求 100 至 7680 像素高，向下取偶后较短边不超过 4320。 |
 
 返回：策略无效或固定模式尺寸超出范围时的说明；有效时为 null。
 
@@ -32420,7 +32420,7 @@ public static async Task<ApiResponse> SetResolutionAsync(Guid vmId, int resoluti
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `resolutionType` | Hyper-V 分辨率类型：2 为最大分辨率，3 为固定分辨率，4 为默认策略。 |
-| `width` | 固定模式下为 200 至 7680 像素宽，写入前向下取偶数。 |
+| `width` | 固定模式下为 100 至 7680 像素宽，写入前向下取偶数。 |
 | `height` | 固定模式下为 200 至 4320 像素高，写入前向下取偶数。 |
 
 返回：结构化写入结果；仅固定分辨率模式写入宽高。
@@ -37567,7 +37567,7 @@ public static readonly VmQueryField<uint> Weight;
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / 内存 |
-| 源文件 | ` Management/VirtualMachines/Memory/VmMemoryService.cs ` |
+| 源文件 | ` Management/VirtualMachines/Memory/VmMemoryService.Backing.cs ` |
 
 #### 成员概览
 
@@ -37583,7 +37583,7 @@ public static readonly VmQueryField<uint> Weight;
 #### 详细说明
 
 ```csharp
-public static class VmMemoryService
+public static partial class VmMemoryService
 ```
 
 #### 静态方法说明

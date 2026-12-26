@@ -45,24 +45,26 @@ public static class VmDisplaySettingsService
     }
 
     // type：2/3/4；Single(3) 时按 width×height 固定，其余忽略宽高
-    /// <summary>固定分辨率模式下检查宽度 200 至 7680、高度 200 至 4320 像素的范围。</summary>
+    /// <summary>固定分辨率模式下检查两边均为 100 至 7680 像素，向下取偶后至少一边不超过 4320。</summary>
     /// <param name="resolutionType">Hyper-V 分辨率类型：2 为最大分辨率，3 为固定分辨率，4 为默认策略。</param>
-    /// <param name="width">固定模式下要求 200 至 7680 像素宽。</param>
-    /// <param name="height">固定模式下要求 200 至 4320 像素高。</param>
+    /// <param name="width">固定模式下要求 100 至 7680 像素宽。</param>
+    /// <param name="height">固定模式下要求 100 至 7680 像素高，向下取偶后较短边不超过 4320。</param>
     /// <returns>策略无效或固定模式尺寸超出范围时的说明；有效时为 null。</returns>
     public static string? GetResolutionError(int resolutionType, int width, int height) =>
-        resolutionType is not (2 or 3 or 4) || resolutionType == 3 && (width < 200 || width > 7680 || height < 200 || height > 4320)
+        resolutionType is not (2 or 3 or 4) || resolutionType == 3 &&
+        (width is < 100 or > 7680 || height is < 100 or > 7680 || Math.Min(width & ~1, height & ~1) > 4320)
             ? SR.VmAdvanced_ResolutionInvalid
             : null;
 
     /// <summary>在虚拟机未运行时写入分辨率策略；固定分辨率的宽高会向下取偶数。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <param name="resolutionType">Hyper-V 分辨率类型：2 为最大分辨率，3 为固定分辨率，4 为默认策略。</param>
-    /// <param name="width">固定模式下为 200 至 7680 像素宽，写入前向下取偶数。</param>
+    /// <param name="width">固定模式下为 100 至 7680 像素宽，写入前向下取偶数。</param>
     /// <param name="height">固定模式下为 200 至 4320 像素高，写入前向下取偶数。</param>
     /// <returns>结构化写入结果；仅固定分辨率模式写入宽高。</returns>
     public static async Task<ApiResponse> SetResolutionAsync(Guid vmId, int resolutionType, int width, int height)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         if (GetResolutionError(resolutionType, width, height) is string error) return ApiResponse.Fail(error, kind: ApiErrorKind.InvalidArgument);
 

@@ -248,7 +248,7 @@ namespace ExHyperV.Services
                 WmiScope.CimV2);
             if (!drives.Success)
             {
-                var failure = ApiResponse<List<ControllerDisk>>.Fail(drives.Error, drives.Code, drives.ErrorSource, drives.Exception, drives.ErrorKind);
+                var failure = ApiResponse<List<ControllerDisk>>.FromFailure(drives);
                 foreach (var id in distinctIds) result[id] = failure;
                 return result;
             }
@@ -266,7 +266,7 @@ namespace ExHyperV.Services
                 if (!resolved.TryGetValue(id, out var entry) || !entry.HasData)
                 {
                     result[id] = entry is not null
-                        ? ApiResponse<List<ControllerDisk>>.Fail(entry.Error, entry.Code, entry.ErrorSource, entry.Exception, entry.ErrorKind)
+                        ? ApiResponse<List<ControllerDisk>>.FromFailure(entry)
                         : ApiResponse<List<ControllerDisk>>.Fail(SR.Pcie_ControllerDisksUnconfirmed, kind: ApiErrorKind.InvalidState);
                 }
                 else if (entry.Data!.Count == 0)
@@ -306,7 +306,7 @@ namespace ExHyperV.Services
             {
                 if (!mdResp.Success)
                 {
-                    result[id] = ApiResponse<List<ControllerDisk>>.Fail(mdResp.Error, mdResp.Code, mdResp.ErrorSource, mdResp.Exception, mdResp.ErrorKind);
+                    result[id] = ApiResponse<List<ControllerDisk>>.FromFailure(mdResp);
                     continue;
                 }
                 var disks = (mdResp.Data ?? []).Where(d => attached.Contains(d.Number)).ToList();
@@ -383,7 +383,7 @@ namespace ExHyperV.Services
                 letters.Add(char.ToUpperInvariant(trimmed[0]));
         }
 
-        private static async Task<bool> IsHostIovUnsupportedAsync()
+        internal static async Task<bool> IsHostIovUnsupportedAsync()
         {
             try
             {
@@ -402,7 +402,7 @@ namespace ExHyperV.Services
             return false;
         }
 
-        private static bool IsPcipDriverMissing()
+        internal static bool IsPcipDriverMissing()
         {
             try
             {
@@ -430,7 +430,7 @@ namespace ExHyperV.Services
                 $"WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => obj["InstanceID"]?.ToString() ?? string.Empty,
                 WmiScope.HyperV);
-            if (!settingResp.Success) return ApiResponse<List<string>>.Fail(settingResp.Error, settingResp.Code, settingResp.ErrorSource, settingResp.Exception, settingResp.ErrorKind);
+            if (!settingResp.Success) return ApiResponse<List<string>>.FromFailure(settingResp);
             if (!settingResp.HasData || settingResp.Data.Count == 0)
                 return ApiResponse<List<string>>.Fail(SR.Pcie_VmConfigChangedDuringQuery, kind: ApiErrorKind.Conflict);
             if (requireCompleteAssignments && settingResp.Data.Any(string.IsNullOrWhiteSpace))
@@ -445,7 +445,7 @@ namespace ExHyperV.Services
                     obj => obj["HostResource"] is string[] hr && hr.Length > 0 ? hr[0] : null,
                     WmiScope.HyperV);
 
-                if (!pciResp.Success) return ApiResponse<List<string>>.Fail(pciResp.Error, pciResp.Code, pciResp.ErrorSource, pciResp.Exception, pciResp.ErrorKind);
+                if (!pciResp.Success) return ApiResponse<List<string>>.FromFailure(pciResp);
                 if (requireCompleteAssignments && (pciResp.Data ?? []).Any(string.IsNullOrWhiteSpace))
                     return ApiResponse<List<string>>.Fail(SR.Pcie_DeviceResourceReferenceMissing, kind: ApiErrorKind.InvalidState);
                 foreach (var hostResource in (pciResp.Data ?? []).Where(r => r != null))
@@ -470,6 +470,7 @@ namespace ExHyperV.Services
 
         private static async Task<ApiResponse<PcieHostInfo>> ReadPcieInfoAsync(bool requireCompleteAssignments)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(detail: true);
             var deviceList = new List<PcieDeviceInfo>();
             var vmTargets = new List<PcieAssignmentTarget>();
 
@@ -487,7 +488,7 @@ namespace ExHyperV.Services
                         obj => (Id: obj["Name"]?.ToString(), Name: obj["ElementName"]?.ToString()), WmiScope.HyperV);
                     await Task.WhenAll(metadata, enumeration, targets);
                     var vmResp = await targets;
-                    if (!vmResp.Success) return ApiResponse<PcieHostInfo>.Fail(vmResp.Error, vmResp.Code, vmResp.ErrorSource, vmResp.Exception, vmResp.ErrorKind);
+                    if (!vmResp.Success) return ApiResponse<PcieHostInfo>.FromFailure(vmResp);
                     foreach (var vm in vmResp.Data ?? [])
                         if (Guid.TryParse(vm.Id, out var id) && id != Guid.Empty)
                             vmTargets.Add(PcieAssignmentTarget.ForVirtualMachine(id, vm.Name));
@@ -504,7 +505,7 @@ namespace ExHyperV.Services
                     {
                         var result = assignments[i];
                         if (!result.HasData)
-                            return ApiResponse<PcieHostInfo>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                            return ApiResponse<PcieHostInfo>.FromFailure(result);
                         string target = ToInternalStatus(vmTargets[i]);
                         foreach (var id in result.Data)
                         {
@@ -787,7 +788,7 @@ namespace ExHyperV.Services
             return restrictions is null ? [] : restrictions.AsReadOnly();
         }
 
-        private static bool IsMissingNativePciExpressControl(
+        internal static bool IsMissingNativePciExpressControl(
             PciDeviceInfo device,
             IReadOnlyDictionary<string, PciDeviceInfo> devicesById)
         {
@@ -1074,6 +1075,8 @@ namespace ExHyperV.Services
             string instanceId, string path, IReadOnlyList<ControllerDisk>? expectedDisks,
             bool offlineApproved, IProgress<string>? progress = null)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(Guid.TryParse(targetKey, out var diagnosticVm) ? diagnosticVm : null);
+            DiagnosticScope.Target(ResourceKind.Device, instanceId);
             targetKey = NormalizeAssignmentTarget(targetKey);
             currentKey = NormalizeAssignmentStatus(currentKey);
             var valid = ValidateAssignmentKeys(targetKey, currentKey);
@@ -1132,6 +1135,7 @@ namespace ExHyperV.Services
         private static async Task<ApiResponse> ExecutePCIeOperationCoreAsync(string targetKey, string currentKey,
             string instanceId, string path, IProgress<string>? progress)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(Guid.TryParse(targetKey, out var diagnosticVm) ? diagnosticVm : null);
             HostResourceLock.AssertHeld(PcieControllerDiskOperation.Resource(instanceId));
             targetKey = NormalizeAssignmentTarget(targetKey);
             currentKey = NormalizeAssignmentStatus(currentKey);
@@ -1150,7 +1154,7 @@ namespace ExHyperV.Services
                     if (!Guid.TryParse(key, out var vmId)) continue;
                     var vm = await WmiApi.QueryFirstAsync(
                         $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}", obj => obj["Name"]?.ToString());
-                    if (!vm.Success) return ApiResponse.Fail(vm.Error, vm.Code, vm.ErrorSource, vm.Exception, vm.ErrorKind);
+                    if (!vm.Success) return ApiResponse.FromFailure(vm);
                     if (!vm.HasData) return ApiResponse.Fail(SR.Pcie_AssignmentVmNotFound, kind: ApiErrorKind.NotFound);
                 }
                 if (string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase)) return ApiResponse.Ok();
@@ -1313,6 +1317,7 @@ namespace ExHyperV.Services
             Func<Task<ApiResponse>> mountAsync,
             Func<ApiResponse> enableAsync)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             if (currentVmName != HostKey && targetVmName != HostKey)
                 return new(false, true, false, ApiResponse.Ok());
             var dismounted = await isDismountedAsync().ConfigureAwait(false);
@@ -1344,7 +1349,7 @@ namespace ExHyperV.Services
                 obj => obj["LocationPath"]?.ToString() ?? string.Empty,
                 WmiScope.HyperV).ConfigureAwait(false);
             if (!resp.Success)
-                return ApiResponse<bool>.Fail(resp.Error, resp.Code, resp.ErrorSource, resp.Exception, resp.ErrorKind);
+                return ApiResponse<bool>.FromFailure(resp);
             return ApiResponse<bool>.Ok((resp.Data?.Count ?? 0) > 0);
         }
 
@@ -1363,6 +1368,7 @@ namespace ExHyperV.Services
             Func<int> cleanupStalePcipNodes,
             Func<string?> readVmmsReason)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             var first = await dismountAsync().ConfigureAwait(false);
             if (first.Success || !IsPcipLoadFailure(first))
                 return first;
@@ -1431,6 +1437,8 @@ namespace ExHyperV.Services
 
         private static async Task<ApiResponse> ExecuteOperationAsync(PCIeOperation operation, string instanceId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
+            DiagnosticScope.Step("PcieOperation", (int)operation.Type);
             switch (operation.Type)
             {
                 case PCIeOpType.PnpEnable: return Win32Api.EnablePnpDevice(instanceId);
@@ -1451,6 +1459,7 @@ namespace ExHyperV.Services
             Func<Task<ApiResponse>> addPcieDeviceAsync,
             Func<IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition>, Task<ApiResponse>> reattachGpuPartitionsAsync)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             var (detachResult, detached) = await detachGpuPartitionsAsync().ConfigureAwait(false);
             if (!detachResult.Success)
                 return detachResult;
@@ -1501,6 +1510,7 @@ namespace ExHyperV.Services
             IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition> detached,
             Func<IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition>, Task<ApiResponse>> reattachGpuPartitionsAsync)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             try
             {
                 var rollback = await reattachGpuPartitionsAsync(detached).ConfigureAwait(false);

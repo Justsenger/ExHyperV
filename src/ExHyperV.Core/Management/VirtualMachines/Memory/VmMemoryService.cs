@@ -8,7 +8,7 @@ using System.Runtime.Intrinsics.X86;
 namespace ExHyperV.Services;
 
 /// <summary>读取、校验和应用内存设置，处理动态内存、后备页和 vNUMA 的联动。</summary>
-public static class VmMemoryService
+public static partial class VmMemoryService
 {
 
     internal static async Task<VmMemorySettings?> GetVmMemorySettingsAsync(string vmName)
@@ -147,8 +147,7 @@ public static class VmMemoryService
         bool supportsBackingPageSize = obj.HasProperty("BackingPageSize");
         s.ConfigurePageSizeSupport(supportsBackingPageSize);
 
-        // VMMS 内部只有一个页面大小值。新系统直接使用 0/1/2；旧系统只能通过
-        // HugePagesEnabled 表达 2MB(false) 与 1GB(true)，在 WMI 边界转换为统一列表值。
+        // 旧列只能表达 2 MB 与 1 GB，新列还可表达 4 KB。
         s.BackingPageSize = supportsBackingPageSize
             ? obj.TryGetByte("BackingPageSize") ?? 1
             : obj.TryGet<bool>("HugePagesEnabled") == true ? (byte)2 : (byte)1;
@@ -241,8 +240,12 @@ public static class VmMemoryService
         if (!SupportsSingleMemorySetting(propertyName))
             return VmModificationCondition.Denied("Unknown memory setting.", ApiErrorKind.InvalidArgument, ConditionReasonCode.UnknownSetting);
         string nativeName = MemoryPropertyName(propertyName);
-        if (settings.SupportedProps is { } props && !props.Contains(nativeName)
-            && !(propertyName == nameof(VmMemorySettings.BackingPageSize) && props.Contains("HugePagesEnabled")))
+        if (propertyName == nameof(VmMemorySettings.BackingPageSize) && settings.SupportedProps is { } columns)
+        {
+            var pageCondition = EvaluatePageSize(columns, vmVersion, null);
+            if (!pageCondition.CanModify) return pageCondition;
+        }
+        else if (settings.SupportedProps is { } props && !props.Contains(nativeName))
             return VmFeatureDiagnostics.EvaluateMissingProperty(nativeName, isMemory: true, vmVersion);
 
         var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(nativeName, isMemory: true, vmVersion);
@@ -326,6 +329,11 @@ public static class VmMemoryService
             object? oldVal = property.GetValue(current);
             object? newVal = property.GetValue(requested);
             if (Equals(oldVal, newVal)) continue;
+            if (property.Name == nameof(VmMemorySettings.BackingPageSize) && newVal is byte pageSize)
+            {
+                var pageCondition = EvaluatePageSize(current.SupportedProps, vmVersion, pageSize);
+                if (!pageCondition.CanModify) return pageCondition.ToResponse();
+            }
             var condition = GetModificationConditionCore(current, property.Name, state, isIntel, vmVersion, generation);
             if (!condition.CanModify) return condition.ToResponse();
         }
@@ -398,7 +406,8 @@ public static class VmMemoryService
             nameof(VmMemorySettings.EnableColdHint) or
             nameof(VmMemorySettings.EnableHotHint) or
             nameof(VmMemorySettings.EnableEpf) or
-            nameof(VmMemorySettings.EnablePrivateCompressionStore);
+            nameof(VmMemorySettings.EnablePrivateCompressionStore) or
+            nameof(VmMemorySettings.EnableGpaPinning);
 
         // Only normalize automatic edits for the settings participating in these constraints.
         // A manual Apply (changedProperty == null) is also normalized as a final safety net.
@@ -423,6 +432,7 @@ public static class VmMemoryService
             if (settings.EnableHotHint == true) settings.EnableHotHint = false;
             if (settings.EnableEpf == true) settings.EnableEpf = false;
             if (settings.EnablePrivateCompressionStore == true) settings.EnablePrivateCompressionStore = false;
+            if (settings.EnableGpaPinning == true) settings.EnableGpaPinning = false;
         }
     }
 
@@ -458,6 +468,7 @@ public static class VmMemoryService
     public static async Task<ApiResponse> SetVmMemorySettingsAsync(
         Guid vmId, VmMemorySettings newSettings, IReadOnlyCollection<string> changedProperties)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty || newSettings == null)
             return ApiResponse.Fail(SR.Memory_VmGuidAndConfigurationRequired, kind: ApiErrorKind.InvalidArgument);
         SettingsSelection<VmMemorySettings> selection;
@@ -472,6 +483,7 @@ public static class VmMemoryService
 
     private static async Task<ApiResponse> ApplyMemorySettingsAsync(Guid vmId, SettingsSelection<VmMemorySettings> selection)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         bool isVmRunning;
         bool numaDisabled = false;
         VmMemorySettings? beforeSnapshot = null;
@@ -492,7 +504,7 @@ public static class VmMemoryService
                 obj =>
                 {
                     var raw = obj.Properties.Cast<PropertyData>().ToDictionary(p => p.Name, p => (object?)p.Value);
-                    selectionError = GetMemorySelectionError(raw, selection);
+                    selectionError = GetMemorySelectionError(raw, selection, vm.Data.Version);
                     if (selectionError != null) return null;
                     var current = MapMemory(obj);
                     current.ConfigureAssignedDeviceLock(hasAssignedDeviceOrGpu);
@@ -503,7 +515,7 @@ public static class VmMemoryService
                     validation = ValidateMemoryChange(current, target, vm.Data.State, host: hostCapabilities,
                         vmVersion: vm.Data.Version, generation: vm.Data.Generation);
                     if (!validation.Success) return null;
-                    var writes = BuildMemoryWrites(raw, target, selection, isVmRunning);
+                    var writes = BuildMemoryWrites(raw, target, selection, isVmRunning, vm.Data.Version);
                     foreach (var (name, value) in writes) obj[name] = value;
                     if (forceAlignMinimum) obj["Reservation"] = (ulong)target.Startup;
                     return new { Xml = obj.GetText(TextFormat.CimDtd20), Target = target, Before = current };
@@ -540,9 +552,8 @@ public static class VmMemoryService
                     && !plan.Data.Target.DynamicMemoryEnabled;
                 return await CompleteMemoryWriteFailureAsync(vmId, beforeSnapshot, selection, result, numaDisabled, steps, runtimeResize);
             }
-            await RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+            return await RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
                 vmId, dynamicChanged, isVmRunning, plan.Data.Target.DynamicMemoryEnabled, steps).ConfigureAwait(false);
-            return ApiResponse.Ok().WithSteps(steps);
         }
         catch (Exception ex)
         {
@@ -553,7 +564,7 @@ public static class VmMemoryService
         }
     }
 
-    internal static async Task RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+    internal static Task<ApiResponse> RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
         Guid vmId,
         bool dynamicChanged,
         bool isVmRunning,
@@ -561,19 +572,9 @@ public static class VmMemoryService
         List<OperationStepResult> steps,
         Func<Guid, Task<ApiResponse<bool?>>>? readVirtualNuma = null,
         Func<Guid, bool, Task<ApiResponse>>? setVirtualNuma = null)
-    {
-        if (!dynamicChanged || isVmRunning || targetDynamicMemoryEnabled) return;
-        var numa = readVirtualNuma != null
-            ? await readVirtualNuma(vmId).ConfigureAwait(false)
-            : await WmiApi.QueryFirstAsync(
-                $"SELECT VirtualNumaEnabled FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-                obj => obj.TryGet<bool>("VirtualNumaEnabled")).ConfigureAwait(false);
-        if (numa.HasData && numa.Data == false)
-        {
-            var enabled = await (setVirtualNuma ?? SetVirtualNumaEnabledAsync)(vmId, true).ConfigureAwait(false);
-            steps.Add(OperationStepResult.From("EnableVirtualNuma", enabled));
-        }
-    }
+        => !dynamicChanged || isVmRunning || targetDynamicMemoryEnabled
+            ? Task.FromResult(ApiResponse.Ok().WithSteps(steps))
+            : EnsureVirtualNumaAsync(vmId, steps, readVirtualNuma, setVirtualNuma);
 
     internal static async Task<ApiResponse> CompleteMemoryWriteFailureAsync(
         Guid vmId,
@@ -687,7 +688,8 @@ public static class VmMemoryService
             && (target.SgxSize == null || target.SgxSize < 2)) target.SgxSize = 2;
         var backingFields = fields.Where(p => p is nameof(VmMemorySettings.BackingPageSize) or nameof(VmMemorySettings.BackingType)
             or nameof(VmMemorySettings.EnableColdHint) or nameof(VmMemorySettings.EnableHotHint)
-            or nameof(VmMemorySettings.EnableEpf) or nameof(VmMemorySettings.EnablePrivateCompressionStore)).ToArray();
+            or nameof(VmMemorySettings.EnableEpf) or nameof(VmMemorySettings.EnablePrivateCompressionStore)
+            or nameof(VmMemorySettings.EnableGpaPinning)).ToArray();
         if (backingFields.Length != 0)
             NormalizeMemoryBackingSettings(target, backingFields.Length == 1 ? backingFields[0] : null);
         return target;
@@ -696,15 +698,16 @@ public static class VmMemoryService
     // WMI research memory:3: HugePagesEnabled cannot represent 4 KiB. Validate the
     // explicit request before any vNUMA change; optional absent dependency fields stay optional.
     internal static ApiResponse? GetMemorySelectionError(IReadOnlyDictionary<string, object?> raw,
-        SettingsSelection<VmMemorySettings> selection)
+        SettingsSelection<VmMemorySettings> selection, string? vmVersion = null)
     {
         foreach (string field in selection.Names)
         {
             if (selection[field] == null) continue;
             string property = MemoryPropertyName(field);
-            if (field == nameof(VmMemorySettings.BackingPageSize) && !raw.ContainsKey(property)
-                && raw.ContainsKey("HugePagesEnabled"))
+            if (field == nameof(VmMemorySettings.BackingPageSize) && !raw.ContainsKey(property))
             {
+                if (!raw.ContainsKey("HugePagesEnabled"))
+                    return VmFeatureDiagnostics.EvaluateMissingProperty("HugePagesEnabled", true, vmVersion).ToResponse();
                 if (selection[field] is not (byte)1 and not (byte)2)
                     return ApiResponse.Fail(SR.Memory_HugePagesOnlyBackingUnsupported, kind: ApiErrorKind.Unsupported);
                 continue;
@@ -716,7 +719,7 @@ public static class VmMemoryService
     }
 
     internal static Dictionary<string, object?> BuildMemoryWrites(IReadOnlyDictionary<string, object?> raw,
-        VmMemorySettings target, SettingsSelection<VmMemorySettings> selection, bool isRunning)
+        VmMemorySettings target, SettingsSelection<VmMemorySettings> selection, bool isRunning, string? vmVersion = null)
     {
         var values = new SettingsValues(raw);
         // 先应用模式与依赖，再应用调用方明确给出的数值；关联字段均来自当前值与本次选择的合并。
@@ -727,7 +730,7 @@ public static class VmMemoryService
             nameof(VmMemorySettings.DynamicMemoryEnabled) => 2,
             nameof(VmMemorySettings.SgxEnabled) => 3,
             _ => 4
-        })) ApplyMemoryField(values, target, field, isRunning);
+        })) ApplyMemoryField(values, target, field, isRunning, vmVersion);
         return values.Writes;
     }
 
@@ -743,14 +746,19 @@ public static class VmMemoryService
     internal static Task<ApiResponse> SetVirtualNumaEnabledAsync(Guid vmId, bool enabled)
         => WmiApi.WithObjectAsync(
             wql: $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-            modifier: obj => { if (obj.HasProperty("VirtualNumaEnabled")) obj["VirtualNumaEnabled"] = enabled; },
+            modifier: obj =>
+            {
+                if (!obj.HasProperty("VirtualNumaEnabled"))
+                    throw new CoreOperationException(ApiResponse.Fail(SR.Memory_VirtualNumaVerifyFailed, kind: ApiErrorKind.Unsupported));
+                obj["VirtualNumaEnabled"] = enabled;
+            },
             submitMethod: "ModifySystemSettings", submitParamName: "SystemSettings", wrapInArray: false);
 
     internal static bool SupportsSingleMemorySetting(string property) =>
         typeof(VmMemorySettings).GetProperty(property)?.SetMethod?.IsPublic == true;
 
     private static void ApplyMemoryField(
-        SettingsValues memData, VmMemorySettings settings, string changedProperty, bool isRunning)
+        SettingsValues memData, VmMemorySettings settings, string changedProperty, bool isRunning, string? vmVersion)
     {
         static ulong Align(long value, long alignment)
         {
@@ -802,10 +810,7 @@ public static class VmMemoryService
             case nameof(VmMemorySettings.BackingPageSize):
             {
                 byte pageSize = settings.BackingPageSize ?? 1;
-                if (memData.HasProperty("BackingPageSize"))
-                    memData["BackingPageSize"] = pageSize;
-                else
-                    memData.TrySet("HugePagesEnabled", (bool?)(pageSize == 2));
+                WritePageSize(memData, pageSize, vmVersion);
 
                 // 1GB 页必须使用物理后端，相关内存范围也必须按 1GB 对齐。
                 if (pageSize == 2)
@@ -815,6 +820,7 @@ public static class VmMemoryService
                     memData.TrySet("EnableHotHint", settings.EnableHotHint);
                     memData.TrySet("EnableEpf", settings.EnableEpf);
                     memData.TrySet("EnablePrivateCompressionStore", settings.EnablePrivateCompressionStore);
+                    memData.TrySet("EnableGpaPinning", settings.EnableGpaPinning);
                     memData["VirtualQuantity"] = Align(settings.Startup, alignment);
                     memData["Reservation"] = Align(settings.DynamicMemoryEnabled ? settings.Minimum : settings.Startup, alignment);
                     memData["Limit"] = Align(settings.DynamicMemoryEnabled ? settings.Maximum : settings.Startup, alignment);
@@ -851,18 +857,16 @@ public static class VmMemoryService
                 // 从物理切回虚拟时，共享规范化会把不兼容的 1GB 页同步改成 2MB。
                 if (settings.BackingType != 0 && settings.BackingPageSize == 1)
                 {
-                    if (memData.HasProperty("BackingPageSize"))
-                        memData["BackingPageSize"] = (byte)1;
-                    else
-                        memData.TrySet("HugePagesEnabled", (bool?)false);
+                    WritePageSize(memData, 1, vmVersion);
                 }
-                // 物理后端不接受以下四项；共享规范化已同步关闭，因此一并落盘。
+                // 物理后端不接受以下设置；共享规范化已同步关闭，因此一并落盘。
                 if (settings.BackingType == 0)
                 {
                     memData.TrySet("EnableColdHint", settings.EnableColdHint);
                     memData.TrySet("EnableHotHint", settings.EnableHotHint);
                     memData.TrySet("EnableEpf", settings.EnableEpf);
                     memData.TrySet("EnablePrivateCompressionStore", settings.EnablePrivateCompressionStore);
+                    memData.TrySet("EnableGpaPinning", settings.EnableGpaPinning);
                 }
                 break;
 

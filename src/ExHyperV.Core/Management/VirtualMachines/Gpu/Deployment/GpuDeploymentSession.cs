@@ -11,6 +11,7 @@ public sealed partial class GpuDeploymentSession
     private readonly GpuDeploymentMode mode;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly CancellationTokenSource cancellation = new();
+    private readonly Guid? diagnosticVm;
     private readonly Guid sessionId = Guid.NewGuid();
     private readonly List<GpuDeploymentStep> steps;
     private readonly Dictionary<string, DiskPartitionInfo> partitions = new();
@@ -62,6 +63,7 @@ public sealed partial class GpuDeploymentSession
         VmQueryService queryService, GpuDeploymentMode mode = GpuDeploymentMode.AddWithDrivers)
         : this(new NativeGpuDeploymentBackend(vmId, ValidateGpuList(gpus), gpuService, mode), mode)
     {
+        diagnosticVm = vmId;
         ArgumentNullException.ThrowIfNull(queryService);
     }
 
@@ -331,6 +333,7 @@ public sealed partial class GpuDeploymentSession
 
     private async Task<GpuDeploymentSnapshot> ExecuteAsync(Func<Task> operation)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(diagnosticVm);
         try
         {
             cancellation.Token.ThrowIfCancellationRequested();
@@ -401,6 +404,7 @@ public sealed partial class GpuDeploymentSession
 
     private async Task AssignAsync()
     {
+        using var diagnosticScope = DiagnosticScope.Begin(diagnosticVm);
         int total = backend.GpuCount;
         for (int i = 0; i < total; i++)
         {
@@ -408,6 +412,7 @@ public sealed partial class GpuDeploymentSession
             // 收到创建回执前，异常仍可能发生在底层已经写入之后。
             unidentifiedAssignment = true;
             assignmentNeedsReconciliation = true;
+            DiagnosticScope.Step("GpuAssignIndex", i);
             var assigned = await backend.AssignAtAsync(i);
             string? createdId = string.IsNullOrWhiteSpace(assigned.CreatedAdapterId) ? null : assigned.CreatedAdapterId;
             if (createdId != null) TrackAddedAdapter(createdId);
@@ -454,6 +459,7 @@ public sealed partial class GpuDeploymentSession
 
     private async Task ScanPartitionsAsync()
     {
+        using var diagnosticScope = DiagnosticScope.Begin(detail: true);
         await VerifyTargetAsync();
         if (!(await ReadPowerAsync()).IsOff)
         {
@@ -514,6 +520,7 @@ public sealed partial class GpuDeploymentSession
 
     private async Task ExecuteWindowsDriverSyncAsync()
     {
+        using var diagnosticScope = DiagnosticScope.Begin(diagnosticVm);
         if (!(await ReadPowerAsync()).IsOff)
         {
             AskPowerOff(AfterPowerOff.Windows);
@@ -981,7 +988,7 @@ internal sealed class NativeGpuDeploymentBackend(
     private async Task<ApiResponse> ObservePowerAsync()
     {
         var result = await VmConfigurationState.ReadAsync(vmId);
-        if (!result.HasData) return ApiResponse.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+        if (!result.HasData) return ApiResponse.FromFailure(result);
         recovery.SetObservedValue("Power.State", result.Data.State.ToString());
         return ApiResponse.Ok();
     }
@@ -991,7 +998,7 @@ internal sealed class NativeGpuDeploymentBackend(
         var power = await ObservePowerAsync();
         if (!power.Success) return power;
         var settings = await VmMmioService.GetSettingsAsync(vmId);
-        if (!settings.HasData) return ApiResponse.Fail(settings.Error, settings.Code, settings.ErrorSource, settings.Exception, settings.ErrorKind);
+        if (!settings.HasData) return ApiResponse.FromFailure(settings);
         recovery.SetObservedValue("Mmio.LowSizeMiB", settings.Data.LowSizeMiB?.ToString() ?? "Unavailable");
         recovery.SetObservedValue("Mmio.HighSizeMiB", settings.Data.HighSizeMiB?.ToString() ?? "Unavailable");
         recovery.SetObservedValue("Mmio.HighBaseMiB", settings.Data.HighBaseMiB?.ToString() ?? "Unavailable");
@@ -1005,6 +1012,7 @@ internal sealed class NativeGpuDeploymentBackend(
 
     public async Task<GpuAssignmentAttempt> AssignAtAsync(int index)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         var trace = new WmiCreationTrace("Msvm_GpuPartitionSettingData");
         assignmentTraces.Add(trace);
         lastAssignmentTrace = trace;
@@ -1020,7 +1028,8 @@ internal sealed class NativeGpuDeploymentBackend(
                 {
                     var kindResp = await VmMetadataService.UpsertGpuDeviceKindsAsync(vmId, [(kindKey, selected.DeviceKind)]).ConfigureAwait(false);
                     if (!kindResp.Success)
-                        CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", details: $"vm={vmId:D}, error={kindResp.Error}");
+                        CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", vmId: vmId, errorKind: kindResp.ErrorKind, errorSource: kindResp.ErrorSource,
+                            errorCode: kindResp.Code, diagnostic: kindResp.DiagnosticCode);
                 }
                 catch (Exception ex)
                 {
@@ -1085,7 +1094,8 @@ internal sealed class NativeGpuDeploymentBackend(
             {
                 var kindResp = await VmMetadataService.UpsertGpuDeviceKindsAsync(vmId, kindUpdates).ConfigureAwait(false);
                 if (!kindResp.Success)
-                    CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", details: $"vm={vmId:D}, error={kindResp.Error}");
+                    CoreDiagnostics.Report("GpuDeviceKindsUpsertFailed", vmId: vmId, errorKind: kindResp.ErrorKind, errorSource: kindResp.ErrorSource,
+                        errorCode: kindResp.Code, diagnostic: kindResp.DiagnosticCode);
             }
             catch (Exception ex)
             {

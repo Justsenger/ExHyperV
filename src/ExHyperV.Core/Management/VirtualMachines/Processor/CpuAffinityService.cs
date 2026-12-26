@@ -330,7 +330,7 @@ namespace ExHyperV.Services
             catch (Exception error)
             {
                 var result = ExceptionResult(error, false);
-                return ApiResponse<AffinityState>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                return ApiResponse<AffinityState>.FromFailure(result);
             }
         }
 
@@ -408,7 +408,7 @@ namespace ExHyperV.Services
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => Convert.ToUInt16(obj["EnabledState"])).ConfigureAwait(false);
             if (!state.Success)
-                return ApiResponse<ushort>.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
+                return ApiResponse<ushort>.FromFailure(state);
             if (!state.HasData || state.Data.Count == 0)
                 return ApiResponse<ushort>.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound);
             if (state.Data.Count != 1)

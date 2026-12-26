@@ -271,10 +271,7 @@ internal static partial class WmiApi
 
         if (!response.Success)
         {
-            var failure = ApiResponse<T>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
-            return response.DiagnosticCode == CoreErrorCode.None
-                ? failure
-                : failure.WithDiagnostic(response.DiagnosticCode, response.DiagnosticArgs.ToArray());
+            return ApiResponse<T>.FromFailure(response);
         }
 
         if (response.Data == null || response.Data.Count == 0)
@@ -357,7 +354,9 @@ internal static partial class WmiApi
         return RunTrackedAsync();
         async Task<ApiResponse> RunTrackedAsync()
         {
+            using var diagnosticScope = DiagnosticScope.Begin(detail: true, caller: methodName);
             var result = await InvokeCoreAsync().ConfigureAwait(false);
+            DiagnosticScope.Step("WmiCompleted", result.Success ? 1 : 0, result.Code);
             operation?.Complete(result);
             return result;
         }
@@ -731,6 +730,10 @@ internal static partial class WmiApi
                     },
                     scope, ctx, cancellationToken);
             }
+            catch (CoreOperationException ex) when (!invocationStarted)
+            {
+                return ex.Result;
+            }
             catch (Exception ex)
             {
                 return WmiJobWaiter.FromException(ex, invocationStarted);
@@ -891,6 +894,10 @@ internal static partial class WmiApi
                 if (obj is null) return ApiResponse<T>.Empty();
                 var result = await callback(obj);
                 return ApiResponse<T>.Ok(result);
+            }
+            catch (CoreOperationException ex)
+            {
+                return ApiResponse<T>.FromFailure(ex.Result);
             }
             catch (Exception ex)
             {
@@ -1149,16 +1156,14 @@ internal static partial class WmiApi
         configure(parameters);
     }
 
-    private static int ReadReturnCode(ManagementBaseObject output) =>
-        Convert.ToInt32(output["ReturnValue"] ?? throw new InvalidOperationException(SR.Wmi_MethodReturnValueMissing));
-
-    private static ApiResponse<T> CopyFailure<T>(ApiResponse response)
+    private static int ReadReturnCode(ManagementBaseObject output)
     {
-        var failure = ApiResponse<T>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
-        return response.DiagnosticCode == CoreErrorCode.None
-            ? failure
-            : failure.WithDiagnostic(response.DiagnosticCode, response.DiagnosticArgs.ToArray());
+        int code = Convert.ToInt32(output["ReturnValue"] ?? throw new InvalidOperationException(SR.Wmi_MethodReturnValueMissing));
+        DiagnosticScope.Step("WmiReturn", value: code);
+        return code;
     }
+
+    private static ApiResponse<T> CopyFailure<T>(ApiResponse response) => ApiResponse<T>.FromFailure(response);
 }
 
 // ══════════════════════════════════════════════════════════════════

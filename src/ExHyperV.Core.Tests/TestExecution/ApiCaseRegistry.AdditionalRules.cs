@@ -49,7 +49,8 @@ internal static partial class ApiCaseRegistry
         }]);
         add("VmDisplaySettingsService.GetResolutionError()", [c =>
         {
-            foreach (var row in new[] { (199, 200, false), (200, 200, true), (7680, 4320, true), (7681, 4320, false), (200, 199, false), (200, 4321, false) })
+            foreach (var row in new[] { (99, 200, false), (100, 100, true), (199, 200, true), (7680, 4320, true),
+                (7681, 4320, false), (200, 99, false), (200, 199, true), (200, 4321, true), (4321, 7680, true), (4322, 7680, false) })
                 c.Equal(row.Item3, c.Call(() => VmDisplaySettingsService.GetResolutionError(3, row.Item1, row.Item2)) is null, $"固定尺寸 {row.Item1}×{row.Item2}");
         }, c =>
         {

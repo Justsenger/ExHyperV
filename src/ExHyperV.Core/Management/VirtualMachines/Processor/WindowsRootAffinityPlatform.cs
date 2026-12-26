@@ -285,7 +285,7 @@ internal static partial class WindowsRootAffinityPlatform
             response.Success ? ApiErrorKind.InvalidState : response.ErrorKind);
 
     private static ApiResponse<T> Fail<T>(ApiResponse response)
-        => ApiResponse<T>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+        => ApiResponse<T>.FromFailure(response);
 
     private static partial class Native
     {

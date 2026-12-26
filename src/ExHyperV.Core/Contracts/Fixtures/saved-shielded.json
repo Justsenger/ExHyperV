@@ -412,24 +412,21 @@
             "canModify": false,
             "reasonCode": "VmConfigVersionTooLow",
             "reasonArgs": [
-              "12.3",
+              "12.2",
               "12.0"
             ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "reason": "需要虚拟机配置版本 12.2 及以上（当前 12.0），关机后可升级",
             "requiredState": null,
             "isHardUnsupported": true
           },
           "Memory.DynMemOperationAlignment": {
             "available": true,
             "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.4",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
           },
           "Memory.DynamicMemoryEnabled": {
             "available": true,
@@ -463,10 +460,10 @@
             "canModify": false,
             "reasonCode": "VmConfigVersionTooLow",
             "reasonArgs": [
-              "12.4",
+              "12.5",
               "12.0"
             ],
-            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "reason": "需要虚拟机配置版本 12.5 及以上（当前 12.0），关机后可升级",
             "requiredState": null,
             "isHardUnsupported": true
           },
@@ -979,10 +976,10 @@
             "canModify": false,
             "reasonCode": "VmConfigVersionTooLow",
             "reasonArgs": [
-              "12.3",
+              "12.1",
               "12.0"
             ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "reason": "需要虚拟机配置版本 12.1 及以上（当前 12.0），关机后可升级",
             "requiredState": null,
             "isHardUnsupported": true
           },
@@ -1043,26 +1040,20 @@
           "Processor.PerfCpuAutonomousActivityWindow": {
             "available": true,
             "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuEnergyPerformancePreference": {
             "available": true,
             "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuFreqCapMhz": {
             "available": true,
@@ -1076,38 +1067,29 @@
           "Processor.PerfCpuFreqDesiredMhz": {
             "available": true,
             "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuFreqMinMhz": {
             "available": true,
             "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuIgnoreHostMaxFrequency": {
             "available": true,
             "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
           },
           "Processor.PhysicalAddressWidth": {
             "available": true,
@@ -1639,24 +1621,21 @@
             "canModify": false,
             "reasonCode": "VmConfigVersionTooLow",
             "reasonArgs": [
-              "12.3",
+              "12.2",
               "12.0"
             ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "reason": "需要虚拟机配置版本 12.2 及以上（当前 12.0），关机后可升级",
             "requiredState": null,
             "isHardUnsupported": true
           },
           "Memory.DynMemOperationAlignment": {
             "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.4",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
             "requiredState": null,
-            "isHardUnsupported": true
+            "isHardUnsupported": false
           },
           "Memory.DynamicMemoryEnabled": {
             "available": true,
@@ -1690,10 +1669,10 @@
             "canModify": false,
             "reasonCode": "VmConfigVersionTooLow",
             "reasonArgs": [
-              "12.4",
+              "12.5",
               "12.0"
             ],
-            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "reason": "需要虚拟机配置版本 12.5 及以上（当前 12.0），关机后可升级",
             "requiredState": null,
             "isHardUnsupported": true
           },
@@ -2206,10 +2185,10 @@
             "canModify": false,
             "reasonCode": "VmConfigVersionTooLow",
             "reasonArgs": [
-              "12.3",
+              "12.1",
               "12.0"
             ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "reason": "需要虚拟机配置版本 12.1 及以上（当前 12.0），关机后可升级",
             "requiredState": null,
             "isHardUnsupported": true
           },
@@ -2269,27 +2248,21 @@
           },
           "Processor.PerfCpuAutonomousActivityWindow": {
             "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
             "requiredState": null,
-            "isHardUnsupported": true
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuEnergyPerformancePreference": {
             "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
             "requiredState": null,
-            "isHardUnsupported": true
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuFreqCapMhz": {
             "available": true,
@@ -2302,39 +2275,30 @@
           },
           "Processor.PerfCpuFreqDesiredMhz": {
             "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
             "requiredState": null,
-            "isHardUnsupported": true
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuFreqMinMhz": {
             "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
             "requiredState": null,
-            "isHardUnsupported": true
+            "isHardUnsupported": false
           },
           "Processor.PerfCpuIgnoreHostMaxFrequency": {
             "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.3",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
             "requiredState": null,
-            "isHardUnsupported": true
+            "isHardUnsupported": false
           },
           "Processor.PhysicalAddressWidth": {
             "available": true,

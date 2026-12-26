@@ -183,7 +183,7 @@ public static partial class VmMetadataService
     private static async Task<ApiResponse> UpsertUnderLockAsync(Guid vmId, (string InstanceId, string DriverVersion)[] updates)
     {
         var current = await ReadAsync(vmId).ConfigureAwait(false);
-        if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        if (!current.HasData) return ApiResponse.FromFailure(current);
         var map = ParseGpuDriversMap(current.Data);
         bool changed = false;
         foreach (var (instanceId, driverVersion) in updates)
@@ -228,7 +228,7 @@ public static partial class VmMetadataService
     private static async Task<ApiResponse> UpsertDeviceKindsUnderLockAsync(Guid vmId, (string InstanceId, GpuDeviceKind DeviceKind)[] updates)
     {
         var current = await ReadAsync(vmId).ConfigureAwait(false);
-        if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        if (!current.HasData) return ApiResponse.FromFailure(current);
         var map = ParseGpuDeviceKindsMap(current.Data);
         bool changed = false;
         foreach (var (instanceId, deviceKind) in updates)
@@ -259,7 +259,7 @@ public static partial class VmMetadataService
         string key = NormalizeGpuDriverKey(instanceId);
         if (string.IsNullOrEmpty(key)) return ApiResponse.Ok();
         var current = await ReadAsync(vmId).ConfigureAwait(false);
-        if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        if (!current.HasData) return ApiResponse.FromFailure(current);
         if (current.Data.ContainsKey(GpuDriversKey))
         {
             var map = ParseGpuDriversMap(current.Data);
@@ -280,7 +280,8 @@ public static partial class VmMetadataService
                 {
                     var kindWrite = await WriteGpuDeviceKindsUnderLockAsync(vmId, kindMap).ConfigureAwait(false);
                     if (!kindWrite.Success)
-                        CoreDiagnostics.Report("GpuDeviceKindsRemoveFailed", details: $"vm={vmId:D}, error={kindWrite.Error}");
+                        CoreDiagnostics.Report("GpuDeviceKindsRemoveFailed", vmId: vmId, errorKind: kindWrite.ErrorKind, errorSource: kindWrite.ErrorSource,
+                            errorCode: kindWrite.Code, diagnostic: kindWrite.DiagnosticCode);
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or JsonException)
@@ -300,7 +301,7 @@ public static partial class VmMetadataService
         HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
         if (rebound.Count == 0 && removed.Count == 0) return ApiResponse.Ok();
         var current = await ReadAsync(vmId).ConfigureAwait(false);
-        if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        if (!current.HasData) return ApiResponse.FromFailure(current);
         bool hasDrivers = current.Data.ContainsKey(GpuDriversKey);
         bool hasKinds = current.Data.ContainsKey(GpuDeviceKindsKey);
         if (!hasDrivers && !hasKinds) return ApiResponse.Ok();
@@ -384,7 +385,8 @@ public static partial class VmMetadataService
                 {
                     var kindWrite = await WriteGpuDeviceKindsUnderLockAsync(vmId, kindMap).ConfigureAwait(false);
                     if (!kindWrite.Success)
-                        CoreDiagnostics.Report("GpuDeviceKindsSyncFailed", details: $"vm={vmId:D}, error={kindWrite.Error}");
+                        CoreDiagnostics.Report("GpuDeviceKindsSyncFailed", vmId: vmId, errorKind: kindWrite.ErrorKind, errorSource: kindWrite.ErrorSource,
+                            errorCode: kindWrite.Code, diagnostic: kindWrite.DiagnosticCode);
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or JsonException)
@@ -443,7 +445,7 @@ public static partial class VmMetadataService
         { return ApiResponse.Fail(ex.Message, exception: ex); }
 
         var current = await ReadAsync(vmId).ConfigureAwait(false);
-        if (!current.HasData) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+        if (!current.HasData) return ApiResponse.FromFailure(current);
         bool exists = current.Data.TryGetValue(key, out string? previous);
         if (remove ? !exists : exists && string.Equals(previous, value, StringComparison.Ordinal))
             return ApiResponse.Ok();

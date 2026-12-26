@@ -67,6 +67,12 @@ namespace ExHyperV.Services
                 .Distinct().OrderByDescending(v => Version.TryParse(v, out var parsed) ? parsed : new Version(0, 0)).ToList());
         }
 
+        internal static bool SupportsIsolation(int generation, string type, VmIsolationSupport support)
+            => generation == 2 && support.Supported && support.Types.Contains(type, StringComparer.Ordinal);
+
+        internal static bool HasIsolationColumns(Func<string, bool> hasProperty)
+            => hasProperty("GuestStateIsolationEnabled") && hasProperty("GuestStateIsolationType");
+
         private sealed record IsolationItem(string InstanceID, bool IsolationEnabled, int IsolationType);
 
         /// <summary>读取虚拟机硬件隔离支持情况和可选择的隔离类型。</summary>
@@ -236,6 +242,16 @@ namespace ExHyperV.Services
                 };
             }
 
+            bool isolationRequested = !string.IsNullOrEmpty(p.IsolationType) && p.IsolationType != "Disabled";
+            if (isolationRequested)
+            {
+                var support = await GetIsolationSupportAsync().ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
+                if (!support.HasData || !SupportsIsolation(p.Generation, p.IsolationType!, support.Data))
+                    return new(false, null, null, VmRegistrationState.Unregistered, [], SR.Err_Unsupported)
+                        { RequestedName = p.Name, ErrorKind = ApiErrorKind.Unsupported };
+            }
+
             if (p.IsolationType == "OpenHCL")
             {
                 var permissionResult = await Task.Run(() =>
@@ -320,6 +336,9 @@ namespace ExHyperV.Services
                     DefaultSystemSettingsWql,
                     vssd =>
                     {
+                        if (isolationRequested && !HasIsolationColumns(vssd.HasProperty))
+                            throw new CoreOperationException(ApiResponse.Fail(SR.Err_Unsupported, kind: ApiErrorKind.Unsupported));
+
                         vssd["ElementName"] = finalVmName;
                         vssd["VirtualSystemSubType"] = p.Generation == 2
                             ? "Microsoft:Hyper-V:SubType:2" : "Microsoft:Hyper-V:SubType:1";
@@ -329,8 +348,7 @@ namespace ExHyperV.Services
                         vssd["SwapFileDataRoot"] = vmHomeFolder;
                         vssd.TrySetAlways("BIOSNumLock", true);
 
-                        if (p.Generation == 2 && p.IsolationType != "Disabled" &&
-                            !string.IsNullOrEmpty(p.IsolationType))
+                        if (isolationRequested)
                         {
                             GuestStateIsolationTypeValue isolationType = p.IsolationType switch
                             {
@@ -343,8 +361,8 @@ namespace ExHyperV.Services
                                 _ => throw new InvalidOperationException(
                                     $"Unsupported guest state isolation type: {p.IsolationType}")
                             };
-                            vssd.TrySet<bool>("GuestStateIsolationEnabled", true);
-                            vssd.TrySet<ushort>("GuestStateIsolationType", (ushort)isolationType);
+                            vssd["GuestStateIsolationEnabled"] = true;
+                            vssd["GuestStateIsolationType"] = (ushort)isolationType;
                         }
                         else vssd.TrySetAlways("GuestStateIsolationEnabled", false);
 
@@ -353,7 +371,7 @@ namespace ExHyperV.Services
                         return Task.FromResult(vssd.GetText(TextFormat.CimDtd20));
                     });
 
-                if (!vssdResp.Success) throw new InvalidOperationException(vssdResp.Error);
+                if (!vssdResp.Success) throw new CreationMutationException(ApiResponse.FromFailure(vssdResp));
                 if (!vssdResp.HasData)
                     throw new InvalidOperationException(
                         "Hyper-V did not provide the default virtual system settings template.");

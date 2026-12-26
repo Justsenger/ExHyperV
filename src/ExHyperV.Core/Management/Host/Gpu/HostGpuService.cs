@@ -32,6 +32,7 @@ public static partial class HostGpuService
 
             // 设备列表 + 完整 InstanceId + 厂商 + 驱动版本：走原生 CfgMgr 的"在位"枚举(Win32Api.GetPresentDisplayAndComputeAdapters)。
             // 覆盖 Display（GPU / vGPU）与 ComputeAccelerator（NPU / vNPU）；可分区能力由 IsPartitionable 单独标识。
+            using var diagnosticScope = DiagnosticScope.Begin(detail: true);
             var adapters = await Task.Run(() => Win32Api.GetPresentDisplayAndComputeAdapters());
             var knownAdapters = adapters.Select(a => (a.InstanceId, a.Name, a.IsComputeAccelerator)).ToList();
             var memoryInfoTask = Task.Run(() => DxgiGpuMemory.ReadAdapterMemoryInfo(knownAdapters));
@@ -42,11 +43,13 @@ public static partial class HostGpuService
             await Task.WhenAll(pciInitTask, memoryInfoTask, partRespTask);
             var memoryInfo = await memoryInfoTask;
             var partResp = await partRespTask;
+            DiagnosticScope.Step("GpuProbe", partResp.Code, partResp.Data?.Count);
 
             // 未安装 Hyper-V 或管理服务不可用时，仍保留宿主已检测到的 GPU / NPU 清单，仅将 IsPartitionable 标记为 false。
             if (!partResp.Success)
             {
-                CoreDiagnostics.Report("PartitionableGpuQueryUnavailable", details: partResp.Error);
+                CoreDiagnostics.Report("PartitionableGpuQueryUnavailable", errorKind: partResp.ErrorKind, errorSource: partResp.ErrorSource,
+                    errorCode: partResp.Code, diagnostic: partResp.DiagnosticCode);
             }
 
             // 同一块显卡在部分驱动（如 Intel Iris Xe / Arc）下会同时暴露裸 SR-IOV 接口与 \GPUPARAV 半虚拟化接口；

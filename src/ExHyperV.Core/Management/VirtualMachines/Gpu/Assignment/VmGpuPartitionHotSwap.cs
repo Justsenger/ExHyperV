@@ -73,6 +73,7 @@ namespace ExHyperV.Services
         /// <summary>按已采集的 WMI 路径列表热移除 GPU-P 分区。</summary>
         internal static async Task<ApiResponse> DetachCapturedAsync(IReadOnlyList<CapturedGpuPartition> partitions)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             if (partitions == null || partitions.Count == 0)
                 return ApiResponse.Ok();
 
@@ -89,14 +90,16 @@ namespace ExHyperV.Services
         /// <summary>读取目标虚拟机当前所有 GPU-P 分区配置并执行热移除。</summary>
         internal static async Task<(ApiResponse Result, IReadOnlyList<CapturedGpuPartition> Detached)> DetachAllAsync(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             var captured = await CaptureAllAsync(vmId).ConfigureAwait(false);
             if (!captured.Success)
-                return (ApiResponse.Fail(captured.Error, captured.Code, captured.ErrorSource, captured.Exception, captured.ErrorKind), Array.Empty<CapturedGpuPartition>());
+                return (ApiResponse.FromFailure(captured), Array.Empty<CapturedGpuPartition>());
 
             var items = captured.Data!;
             if (items.Count == 0)
                 return (ApiResponse.Ok(), Array.Empty<CapturedGpuPartition>());
 
+            DiagnosticScope.Step("GpuDetach", items.Count);
             var removeResult = await DetachCapturedAsync(items).ConfigureAwait(false);
             return removeResult.Success
                 ? (ApiResponse.Ok(), items)
@@ -109,6 +112,7 @@ namespace ExHyperV.Services
             IReadOnlyList<CapturedGpuPartition> partitions,
             bool skipIfAlreadyAttached = false)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (partitions == null || partitions.Count == 0)
                 return ApiResponse.Ok();
 
@@ -119,10 +123,11 @@ namespace ExHyperV.Services
                     return ApiResponse.Ok();
             }
 
+            DiagnosticScope.Step("GpuReattach", partitions.Count);
             bool hasChannelIds = partitions.Any(p => p.VirtualSystemIdentifiers.Length > 0);
             var buildResult = await Task.Run(() => BuildResourceSettingsXml(vmId, partitions, preserveChannelIds: hasChannelIds)).ConfigureAwait(false);
             if (!buildResult.Success || !buildResult.HasData)
-                return ApiResponse.Fail(buildResult.Error, buildResult.Code, buildResult.ErrorSource, buildResult.Exception, buildResult.ErrorKind);
+                return ApiResponse.FromFailure(buildResult);
 
             var (vmSettingPath, xmls) = buildResult.Data!;
             var addResult = await WmiApi.InvokeAsync(
@@ -137,6 +142,7 @@ namespace ExHyperV.Services
                 return addResult;
 
             // 部分 Hyper-V 版本在热挂回时拒绝复用旧的 VirtualSystemIdentifiers，回退为由宿主重新分配通道 GUID。
+            DiagnosticScope.Step("GpuChannelFallback", value: addResult.Code);
             var fallbackBuild = await Task.Run(() => BuildResourceSettingsXml(vmId, partitions, preserveChannelIds: false)).ConfigureAwait(false);
             if (!fallbackBuild.Success || !fallbackBuild.HasData)
                 return addResult;
@@ -185,6 +191,7 @@ namespace ExHyperV.Services
 
         private static ApiResponse<IReadOnlyList<CapturedGpuPartition>> CapturePartitions(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId, detail: true);
             try
             {
                 var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);

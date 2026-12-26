@@ -120,12 +120,8 @@ public sealed class ModificationConditionTests
         capRequested.PerfCpuFreqCapMhz = 2400;
         var capCond = VmProcessorService.GetModificationCondition(capCurrent, nameof(capCurrent.PerfCpuFreqCapMhz), VmState.PoweredOff, Intel, "9.0");
         var capVal = VmProcessorService.ValidateProcessorChange(capCurrent, capRequested, VmState.PoweredOff, Intel, "9.0");
-        Assert.IsFalse(capCond.CanModify);
-        Assert.AreEqual(ApiErrorKind.Unsupported, capCond.ErrorKind);
-        Assert.AreEqual(ConditionReasonCode.VmConfigVersionTooLow, capCond.ReasonCode);
-        Assert.AreEqual(capCond.CanModify, capVal.Success);
-        Assert.AreEqual(capCond.ErrorKind, capVal.ErrorKind);
-        Assert.AreEqual(capCond.Reason, capVal.Error);
+        Assert.IsTrue(capCond.CanModify);
+        Assert.IsTrue(capVal.Success);
 
         Assert.AreEqual(ApiErrorKind.Unsupported,
             VmProcessorService.GetModificationCondition(settings, nameof(settings.LpiMode), VmState.PoweredOff, Intel).ErrorKind);

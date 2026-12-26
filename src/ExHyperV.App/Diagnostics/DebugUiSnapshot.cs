@@ -501,13 +501,13 @@ internal static partial class DebugUiSnapshot
                 WriteCopyReviewShots(options.MetaOutputPath, extraShots);
             else if (options.CaptureFlyouts || noticesByTarget.Count > 0)
                 WriteCopyReviewShots(Path.Combine(options.OutputDirectory, "review-shots.json"), extraShots);
-            AppDiagnostics.Write("Diagnostics", "UiSnapshotCompleted", $"count={entries.Count} extra={extraShots.Count} dir={options.OutputDirectory}");
+            AppDiagnostics.Write("Diagnostics", "UiSnapshotCompleted", $"count={entries.Count} extra={extraShots.Count}");
         }
         catch (Exception ex)
         {
             Environment.ExitCode = 1;
             AppDiagnostics.Failure("Diagnostics", "UiSnapshotFailed", ex);
-            File.WriteAllText(Path.Combine(options.OutputDirectory, "error.txt"), ex.ToString());
+            File.WriteAllText(Path.Combine(options.OutputDirectory, "error.txt"), $"hresult=0x{ex.HResult:X8}");
         }
         finally
         {
@@ -789,7 +789,7 @@ internal static partial class DebugUiSnapshot
                 }
                 catch (Exception ex)
                 {
-                    AppDiagnostics.Write("Diagnostics", "PopupCaptureError", $"type={child.GetType().Name} err={ex.GetType().Name}: {ex.Message}");
+                    AppDiagnostics.Failure("Diagnostics", "PopupCaptureError", ex);
                 }
                 finally
                 {

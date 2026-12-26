@@ -162,7 +162,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         }
         catch (Exception ex)
         {
-            AppDiagnostics.Write("Clipboard", "SyncError", $"guest={guest != null} error={ex.GetType().Name}:{ex.Message}");
+            AppDiagnostics.Failure("Clipboard", "SyncError", ex);
             if (!disposed && version == revision) notify(L10n.Get("Console_ClipboardFailed"));
         }
     }

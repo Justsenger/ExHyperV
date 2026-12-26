@@ -109,6 +109,7 @@ public static partial class VmStorageService
         VmStorageAttachment disk, VmCreatedStorageResource controller, VmStorageSlot target,
         VmStorageCreationOwnership ownership)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         var source = disk.Selection!;
         if (source.Media.Length != 1 || source.Media[0].HostResources.Length != 1)
             return Conflict(SR.Storage_OriginalAttachmentChanged);

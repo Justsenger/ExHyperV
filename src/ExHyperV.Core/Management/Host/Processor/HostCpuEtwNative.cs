@@ -396,6 +396,37 @@ internal static unsafe partial class HostCpuEtwNative
         return map;
     }
 
+    internal static IReadOnlyList<(int Threads, byte EfficiencyClass)> ReadPhysicalCores()
+    {
+        var cores = new List<(int Threads, byte EfficiencyClass)>();
+        var coreBytes = QueryLogicalProcessorBuffer(RelationProcessorCore);
+        if (coreBytes is not { Length: >= 32 }) return cores;
+
+        int offset = 0;
+        while (offset + 32 <= coreBytes.Length)
+        {
+            uint rel = BinaryPrimitives.ReadUInt32LittleEndian(coreBytes.AsSpan(offset));
+            int size = BinaryPrimitives.ReadInt32LittleEndian(coreBytes.AsSpan(offset + 4));
+            if (size < 32 || offset + size > coreBytes.Length) break;
+            if (rel == RelationProcessorCore)
+            {
+                byte efficiency = coreBytes[offset + 9];
+                int groupCount = BinaryPrimitives.ReadUInt16LittleEndian(coreBytes.AsSpan(offset + 30));
+                int threads = 0;
+                for (int g = 0; g < groupCount; g++)
+                {
+                    int entryOffset = offset + 32 + g * 16;
+                    if (entryOffset + 16 > offset + size) break;
+                    ulong mask = BinaryPrimitives.ReadUInt64LittleEndian(coreBytes.AsSpan(entryOffset));
+                    threads += System.Numerics.BitOperations.PopCount(mask);
+                }
+                if (threads > 0) cores.Add((threads, efficiency));
+            }
+            offset += size;
+        }
+        return cores;
+    }
+
     private static byte[]? QueryLogicalProcessorBuffer(uint relationship)
     {
         try

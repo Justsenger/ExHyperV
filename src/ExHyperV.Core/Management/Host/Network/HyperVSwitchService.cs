@@ -563,6 +563,7 @@ namespace ExHyperV.Services
 
         private static async Task CreateSwitchCoreAsync(string name, SwitchMode mode, SwitchUpstreamAdapter? upstream)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             string? createdPath = null;
             List<IcsConnection>? oldSharing = null;
             try
@@ -702,6 +703,7 @@ namespace ExHyperV.Services
 
         private static async Task DeleteSwitchCoreAsync(Guid switchId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             try
             {
                 using var target = await GetSwitchObjectAsync(switchId);
@@ -795,6 +797,7 @@ namespace ExHyperV.Services
         private static async Task UpdateSwitchCoreAsync(
             Guid switchId, SwitchMode mode, SwitchUpstreamAdapter? upstream, bool allowManagementOS)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             // 预检和状态采集不修改配置；只有实际切换开始后的失败才执行恢复。
             var existing = await GetSwitchListAsync(requireSuccess: true);
             using var target = await GetSwitchObjectAsync(switchId);

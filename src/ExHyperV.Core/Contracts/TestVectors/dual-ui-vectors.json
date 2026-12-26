@@ -76,10 +76,10 @@
       "allowedStates": ["PoweredOff"]
     },
     {
-      "id": "proc-freq-cap-v9-blocked",
+      "id": "proc-freq-cap-v9",
       "fieldKey": "Processor.PerfCpuFreqCapMhz",
       "context": { "generation": 2, "vmVersion": "9.0", "isIntelHost": true, "isArm64Host": false, "processorSupportedProps": ["PerfCpuFreqCapMhz"] },
-      "allowedStates": []
+      "allowedStates": ["PoweredOff"]
     },
     {
       "id": "proc-freq-cap-missing",
