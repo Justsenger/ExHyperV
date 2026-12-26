@@ -83,11 +83,17 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: core-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Core*/*.csproj') }}
+          key: core-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Core*/*.csproj', 'src/ExHyperV.App/ExHyperV.App.csproj') }}
           restore-keys: |
             core-${{ matrix.runtime }}-nuget-
       - name: Check generated Core and WoW contracts
         run: dotnet run --project src/ExHyperV.Core/Contracts/Generator --configuration Release -p:RestoreLockedMode=true -- --check
+      - name: Build ExHyperV.App (Debug)
+        shell: pwsh
+        run: |
+          $platform = if ('${{ matrix.runtime }}' -eq 'win-arm64') { 'ARM64' } else { 'x64' }
+          # Debug creates its own lock in obj. CI still locks the referenced Core project.
+          dotnet build src/ExHyperV.App/ExHyperV.App.csproj -c Debug -p:Platform=$platform
       - name: Run regression and offline Windows integration tests
         shell: pwsh
         run: ./src/ExHyperV.Core.Tests/Scripts/Test-Core.ps1 -Runtime ${{ matrix.runtime }} -Suite All -LockedRestore

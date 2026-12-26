@@ -250,7 +250,7 @@ namespace ExHyperV.Services
         {
             try
             {
-                if (HyperVSchedulerService.GetSchedulerType() != HyperVSchedulerType.Root) return;
+                if (await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false) != HyperVSchedulerType.Root) return;
                 var vm = await WmiApi.QueryFirstAsync($"SELECT Name FROM Msvm_ComputerSystem WHERE {predicate}",
                     obj => Guid.Parse(obj.Required<string>("Name")));
                 if (!vm.HasData) return;
@@ -367,13 +367,13 @@ namespace ExHyperV.Services
             catch (Exception ex)
             {
                 return ApiResponse.Fail(
-                    string.Format(Properties.Resources.Error_VmPower_TerminateWorkerFailed, vmId.ToString("D"), ex.Message),
+                    SR.Error_VmPower_TerminateWorkerFailed(vmId.ToString("D"), ex.Message),
                     exception: ex);
             }
 
             return await WaitForPoweredOffAsync(predicate, PowerOffWaitTimeout).ConfigureAwait(false)
                 ? ApiResponse.Ok()
-                : ApiResponse.Fail(string.Format(Properties.Resources.Error_VmPower_StillNotOff, vmId.ToString("D")));
+                : ApiResponse.Fail(SR.Error_VmPower_StillNotOff(vmId.ToString("D")));
         }
 
         internal static async Task<ApiResponse> WaitForTurnOffRequestAsync(Task<ApiResponse> request, TimeSpan timeout)

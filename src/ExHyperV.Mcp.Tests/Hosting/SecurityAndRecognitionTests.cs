@@ -682,8 +682,8 @@ public sealed class SecurityAndRecognitionTests
         var launch = McpLaunchOptions.Parse(["--vm-allowlist", $"{allowedVm:D},Sandbox-*"]);
         var guard = new VmScopeGuard(launch.VmAllowlist, (id, _) => Task.FromResult(names.TryGetValue(id, out string? n) ? n : null));
 
-        string assignedTemplate = ExHyperV.Properties.Resources.Storage_DiskStatus_Assigned;
-        string systemStatus = ExHyperV.Properties.Resources.Storage_DiskStatus_System;
+        string assignedTemplate = ExHyperV.Properties.SR.Storage_DiskStatus_Assigned;
+        string systemStatus = ExHyperV.Properties.SR.Storage_DiskStatus_System;
         HostDiskInfo MakeDisk(int number, string status, bool passthrough = false) => new()
         {
             Number = number,

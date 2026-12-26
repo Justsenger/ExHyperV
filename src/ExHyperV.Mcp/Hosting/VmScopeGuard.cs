@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Text.RegularExpressions;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
@@ -18,16 +20,20 @@ public sealed class VmScopeGuard
     private readonly string[] allowedNamePatterns;
     private readonly Func<Guid, CancellationToken, Task<string?>> resolveVmName;
 
+    private readonly VmScopeGuard? writeScope;
+    public bool IsWriteRestricted => IsRestricted || writeScope is not null;
     public bool IsRestricted { get; }
 
     public VmScopeGuard(McpLaunchOptions launch, VmQueryService queryService)
-        : this(launch.VmAllowlist, (vmId, ct) => QueryVmNameCoreAsync(queryService, vmId, ct))
+        : this(launch.VmAllowlist, (vmId, ct) => QueryVmNameCoreAsync(queryService, vmId, ct), launch.VmWriteAllowlist)
     { }
 
     internal VmScopeGuard(
         IReadOnlyList<string>? rules,
-        Func<Guid, CancellationToken, Task<string?>>? resolveVmName = null)
+        Func<Guid, CancellationToken, Task<string?>>? resolveVmName = null,
+        IReadOnlyList<string>? writeRules = null)
     {
+        if (writeRules is { Count: > 0 }) writeScope = new VmScopeGuard(writeRules, resolveVmName);
         allowedIds = [];
         var patterns = new List<string>();
         if (rules is { Count: > 0 })
@@ -115,6 +121,24 @@ public sealed class VmScopeGuard
         return false;
     }
 
+    public async Task DemandWriteAsync(Guid vmId, CancellationToken cancellationToken = default)
+    {
+        await DemandVmIdAsync(vmId, cancellationToken);
+        if (writeScope != null) await writeScope.DemandVmIdAsync(vmId, cancellationToken);
+    }
+
+    public void DemandWriteName(string? name)
+    {
+        DemandVmName(name);
+        writeScope?.DemandVmName(name);
+    }
+
+    internal async Task<HashSet<Guid>> WritableVmIdsAsync(IEnumerable<Guid> ids, CancellationToken token)
+    {
+        var readable = await AllowedVmIdsAsync(ids, token);
+        return writeScope == null ? readable : await writeScope.AllowedVmIdsAsync(readable, token);
+    }
+
     public async Task DemandVmIdAsync(Guid vmId, CancellationToken cancellationToken = default)
     {
         if (!IsRestricted) return;
@@ -177,8 +201,9 @@ public sealed class VmScopeGuard
             if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
             return reply.Data.VirtualMachines[0].Get(VmIdentityFields.Name)?.Value;
         }
-        catch
+        catch (Exception ex)
         {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpVmNameQueryFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }

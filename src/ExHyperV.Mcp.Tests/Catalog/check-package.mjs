@@ -121,9 +121,17 @@ async function check(exe, catalog, labPhase, snapshot) {
         // Exercise backend lookups with private, nonexistent IDs. Never create a VM in the profile sweep.
         if (!tool.inputSchema.required?.length)
           assert(tool.annotations?.readOnlyHint === true ||
-            ['server_requests', 'core_operations', 'core_objects', 'console_sessions'].includes(tool.name),
+            ['server_requests', 'core_operations', 'core_objects', 'console_sessions', 'console_record', 'guest_credential_remove'].includes(tool.name),
             'Review parameterless tool before invoking it: ' + tool.name);
         const args = {};
+        if (tool.name === 'console_record') {
+          args.sessionId = missingId;
+          args.background = false;
+        } else if (tool.name === 'guest_credential_remove') {
+          args.credentialRef = 'missing-' + missingId;
+        } else if (tool.name === 'guest_credential_set') {
+          args.credentialRef = 'probe-' + missingId;
+        }
         for (const key of tool.inputSchema.required ?? []) {
           const property = tool.inputSchema.properties[key];
           const type = Array.isArray(property.type) ? property.type.find(t => t !== 'null') : property.type;

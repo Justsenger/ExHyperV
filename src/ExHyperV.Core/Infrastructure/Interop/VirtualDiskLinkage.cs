@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -10,7 +11,7 @@ internal readonly record struct VirtualDiskBinaryMetadata(string Format, string 
 
 // MS-VHDX 2.2.2 and 2.6.2.6. The parent's persistent virtual disk ID is
 // independent of the DataWriteGuid stored in the child's parent locator.
-internal static class VirtualDiskLinkage
+internal static partial class VirtualDiskLinkage
 {
     private static readonly Guid MetadataRegionGuid = new("8b7ca206-4790-4b9a-b8fe-575f050f886e");
     private static readonly Guid FileParametersGuid = new("caa16737-fa36-4d43-b3b6-33f0aa44e76b");
@@ -384,7 +385,11 @@ internal static class VirtualDiskLinkage
         else if (trimmed.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
             trimmed = trimmed[4..];
         try { return Path.GetFullPath(trimmed); }
-        catch (Exception) { return trimmed; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("VirtualDiskLinkPathNormalizationFailed", TraceEventType.Verbose, error: ex);
+            return trimmed;
+        }
     }
 
     private static unsafe string? TryResolveMountedVolumePath(string volumeGuidPath)
@@ -413,16 +418,17 @@ internal static class VirtualDiskLinkage
                 ? Path.GetFullPath(mountPoint)
                 : Path.GetFullPath(Path.Combine(mountPoint, relativeTail));
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("VirtualDiskMountPathResolutionFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern unsafe bool GetVolumePathNamesForVolumeNameW(
+    private static unsafe partial bool GetVolumePathNamesForVolumeNameW(
         string volumeName,
         char* volumePathNames,
         uint bufferLength,

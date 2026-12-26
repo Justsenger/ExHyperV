@@ -104,7 +104,7 @@ internal static class HostCpuThreadMonitorApiCases
     }
 
     private static HostCpuThreadMonitorService.Backend CreateStubBackend(HyperVSchedulerType scheduler, IKernelThreadTrace trace) => new(
-        () => scheduler,
+        scheduler,
         () => [new(0, 0, 0, CpuCoreType.Unknown)],
         _ => (trace, 0, null),
         () => new ProcessThreadSnapshot(new Dictionary<int, ProcessSnapshotItem>(), new Dictionary<int, int>()),

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Security.Principal;
 using ExHyperV.App.Localization;
 using ExHyperV.ConsoleIpc;
@@ -52,7 +54,11 @@ internal sealed class LocalExtensionBackend : IExtensionBackend
                     snapshot = await directory.InspectAsync(Subject(), language, token).WaitAsync(token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                catch (Exception) { snapshot = null; }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.FailureOnce("Extensions", "SnapshotReadFailed", ex, TraceEventType.Warning);
+                    snapshot = null;
+                }
                 if (token.IsCancellationRequested) return;
                 var previous = Interlocked.Exchange(ref current, snapshot);
                 failed = snapshot == null;
@@ -124,6 +130,24 @@ internal sealed class LocalExtensionBackend : IExtensionBackend
         CancellationToken token) =>
         BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuCountersByPartitionIdAsync(
             vmId, partitionId, action: "inspect", cancellationToken: token));
+
+    public bool HasConsoleGuestToolsIso
+    {
+        get
+        {
+            var iso = new ExtensionSlotDiscovery().FindGuestToolsIso(ExtensionFeatures.ConsoleSlot);
+            return iso is not null && File.Exists(iso.Path);
+        }
+    }
+
+    public Task<BackendResult<ConsoleGuestToolsStatus>> GetConsoleGuestToolsStatusAsync(Guid vmId, CancellationToken token) =>
+        BackendMapping.MapAsync(() => ExtensionGuestToolsService.GetStatusAsync(vmId));
+
+    public Task<BackendResult> MountConsoleGuestToolsIsoAsync(Guid vmId, CancellationToken token) =>
+        BackendMapping.MapAsync(() => ExtensionGuestToolsService.MountAsync(vmId));
+
+    public Task<BackendResult> EjectConsoleGuestToolsIsoAsync(Guid vmId, CancellationToken token) =>
+        BackendMapping.MapAsync(() => ExtensionGuestToolsService.EjectAsync(vmId));
 
     public void Dispose()
     {

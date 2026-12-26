@@ -315,7 +315,7 @@ public static partial class VmProcessorService
             return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(results.Error, results.Code, results.ErrorSource, results.Exception, results.ErrorKind);
         var settings = results.Data?.FirstOrDefault();
         return settings == null
-            ? ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(Properties.Resources.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound)
+            ? ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(SR.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound)
             : ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Ok(settings);
     }
 
@@ -423,7 +423,7 @@ public static partial class VmProcessorService
 
             string? xml = xmlResults.Data?.FirstOrDefault();
             if (string.IsNullOrEmpty(xml))
-                return ApiResponse.Fail(Properties.Resources.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound);
 
             var result = await WmiApi.InvokeAsync(
                 "SELECT * FROM Msvm_VirtualSystemManagementService",
@@ -465,7 +465,7 @@ public static partial class VmProcessorService
         }
         catch (Exception ex)
         {
-            return ApiResponse.Fail(string.Format(Properties.Resources.VmProcessor_Exception, ex.Message),
+            return ApiResponse.Fail(SR.VmProcessor_Exception(ex.Message),
                 exception: ex, kind: ApiErrorKind.OperationFailed);
         }
     }

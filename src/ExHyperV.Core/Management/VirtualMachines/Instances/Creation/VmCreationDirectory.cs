@@ -6,7 +6,7 @@ namespace ExHyperV.Services;
 
 // Directory.CreateDirectory 对已有目录也会成功，不能用它的返回值证明
 // 此次事务创建了叶目录；这里只认领原生创建明确成功的目录。
-internal static class VmCreationDirectory
+internal static partial class VmCreationDirectory
 {
     internal static bool TryCreateLeaf(string path)
     {
@@ -33,7 +33,7 @@ internal static class VmCreationDirectory
         throw new IOException(SR.Vm_CreateDirectoryFailed(fullPath), new Win32Exception(error));
     }
 
-    [DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateDirectoryW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateDirectory(string path, IntPtr securityAttributes);
+    private static partial bool CreateDirectory(string path, IntPtr securityAttributes);
 }

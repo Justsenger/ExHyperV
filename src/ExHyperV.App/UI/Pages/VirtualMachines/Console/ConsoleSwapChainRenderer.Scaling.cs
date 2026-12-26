@@ -97,7 +97,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         return ((delegate* unmanaged[Stdcall]<nint, ulong*, ulong*, int>)Slot(scaleTarget, 49))(scaleTarget, null, null);
     }
 
-    [DllImport("d2d1.dll", ExactSpelling = true)]
+    [LibraryImport("d2d1.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern int D2D1CreateFactory(uint factoryType, Guid* interfaceId, nint options, nint* result);
+    private static partial int D2D1CreateFactory(uint factoryType, Guid* interfaceId, nint options, nint* result);
 }

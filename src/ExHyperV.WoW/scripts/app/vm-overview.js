@@ -1084,7 +1084,7 @@ export function createVmOverview(appCtx) {
           (dt, idx) => `
           <button class="vm-tab-btn ${appCtx.state.selectedDeviceTab === idx ? 'selected' : ''}" data-dev-tab="${idx}">
             <span class="fi" style="font-size:16px;">${dt.glyph}</span>
-            <span>${dt.label}</span>
+            <span>${appCtx.escapeHtmlText(dt.label)}</span>
           </button>
         `
         )

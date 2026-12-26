@@ -124,7 +124,7 @@ public sealed record GpuDeploymentPartition(string Id, int PartitionNumber, ulon
     /// <summary>按 1024³ 字节换算的分区容量，单位为 GiB。</summary>
     public double SizeGiB => SizeInBytes / (1024.0 * 1024 * 1024);
     /// <summary>磁盘名称、分区编号和容量组合的本地化文本。</summary>
-    public string DisplayName => string.Format(Properties.Resources.Format_PartitionDesc, DiskDisplayName, PartitionNumber, SizeGiB);
+    public string DisplayName => SR.Format_PartitionDesc(DiskDisplayName, PartitionNumber, SizeGiB);
 }
 
 /// <summary>部署暂停时的待确认事项；提交决定时须携带本次请求的 Id。</summary>

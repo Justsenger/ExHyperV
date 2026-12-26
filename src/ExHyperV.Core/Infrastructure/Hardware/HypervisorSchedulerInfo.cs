@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace ExHyperV.Tools;
 
 // SystemHypervisorInformation 的用户态查询自 Windows Build 20348 起放开；19045 及以前内核硬拒绝用户态（0xC0000022）。
-internal static class HypervisorSchedulerInfo
+internal static partial class HypervisorSchedulerInfo
 {
     internal static (bool Succeeded, bool Present, byte Scheduler) Read()
     {
@@ -34,7 +34,7 @@ internal static class HypervisorSchedulerInfo
         public ulong EnabledEnlightenments;
     }
 
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern int NtQuerySystemInformation(int informationClass,
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtQuerySystemInformation(int informationClass,
         out HypervisorInformation information, uint length, out uint returnedLength);
 }

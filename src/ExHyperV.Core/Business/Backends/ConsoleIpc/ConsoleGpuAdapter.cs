@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace ExHyperV.ConsoleIpc;
 
-internal static unsafe class ConsoleGpuAdapter
+internal static unsafe partial class ConsoleGpuAdapter
 {
     // The caller owns the returned IDXGIAdapter1 reference.
     internal static nint Open(long luid)
@@ -19,6 +19,6 @@ internal static unsafe class ConsoleGpuAdapter
         finally { ((delegate* unmanaged[Stdcall]<nint, uint>)(*(nint**)factory)[2])(factory); }
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("dxgi.dll", ExactSpelling = true)]
-    private static extern int CreateDXGIFactory1(Guid* iid, nint* factory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("dxgi.dll")]
+    private static partial int CreateDXGIFactory1(Guid* iid, nint* factory);
 }

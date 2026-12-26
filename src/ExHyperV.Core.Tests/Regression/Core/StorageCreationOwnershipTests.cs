@@ -8,6 +8,23 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class StorageCreationOwnershipTests
 {
+    [TestMethod]
+    public async Task DifferencingCreationRejectsRelativePathsExistingTargetsAndPreCancellation()
+    {
+        string folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string target = Path.Combine(folder, "LabRun-target.vhdx");
+            File.WriteAllText(target, "original");
+            Assert.IsFalse((await VmStorageService.CreateDifferencingDiskAsync(target, target)).Success);
+            Assert.IsFalse((await VmStorageService.CreateDifferencingDiskAsync("relative.vhdx", target)).Success);
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                VmStorageService.CreateDifferencingDiskAsync(target, target, new CancellationToken(true)));
+            Assert.AreEqual("original", File.ReadAllText(target));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     private static VmCreatedStorageResource Resource(string id, int type = 17, string parent = "") =>
         new(id, $"Msvm_ResourceAllocationSettingData.InstanceID=\"{id}\"", type, parent);
 
@@ -224,5 +241,45 @@ public sealed class StorageCreationOwnershipTests
         {
             if (File.Exists(imagePath)) File.Delete(imagePath);
         }
+    }
+
+    [TestMethod]
+    public async Task CreatedIsoOwnership_DeletesIsoAfterResourcesAndHonorsExternalTransactionHandoff()
+    {
+        var controller = Resource("controller", 6);
+        var slot = Resource("dvd-slot", 16, controller.Path);
+        var media = Resource("iso-media", 31, slot.Path);
+        var inventory = new List<VmCreatedStorageResource> { controller, slot, media };
+
+        var standaloneOwnership = new VmStorageCreationOwnership();
+        VmStorageService.RegisterCreatedFileOwnership(standaloneOwnership, @"D:\Temp\generated.iso", onCreated: null);
+        foreach (var item in inventory) standaloneOwnership.RecordCreation(Created(item), inventory, item.ResourceType);
+
+        var removed = new List<string>();
+        var result = await standaloneOwnership.RollbackAsync(
+            () => Task.FromResult(ApiResponse<List<VmCreatedStorageResource>>.Ok(inventory.ToList())),
+            path => { removed.Add(path); inventory.RemoveAll(item => item.Path == path); return Task.FromResult(ApiResponse.Ok()); },
+            path => { Assert.IsEmpty(inventory); removed.Add(path); return Task.CompletedTask; });
+        Assert.IsTrue(result.Success);
+        CollectionAssert.AreEqual(new[] { media.Path, slot.Path, controller.Path, @"D:\Temp\generated.iso" }, removed);
+
+        string? handedOff = null;
+        var delegatedOwnership = new VmStorageCreationOwnership();
+        VmStorageService.RegisterCreatedFileOwnership(delegatedOwnership, @"D:\Temp\vmcreate.iso", path => handedOff = path);
+        Assert.AreEqual(@"D:\Temp\vmcreate.iso", handedOff);
+        Assert.IsNull(delegatedOwnership.VhdPath);
+    }
+
+    [TestMethod]
+    public void PhysicalDiskHostResourceMatch_RequiresExactDeviceIdWithoutPrefixCollision()
+    {
+        const string slot10HostResource =
+            @"\\WIN-HOST\root\virtualization\v2:Msvm_DiskDrive.DeviceID=""Microsoft:353B3BE8-310C-4CF4-839E-4E1B14616136\\0\\0\\10""";
+        const string disk1DeviceId = @"Microsoft:353B3BE8-310C-4CF4-839E-4E1B14616136\0\0\1";
+        const string disk10DeviceId = @"Microsoft:353B3BE8-310C-4CF4-839E-4E1B14616136\0\0\10";
+
+        Assert.IsFalse(VmStorageService.MatchesPhysicalDiskHostResource(slot10HostResource, disk1DeviceId));
+        Assert.IsTrue(VmStorageService.MatchesPhysicalDiskHostResource(slot10HostResource, disk10DeviceId));
+        Assert.IsFalse(VmStorageService.MatchesPhysicalDiskHostResource(@"D:\VMs\Plain.vhdx", disk1DeviceId));
     }
 }

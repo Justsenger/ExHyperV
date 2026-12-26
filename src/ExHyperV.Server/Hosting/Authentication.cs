@@ -35,12 +35,17 @@ internal sealed class Authentication
     private readonly Dictionary<string, Attempts> attempts = [];
     private readonly SemaphoreSlim loginSlots = new(4);
 
-    internal Authentication(LaunchOptions options, string? rootToken, TimeProvider clock,
-        Func<PasswordHash, string, bool>? verifyPassword = null)
+    private Authentication(PasswordStore store, TimeProvider clock, Func<PasswordHash, string, bool>? verifyPassword)
     {
+        this.store = store;
         this.clock = clock;
         this.verifyPassword = verifyPassword ?? ((hash, value) => hash.Verify(value));
-        store = new(options.StateDirectory);
+    }
+
+    internal Authentication(LaunchOptions options, string? rootToken, TimeProvider clock,
+        Func<PasswordHash, string, bool>? verifyPassword = null)
+        : this(new PasswordStore(options.StateDirectory), clock, verifyPassword)
+    {
         bool isAdmin;
         using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
             isAdmin = identity.IsSystem || new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
@@ -204,7 +209,9 @@ internal sealed class Authentication
         return true;
     }
 
-    internal bool Revoke(Guid id) => RevokeAsync(id).GetAwaiter().GetResult();
+    // Offline setup must work before listener credentials exist, even when replacing a corrupt file.
+    internal static Task SetPasswordAsync(string directory, string value) =>
+        new Authentication(new PasswordStore(directory), TimeProvider.System, null).SetPasswordAsync(value);
 
     internal async Task SetPasswordAsync(string value)
     {
@@ -224,8 +231,6 @@ internal sealed class Authentication
         version++;
         return active.Keys.ToArray();
     }
-
-    internal void SetPassword(string value) => SetPasswordAsync(value).GetAwaiter().GetResult();
 
     internal async Task ChangePasswordAsync(SocketAuthorization caller, PasswordRequest request, string remote)
     {

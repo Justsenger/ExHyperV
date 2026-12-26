@@ -183,7 +183,7 @@ export function renderSerialWorkbench(host, ctx) {
                 title="${!dbgSupported
                     ? t('当前宿主机未提供 DebuggerMode 属性')
                     : !canModify
-                      ? serialSwitchLockTip
+                      ? escapeDeviceHtml(serialSwitchLockTip)
                       : debugEditable
                         ? t('切换内核调试模式')
                         : t('需先配置命名管道后才可开启内核调试模式')}"

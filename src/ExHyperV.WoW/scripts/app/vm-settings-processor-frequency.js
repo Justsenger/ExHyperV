@@ -248,7 +248,7 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
         <div class="isa-card uniform-1row${ignLock.disabled ? ' is-disabled' : ''}"${ignLock.reason ? ` title="${appCtx.escapeHtmlText(ignLock.reason)}"` : ''}>
           <div class="isa-card-row">
             ${appCtx.renderSettingLabelHtml(t(ignF.title), t(ignF.desc), ignLock.reason, ignLock.tone)}
-            <div class="winui-switch ${ignF.value ? 'on' : ''}${ignLock.disabled ? ' disabled is-locked' : ''}" data-proc-field-id="${ignF.id}"${ignLock.disabled ? ' aria-disabled="true"' : ''}>
+            <div class="winui-switch ${ignF.value ? 'on' : ''}${ignLock.disabled ? ' disabled is-locked' : ''}" data-proc-field-id="${appCtx.escapeHtmlText(ignF.id)}"${ignLock.disabled ? ' aria-disabled="true"' : ''}>
               <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
             </div>
           </div>

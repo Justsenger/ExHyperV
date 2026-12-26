@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Text.Json;
 using System.Runtime.CompilerServices;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -9,7 +10,7 @@ using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Api;
 
-public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
+public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch, VmScopeGuard? guard = null)
 {
     internal bool ReadOnly => launch.ReadOnly || (launch.Tools != null &&
         !launch.Tools.Overlaps(["core_api_call", "core_api_set", "core_event_subscribe"]));
@@ -33,7 +34,7 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
         if (!catalog.IsClassified(member)) return false;
         string group = catalog.Group(member);
         if (!launch.Toolsets.Contains(group)) return false;
-        if (IsBlockedByIsoSandbox(member)) return false;
+        if (IsBlockedByIsoSandbox(member) || IsBlockedWrite(member, group, false)) return false;
         if (launch.HasVmAllowlist && IsBlockedByVmScope(member, group)) return false;
         return true;
     }
@@ -48,6 +49,8 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
         string group = catalog.Group(member);
         if (IsBlockedByIsoSandbox(member))
             throw new UnauthorizedAccessException(L.Get("Policy_IsoSandboxReflectionBlocked"));
+        if (IsBlockedWrite(member, group, write))
+            throw new UnauthorizedAccessException(L.Get("Scope_Write"));
         if (launch.HasVmAllowlist && IsBlockedByVmScope(member, group, write))
             throw new UnauthorizedAccessException(L.Get("Policy_VmScopeReflectionBlocked"));
         if (!Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", group));
@@ -61,6 +64,41 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
         if (!Visible(constructor)) throw new UnauthorizedAccessException(L.Get("Policy_ModelGroupDisabled"));
         if (ReadOnly && ApiValuePolicy.HasIdentity(constructor.DeclaringType!))
             throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyIdentityBlocked"));
+    }
+
+    private bool IsBlockedWrite(MemberInfo member, string group, bool write)
+    {
+        bool mutation = write || !catalog.ContractReviewed || !catalog.IsReadOnly(member);
+        if (member.DeclaringType == typeof(VmStorageService)
+            && member.Name == nameof(VmStorageService.CreateDifferencingDiskAsync)) return true;
+        if (launch.AllowedVhdPaths != null && mutation &&
+            (member.DeclaringType == typeof(VmStorageService) || member.DeclaringType == typeof(VmCreateService)
+             || member.DeclaringType == typeof(VmDeleteService) || member.DeclaringType == typeof(VmImportService)
+             || member.DeclaringType == typeof(HostDiskService) || member.DeclaringType == typeof(VmCheckpointService)))
+            return true;
+        if (!launch.HasVmWriteAllowlist) return false;
+        // A session, handle or name cannot establish ownership of the affected VM.
+        if (group == "console") return true;
+        return mutation && !IsScopedMethod(member);
+    }
+
+    private static bool IsScopedMethod(MemberInfo member) =>
+        member is MethodInfo { IsStatic: true } method &&
+        method.GetParameters().FirstOrDefault() is { Name: "vmId" } parameter && parameter.ParameterType == typeof(Guid)
+        && (method.DeclaringType == typeof(VmPowerService) && method.Name == nameof(VmPowerService.ExecuteControlActionAsync)
+            || method.DeclaringType == typeof(VmMemoryService) && method.Name == nameof(VmMemoryService.SetVmMemorySettingsAsync)
+            || method.DeclaringType == typeof(VmProcessorService) && method.Name == nameof(VmProcessorService.SetVmProcessorAsync));
+
+    internal async Task DemandCallAsync(MemberInfo member, JsonElement arguments, CancellationToken token)
+    {
+        Demand(member);
+        if (!launch.HasVmWriteAllowlist || !IsScopedMethod(member)) return;
+        if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty("vmId", out var value)
+            || value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var vmId) || vmId == Guid.Empty
+            || arguments.EnumerateObject().Count(p => p.Name.Equals("vmId", StringComparison.OrdinalIgnoreCase)) != 1)
+            throw new UnauthorizedAccessException(L.Get("Scope_Write"));
+        var scope = guard ?? new VmScopeGuard(launch.VmAllowlist, writeRules: launch.VmWriteAllowlist);
+        await scope.DemandWriteAsync(vmId, token);
     }
 
     private bool IsBlockedByIsoSandbox(MemberInfo member)

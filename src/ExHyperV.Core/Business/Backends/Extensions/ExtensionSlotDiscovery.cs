@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Extensions;
 
-internal class ExtensionSlotDiscovery
+internal partial class ExtensionSlotDiscovery
 {
     internal const string MultiSlotRootSubkey = @"SOFTWARE\ExHyperV\Extensions";
     internal const string PipePrefix = @"\\.\pipe\";
@@ -103,7 +103,8 @@ internal class ExtensionSlotDiscovery
                     continue;
                 }
                 var endpoint = ValidateEndpoint(raw.PipeName, raw.ServiceName, raw.ServiceSid, raw.SignerThumbprint, raw.ProtectedPath);
-                entries.Add(slot, new(slot, endpoint, ExtensionSlotStatus.Valid, null));
+                ExtensionGuestToolsIso? guestIso = ValidateOptionalGuestToolsIso(raw.GuestToolsIsoPath, raw.GuestToolsIsoSha256);
+                entries.Add(slot, new(slot, endpoint, ExtensionSlotStatus.Valid, null, GuestToolsIso: guestIso));
             }
             catch (Exception error) when (error is UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException)
             {
@@ -117,6 +118,22 @@ internal class ExtensionSlotDiscovery
             entries[entry.SlotId] = new(entry.SlotId, null, ExtensionSlotStatus.Conflict, ConflictDiagnostic);
         return entries.Values.OrderBy(s => s.SlotId, StringComparer.Ordinal).ToArray();
     }
+
+    internal static ExtensionGuestToolsIso? ValidateOptionalGuestToolsIso(string? isoPath, string? isoSha256)
+    {
+        if (string.IsNullOrWhiteSpace(isoPath) || string.IsNullOrWhiteSpace(isoSha256))
+            return null;
+        if (isoSha256.Length != 64 || !isoSha256.All(char.IsAsciiHexDigit))
+            return null;
+        if (!ExtensionTrust.IsProtectedGuestIsoPath(isoPath))
+            return null;
+        return new(isoPath, isoSha256.ToUpperInvariant());
+    }
+
+    internal virtual ExtensionGuestToolsIso? FindGuestToolsIso(string slotId = ExtensionFeatures.ConsoleSlot) =>
+        Discover().FirstOrDefault(s =>
+            s.Status == ExtensionSlotStatus.Valid &&
+            string.Equals(s.SlotId, slotId, StringComparison.OrdinalIgnoreCase))?.GuestToolsIso;
 
     internal virtual byte[] ReadDirectory(ExtensionDirectoryFile file) => ExtensionTrust.ReadDirectory(file);
 
@@ -186,7 +203,9 @@ internal class ExtensionSlotDiscovery
 
             return new(slotId, ReadString("PipeName"), ReadString("ServiceName"), ReadString("ServiceSid"),
                 ReadString("SignerThumbprint"), protect, DirectoryImage: ReadString("DirectoryImage"),
-                DirectorySha256: ReadString("DirectorySha256"));
+                DirectorySha256: ReadString("DirectorySha256"),
+                GuestToolsIsoPath: ReadString("GuestToolsIsoPath"),
+                GuestToolsIsoSha256: ReadString("GuestToolsIsoSha256"));
         }
         catch (Exception)
         {
@@ -197,6 +216,6 @@ internal class ExtensionSlotDiscovery
     private static UnauthorizedAccessException Invalid() => new(InvalidDiagnostic);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafePipeHandle CreateFileW(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafePipeHandle CreateFileW(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);
 }

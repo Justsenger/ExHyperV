@@ -1,0 +1,4 @@
+is_global = true
+
+# Legacy runtimes implement MarshalAs and last-error capture for the generated forwarders.
+build_property.LibraryImportGenerator_GenerateForwarders = true

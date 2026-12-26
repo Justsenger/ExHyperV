@@ -38,7 +38,7 @@ public sealed class ConsoleSerialTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
         if (connectTimeoutMs is < 200 or > 15000)
             throw new ArgumentException(L.Get("Ser_ConnectTimeoutRange"));
 
@@ -122,7 +122,7 @@ public sealed class ConsoleSerialTools
         });
     });
 
-    [McpServerTool(Name = "console_serial_read", Title = "Read Serial Console Buffer", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_serial_read", Title = "Read Serial Console Buffer", ReadOnly = false, OpenWorld = false)]
     [Description("Read recent plain-text output from a connected VM serial console, optionally clearing the buffer and stripping ANSI escape sequences.")]
     public Task<CallToolResult> Read(
         [Description("serialSessionId returned by console_serial_connect.")] Guid serialSessionId,
@@ -142,7 +142,7 @@ public sealed class ConsoleSerialTools
         });
     });
 
-    [McpServerTool(Name = "console_serial_wait", Title = "Wait for Serial Console Text", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_serial_wait", Title = "Wait for Serial Console Text", ReadOnly = false, OpenWorld = false)]
     [Description("Wait locally at zero token cost until literal text specified by the caller (such as a login prompt, shell prompt, or boot completion marker) appears in the serial console output.")]
     public Task<CallToolResult> Wait(
         [Description("serialSessionId returned by console_serial_connect.")] Guid serialSessionId,

@@ -20,7 +20,7 @@ internal sealed record ConsoleUsbInfo(string Hardware, int DeviceClass, int Hub,
 }
 internal sealed record ConsoleDeviceList(bool CanChange, ConsoleDeviceItem[] Items, bool CanSelectFile = false);
 
-internal static class ConsoleDeviceClient
+internal static partial class ConsoleDeviceClient
 {
     internal static string Capability(IpcMessage operation) => operation switch
     {
@@ -344,13 +344,14 @@ internal static class ConsoleDeviceClient
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern bool DuplicateHandle(
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DuplicateHandle(
         nint sourceProcessHandle,
         SafeFileHandle sourceHandle,
         nint targetProcessHandle,
         out SafeFileHandle targetHandle,
         uint desiredAccess,
-        bool inheritHandle,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
         uint options);
 }

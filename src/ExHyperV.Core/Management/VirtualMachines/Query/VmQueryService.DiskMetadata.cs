@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExHyperV.Models;
 using ExHyperV.Tools;
 using System.Collections.Concurrent;
@@ -153,8 +154,9 @@ namespace ExHyperV.Services
                     if (!result.Success) ReleaseService();
                     return (result.Max, result.Type);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    CoreDiagnostics.Report("DiskSettingsQueryFailed", TraceEventType.Verbose, error: ex);
                     ReleaseService();
                     return (0, "Unknown");
                 }
@@ -199,7 +201,11 @@ namespace ExHyperV.Services
                 var (max, type) = reader.ReadSettings(path);
                 return (true, max, type);
             }
-            catch { return (false, 0, "Unknown"); }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("DiskSettingsReadFailed", TraceEventType.Verbose, error: ex);
+                return (false, 0, "Unknown");
+            }
         }
     }
 }

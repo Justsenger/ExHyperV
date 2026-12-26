@@ -12,54 +12,54 @@ public sealed class HyperVSchedulerTests
     private static readonly EventLogObservation NoEvent = new(false, null);
 
     [TestMethod]
-    public void Build20348Plus_UsesKernelQueryWithoutEventLog()
+    public async Task Build20348Plus_UsesKernelQueryWithoutEventLog()
     {
         Assert.AreEqual(HyperVSchedulerType.Classic,
-            ResolveRuntimeState(20348, true, 1, () => throw new InvalidOperationException(), () => false));
+            await ResolveRuntimeStateAsync(20348, true, 1, () => throw new InvalidOperationException(), () => Task.FromResult(false)));
         Assert.AreEqual(HyperVSchedulerType.Classic,
-            ResolveRuntimeState(20348, true, 2, () => throw new InvalidOperationException(), () => false));
+            await ResolveRuntimeStateAsync(20348, true, 2, () => throw new InvalidOperationException(), () => Task.FromResult(false)));
         Assert.AreEqual(HyperVSchedulerType.Core,
-            ResolveRuntimeState(26100, true, 3, () => NoEvent, () => true));
+            await ResolveRuntimeStateAsync(26100, true, 3, () => NoEvent, () => Task.FromResult(true)));
         Assert.AreEqual(HyperVSchedulerType.Root,
-            ResolveRuntimeState(26100, true, 4, () => NoEvent, () => true));
+            await ResolveRuntimeStateAsync(26100, true, 4, () => NoEvent, () => Task.FromResult(true)));
     }
 
     [TestMethod]
-    public void Build20348Plus_ZeroSchedulerDistinguishesNotRunningAndLaunchFailed()
+    public async Task Build20348Plus_ZeroSchedulerDistinguishesNotRunningAndLaunchFailed()
     {
         Assert.AreEqual(HyperVSchedulerType.NotRunning,
-            ResolveRuntimeState(20348, true, 0, () => NoEvent, () => false));
+            await ResolveRuntimeStateAsync(20348, true, 0, () => NoEvent, () => Task.FromResult(false)));
         Assert.AreEqual(HyperVSchedulerType.LaunchFailed,
-            ResolveRuntimeState(20348, true, 0, () => new EventLogObservation(true, null), () => false));
+            await ResolveRuntimeStateAsync(20348, true, 0, () => new EventLogObservation(true, null), () => Task.FromResult(false)));
     }
 
     [TestMethod]
-    public void Build17134To19045_UsesEventLogAndReturnsUnreadableOnlyWhenRunningWithoutLog()
+    public async Task Build17134To19045_UsesEventLogAndReturnsUnreadableOnlyWhenRunningWithoutLog()
     {
         Assert.AreEqual(HyperVSchedulerType.Classic,
-            ResolveRuntimeState(18362, false, 0, () => new EventLogObservation(false, 2), () => true));
+            await ResolveRuntimeStateAsync(18362, false, 0, () => new EventLogObservation(false, 2), () => Task.FromResult(true)));
         Assert.AreEqual(HyperVSchedulerType.Core,
-            ResolveRuntimeState(19045, false, 0, () => new EventLogObservation(false, 3), () => true));
+            await ResolveRuntimeStateAsync(19045, false, 0, () => new EventLogObservation(false, 3), () => Task.FromResult(true)));
         Assert.AreEqual(HyperVSchedulerType.Root,
-            ResolveRuntimeState(19041, false, 0, () => new EventLogObservation(false, 4), () => true));
+            await ResolveRuntimeStateAsync(19041, false, 0, () => new EventLogObservation(false, 4), () => Task.FromResult(true)));
         Assert.AreEqual(HyperVSchedulerType.LaunchFailed,
-            ResolveRuntimeState(18362, false, 0, () => new EventLogObservation(true, null), () => false));
+            await ResolveRuntimeStateAsync(18362, false, 0, () => new EventLogObservation(true, null), () => Task.FromResult(false)));
         Assert.AreEqual(HyperVSchedulerType.NotRunning,
-            ResolveRuntimeState(18362, false, 0, () => NoEvent, () => false));
+            await ResolveRuntimeStateAsync(18362, false, 0, () => NoEvent, () => Task.FromResult(false)));
         Assert.AreEqual(HyperVSchedulerType.Unreadable,
-            ResolveRuntimeState(18362, false, 0, () => NoEvent, () => true));
+            await ResolveRuntimeStateAsync(18362, false, 0, () => NoEvent, () => Task.FromResult(true)));
     }
 
     [TestMethod]
-    public void Build16299AndEarlier_RunningAlwaysResolvesToClassicEvenWithoutEventLog()
+    public async Task Build16299AndEarlier_RunningAlwaysResolvesToClassicEvenWithoutEventLog()
     {
         Assert.AreEqual(HyperVSchedulerType.Classic,
-            ResolveRuntimeState(10586, false, 0, () => NoEvent, () => true));
+            await ResolveRuntimeStateAsync(10586, false, 0, () => NoEvent, () => Task.FromResult(true)));
         Assert.AreEqual(HyperVSchedulerType.Classic,
-            ResolveRuntimeState(16299, false, 0, () => NoEvent, () => true));
+            await ResolveRuntimeStateAsync(16299, false, 0, () => NoEvent, () => Task.FromResult(true)));
         Assert.AreEqual(HyperVSchedulerType.NotRunning,
-            ResolveRuntimeState(16299, false, 0, () => NoEvent, () => false));
+            await ResolveRuntimeStateAsync(16299, false, 0, () => NoEvent, () => Task.FromResult(false)));
         Assert.AreEqual(HyperVSchedulerType.LaunchFailed,
-            ResolveRuntimeState(14393, false, 0, () => new EventLogObservation(true, null), () => false));
+            await ResolveRuntimeStateAsync(14393, false, 0, () => new EventLogObservation(true, null), () => Task.FromResult(false)));
     }
 }

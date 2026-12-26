@@ -26,7 +26,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
     }
 
     internal sealed record Backend(
-        Func<HyperVSchedulerType> ReadSchedulerType,
+        HyperVSchedulerType SchedulerType,
         Func<IReadOnlyList<LogicalProcessorTopologyItem>> ReadTopology,
         Func<int, (IKernelThreadTrace? Trace, int Win32Error, string? ErrorMessage)> StartKernelTrace,
         Func<ProcessThreadSnapshot> SnapshotProcesses,
@@ -68,7 +68,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
     private int _stopping;
 
     /// <summary>创建宿主逻辑处理器线程监控实例，并启动后台虚拟机映射及 ETW／性能计数器采样器。</summary>
-    public HostCpuThreadMonitorService() : this(CreateDefaultBackend())
+    public HostCpuThreadMonitorService() : this(CreateDefaultBackend(HyperVSchedulerService.GetSchedulerType()))
     {
     }
 
@@ -77,7 +77,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         _backend = backend;
         try
         {
-            _schedulerType = backend.ReadSchedulerType();
+            _schedulerType = backend.SchedulerType;
             _topology = backend.ReadTopology();
 
             if (_schedulerType == HyperVSchedulerType.Root)
@@ -123,8 +123,14 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         }
     }
 
-    private static Backend CreateDefaultBackend() => new(
-        HyperVSchedulerService.GetSchedulerType,
+    internal static async Task<HostCpuThreadMonitorService> CreateAsync()
+    {
+        var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
+        return new(CreateDefaultBackend(scheduler));
+    }
+
+    private static Backend CreateDefaultBackend(HyperVSchedulerType scheduler) => new(
+        scheduler,
         HostCpuEtwNative.ReadProcessorTopology,
         lpCount =>
         {
@@ -158,7 +164,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(1))
             throw new ArgumentOutOfRangeException(nameof(duration), SR.HostCpu_InvalidSamplingWindowDuration);
 
-        await using var monitor = new HostCpuThreadMonitorService();
+        await using var monitor = await CreateAsync().ConfigureAwait(false);
         await monitor.WaitForInitialSnapshotAsync(cancellationToken).ConfigureAwait(false);
         monitor.GetThreadUsage();
         await Task.Delay(duration, cancellationToken).ConfigureAwait(false);
@@ -297,7 +303,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
 
             if (_warmingLp.Remove(lp))
             {
-                try { _ = lpCounter.NextValue(); } catch { }
+                WarmCounter(lpCounter);
                 TrySampleRootVpLocked(lp, out _);
                 lpSamples.Add(new LogicalProcessorCounterSample(lp, 0f, null, new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, now)));
                 continue;
@@ -320,6 +326,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             }
             catch (Exception ex)
             {
+                CoreDiagnostics.Report("CpuLogicalProcessorSampleFailed", TraceEventType.Verbose, error: ex);
                 var failure = new PerformanceSampleInfo(PerformanceSampleState.Failed, now, ex.Message);
                 _lpCounterFailures[lp] = failure;
                 _lpCounters.Remove(lp);
@@ -360,7 +367,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         if (_warmingRootVp.Remove(lp))
         {
             warming = true;
-            try { _ = rootCounter.NextValue(); } catch { }
+            WarmCounter(rootCounter);
             return null;
         }
 
@@ -369,12 +376,19 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             float val = rootCounter.NextValue();
             return float.IsFinite(val) && val >= 0f ? val : null;
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("CpuRootVpSampleFailed", TraceEventType.Verbose, error: ex);
             _rootVpCounters.Remove(lp);
             rootCounter.Dispose();
             return null;
         }
+    }
+
+    private static void WarmCounter(CounterHandle counter)
+    {
+        try { _ = counter.NextValue(); }
+        catch (Exception ex) { CoreDiagnostics.Report("CpuCounterWarmupFailed", TraceEventType.Verbose, error: ex); }
     }
 
     private void WarmCountersLocked()
@@ -384,7 +398,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             if (_lpCounters.TryGetValue(lp, out var c))
             {
                 _warmingLp.Remove(lp);
-                try { _ = c.NextValue(); } catch { }
+                WarmCounter(c);
             }
         }
         foreach (int lp in _warmingRootVp.ToArray())
@@ -392,7 +406,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             if (_rootVpCounters.TryGetValue(lp, out var c))
             {
                 _warmingRootVp.Remove(lp);
-                try { _ = c.NextValue(); } catch { }
+                WarmCounter(c);
             }
         }
     }
@@ -691,7 +705,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         var items = vmResponse.Data?.Where(item => item != null).ToArray() ?? [];
         var allowedMap = new Dictionary<Guid, IReadOnlySet<int>>();
 
-        var scheduler = HyperVSchedulerService.GetSchedulerType();
+        var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
         if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core && items.Any(vm => vm!.IsRunning))
         {
             try

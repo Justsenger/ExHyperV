@@ -211,9 +211,9 @@ internal static class ConsoleConnectionChecks
 
         var backend = new FakeBackend();
         using var connection = new HvRdpConsoleConnection(Options(), true, backend);
-        var output = connection.AudioOutput!;
-        var input = connection.AudioInput!;
-        check(output is not null && input is not null && !(output is IConsoleAudioInput) && !(input is IConsoleAudioOutput)
+        var output = connection.AudioOutput ?? throw new InvalidOperationException("Missing audio output");
+        var input = connection.AudioInput ?? throw new InvalidOperationException("Missing audio input");
+        check(output is not IConsoleAudioInput && input is not IConsoleAudioOutput
             && !output.IsAvailable && !input.IsAvailable && input.Format is null
             && !input.SendAudio(new(48000, 2, ConsoleAudioSampleFormat.Signed16LittleEndian), new byte[8]),
             "RdpEnhanced audio channels start unavailable and keep output/input surfaces distinct");

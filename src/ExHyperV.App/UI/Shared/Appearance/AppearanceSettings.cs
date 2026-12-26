@@ -28,8 +28,9 @@ internal sealed partial record AppearanceSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "ExHyperV", "WinUI3", "appearance.json");
 
-    public static AppearanceSettings Load()
+    public static AppearanceSettings Load(out Exception? loadError)
     {
+        loadError = null;
         try
         {
             string path = File.Exists(FilePath) ? FilePath : LegacyFilePath;
@@ -51,7 +52,7 @@ internal sealed partial record AppearanceSettings
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            // A missing or damaged preference must not prevent the application from opening.
+            loadError = exception;
             return new();
         }
     }

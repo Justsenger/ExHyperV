@@ -10,13 +10,13 @@ internal sealed class VmGroupTransactions(
     Func<Guid, VmGroupKind, Task<VmGroup>> retype)
 {
     private static VmGroup Require(VmGroupSnapshot snapshot, Guid id) => snapshot.Groups.FirstOrDefault(g => g.Id == id)
-        ?? throw new InvalidOperationException(Properties.Resources.VmGroup_NoLongerExists);
+        ?? throw new InvalidOperationException(SR.VmGroup_NoLongerExists);
 
     private Task Member(string method, string parent, string child) =>
         invoke(method, new Dictionary<string, object> { ["Collection"] = parent, ["Member"] = child });
 
     private static Exception RecoveryFailed(Exception error, Exception recovery) =>
-        new AggregateException(Properties.Resources.VmGroup_RecoveryFailed, error, recovery);
+        new AggregateException(SR.VmGroup_RecoveryFailed, error, recovery);
 
     private static OperationOutcomeUnknownException UnknownRecovery(Exception error, OperationOutcomeUnknownException recovery) =>
         new(ApiResponse.Fail(error.Message + Environment.NewLine + recovery.Message, recovery.Result.Code,
@@ -29,7 +29,7 @@ internal sealed class VmGroupTransactions(
         var before = await read();
         var original = Require(before, id);
         if (original.Kind == kind) return original;
-        if (!original.IsEmpty) throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+        if (!original.IsEmpty) throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
         var parents = before.Groups.Where(g => g.ChildIds.Contains(id)).Select(g => g.Id).ToArray();
         var replacementId = Guid.NewGuid();
         async Task<VmGroup> VerifyReplacement()
@@ -38,7 +38,7 @@ internal sealed class VmGroupTransactions(
             var replacement = Require(current, replacementId);
             if (replacement.Kind != kind || replacement.Name != original.Name ||
                 parents.Any(p => !Require(current, p).ChildIds.Contains(replacementId)))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
             return replacement;
         }
         try
@@ -55,11 +55,11 @@ internal sealed class VmGroupTransactions(
             // Refuse to destroy a group changed concurrently by another management tool.
             if (!Require(ready, id).IsEmpty || Require(ready, id).Name != original.Name ||
                 ready.Groups.Any(g => g.ChildIds.Contains(id)))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
             await VerifyReplacement();
             await invoke("DestroyCollection", new Dictionary<string, object> { ["Collection"] = original.Path });
             if ((await read()).Groups.Any(g => g.Id == id || g.ChildIds.Contains(id)))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
             return await VerifyReplacement();
         }
         catch (Exception error) when (error is not OperationOutcomeUnknownException)
@@ -71,7 +71,7 @@ internal sealed class VmGroupTransactions(
                 if (!current.Groups.Any(g => g.Id == id))
                 {
                     if (current.Groups.Any(g => g.ChildIds.Contains(id)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     return await VerifyReplacement();
                 }
                 var failures = new List<Exception>();
@@ -88,12 +88,12 @@ internal sealed class VmGroupTransactions(
                 }
                 current = await read();
                 if (parents.Any(p => !Require(current, p).ChildIds.Contains(id)))
-                    throw new AggregateException(Properties.Resources.VmGroup_VerifyFailed, failures);
+                    throw new AggregateException(SR.VmGroup_VerifyFailed, failures);
                 // Only discard the staged group once the original's relationships are confirmed.
                 if (current.Groups.FirstOrDefault(g => g.Id == replacementId) is { } staged)
                 {
                     if (!staged.IsEmpty || current.Groups.Any(g => g.ChildIds.Contains(replacementId) && !parents.Contains(g.Id)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     foreach (var parent in parents)
                     {
                         current = await read();
@@ -103,7 +103,7 @@ internal sealed class VmGroupTransactions(
                     }
                     current = await read();
                     if (!Require(current, replacementId).IsEmpty || current.Groups.Any(g => g.ChildIds.Contains(replacementId)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     try { await invoke("DestroyCollection", new Dictionary<string, object> { ["Collection"] = staged.Path }); }
                     catch (Exception cleanupFailure) when (cleanupFailure is not OperationOutcomeUnknownException) { if ((await read()).Groups.Any(g => g.Id == replacementId)) throw; }
                 }
@@ -111,7 +111,7 @@ internal sealed class VmGroupTransactions(
                 Require(current, id);
                 if (current.Groups.Any(g => g.Id == replacementId || g.ChildIds.Contains(replacementId)) ||
                     parents.Any(p => !Require(current, p).ChildIds.Contains(id)))
-                    throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                    throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
             }
             catch (OperationOutcomeUnknownException recovery) { throw UnknownRecovery(error, recovery); }
             catch (Exception recovery) { throw RecoveryFailed(error, recovery); }
@@ -154,7 +154,7 @@ internal sealed class VmGroupTransactions(
         var restored = await read();
         if (removed.Any(i => !HasEdge(restored, i)) || (targetId is Guid dest &&
             added.Any(i => (i.IsGroup ? Require(restored, dest).ChildIds : Require(restored, dest).VmIds).Contains(i.Id))))
-            throw new AggregateException(Properties.Resources.VmGroup_VerifyFailed, failures);
+            throw new AggregateException(SR.VmGroup_VerifyFailed, failures);
     }
 
     public async Task<Guid> CreateAsync(string name, VmGroupKind kind, Guid? parentId)
@@ -177,7 +177,7 @@ internal sealed class VmGroupTransactions(
             var confirmed = await read();
             Require(confirmed, id);
             if (parent != null && !Require(confirmed, parent.Id).ChildIds.Contains(id))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
             return id;
         }
         catch (Exception error) when (error is not OperationOutcomeUnknownException)
@@ -190,18 +190,18 @@ internal sealed class VmGroupTransactions(
                 {
                     // Never delete contents/links another tool added while this operation was in flight.
                     if (!created.IsEmpty || current.Groups.Any(g => g.ChildIds.Contains(id) && g.Id != parentId))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     if (parentId is Guid destination && current.Groups.FirstOrDefault(g => g.Id == destination) is { } owner && owner.ChildIds.Contains(id))
                         await Member("RemoveMember", owner.Path, created.Path);
                     current = await read();
                     if (!Require(current, id).IsEmpty || current.Groups.Any(g => g.ChildIds.Contains(id)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     try { await invoke("DestroyCollection", new Dictionary<string, object> { ["Collection"] = created.Path }); }
                     catch (Exception cleanupFailure) when (cleanupFailure is not OperationOutcomeUnknownException) { if ((await read()).Groups.Any(g => g.Id == id)) throw; }
                 }
                 var cleaned = await read();
                 if (cleaned.Groups.Any(g => g.Id == id || g.ChildIds.Contains(id)))
-                    throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                    throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                 if (parentId is Guid originalParentId)
                 {
                     var original = Require(before, originalParentId);
@@ -209,7 +209,7 @@ internal sealed class VmGroupTransactions(
                     if (!original.ChildIds.IsSubsetOf(restored.ChildIds) || !original.VmIds.IsSubsetOf(restored.VmIds)
                         || before.Groups.Where(g => g.ChildIds.Contains(originalParentId))
                             .Any(g => !Require(cleaned, g.Id).ChildIds.Contains(originalParentId)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                 }
                 // Empty collections accept either member type on the next operation. Do not destroy/recreate
                 // an existing empty parent again merely to restore its invisible type after a failed create.
@@ -239,7 +239,7 @@ internal sealed class VmGroupTransactions(
             await invoke("DestroyCollection", new Dictionary<string, object> { ["Collection"] = group.Path });
             var after = await read();
             if (after.Groups.Any(g => g.Id == id || g.ChildIds.Contains(id)))
-                throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
         }
         catch (Exception error) when (error is not OperationOutcomeUnknownException)
         {
@@ -250,7 +250,7 @@ internal sealed class VmGroupTransactions(
                 if (!current.Groups.Any(g => g.Id == id))
                 {
                     if (current.Groups.Any(g => g.ChildIds.Contains(id)))
-                        throw new InvalidOperationException(Properties.Resources.VmGroup_VerifyFailed);
+                        throw new InvalidOperationException(SR.VmGroup_VerifyFailed);
                     return;
                 }
                 var failures = new List<Exception>();
@@ -282,7 +282,7 @@ internal sealed class VmGroupTransactions(
                 var result = Require(restored, id);
                 if (!group.VmIds.IsSubsetOf(result.VmIds) || !group.ChildIds.IsSubsetOf(result.ChildIds)
                     || parents.Any(p => !Require(restored, p).ChildIds.Contains(id)))
-                    throw new AggregateException(Properties.Resources.VmGroup_VerifyFailed, failures);
+                    throw new AggregateException(SR.VmGroup_VerifyFailed, failures);
             }
             catch (OperationOutcomeUnknownException recovery) { throw UnknownRecovery(error, recovery); }
             catch (Exception recovery) { throw RecoveryFailed(error, recovery); }

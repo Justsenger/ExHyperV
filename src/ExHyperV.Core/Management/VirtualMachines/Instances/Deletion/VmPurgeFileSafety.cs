@@ -8,7 +8,7 @@ internal sealed record VmPurgeConfigFiles(IReadOnlyList<VmPurgeDiskFile> Files,
     IReadOnlyList<string> Directories, IReadOnlyDictionary<string, string> Retained);
 
 /// <summary>彻底删除只处理明确的配置文件与空目录，不沿重解析点或递归删除未知内容。</summary>
-internal static class VmPurgeFileSafety
+internal static partial class VmPurgeFileSafety
 {
     // Hyper-V 的配置/运行状态格式；虚拟磁盘、ISO、RCT/MRT 等不属于此清理入口。
     // https://learn.microsoft.com/windows-server/virtualization/hyper-v/deploy/upgrade-virtual-machine-version-in-hyper-v-on-windows-or-windows-server
@@ -150,9 +150,9 @@ internal static class VmPurgeFileSafety
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateDirectoryW(string path, nint security);
+    private static partial bool CreateDirectoryW(string path, nint security);
 
     internal static void DeleteOwnedPath(string path, string identity, bool directory)
     {

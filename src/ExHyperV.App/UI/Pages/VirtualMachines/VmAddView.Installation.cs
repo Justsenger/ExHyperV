@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExHyperV.App.Backend;
 using System.Buffers.Binary;
 using System.Globalization;
@@ -22,7 +23,8 @@ public sealed partial class VmAddView
     private readonly ToggleSwitch bypass = Toggle(), autoLogon = Toggle();
     private readonly TextBlock logonTitle = Label(T("Wizard_AutoLogon"));
     private readonly SettingInfoButton logonHelp = Info("Wizard_AutoLogon", "Wizard_AutoLogonInfo");
-    private UIElement? installForm;
+    private UIElement? installForm, utilityForm;
+    private readonly TextBlock utilityType = Label(""), utilityArchitecture = Label(""), utilityVersion = Label(""), utilityLanguages = Label("");
     private Button? startInstall;
     private WindowsInstallStatus? installStatus;
     private string? installErrorDetail;
@@ -45,9 +47,22 @@ public sealed partial class VmAddView
         submitted = installError = false;
         installStatus = null;
         installErrorDetail = null;
-        EnsureInstallForm();
         editions.Items.Clear();
-        foreach (var edition in probe.Editions.Where(e => e.IsCompatible))
+        if (probe.UtilityMedia is { } medium)
+        {
+            password.Password = "";
+            utilityForm ??= Card(Tiles(Field("Wizard_MediaType", utilityType), Field("Wizard_MediaArchitecture", utilityArchitecture),
+                Field("Wizard_MediaVersion", utilityVersion), Field("Wizard_Language", utilityLanguages)));
+            SetDetail(utilityType, T(medium.Kind == WindowsUtilityMediaKind.WindowsPe ? "Wizard_WindowsPeType" : "Wizard_ValidationOsType"));
+            SetDetail(utilityArchitecture, medium.Architecture == "arm64" ? "ARM64" : "x64");
+            SetDetail(utilityVersion, medium.Version.ToString());
+            SetDetail(utilityLanguages, string.Join(", ", medium.Languages));
+            Render();
+            return;
+        }
+        EnsureInstallForm();
+        var choices = IsX64Preview ? probe.X64PreviewEditions : probe.Editions.Where(e => e.IsCompatible);
+        foreach (var edition in choices)
             editions.Items.Add(new ComboBoxItem
             {
                 Content = edition.DisplayName, IsEnabled = !edition.RequiresKeyWarning && edition.Languages.Count > 0,
@@ -57,8 +72,15 @@ public sealed partial class VmAddView
         string actual = receipt.ActualName!;
         account.Text = AppBackend.Current.Lifecycle.IsValidAdministratorName(id, actual, "Admin") ? "Admin" : "LocalUser";
         password.Password = "";
+        account.IsEnabled = password.IsEnabled = bypass.IsEnabled = autoLogon.IsEnabled = !IsX64Preview;
         autoLogon.IsOn = bypass.IsOn = true;
         Render();
+
+        static void SetDetail(TextBlock field, string value)
+        {
+            field.Text = value;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, value);
+        }
     }
 
     private void EnsureInstallForm()
@@ -107,6 +129,19 @@ public sealed partial class VmAddView
     private bool ValidateInstall()
     {
         if (submitted || step != 4 || receipt?.VmId is not { } id) return false;
+        if (probe?.UtilityMedia is { } medium)
+        {
+            notice.Show(T(medium.Kind == WindowsUtilityMediaKind.WindowsPe ? "Wizard_WindowsPeInfo" : "Wizard_ValidationOsInfo"),
+                InfoBarSeverity.Informational);
+            if (startInstall != null) startInstall.IsEnabled = false;
+            return false;
+        }
+        if (IsX64Preview)
+        {
+            notice.Show(T("Wizard_X64PreviewOnly"), InfoBarSeverity.Informational);
+            if (startInstall != null) startInstall.IsEnabled = false;
+            return false;
+        }
         string? key = Edition == null || languages.SelectedItem == null ? "Wizard_SelectEdition"
             : !AppBackend.Current.Lifecycle.IsValidAdministratorName(id, receipt.ActualName!, account.Text) ? "Wizard_InvalidUser"
             : Edition.RequiresPassword && password.Password.Length == 0 ? "Wizard_ServerPassword" : null;
@@ -118,7 +153,7 @@ public sealed partial class VmAddView
 
     private void BeginInstall()
     {
-        if (!ValidateInstall() || receipt is not { VmId: { } vm } created || Edition is not { } edition) return;
+        if (probe?.IsSupported != true || !ValidateInstall() || receipt is not { VmId: { } vm } created || Edition is not { } edition) return;
         var iso = mediaPath;
         var gen = Generation;
         var index = edition.Index;
@@ -159,7 +194,7 @@ public sealed partial class VmAddView
     {
         if (!submitted)
         {
-            bodies[3].Content = installForm;
+            bodies[3].Content = probe?.UtilityMedia == null ? installForm : utilityForm;
             ActionButton("Wizard_Done", () => Closed?.Invoke());
             startInstall = ActionButton("Wizard_Start", BeginInstall, true);
             ValidateInstall();
@@ -246,7 +281,7 @@ public sealed partial class VmAddView
             if (File.Exists(LivePreviewPreferencePath))
                 return !string.Equals(File.ReadAllText(LivePreviewPreferencePath).Trim(), "0", StringComparison.Ordinal);
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Installation", "PreviewPreferenceReadFailed", ex, TraceEventType.Warning); }
         return true;
     }
 
@@ -257,7 +292,7 @@ public sealed partial class VmAddView
             Directory.CreateDirectory(AppDiagnostics.DataDirectory);
             File.WriteAllText(LivePreviewPreferencePath, enabled ? "1" : "0");
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Installation", "PreviewPreferenceWriteFailed", ex, TraceEventType.Warning); }
     }
 
     private void ToggleInstallLivePreview()
@@ -367,7 +402,7 @@ public sealed partial class VmAddView
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                catch { }
+                catch (Exception ex) { AppDiagnostics.FailureOnce("Installation", "PreviewRefreshFailed", ex, TraceEventType.Warning); }
 
                 try { await Task.Delay(1200, token).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }

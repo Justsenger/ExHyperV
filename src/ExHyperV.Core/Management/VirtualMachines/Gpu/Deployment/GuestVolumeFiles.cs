@@ -24,7 +24,7 @@ internal enum GuestDirectoryJunctionStatus
 
 // Paths used after mounting are relative to a specific volume GUID. Hold each
 // directory open without write/delete sharing until the operation below it ends.
-internal sealed class GuestVolumeFiles : IDisposable
+internal sealed partial class GuestVolumeFiles : IDisposable
 {
     private readonly SafeFileHandle rootHandle;
     private readonly uint volumeSerial;
@@ -83,14 +83,16 @@ internal sealed class GuestVolumeFiles : IDisposable
         catch { handle.Dispose(); throw; }
     }
 
-    internal SafeFileHandle OpenReadOnlyInboxFile(string path)
+    internal SafeFileHandle OpenReadOnlyInboxFile(string path) => OpenReadOnlyInboxFile(path, out _);
+
+    private SafeFileHandle OpenReadOnlyInboxFile(string path, out FileInformation info)
     {
         CheckLeafName(path);
         using var parents = PinDirectory(Path.GetDirectoryName(path)!);
         var handle = Open(path, 0x80000080u /* GENERIC_READ | FILE_READ_ATTRIBUTES */, 1u, 3, directory: false);
         try
         {
-            var info = CheckLeafOnGuestVolume(handle, path);
+            info = CheckLeafOnGuestVolume(handle, path);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new GuestVolumeBoundaryException(SR.Gpu_GuestSystemFileIsReparsePoint(path));
             return handle;
@@ -256,10 +258,12 @@ internal sealed class GuestVolumeFiles : IDisposable
         DeleteByHandle(handle, dirInfo.Attributes);
     }
 
-    internal bool MatchesSource(string source, string destination)
+    internal bool MatchesSource(string source, string destination, bool requireSingleLink = false, bool requireReadOnly = false)
     {
         using var parents = PinDirectory(Path.GetDirectoryName(destination)!);
-        using var handle = OpenReadOnlyInboxFile(destination);
+        using var handle = OpenReadOnlyInboxFile(destination, out var destInfo);
+        if (requireSingleLink && destInfo.Links != 1) return false;
+        if (requireReadOnly && !destInfo.Attributes.HasFlag(FileAttributes.ReadOnly)) return false;
         using var target = new FileStream(handle, FileAccess.Read);
         using var inputHandle = Open(source, 0x80000080, 7, 3, directory: false);
         if (!GetFileInformationByHandle(inputHandle, out var info) || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
@@ -392,15 +396,18 @@ internal sealed class GuestVolumeFiles : IDisposable
         {
             Creation = creationTime,
             Write = writeTime,
-            Attributes = attributes
+            Attributes = (uint)attributes
         };
         if (!SetFileInformationByHandle(handle, 0, ref basic, (uint)Marshal.SizeOf<BasicInfo>()))
             throw new Win32Exception(Marshal.GetLastWin32Error());
     }
 
-    private static long ToPositiveFileTime(System.Runtime.InteropServices.ComTypes.FILETIME value)
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeFileTime { internal uint dwLowDateTime, dwHighDateTime; }
+
+    private static long ToPositiveFileTime(NativeFileTime value)
     {
-        long raw = ((long)(uint)value.dwHighDateTime << 32) | (uint)value.dwLowDateTime;
+        long raw = ((long)value.dwHighDateTime << 32) | value.dwLowDateTime;
         return raw > 0 ? raw : 0;
     }
 
@@ -411,12 +418,13 @@ internal sealed class GuestVolumeFiles : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct BasicInfo { internal long Creation, Access, Write, Change; internal FileAttributes Attributes; }
+    internal struct BasicInfo { internal long Creation, Access, Write, Change; internal uint Attributes; }
     [StructLayout(LayoutKind.Sequential)]
-    private struct FileInformation
+    internal struct FileInformation
     {
-        internal FileAttributes Attributes;
-        internal System.Runtime.InteropServices.ComTypes.FILETIME Creation, Access, Write;
+        internal uint RawAttributes;
+        internal NativeFileTime Creation, Access, Write;
+        internal readonly FileAttributes Attributes => (FileAttributes)RawAttributes;
         internal uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
     }
 
@@ -685,25 +693,30 @@ internal sealed class GuestVolumeFiles : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private struct IoStatusBlock { internal nint Status, Information; }
 
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern int NtCreateFile(out nint fileHandle, uint desiredAccess, ref ObjectAttributes objectAttributes,
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtCreateFile(out nint fileHandle, uint desiredAccess, ref ObjectAttributes objectAttributes,
         ref IoStatusBlock ioStatusBlock, nint allocationSize, uint fileAttributes, uint shareAccess,
         uint createDisposition, uint createOptions, nint eaBuffer, uint eaLength);
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern uint RtlNtStatusToDosError(int status);
-    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern bool DeviceIoControl(SafeFileHandle device, uint controlCode, byte[]? inBuffer, uint inSize,
-        byte[]? outBuffer, uint outSize, out uint bytesReturned, nint overlapped);
+    [LibraryImport("ntdll.dll")]
+    private static partial uint RtlNtStatusToDosError(int status);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle device, uint controlCode, byte[]? inBuffer, uint inSize,
+        Span<byte> outBuffer, uint outSize, out uint bytesReturned, nint overlapped);
 
-    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, nint security, uint disposition, uint flags, nint template);
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation info);
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int kind, ref BasicInfo info, uint size);
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte[] data, uint size);
-    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
-    private static extern bool SetFileInformationByHandleExDword(SafeFileHandle file, int kind, ref uint data, uint size);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string path, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation info);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle file, int kind, ref BasicInfo info, uint size);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte[] data, uint size);
+    [LibraryImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetFileInformationByHandleExDword(SafeFileHandle file, int kind, ref uint data, uint size);
     public void Dispose() => rootHandle.Dispose();
 }

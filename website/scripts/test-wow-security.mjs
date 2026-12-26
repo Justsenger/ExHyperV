@@ -2087,7 +2087,7 @@ test('server conditions snapshot overrides local view gates and surfaces server 
     assert.match(host.innerHTML, /data-topo-smt="Inherit"\s+disabled/);
     assert.ok(host.innerHTML.includes('后端锁定超线程'));
 
-    devicesMod.renderSerialWorkbench(host, {
+    const serialContext = {
       state: appCtx.state,
       vm,
       isLive: true,
@@ -2095,8 +2095,17 @@ test('server conditions snapshot overrides local view gates and surfaces server 
       INITIAL_SERIAL_PORTS: [{ portNumber: 1, name: 'COM 1', pipePath: '' }],
       renderTitleFirstKvItemHtml: ({ title, stateText }) => `<div>${title}:${stateText}</div>`,
       renderSettingLabelHtml: appCtx.renderSettingLabelHtml
-    });
+    };
+    devicesMod.renderSerialWorkbench(host, serialContext);
     assert.ok(host.innerHTML.includes('后端锁定串口'));
+    detail.conditions.fields['Serial.Ports'].reason = 'COM "1" & "2"';
+    Object.assign(appCtx.state, { serialMode: 'config', serialEditVmId: vm.id, serialEditPortNumber: 1 });
+    devicesMod.renderSerialWorkbench(host, serialContext);
+    assert.match(host.innerHTML, /id="serialSubDebugSwitch"[^>]*title="COM &quot;1&quot; &amp; &quot;2&quot;"/);
+
+    appCtx.extensions = { visible: () => true, available: () => false, reason: () => 'A & "B"' };
+    appCtx.renderConsoleTab(host);
+    assert.match(host.innerHTML, /data-console-subtab="external" disabled title="A &amp; &quot;B&quot;"/);
 
     devicesMod.renderVtpmWorkbench(host, {
       state: appCtx.state,

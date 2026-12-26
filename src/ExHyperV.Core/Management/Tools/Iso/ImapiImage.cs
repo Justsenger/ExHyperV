@@ -4,7 +4,7 @@ using ExHyperV.Tools;
 namespace ExHyperV.Services;
 
 // IMAPI2FS ABI (imapi2fs.h).
-internal static unsafe class ImapiImage
+internal static unsafe partial class ImapiImage
 {
     private static readonly Guid DirectoryInterface = new("2C941FDC-975B-59BE-A960-9A2A262853A5");
 
@@ -56,4 +56,23 @@ internal static unsafe class ImapiImage
         }
         finally { Marshal.FreeBSTR(path); }
     }
+
+    // IFsiDirectoryItem::AddFile retains its own reference to the input IStream.
+    internal static void AddFile(NativeComInterface parent, string name, byte[] data)
+    {
+        nint pointer;
+        fixed (byte* input = data) pointer = SHCreateMemStream(input, (uint)data.Length);
+        if (pointer == 0) throw new OutOfMemoryException();
+        using var stream = new NativeComInterface(pointer);
+        nint path = Marshal.StringToBSTR(name);
+        try
+        {
+            var addFile = (delegate* unmanaged[Stdcall]<nint, nint, nint, int>)parent.Slot(24);
+            Marshal.ThrowExceptionForHR(addFile(parent.Pointer, path, stream.Pointer));
+        }
+        finally { Marshal.FreeBSTR(path); }
+    }
+
+    [LibraryImport("shlwapi.dll")]
+    private static partial nint SHCreateMemStream(byte* initialData, uint bytes);
 }

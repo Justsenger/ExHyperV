@@ -202,8 +202,8 @@ public sealed class PcieAssignmentSession
                                 if (!mmio.HasData)
                                     return Fail(PcieAssignmentError.MmioCheck, mmio.Error);
                                 if (mmio.Data == MmioCheckResultType.NeedsExpansion)
-                                    return Ask(PcieAssignmentStep.ConfirmMmio, Properties.Resources.PCIePage_Title_MmioSpaceTooSmall,
-                                        string.Format(Properties.Resources.PCIePage_Msg_ConfirmMmioUpdate, _targetDisplay));
+                                    return Ask(PcieAssignmentStep.ConfirmMmio, SR.PCIePage_Title_MmioSpaceTooSmall,
+                                        SR.PCIePage_Msg_ConfirmMmioUpdate(_targetDisplay));
                             }
                             break;
                         case 1:
@@ -212,12 +212,12 @@ public sealed class PcieAssignmentSession
                                 int hostGpuCount = _devices.Count(d => IsDisplay(d) && HostPcieService.ToInternalStatus(d.Assignment) == HostPcieService.HostKey);
                                 if (hostGpuCount <= 1)
                                     return Ask(PcieAssignmentStep.ConfirmLastGpu,
-                                        Properties.Resources.PCIePage_Title_LastGpuWarning,
-                                        string.Format(Properties.Resources.PCIePage_Msg_LastGpuWarning, _device.FriendlyName));
+                                        SR.PCIePage_Title_LastGpuWarning,
+                                        SR.PCIePage_Msg_LastGpuWarning(_device.FriendlyName));
                                 if (_device.OnPostPath)
                                     return Ask(PcieAssignmentStep.ConfirmLastGpu,
-                                        Properties.Resources.PCIePage_Title_LastGpuWarning,
-                                        string.Format(Properties.Resources.PCIePage_Msg_PostPathGpuWarning, _device.FriendlyName));
+                                        SR.PCIePage_Title_LastGpuWarning,
+                                        SR.PCIePage_Msg_PostPathGpuWarning(_device.FriendlyName));
                             }
                             break;
                         case 2:
@@ -230,17 +230,17 @@ public sealed class PcieAssignmentSession
                                 var systemDisks = disks.Data.Where(d => d.IsSystem || d.IsBoot).ToList();
                                 if (systemDisks.Count > 0)
                                     return Fail(PcieAssignmentError.SystemDisk,
-                                        string.Format(Properties.Resources.PCIePage_Msg_StorageHasSystemDisk, DiskList(systemDisks)));
+                                        SR.PCIePage_Msg_StorageHasSystemDisk(DiskList(systemDisks)));
                                 var specialDisks = disks.Data.Where(d => d.HasSpecialFiles).ToList();
                                 if (specialDisks.Count > 0)
                                     return Fail(PcieAssignmentError.SystemDisk,
-                                        string.Format(Properties.Resources.PCIePage_Msg_StorageHasSpecialDisk, DiskList(specialDisks)));
+                                        SR.PCIePage_Msg_StorageHasSpecialDisk(DiskList(specialDisks)));
                                 _controllerDisks = disks.Data.ToList();
                                 _onlineDisks = _controllerDisks.Where(d => !d.IsOffline).ToList();
                                 if (_onlineDisks.Count > 0)
                                     return Ask(PcieAssignmentStep.ConfirmOfflineDisks,
-                                        Properties.Resources.PCIePage_Title_StorageOffline,
-                                        string.Format(Properties.Resources.PCIePage_Msg_StorageOffline, DiskList(_onlineDisks)));
+                                        SR.PCIePage_Title_StorageOffline,
+                                        SR.PCIePage_Msg_StorageOffline(DiskList(_onlineDisks)));
                             }
                             break;
                         case 3:
@@ -249,9 +249,8 @@ public sealed class PcieAssignmentSession
                                 var inputDevices = _device.IncludedDevices.Where(IsInputDevice).ToList();
                                 if (inputDevices.Count > 0)
                                     return Ask(PcieAssignmentStep.ConfirmInputDevices,
-                                        Properties.Resources.PCIePage_Title_InputDeviceWarning,
-                                        string.Format(Properties.Resources.PCIePage_Msg_InputDeviceWarning,
-                                            _device.FriendlyName,
+                                        SR.PCIePage_Title_InputDeviceWarning,
+                                        SR.PCIePage_Msg_InputDeviceWarning(_device.FriendlyName,
                                             string.Join("\n", inputDevices.Select(d => $"• {d.Name}"))));
                             }
                             break;
@@ -266,8 +265,8 @@ public sealed class PcieAssignmentSession
                                         HostPcieService.CardKey(d.Path) == cardKey).ToList();
                                 if (_companions.Count > 0)
                                     return Ask(PcieAssignmentStep.ConfirmCompanions,
-                                        Properties.Resources.PCIePage_Title_CompanionDevice,
-                                        string.Format(Properties.Resources.PCIePage_Msg_CompanionDevice, _device.FriendlyName,
+                                        SR.PCIePage_Title_CompanionDevice,
+                                        SR.PCIePage_Msg_CompanionDevice(_device.FriendlyName,
                                             string.Join("\n\n", _companions.Select(d => "• " + d.FriendlyName)),
                                             _targetDisplay));
                             }
@@ -339,7 +338,7 @@ public sealed class PcieAssignmentSession
 
         return errors.Count > 0
             ? Fail(PcieAssignmentError.Execution,
-                string.Format(Properties.Resources.PCIePage_Error_ExecutionGeneric, string.Join("\n", errors)), true)
+                SR.PCIePage_Error_ExecutionGeneric(string.Join("\n", errors)), true)
             : Publish(new(PcieAssignmentStep.Completed, RefreshRequired: true));
     }
 
@@ -390,7 +389,7 @@ public sealed class PcieAssignmentSession
     private PcieAssignmentState Ask(PcieAssignmentStep step, string title, string message) =>
         Publish(new(step, title, message, RefreshRequired: _refreshRequired, RequestId: Guid.NewGuid()));
     private PcieAssignmentState Fail(PcieAssignmentError error, string message, bool refresh = false) => Publish(new(
-        PcieAssignmentStep.Failed, error == PcieAssignmentError.Execution ? Properties.Resources.Dialog_Title_OperationFailed : Properties.Resources.Error_Title,
+        PcieAssignmentStep.Failed, error == PcieAssignmentError.Execution ? SR.Dialog_Title_OperationFailed : SR.Error_Title,
         message, error, refresh || _refreshRequired));
 
     private void Record(string name, string resourceId, ApiResponse result) =>

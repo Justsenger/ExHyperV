@@ -24,7 +24,7 @@ public sealed class ConsoleMediaTools
         this.requireAdministrator = requireAdministrator;
     }
 
-    [McpServerTool(Name = "console_clipboard_get", Title = "Read VM Clipboard", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_clipboard_get", Title = "Read VM Clipboard", ReadOnly = false, OpenWorld = false)]
     [Description("Read the latest clipboard payload received from the VM under RdpEnhanced (supports text, html, and image converted to standard image/png), truncating oversized text safely without touching the host clipboard.")]
     public Task<CallToolResult> ClipboardGet(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -120,7 +120,7 @@ public sealed class ConsoleMediaTools
         return ToolReply.Result(new { accepted = true, length = text.Length });
     });
 
-    [McpServerTool(Name = "console_audio_capture", Title = "Capture VM Audio Output", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_audio_capture", Title = "Capture VM Audio Output", ReadOnly = false, OpenWorld = false)]
     [Description("Record guest audio output under RdpEnhanced, returning silence/peak/RMS metrics and an optional audio/wav content block for multimodal audio inspection.")]
     public Task<CallToolResult> AudioCapture(
         [Description("sessionId returned by console_connect.")] Guid sessionId,

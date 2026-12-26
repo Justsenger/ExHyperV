@@ -36,12 +36,12 @@ namespace ExHyperV.Services
         internal static readonly string DismountedKey = "\u200BDismounted";
 
         internal static string NormalizeAssignmentTarget(string target) =>
-            IsLegacyResourceValue(target, "Host", "\u200B") ? HostKey : target;
+            IsLegacyResourceValue(target, nameof(SR.Common_Host), "\u200B") ? HostKey : target;
 
         internal static string NormalizeAssignmentStatus(string status)
         {
             status = NormalizeAssignmentTarget(status);
-            return IsLegacyResourceValue(status, "Status_Dismounted") ? DismountedKey : status;
+            return IsLegacyResourceValue(status, nameof(SR.Status_Dismounted)) ? DismountedKey : status;
         }
 
         internal static string GetAssignmentTargetKey(PcieAssignmentTarget target)
@@ -58,14 +58,14 @@ namespace ExHyperV.Services
         internal static string GetAssignmentDisplayName(string status)
         {
             status = NormalizeAssignmentStatus(status);
-            return status == HostKey ? Properties.Resources.Host
-                : status == DismountedKey ? Properties.Resources.Status_Dismounted : status;
+            return status == HostKey ? SR.Common_Host
+                : status == DismountedKey ? SR.Status_Dismounted : status;
         }
 
         private static bool IsLegacyResourceValue(string value, string resourceName, string prefix = "") =>
-            value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
+            value == prefix + SR.ResourceManager.GetString(resourceName,
                 System.Globalization.CultureInfo.GetCultureInfo("en-US")) ||
-            value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
+            value == prefix + SR.ResourceManager.GetString(resourceName,
                 System.Globalization.CultureInfo.GetCultureInfo("zh-CN"));
 
         private static string GetPureId(string? instanceId)
@@ -331,7 +331,7 @@ namespace ExHyperV.Services
                         TryAddDriveLetter(name, driveLetters);
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PciePageFileProbeFailed", TraceEventType.Verbose, error: ex); }
 
             try
             {
@@ -342,7 +342,7 @@ namespace ExHyperV.Services
                     TryAddDriveLetter(dumpFile, driveLetters);
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieCrashDumpProbeFailed", TraceEventType.Verbose, error: ex); }
 
             try
             {
@@ -350,7 +350,7 @@ namespace ExHyperV.Services
                 if (powerKey?.GetValue("HibernateEnabled") is int hiberEnabled && hiberEnabled != 0)
                     TryAddDriveLetter(Environment.SystemDirectory, driveLetters);
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieHibernationProbeFailed", TraceEventType.Verbose, error: ex); }
 
             var diskNumbers = new HashSet<int>();
             if (driveLetters.Count == 0) return diskNumbers;
@@ -370,7 +370,7 @@ namespace ExHyperV.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieSystemDiskMappingFailed", TraceEventType.Verbose, error: ex); }
 
             return diskNumbers;
         }
@@ -398,7 +398,7 @@ namespace ExHyperV.Services
                         return true;
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieIovCapabilityProbeFailed", TraceEventType.Verbose, error: ex); }
             return false;
         }
 
@@ -411,8 +411,9 @@ namespace ExHyperV.Services
                 using var svcKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\pcip");
                 return svcKey is null;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("PcipDriverProbeFailed", TraceEventType.Verbose, error: ex);
                 return false;
             }
         }
@@ -1153,11 +1154,11 @@ namespace ExHyperV.Services
                     if (!vm.HasData) return ApiResponse.Fail(SR.Pcie_AssignmentVmNotFound, kind: ApiErrorKind.NotFound);
                 }
                 if (string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase)) return ApiResponse.Ok();
-                var operations = PCIeCommands(targetKey, instanceId, path, currentKey);
+                var operations = await PCIeCommandsAsync(targetKey, instanceId, path, currentKey).ConfigureAwait(false);
                 // 仅当操作含必须关机才能修改的静态设置（如 SetGuestCache）时强制关闭目标 VM。
                 if (operations.Any(op => op.RequiresVmOff) && Guid.TryParse(targetKey, out var targetId))
                 {
-                    progress?.Report(Properties.Resources.Msg_PCIe_ShuttingDownVm);
+                    progress?.Report(SR.Msg_PCIe_ShuttingDownVm);
                     var stopped = await VmPowerService.EnsureStoppedForDeviceChangeAsync(targetId);
                     if (!stopped.Success) return stopped;
                 }
@@ -1171,7 +1172,7 @@ namespace ExHyperV.Services
                         if (outcome.ErrorKind == ApiErrorKind.OutcomeUnknown) return outcome;
                         if (IsBusyDisableFailure(operation, outcome))
                         {
-                            string busyMsg = string.Format(Properties.Resources.PCIePage_Error_DeviceBusy, deviceName);
+                            string busyMsg = SR.PCIePage_Error_DeviceBusy(deviceName);
                             outcome = ApiResponse.Fail(busyMsg, outcome.Code, outcome.ErrorSource, outcome.Exception, outcome.ErrorKind);
                         }
                         if (!deviceOperationStarted) return outcome;
@@ -1216,7 +1217,7 @@ namespace ExHyperV.Services
                 if (!string.IsNullOrWhiteSpace(match?.FriendlyName))
                     return match.FriendlyName;
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieDeviceNameLookupFailed", TraceEventType.Verbose, error: ex); }
             return instanceId;
         }
 
@@ -1270,13 +1271,13 @@ namespace ExHyperV.Services
             string cleanReason = reason.TrimEnd('。', '.');
             if (rollback.Restored)
             {
-                string msg = string.Format(Properties.Resources.PCIePage_Error_FailedRestoredToHost, deviceName, cleanReason);
+                string msg = SR.PCIePage_Error_FailedRestoredToHost(deviceName, cleanReason);
                 return ApiResponse.Fail(msg, originalFailure.Code, originalFailure.ErrorSource, originalFailure.Exception, originalFailure.ErrorKind);
             }
 
             string failedMsg = rollback.ReturnedToHost
-                ? string.Format(Properties.Resources.PCIePage_Error_FailedEnableAfterReturn, deviceName, cleanReason)
-                : string.Format(Properties.Resources.PCIePage_Error_FailedReturnToHost, deviceName, cleanReason);
+                ? SR.PCIePage_Error_FailedEnableAfterReturn(deviceName, cleanReason)
+                : SR.PCIePage_Error_FailedReturnToHost(deviceName, cleanReason);
 
             return ApiResponse.Fail(
                 failedMsg,
@@ -1381,11 +1382,11 @@ namespace ExHyperV.Services
 
             string? vmmsReason = null;
             try { vmmsReason = readVmmsReason(); }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieVmmsReasonReadFailed", TraceEventType.Verbose, error: ex); }
 
             string message = !string.IsNullOrWhiteSpace(vmmsReason)
-                ? string.Format(Properties.Resources.PCIePage_Error_PcipLoadFailedWithReason, vmmsReason.Trim())
-                : Properties.Resources.PCIePage_Error_PcipLoadFailedRestart;
+                ? SR.PCIePage_Error_PcipLoadFailedWithReason(vmmsReason.Trim())
+                : SR.PCIePage_Error_PcipLoadFailedRestart;
 
             return ApiResponse.Fail(message, finalResult.Code, finalResult.ErrorSource, finalResult.Exception, finalResult.ErrorKind);
         }
@@ -1413,7 +1414,7 @@ namespace ExHyperV.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { CoreDiagnostics.Report("PcieVmmsEventReadFailed", TraceEventType.Verbose, error: ex); }
             return null;
         }
 
@@ -1526,13 +1527,13 @@ namespace ExHyperV.Services
             }
         }
 
-        private static List<PCIeOperation> PCIeCommands(string targetKey, string instanceId, string path, string currentKey)
+        private static async Task<List<PCIeOperation>> PCIeCommandsAsync(string targetKey, string instanceId, string path, string currentKey)
         {
             var ops = new List<PCIeOperation>();
 
             // WmiSilent：某些设备不支持标准 Mount，已确认的失败沿用兼容处理；结果未知必须停止。
             PCIeOperation MountDeviceSilent(string locationPath) => new(
-                Properties.Resources.Status_MountingDevice, PCIeOpType.WmiSilent,
+                SR.Status_MountingDevice, PCIeOpType.WmiSilent,
                 WmiAction: () => WmiApi.InvokeAsync(
                     "SELECT * FROM Msvm_AssignableDeviceService",
                     "MountAssignableDevice",
@@ -1540,7 +1541,7 @@ namespace ExHyperV.Services
                     WmiScope.HyperV));
 
             PCIeOperation AddDevice(string devInstanceId, string locationPath, Guid vmId) => new(
-                Properties.Resources.Status_MountingDevice, PCIeOpType.Wmi,
+                SR.Status_MountingDevice, PCIeOpType.Wmi,
                 WmiAction: async () =>
                 {
                     string vmSettingPath;
@@ -1602,7 +1603,7 @@ namespace ExHyperV.Services
                 });
 
             PCIeOperation DismountDevice(string devInstanceId, string locationPath) => new(
-                Properties.Resources.Dismountdevice, PCIeOpType.Wmi,
+                SR.Status_DismountingDevices, PCIeOpType.Wmi,
                 WmiAction: () => DismountAssignableDeviceWithPcipRecoveryAsync(
                     devInstanceId,
                     () => WmiApi.InvokeAsync(
@@ -1623,7 +1624,7 @@ namespace ExHyperV.Services
                     ReadRecentVmmsPcipErrorReason));
 
             PCIeOperation RemoveDevice(string devInstanceId, string locationPath, Guid vmId) => new(
-                Properties.Resources.Dismountdevice, PCIeOpType.Wmi,
+                SR.Status_DismountingDevices, PCIeOpType.Wmi,
                 WmiAction: async () =>
                 {
                     var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
@@ -1672,7 +1673,7 @@ namespace ExHyperV.Services
 
             // AutomaticShutdownAction 可在虚拟机运行时修改。
             PCIeOperation SetAutoStop(Guid vmId) => new(
-                Properties.Resources.PCIeService_SetShutdownToTurnOff, PCIeOpType.Wmi,
+                SR.PCIeService_SetShutdownToTurnOff, PCIeOpType.Wmi,
                 WmiAction: () => WmiApi.WithObjectAsync(
                     $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                     obj => obj["AutomaticShutdownAction"] = (ushort)2,
@@ -1685,7 +1686,7 @@ namespace ExHyperV.Services
 
             // 此字段仅能在虚拟机关闭时修改。
             PCIeOperation SetGuestCache(Guid vmId) => new(
-                Properties.Resources.Action_EnableCpuCacheControl, PCIeOpType.Wmi,
+                SR.Action_EnableCpuCacheControl, PCIeOpType.Wmi,
                 WmiAction: () => WmiApi.WithObjectAsync(
                     $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                     obj => obj["GuestControlledCacheTypes"] = true,
@@ -1699,7 +1700,7 @@ namespace ExHyperV.Services
 
             // 当目标 VM 启用动态内存且最小内存小于启动内存时，顺手将最小内存拉齐到启动内存。
             PCIeOperation AlignDynamicMemory(Guid vmId) => new(
-                Properties.Resources.Action_EnableCpuCacheControl, PCIeOpType.Wmi,
+                SR.Action_EnableCpuCacheControl, PCIeOpType.Wmi,
                 WmiAction: () => VmMemoryService.AlignDynamicMemoryMinimumToStartupIfNeededAsync(vmId),
                 TouchesDeviceState: false);
 
@@ -1707,11 +1708,11 @@ namespace ExHyperV.Services
             bool guestCacheAlreadySet = false;
             if (targetKey != HostKey)
             {
-                var cacheResp = WmiApi.QueryAsync(
+                var cacheResp = await WmiApi.QueryAsync(
                     $"SELECT GuestControlledCacheTypes FROM Msvm_VirtualSystemSettingData " +
                     $"WHERE {VmIdentity.SettingsPredicate(Guid.Parse(targetKey))}",
                     obj => obj["GuestControlledCacheTypes"] is bool b && b,
-                    WmiScope.HyperV).GetAwaiter().GetResult();
+                    WmiScope.HyperV).ConfigureAwait(false);
                 if (!cacheResp.Success) throw new InvalidOperationException(cacheResp.Error);
                 if (cacheResp.Data is not { Count: > 0 }) throw new InvalidOperationException(SR.Pcie_TargetVmConfigNotFound);
                 guestCacheAlreadySet = cacheResp.Data.Any(x => x);
@@ -1721,7 +1722,7 @@ namespace ExHyperV.Services
             {
                 // 已卸除 → 主机：Mount 静默处理，某些设备（核显/NPU）不支持标准 Mount 但实际可用
                 ops.Add(MountDeviceSilent(path));
-                ops.Add(new(Properties.Resources.Status_EnablingDevice, PCIeOpType.PnpEnable));
+                ops.Add(new(SR.Status_EnablingDevice, PCIeOpType.PnpEnable));
             }
             else if (currentKey == DismountedKey && targetKey != HostKey)
             {
@@ -1735,7 +1736,7 @@ namespace ExHyperV.Services
                 ops.Add(SetAutoStop(Guid.Parse(targetKey)));
                 ops.Add(AlignDynamicMemory(Guid.Parse(targetKey)));
                 if (!guestCacheAlreadySet) ops.Add(SetGuestCache(Guid.Parse(targetKey)));
-                ops.Add(new(Properties.Resources.Disabledevice, PCIeOpType.PnpDisable));
+                ops.Add(new(SR.Status_DisablingDevice, PCIeOpType.PnpDisable));
                 ops.Add(DismountDevice(instanceId, path));
                 ops.Add(AddDevice(instanceId, path, Guid.Parse(targetKey)));
             }
@@ -1752,7 +1753,7 @@ namespace ExHyperV.Services
                 // VM → 主机：Mount 静默处理，对齐 PS 版本行为
                 ops.Add(RemoveDevice(instanceId, path, Guid.Parse(currentKey)));
                 ops.Add(MountDeviceSilent(path));
-                ops.Add(new(Properties.Resources.Status_EnablingDevice, PCIeOpType.PnpEnable));
+                ops.Add(new(SR.Status_EnablingDevice, PCIeOpType.PnpEnable));
             }
 
             return ops;

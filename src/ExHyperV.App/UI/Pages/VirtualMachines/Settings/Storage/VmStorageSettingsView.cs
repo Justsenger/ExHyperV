@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using ExHyperV.App.Localization;
@@ -115,7 +117,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
                         var info = new FileInfo(path);
                         if (info.Exists) updates.Add((item, info.Length));
                     }
-                    catch { }
+                    catch (Exception ex) { AppDiagnostics.FailureOnce("Storage", "DiskSizeReadFailed", ex, TraceEventType.Warning); }
                 }
                 return updates;
             });

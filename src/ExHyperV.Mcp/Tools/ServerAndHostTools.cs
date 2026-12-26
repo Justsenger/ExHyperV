@@ -201,8 +201,8 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
         if (!guard.IsRestricted || disks.Count == 0)
             return disks as List<HostDiskInfo> ?? [.. disks];
 
-        string systemStatus = ExHyperV.Properties.Resources.Storage_DiskStatus_System;
-        string assignedTemplate = ExHyperV.Properties.Resources.Storage_DiskStatus_Assigned;
+        string systemStatus = ExHyperV.Properties.SR.Storage_DiskStatus_System;
+        string assignedTemplate = ExHyperV.Properties.SR.Storage_DiskStatus_Assigned;
         int placeholderIndex = assignedTemplate.IndexOf("{0}", StringComparison.Ordinal);
         string prefix = placeholderIndex >= 0 ? assignedTemplate[..placeholderIndex] : string.Empty;
         string suffix = placeholderIndex >= 0 ? assignedTemplate[(placeholderIndex + 3)..] : string.Empty;

@@ -160,36 +160,36 @@ namespace ExHyperV.Services
             if (p.DiskMode == 1)
             {
                 if (string.IsNullOrWhiteSpace(p.VhdPath))
-                    return Properties.Resources.VmPage_SelectExistVhdPath;
+                    return SR.VmPage_SelectExistVhdPath;
                 if (!File.Exists(p.VhdPath))
-                    return Properties.Resources.VmPage_ExistVhdNotFound;
+                    return SR.VmPage_ExistVhdNotFound;
             }
 
             if (!string.IsNullOrWhiteSpace(p.IsoPath) && !File.Exists(p.IsoPath))
-                return Properties.Resources.VmPage_IsoNotFound;
+                return SR.VmPage_IsoNotFound;
 
             if (p.IsolationType == "OpenHCL")
             {
                 if (string.IsNullOrWhiteSpace(p.OpenHclIgvmPath) || !File.Exists(p.OpenHclIgvmPath))
-                    return Properties.Resources.VmPage_OpenHclIgvmRequired;
+                    return SR.VmPage_OpenHclIgvmRequired;
 
                 if (!Version.TryParse(p.Version, out var version) || version < new Version(12, 0))
-                    return Properties.Resources.VmPage_OpenHclRequiresV12;
+                    return SR.VmPage_OpenHclRequiresV12;
             }
 
             if (p.ProcessorCount < 1)
-                return Properties.Resources.VmPage_InvalidCpuCount;
+                return SR.VmPage_InvalidCpuCount;
             if (p.MemoryMiB < 32)
-                return Properties.Resources.VmPage_InvalidMemory;
+                return SR.VmPage_InvalidMemory;
             if (p.MinimumMemoryMiB is long minMemory)
             {
                 if (minMemory < 32)
-                    return Properties.Resources.VmPage_InvalidMemory;
+                    return SR.VmPage_InvalidMemory;
                 if (p.EnableDynamicMemory && minMemory > p.MemoryMiB)
                     return SR.VmCreate_DynamicMinimumExceedsStartup;
             }
             if (p.DiskMode == 0 && p.DiskSizeGiB < 1)
-                return Properties.Resources.VmPage_InvalidDiskSize;
+                return SR.VmPage_InvalidDiskSize;
             if (p.DiskMode == 0 && p.DiskSizeGiB > 65536)
                 return SR.Storage_CapacityOutOfRange(65536);
             return null;
@@ -214,7 +214,7 @@ namespace ExHyperV.Services
         {
             ArgumentNullException.ThrowIfNull(p);
             p = p.Copy();
-            VmCreationResult Cancelled() => new(false, null, null, VmRegistrationState.Unregistered, [], Properties.Resources.Err_Cancelled)
+            VmCreationResult Cancelled() => new(false, null, null, VmRegistrationState.Unregistered, [], SR.Err_Cancelled)
                 { RequestedName = p.Name, ErrorKind = ApiErrorKind.Cancelled };
             if (cancellationToken.IsCancellationRequested) return Cancelled();
             Guid? selectedSwitchId = p.SwitchId;
@@ -226,7 +226,7 @@ namespace ExHyperV.Services
             if (!hvStatus.IsReady)
             {
                 string hvError = string.IsNullOrWhiteSpace(hvStatus.StatusText)
-                    ? Properties.Resources.HostPageViewModel_HypervisorInactive
+                    ? SR.HostPageViewModel_HypervisorInactive
                     : hvStatus.StatusText;
                 return new(false, null, null, VmRegistrationState.Unregistered, [], hvError)
                 {
@@ -241,9 +241,7 @@ namespace ExHyperV.Services
                 var permissionResult = await Task.Run(() =>
                     HostOpenHclService.GrantFirmwareReadAccess(p.OpenHclIgvmPath));
                 if (!permissionResult.Success)
-                    return new(false, null, null, VmRegistrationState.Unregistered, [], string.Format(
-                        Properties.Resources.Error_VmCreate_OpenHclIgvmPermission,
-                        permissionResult.Error)) { RequestedName = p.Name };
+                    return new(false, null, null, VmRegistrationState.Unregistered, [], SR.Error_VmCreate_OpenHclIgvmPermission(permissionResult.Error)) { RequestedName = p.Name };
             }
 
             // 总是查重(含手动命名)：撞到已存在的文件夹 / 在册同名 VM 时自动改名 "test3 (2)"…，
@@ -378,7 +376,7 @@ namespace ExHyperV.Services
                     // 唯一定位的创建对象时保留现场。不能用显示名称找替代目标。
                     defineSystemOutcomeUnknown |= defineResp.Response.Success || vmCreated;
                     throw new InvalidOperationException(defineResp.Response.Success
-                        ? Properties.Resources.Error_VmCreate_NoSystemPath : defineResp.Response.Error);
+                        ? SR.Error_VmCreate_NoSystemPath : defineResp.Response.Error);
                 }
 
                 // ── Step 3: 取新 VM 的 Name（GUID）───────────────
@@ -391,7 +389,7 @@ namespace ExHyperV.Services
                 }
 
                 if (!Guid.TryParse(vmGuid, out createdVmId) || createdVmId == Guid.Empty)
-                    throw new InvalidOperationException(Properties.Resources.Error_VmCreate_NoGuid);
+                    throw new InvalidOperationException(SR.Error_VmCreate_NoGuid);
 
                 // 失败回执也可能精确确认已经创建的半成品。先保存其 GUID，再抛原始
                 // 错误，让回滚处理这个确定对象；真正未知的作业不会进入此分支。
@@ -553,7 +551,7 @@ namespace ExHyperV.Services
                             if (effectiveSecureBoot && p.SecureBootTemplateId is { } templateId)
                             {
                                 if (!obj.HasProperty("SecureBootTemplateId"))
-                                    throw new NotSupportedException(Properties.Resources.Error_VerNotSupport);
+                                    throw new NotSupportedException(SR.Error_VerNotSupport);
                                 obj["SecureBootTemplateId"] = templateId.ToString("D");
                             }
                         },
@@ -607,7 +605,7 @@ namespace ExHyperV.Services
                 VmCreationResult Failure(VmRegistrationState state, string? cleanupError,
                     IReadOnlyList<string> retained, ApiErrorKind cleanupKind = ApiErrorKind.CleanupRequired) => new(false,
                         createdVmId == Guid.Empty ? null : createdVmId,
-                        vmCreated ? finalVmName : null, state, retained, cancelled ? Properties.Resources.Err_Cancelled : ex.Message, cleanupError)
+                        vmCreated ? finalVmName : null, state, retained, cancelled ? SR.Err_Cancelled : ex.Message, cleanupError)
                     {
                         RequestedName = p.Name,
                         ErrorKind = defineSystemOutcomeUnknown || mutationUnknown ? ApiErrorKind.OutcomeUnknown
@@ -650,8 +648,7 @@ namespace ExHyperV.Services
                     ownedVhdPath, ownedVhdDirectoryPath, vmHomeFolder, vmHomeFolderCreated, configDirectoryCreated);
                 if (cleanupErrors.Count > 0)
                 {
-                    string cleanupError = string.Format(Properties.Resources.Error_VmCreate_ArtifactCleanupFailed,
-                        string.Join("; ", cleanupErrors));
+                    string cleanupError = SR.Error_VmCreate_ArtifactCleanupFailed(string.Join("; ", cleanupErrors));
                     if (rollbackError != null) cleanupError = rollbackError + Environment.NewLine + cleanupError;
                     return Failure(VmRegistrationState.Unregistered, cleanupError, cleanupErrors.AsReadOnly());
                 }
@@ -763,7 +760,7 @@ namespace ExHyperV.Services
                 using var secSetting = secSettingCol.Cast<ManagementObject>().FirstOrDefault();
 
                 if (secSetting == null)
-                    throw new InvalidOperationException(Properties.Resources.Error_VmCreate_NoSecuritySettings);
+                    throw new InvalidOperationException(SR.Error_VmCreate_NoSecuritySettings);
 
                 string secXml = secSetting.GetText(TextFormat.CimDtd20);
 
@@ -774,7 +771,7 @@ namespace ExHyperV.Services
                 using var secSvc = secSvcCol.Cast<ManagementObject>().FirstOrDefault();
 
                 if (secSvc == null)
-                    throw new InvalidOperationException(Properties.Resources.Error_VmCreate_NoSecurityService);
+                    throw new InvalidOperationException(SR.Error_VmCreate_NoSecurityService);
 
                 var protector = await WmiApi.InvokeOnObjectAsync(secSvc, "SetKeyProtector", parameters =>
                 {

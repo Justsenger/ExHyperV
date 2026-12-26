@@ -4,7 +4,7 @@ namespace ExHyperV.Tools;
 
 // The connection and configuration ABIs come from netcon.h. Keep configuration
 // references on the STA until readback or rollback has completed.
-internal sealed unsafe class NetSharingConnections : IDisposable
+internal sealed unsafe partial class NetSharingConnections : IDisposable
 {
     private readonly List<Connection> connections = [];
     internal IReadOnlyList<Connection> Items => connections;
@@ -103,5 +103,5 @@ internal sealed unsafe class NetSharingConnections : IDisposable
         internal nint Pointer;
         private nint recordInfo;
     }
-    [DllImport("oleaut32.dll", ExactSpelling = true)] private static extern int VariantClear(Variant* value);
+    [LibraryImport("oleaut32.dll")] private static partial int VariantClear(Variant* value);
 }

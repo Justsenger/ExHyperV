@@ -58,7 +58,7 @@ export function createVmSettingsExtensions({
       banner.className = `winui-floating-banner is-inline is-${severity} span-2`;
       banner.setAttribute('role', 'status');
       const glyph = severity === 'warning' ? '&#xF13C;' : severity === 'error' ? '&#xE711;' : '&#xE946;';
-      banner.innerHTML = `<span class="winui-floating-banner-badge is-${severity}"><span class="fi">${glyph}</span></span><span>${appCtx.escapeHtmlText(text)}</span>`;
+      banner.innerHTML = `<span class="winui-floating-banner-badge is-${appCtx.escapeHtmlText(severity)}"><span class="fi">${glyph}</span></span><span>${appCtx.escapeHtmlText(text)}</span>`;
       grid.append(banner);
     }
     function resolveExtremeError(error, isDisplayModes) {

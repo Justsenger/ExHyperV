@@ -193,7 +193,7 @@ public sealed partial class SettingsPage : Page
         MinHeight = 64, VerticalAlignment = VerticalAlignment.Center, Child = Row(key, help, editor, out info)
     };
 
-    private async void CheckStartup()
+    private async void CheckStartup() => await UiEvent.RunAsync(async () =>
     {
         int version = ++startupReadVersion;
         try
@@ -211,7 +211,7 @@ public sealed partial class SettingsPage : Page
                 Notice.Show(L10n.Get("Settings_StartupReadFailed"));
         }
         Refresh();
-    }
+    });
 
     private void Refresh()
     {
@@ -237,7 +237,7 @@ public sealed partial class SettingsPage : Page
         Refresh();
     }
 
-    private async void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnLanguageChanged(object sender, SelectionChangedEventArgs e) => await UiEvent.RunAsync(async () =>
     {
         if (updating) return;
         string preference = language.SelectedIndex switch { 1 => "zh-CN", 2 => "en", _ => "system" };
@@ -247,9 +247,13 @@ public sealed partial class SettingsPage : Page
             if (PrepareLanguageChange != null) await PrepareLanguageChange();
             Apply(appearance.Settings with { Language = preference });
         }
-        catch (Exception error) { Notice.Show(CoreMessageResolver.ResolveException(error)); }
+        catch (Exception error)
+        {
+            AppDiagnostics.Failure("Settings", "LanguageChangeFailed", error);
+            Notice.Show(CoreMessageResolver.ResolveException(error));
+        }
         finally { Refresh(); }
-    }
+    });
 
     private void OnAutoUpdate(object sender, RoutedEventArgs e) => Apply(appearance.Settings with { AutoCheckUpdate = AutoUpdate.IsOn });
 

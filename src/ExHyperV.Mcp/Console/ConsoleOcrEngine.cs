@@ -45,7 +45,7 @@ public interface IConsoleOcrEngine
 /// Calls Windows 10/11 built-in WinRT Windows.Media.Ocr directly via COM vtables without extra packages or TFM changes.
 /// Returns raw recognized text and coordinates so the AI itself interprets any guest OS language.
 /// </summary>
-internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
+internal sealed partial class WindowsConsoleOcrEngine : IConsoleOcrEngine
 {
     private static readonly Guid IidCryptographicBufferStatics = new("320b7e22-3cb0-4cdf-8663-1d28910065eb");
     private static readonly Guid IidSoftwareBitmapStatics = new("df0385db-672f-4a9d-806e-c2442f343e86");
@@ -659,14 +659,14 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         if (hr < 0) Marshal.ThrowExceptionForHR(hr);
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("api-ms-win-core-winrt-l1-1-0.dll")]
-    private static extern int RoInitialize(int initType);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("api-ms-win-core-winrt-l1-1-0.dll")]
-    private static extern int RoGetActivationFactory(nint activatableClassId, in Guid iid, out nint factory);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("api-ms-win-core-winrt-string-l1-1-0.dll")]
-    private static extern unsafe int WindowsCreateString(char* sourceString, uint length, out nint hstring);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("api-ms-win-core-winrt-string-l1-1-0.dll")]
-    private static extern int WindowsDeleteString(nint hstring);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("api-ms-win-core-winrt-string-l1-1-0.dll")]
-    private static extern unsafe char* WindowsGetStringRawBuffer(nint hstring, uint* length);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("api-ms-win-core-winrt-l1-1-0.dll")]
+    private static partial int RoInitialize(int initType);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("api-ms-win-core-winrt-l1-1-0.dll")]
+    private static partial int RoGetActivationFactory(nint activatableClassId, in Guid iid, out nint factory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("api-ms-win-core-winrt-string-l1-1-0.dll")]
+    private static unsafe partial int WindowsCreateString(char* sourceString, uint length, out nint hstring);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("api-ms-win-core-winrt-string-l1-1-0.dll")]
+    private static partial int WindowsDeleteString(nint hstring);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("api-ms-win-core-winrt-string-l1-1-0.dll")]
+    private static unsafe partial char* WindowsGetStringRawBuffer(nint hstring, uint* length);
 }

@@ -412,27 +412,27 @@ internal static class HcsApi
 //  统一管理 COM 初始化和 ComputeCore.dll P/Invoke
 //  HcsApi 以外的代码不应直接调用
 // ══════════════════════════════════════════════════════════════════
-internal static class HcsCore
+internal static partial class HcsCore
 {
     // HcsApi 的 Task.Run 在线程池 MTA 中调用；S_OK/S_FALSE 都须配对清理。
     private const uint COINIT_MULTITHREADED = 0;
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("computecore.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int HcsModifyServiceSettings(string settings, out nint result);
+    [LibraryImport("computecore.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int HcsModifyServiceSettings(string settings, out nint result);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("computecore.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int HcsGetServiceProperties(string propertyQuery, out nint result);
+    [LibraryImport("computecore.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int HcsGetServiceProperties(string propertyQuery, out nint result);
 
-    [DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CoInitializeEx(nint pvReserved, uint dwCoInit);
+    [LibraryImport("ole32.dll")]
+    private static partial int CoInitializeEx(nint pvReserved, uint dwCoInit);
 
-    [DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern void CoUninitialize();
+    [LibraryImport("ole32.dll")]
+    private static partial void CoUninitialize();
 
-    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern nint LocalFree(nint memory);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nint LocalFree(nint memory);
 
     /// <summary>提交 HCS 修改请求；原生操作失败和结果内存清理失败分别保留。</summary>
     public static void Invoke(string jsonPayload) => Call(jsonPayload, query: false);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using ExHyperV.Tools;
 using Microsoft.Win32;
@@ -307,7 +308,7 @@ internal static class GpuDriverPromotionBuilder
                         isPrimary ? plan.PrimaryInfSectionExt : null);
                     rules.AddRange(parsed);
                 }
-                catch { }
+                catch (Exception ex) { CoreDiagnostics.Report("GpuDriverPromotionRuleReadFailed", TraceEventType.Verbose, error: ex); }
             }
         }
         return rules.GroupBy(r => $"{r.PreferredPackageNames?.SingleOrDefault()}|{r.TargetSubDir}|{r.TargetName}|{r.SourceName}", StringComparer.OrdinalIgnoreCase)
@@ -361,6 +362,8 @@ internal static class GpuDriverPromotionBuilder
         {
             // Without a bound DDInstall section, multiple copy declarations can describe different devices.
             var declaring = allSections.Where(section => doc.ReadFields(section, "CopyFiles") != null).Take(2).ToArray();
+            if (declaring.Length > 1)
+                CoreDiagnostics.Report("InfMultipleCopySectionsUnbound", details: $"{packageName}:{inf.Name}");
             if (declaring.Length != 1) return;
             primaryInfSection = declaring[0];
         }
@@ -418,11 +421,13 @@ internal static class GpuDriverPromotionBuilder
         if (fields.Length == 0 || !int.TryParse(fields[0], out int dirId)) return false;
         string relative = fields.Length > 1 ? fields[1].Trim().Replace('/', '\\') : string.Empty;
         string subdir = relative.Trim('\\');
-        if (dirId == 11) targetDir = string.IsNullOrEmpty(subdir) ? "System32" : $"System32\\{subdir}";
-        else if (dirId == 12 && subdir.Length > 0 && !Path.IsPathRooted(relative) &&
-                 subdir.Split('\\').All(part => part.Length > 0 && !part.EndsWith('.') &&
-                     !part.EndsWith(' ') && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0))
-            targetDir = $@"System32\drivers\{subdir}";
+        if (dirId is 11 or 12)
+        {
+            if (Path.IsPathRooted(relative) || (dirId == 12 && subdir.Length == 0)) return false;
+            if (subdir.Length > 0 && subdir.Split('\\').Any(part => part.Length == 0 || part.EndsWith('.') ||
+                part.EndsWith(' ') || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)) return false;
+            targetDir = Path.Combine(dirId == 11 ? "System32" : @"System32\drivers", subdir);
+        }
         else if (dirId == 16425) targetDir = string.IsNullOrEmpty(subdir) ? "SysWOW64" : $"SysWOW64\\{subdir}";
         else if (dirId == 10 && relative.Equals("SysArm32", StringComparison.OrdinalIgnoreCase)) targetDir = relative;
         else if (dirId == 10 && (subdir.StartsWith("SysWOW64", StringComparison.OrdinalIgnoreCase) || subdir.StartsWith("SyChpe32", StringComparison.OrdinalIgnoreCase))) targetDir = subdir;

@@ -22,11 +22,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
 --version (-v, -V) prints the MCP version and CPU architecture, --help (-h) shows this message.
 --api-catalog exports the full Core API catalog, --contract-fingerprint prints the contract fingerprint, --verify-contracts checks it against the reviewed baseline.
 --doctor checks this host. --print-config prints client JSON. Both default to read-only access with --access read.
---access read permits inspection. --access manage enables changes. Find tools with capability_search. Use --tools for individual approvals, include @read for all permitted queries or filter groups with --toolsets core,host,vm,devices,console,utilities.
+--access read permits inspection. --access manage enables changes. Find tools with capability_search. Use --tools for individual approvals, include @read for all permitted queries or filter groups with --toolsets core,host,vm,devices,console,utilities,guest.
 Bare startup defaults to --access read. --profile selects full (all tools), computer-use (desktop and supporting operations), or vm-manage (management without console tools).
 --loading auto discovers tools on demand. Use all to list every permitted tool directly. Combine freely. Defaults are --profile full --access read --loading auto.
 --text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
 --allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).
+--vm-write-allowlist restricts changes and all console access (EXHYPERV_MCP_VM_WRITE_ALLOWLIST).
+--allowed-vhd-paths authorizes local disk directories (EXHYPERV_MCP_VHD_ROOTS).
 --vm-allowlist &lt;idOrPattern,...&gt; restricts accessible VMs by GUID or wildcard name (or set EXHYPERV_MCP_VM_ALLOWLIST).</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -105,7 +107,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>The checkpoint was applied. Reconnect the console and verify the desktop. Do not apply it again.</value>
   </data>
   <data name="Api_SearchAliases" xml:space="preserve">
-    <value>vm,memory,processor,checkpoint,snapshot,partition,gpu,adapter,switch,get,read,settings</value>
+    <value>vm,memory,processor,checkpoint,snapshot,partition,gpu,adapter,switch,get,read,settings,passthrough</value>
   </data>
   <data name="Err_DuplicateLookupKey" xml:space="preserve">
     <value>Use only lookupKey to find a receipt.</value>
@@ -357,7 +359,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>Discover capabilities</value>
   </data>
   <data name="Tool_capability_search_Desc" xml:space="preserve">
-    <value>Search by task for tools and input schemas. Fall back to Core methods automatically. Exact tool names return full schemas.</value>
+    <value>Search Hyper-V capabilities by task (VM, GPU-PV, PCIe/DDA passthrough, disks/VHD, network, import/export, console, guest exec) for tools and input schemas. Fall back to Core methods automatically. Exact tool names return full schemas.</value>
   </data>
   <data name="Tool_capability_query_Title" xml:space="preserve">
     <value>Run a query</value>
@@ -375,7 +377,7 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
     <value>--profile must be full, computer-use, or vm-manage.</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
-    <value>--toolsets accepts comma-separated values from core, host, vm, devices, console, utilities.</value>
+    <value>--toolsets accepts comma-separated values from core, host, vm, devices, console, utilities, guest.</value>
   </data>
   <data name="Err_InvalidTransport" xml:space="preserve">
     <value>--transport must be stdio or http.</value>
@@ -3060,5 +3062,353 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="Intent_Network" xml:space="preserve">
     <value>network adapters,network adapter</value>
+  </data>
+  <data name="Scope_VhdRoots" xml:space="preserve">
+    <value>Use a dedicated disk tool with a local directory authorized by --allowed-vhd-paths.</value>
+  </data>
+  <data name="Scope_Write" xml:space="preserve">
+    <value>This operation requires a permitted VM identifier.</value>
+  </data>
+  <data name="Guest_Credential" xml:space="preserve">
+    <value>The credential is unavailable to the current account.</value>
+  </data>
+  <data name="Guest_Timeout" xml:space="preserve">
+    <value>The operation timed out. Check the partial results.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Title" xml:space="preserve">
+    <value>Save guest credential</value>
+  </data>
+  <data name="Tool_guest_credential_set_Desc" xml:space="preserve">
+    <value>Encrypt a Windows credential for the current account. Supply the password through a trusted local client.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_userName" xml:space="preserve">
+    <value>Windows account name.</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_password" xml:space="preserve">
+    <value>Password sent only when provisioning the credential.</value>
+  </data>
+  <data name="Tool_guest_credential_list_Title" xml:space="preserve">
+    <value>List credential names</value>
+  </data>
+  <data name="Tool_guest_credential_list_Desc" xml:space="preserve">
+    <value>List saved names without decrypting credentials.</value>
+  </data>
+  <data name="Tool_guest_credential_list_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Title" xml:space="preserve">
+    <value>Remove guest credential</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Desc" xml:space="preserve">
+    <value>Remove the named credential from this server.</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Guest_Failed" xml:space="preserve">
+    <value>Windows guest operation failed. Check availability and the selected account.</value>
+  </data>
+  <data name="Guest_Desktop" xml:space="preserve">
+    <value>No matching interactive Windows session is available.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Title" xml:space="preserve">
+    <value>Run a Windows guest command</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Desc" xml:space="preserve">
+    <value>Run a PowerShell script or a command using PowerShell Direct. Interactive mode requires the selected user to be signed in.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaVmId" xml:space="preserve">
+    <value>Optional intermediate VM GUID for a nested Windows VM.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaCredentialRef" xml:space="preserve">
+    <value>Credential name for the intermediate VM.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_script" xml:space="preserve">
+    <value>PowerShell script, mutually exclusive with command.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_command" xml:space="preserve">
+    <value>Executable to run in the guest.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_args" xml:space="preserve">
+    <value>Literal command arguments.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_workingDirectory" xml:space="preserve">
+    <value>Guest working directory.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_environment" xml:space="preserve">
+    <value>Process environment variables.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_outputFormat" xml:space="preserve">
+    <value>Return text or parse stdout as json.</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_session" xml:space="preserve">
+    <value>Use service or interactive execution.</value>
+  </data>
+  <data name="Guest_File" xml:space="preserve">
+    <value>File transfer failed or exceeded its limit. Only verified files are listed.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Title" xml:space="preserve">
+    <value>Send files to a guest</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Desc" xml:space="preserve">
+    <value>Copy a file or directory with SHA-256 verification. Limit 4 GiB per request.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaVmId" xml:space="preserve">
+    <value>Optional intermediate VM GUID for a nested Windows VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaCredentialRef" xml:space="preserve">
+    <value>Credential name for the intermediate VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_hostPath" xml:space="preserve">
+    <value>Exact local file or directory under an allowed ISO root.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_guestPath" xml:space="preserve">
+    <value>Exact absolute Windows guest file or directory path.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_recursive" xml:space="preserve">
+    <value>Include the complete directory tree.</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_overwrite" xml:space="preserve">
+    <value>Replace existing files after verification.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Title" xml:space="preserve">
+    <value>Retrieve guest files</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Desc" xml:space="preserve">
+    <value>Copy a file or directory with SHA-256 verification. Limit 4 GiB per request.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaVmId" xml:space="preserve">
+    <value>Optional intermediate VM GUID for a nested Windows VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaCredentialRef" xml:space="preserve">
+    <value>Credential name for the intermediate VM.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_hostPath" xml:space="preserve">
+    <value>Exact local file or directory under an allowed ISO root.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_guestPath" xml:space="preserve">
+    <value>Exact absolute Windows guest file or directory path.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_recursive" xml:space="preserve">
+    <value>Include the complete directory tree.</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_overwrite" xml:space="preserve">
+    <value>Replace existing files after verification.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Title" xml:space="preserve">
+    <value>Inspect guest readiness</value>
+  </data>
+  <data name="Tool_vm_guest_status_Desc" xml:space="preserve">
+    <value>Read power, heartbeat, KVP, disk merge and optional Windows session state.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_probeGuest" xml:space="preserve">
+    <value>Use PowerShell Direct when running.</value>
+  </data>
+  <data name="Tool_vm_wait_Title" xml:space="preserve">
+    <value>Wait for VM readiness</value>
+  </data>
+  <data name="Tool_vm_wait_Desc" xml:space="preserve">
+    <value>Wait for a condition and keep the last sample on timeout.</value>
+  </data>
+  <data name="Tool_vm_wait_Param_credentialRef" xml:space="preserve">
+    <value>Stored credential name. Defaults to admin.</value>
+  </data>
+  <data name="Tool_vm_wait_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_wait_Param_condition" xml:space="preserve">
+    <value>Choose off, running, heartbeat, exec-ready, desktop-ready or merge-done.</value>
+  </data>
+  <data name="Tool_vm_power_Param_timeoutSeconds" xml:space="preserve">
+    <value>Graceful shutdown timeout in seconds. Never forces power off.</value>
+  </data>
+  <data name="Tool_vm_power_Param_credentialRef" xml:space="preserve">
+    <value>Optional credential for shutdown diagnostics.</value>
+  </data>
+  <data name="Disk_Unsafe" xml:space="preserve">
+    <value>Disk ownership, parent chain or exclusive use could not be confirmed.</value>
+  </data>
+  <data name="Disk_Target" xml:space="preserve">
+    <value>Select one VHDX or an eligible offline physical disk and a matching SCSI slot.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Title" xml:space="preserve">
+    <value>Create a differencing disk</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Desc" xml:space="preserve">
+    <value>Create a VHDX in an authorized directory without attaching it.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_childPath" xml:space="preserve">
+    <value>New absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_parentPath" xml:space="preserve">
+    <value>Existing parent VHDX used for reading only.</value>
+  </data>
+  <data name="Tool_vhd_delete_Title" xml:space="preserve">
+    <value>Delete a managed disk</value>
+  </data>
+  <data name="Tool_vhd_delete_Desc" xml:space="preserve">
+    <value>Delete an unreferenced differencing disk with a matching creation receipt.</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_inspect_Title" xml:space="preserve">
+    <value>Inspect a disk</value>
+  </data>
+  <data name="Tool_vhd_inspect_Desc" xml:space="preserve">
+    <value>Read VHDX metadata, parent chain and registered VM references.</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Title" xml:space="preserve">
+    <value>Attach a disk</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Desc" xml:space="preserve">
+    <value>Attach an existing VHDX or physical disk by SCSI slot.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_location" xml:space="preserve">
+    <value>SCSI slot, from 0 to 63.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>Offline physical disk number instead of a path.</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI controller number, from 0 to 3.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Title" xml:space="preserve">
+    <value>Detach a disk</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Desc" xml:space="preserve">
+    <value>Detach an existing VHDX or physical disk by SCSI slot.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_path" xml:space="preserve">
+    <value>Absolute VHDX path.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_location" xml:space="preserve">
+    <value>SCSI slot, from 0 to 63.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>Offline physical disk number instead of a path.</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI controller number, from 0 to 3.</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_adapterId" xml:space="preserve">
+    <value>Device GUID returned by the adapter query. Required when editing.</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_macSpoofingAllowed" xml:space="preserve">
+    <value>Set only MAC address spoofing for the selected adapter.</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Record_Backend" xml:space="preserve">
+    <value>The session is unavailable or uses a different backend.</value>
+  </data>
+  <data name="Record_Stopped" xml:space="preserve">
+    <value>Recording stopped early. Check the saved frames and stop reason.</value>
+  </data>
+  <data name="Tool_console_record_Title" xml:space="preserve">
+    <value>Record console frame events</value>
+  </data>
+  <data name="Tool_console_record_Desc" xml:space="preserve">
+    <value>Record a session or open a temporary VM connection. Save frame timing as JSONL and selected images as PNG.</value>
+  </data>
+  <data name="Tool_console_record_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_console_record_Param_sessionId" xml:space="preserve">
+    <value>Existing console session, exclusive with vmId.</value>
+  </data>
+  <data name="Tool_console_record_Param_backend" xml:space="preserve">
+    <value>Backend for a new connection or required backend for an existing session.</value>
+  </data>
+  <data name="Tool_console_record_Param_durationSeconds" xml:space="preserve">
+    <value>Recording length in seconds.</value>
+  </data>
+  <data name="Tool_console_record_Param_imageEvery" xml:space="preserve">
+    <value>Save the first and then every Nth frame. Use 1 for all or 0 for metadata only.</value>
+  </data>
+  <data name="Offline_Failed" xml:space="preserve">
+    <value>Offline servicing failed. Inspect mount, feature and cleanup results.</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Title" xml:space="preserve">
+    <value>Inspect an offline mount</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Desc" xml:space="preserve">
+    <value>Temporarily mount a VHDX read-only, identify Windows volumes and release the mount.</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_path" xml:space="preserve">
+    <value>Authorized local VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Title" xml:space="preserve">
+    <value>Enable offline Windows features</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Desc" xml:space="preserve">
+    <value>Enable features on an unused managed differencing disk and release the mount after servicing.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_path" xml:space="preserve">
+    <value>Authorized local VHDX path.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_timeoutSeconds" xml:space="preserve">
+    <value>Time limit in seconds, from 1 to 3600.</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_features" xml:space="preserve">
+    <value>Windows feature names, up to 32 entries.</value>
   </data>
 </root>

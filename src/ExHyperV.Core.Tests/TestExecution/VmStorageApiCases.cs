@@ -10,6 +10,7 @@ internal static class VmStorageApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api is "VmStorageService.GetVirtualDiskSizesAsync()" or "VmStorageService.GetVmStorageItemsAsync()"
         or "VmStorageService.CompactDiskAsync()" or "VmStorageService.ModifyDvdDrivePathAsync()" or "VmStorageService.SetFullScsiCommandSetEnabledAsync()"
+        or "VmStorageService.CreateDifferencingDiskAsync()"
         || p.Id is "contract.storage-identity" or "T-6a85b8de6f18e415-3";
 
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
@@ -20,6 +21,18 @@ internal static class VmStorageApiCases
             var before = SystemBaseline.Settings(vm.Id); if (!before.ContainsKey("AllowFullSCSICommandSet")) throw new ApiCheckSkippedException("该宿主配置 schema 缺少完整 SCSI 命令集开关。");
             await WindowsTestCommand.RunAsync("Get-VM -Id ([guid]$a.id)|Set-VMSecurity -VirtualizationBasedSecurityOptOut $true; $true|ConvertTo-Json", new { id = vm.Id });
             foreach (bool value in new[] { true, false }) { var result = await c.CallAsync(() => VmStorageService.SetFullScsiCommandSetEnabledAsync(vm.Id, value)); Require(c, result, "完整 SCSI 命令集"); c.Equal(value, Convert.ToBoolean(SystemBaseline.Settings(vm.Id)["AllowFullSCSICommandSet"]), "系统开关读回"); }
+            return;
+        }
+        if (p.Api == "VmStorageService.CreateDifferencingDiskAsync()")
+        {
+            var before = await TemporaryDisk.PathsAsync(vm.Id);
+            string parent = Path.Combine(vm.Root, "LabRun-parent.vhdx");
+            string child = Path.Combine(vm.Root, "LabRun-child.vhdx");
+            await WindowsTestCommand.RunAsync("New-VHD -Path $a.parent -Dynamic -SizeBytes 512MB | Out-Null; $true | ConvertTo-Json", new { parent });
+            Require(c, await c.CallAsync(() => VmStorageService.CreateDifferencingDiskAsync(child, parent)), "创建差异磁盘");
+            var actual = await WindowsTestCommand.RunAsync("(Get-VHD -Path $a.child).ParentPath | ConvertTo-Json", new { child });
+            c.Equal(parent, actual.GetString(), "父磁盘路径");
+            c.Sequence(before, await TemporaryDisk.PathsAsync(vm.Id), "创建后没有挂接");
             return;
         }
         if (p.Id == "contract.storage-identity")

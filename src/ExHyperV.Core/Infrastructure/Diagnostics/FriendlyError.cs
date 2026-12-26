@@ -9,7 +9,7 @@ namespace ExHyperV.Tools
         /// <returns>清理后的错误文本。</returns>
         /// <param name="rawMessage">原始错误说明。</param>
         public static string LastSentence(string rawMessage)
-            => Clean(rawMessage, Properties.Resources.Error_Unknown);
+            => Clean(rawMessage, SR.Error_Unknown);
 
         /// <summary>去除错误文本中带 GUID 的括号注解、空行和重复行，展开 WMI 占位符并修复异常断行。</summary>
         /// <returns>整理后的文本，没有可提取行时使用原始文本的回退。</returns>

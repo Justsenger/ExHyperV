@@ -12,7 +12,7 @@ import { evaluateLocalFieldCondition } from '../vm-conditions.js';
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createViewRender(context) {
   const {
-    getShowExtensionEntries, getExtensionReason, getHostEnhancedSessionEnabled, isExternalExtensionAvailable, getTheme, getAccentHex, onDragSpacerRect, onFullscreenChange
+    getShowExtensionEntries, getExtensionReason, getHostEnhancedSessionEnabled, isExternalExtensionAvailable, getConsoleGuestTools, getTheme, getAccentHex, onDragSpacerRect, onFullscreenChange
   } = context.options;
   const { runtime } = context;
   const {
@@ -20,7 +20,7 @@ export function createViewRender(context) {
     switcherBtn, emptyOs, fsVmName, fsSwitcherBtn, guestHostname, remotePointer, powerSplit,
     powerMainBtn, powerMainIcon, fsPowerBtn, fsPowerIcon, powerDropBtn, powerFlyout, resAnchor,
     resBtn, resLabel, fsResBtn, fsResLabel, resFlyout, scaleBtn, scaleLabel, fsZoomBtn, fsZoomLabel,
-    scaleFlyout, modeBtn, modeLabel, modeFlyout, fsModeBtn, fsModeLabel, cadBtn, fsCadBtn, fpsBtn,
+    scaleFlyout, modeBtn, modeLabel, modeFlyout, guestToolsSep, guestToolsBtn, guestToolsLabel, fsModeBtn, fsModeLabel, cadBtn, fsCadBtn, fpsBtn,
     fsFpsBtn, shotBtn, fsShotBtn, fsAudioBtn, fsAudioIcon, audioBtn, audioIcon, micBtn, micIcon,
     fsMicBtn, fsMicIcon, fsSep, fullscreenIcon, fullscreenBtn, guestResLabel, guestSessionTag,
     viewport, guestDesktop, screenSurface, emptyState, emptySpinner, emptyTitle, emptyDesc,
@@ -187,6 +187,28 @@ export function createViewRender(context) {
 
   async function refreshSessionMenu() {
     render();
+    const session = context.sessionTabs.activeSession();
+    const extAuthorized = typeof isExternalExtensionAvailable === 'function' ? Boolean(isExternalExtensionAvailable()) : false;
+    if (!session || !showExtensionEntriesEnabled() || !extAuthorized || typeof getConsoleGuestTools !== 'function') {
+      if (session) {
+        session.guestTools = { available: false, mounted: false, canChange: false };
+        render();
+      }
+      return;
+    }
+    const vmId = session.vm?.id;
+    if (!vmId) return;
+    try {
+      const status = await getConsoleGuestTools(vmId);
+      if (context.sessionTabs.activeSession()?.vm?.id !== vmId) return;
+      session.guestTools = status && status.available ? status : { available: false, mounted: false, canChange: false };
+      render();
+    } catch {
+      if (context.sessionTabs.activeSession()?.vm?.id === vmId) {
+        session.guestTools = { available: false, mounted: false, canChange: false };
+        render();
+      }
+    }
   }
 
   function render() {
@@ -416,6 +438,16 @@ export function createViewRender(context) {
         row?.classList.toggle('has-info', Boolean(reason));
       }
     });
+    const extAuthorized = typeof isExternalExtensionAvailable === 'function' ? Boolean(isExternalExtensionAvailable()) : false;
+    const showGuestTools = Boolean(showExtEntry && extAuthorized && session.guestTools?.available);
+    if (guestToolsSep) guestToolsSep.hidden = !showGuestTools;
+    if (guestToolsBtn) {
+      guestToolsBtn.hidden = !showGuestTools;
+      const mounted = Boolean(session.guestTools?.mounted);
+      guestToolsBtn.classList.toggle('is-selected', mounted);
+      (/** @type {HTMLButtonElement} */ (guestToolsBtn)).disabled = Boolean(session.guestToolsBusy || !session.guestTools?.canChange);
+      if (guestToolsLabel) guestToolsLabel.textContent = t(mounted ? '弹出驱动光盘' : '挂载驱动光盘');
+    }
     if (fsModeBtn) {
       fsModeBtn.classList.toggle('is-active', isEnhanced);
       (/** @type {HTMLButtonElement} */ (fsModeBtn)).disabled = !isRunning || consoleOff;

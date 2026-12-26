@@ -340,7 +340,8 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
 
         foreach (string folder in new[] { "System32", "SysWOW64", "SysArm32", "SyChpe32", @"System32\lxss\lib" })
             ScanDirectory(folder, recurseSubDirs: false);
-        ScanDirectory(@"System32\drivers", recurseSubDirs: true);
+        foreach (string folder in new[] { @"System32\drivers", @"System32\AMD" })
+            ScanDirectory(folder, recurseSubDirs: true);
         return referenced;
     }
 

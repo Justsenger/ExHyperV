@@ -21,7 +21,7 @@ internal static class VmExportAccessService
         using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
         SecurityIdentifier? currentUser = identity.User;
         if (currentUser == null)
-            throw new InvalidOperationException(Properties.Resources.VmPage_CurrentUserUnavailable);
+            throw new InvalidOperationException(SR.VmPage_CurrentUserUnavailable);
 
         lock (AclLock)
         {

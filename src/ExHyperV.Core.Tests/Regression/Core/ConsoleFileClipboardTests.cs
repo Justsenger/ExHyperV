@@ -171,10 +171,10 @@ public sealed partial class ConsoleFileClipboardTests
         await NextPacket(backend, 11);
         backend.Emit(15, [], 0, 1);
         Assert.IsFalse(accepted.IsCompleted);
-        Assert.IsFalse(channel.PasteIfCurrent(snapshot));
+        Assert.IsFalse(await channel.PasteIfCurrentAsync(snapshot, default));
         backend.Emit(15, [], 1, 1);
         Assert.IsTrue(await accepted);
-        Assert.IsTrue(channel.PasteIfCurrent(snapshot));
+        Assert.IsTrue(await channel.PasteIfCurrentAsync(snapshot, default));
         Assert.AreEqual(1u, BinaryPrimitives.ReadUInt32LittleEndian(await NextPacket(backend, 14)));
         var request = new byte[28];
         request[0] = 18;
@@ -191,7 +191,7 @@ public sealed partial class ConsoleFileClipboardTests
         Assert.AreEqual(0, reply[8]);
         Assert.AreEqual(12, reply.Length);
         Assert.IsFalse(channel.IsCurrent(snapshot));
-        Assert.IsFalse(channel.PasteIfCurrent(snapshot));
+        Assert.IsFalse(await channel.PasteIfCurrentAsync(snapshot, default));
     }
 
     [TestMethod]

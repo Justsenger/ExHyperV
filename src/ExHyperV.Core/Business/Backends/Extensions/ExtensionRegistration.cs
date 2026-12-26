@@ -9,13 +9,17 @@ internal enum ExtensionSlotStatus { Valid, Invalid, Conflict }
 internal sealed record ExtensionRawRegistration(
     string SlotId, string? PipeName, string? ServiceName, string? ServiceSid,
     string? SignerThumbprint, bool ProtectedPath, bool Malformed = false,
-    string? DirectoryImage = null, string? DirectorySha256 = null);
+    string? DirectoryImage = null, string? DirectorySha256 = null,
+    string? GuestToolsIsoPath = null, string? GuestToolsIsoSha256 = null);
 
 internal sealed record ExtensionDirectoryFile(string Image, string Thumbprint, string Digest);
 
+internal sealed record ExtensionGuestToolsIso(string Path, string Sha256);
+
 internal sealed record ExtensionSlotRegistration(
     string SlotId, ExtensionEndpoint? Endpoint, ExtensionSlotStatus Status, string? DiagnosticId,
-    ExtensionDirectoryFile? DirectoryFile = null);
+    ExtensionDirectoryFile? DirectoryFile = null,
+    ExtensionGuestToolsIso? GuestToolsIso = null);
 
 internal static class ExtensionFeatures
 {

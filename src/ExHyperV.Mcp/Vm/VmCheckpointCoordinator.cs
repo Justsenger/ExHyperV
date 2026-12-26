@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
@@ -158,7 +159,11 @@ public sealed class VmCheckpointCoordinator
             {
                 ApiResponse? renameReply;
                 try { renameReply = await renameSnapshot(vmId, created, name); }
-                catch (Exception e) when (e is not OutOfMemoryException) { renameReply = null; }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    if (e is not OperationCanceledException) CoreDiagnostics.Report("McpCheckpointRenameFailed", TraceEventType.Warning, error: e);
+                    renameReply = null;
+                }
                 if (renameReply?.Success == true)
                 {
                     // A successful rename request is not a readback. Preserve the checkpoint ID
@@ -171,7 +176,10 @@ public sealed class VmCheckpointCoordinator
                             observedName = readback.Data?.SingleOrDefault(n => n.NodeType == CheckpointNodeType.Snapshot &&
                                 string.Equals(n.Id, created.Id, StringComparison.OrdinalIgnoreCase))?.Name;
                     }
-                    catch (Exception e) when (e is not OutOfMemoryException) { }
+                    catch (Exception e) when (e is not OutOfMemoryException)
+                    {
+                        if (e is not OperationCanceledException) CoreDiagnostics.Report("McpCheckpointNameReadbackFailed", TraceEventType.Warning, error: e);
+                    }
                     renamed = verified && string.Equals(observedName, name, StringComparison.Ordinal);
                     verified = renamed;
                     if (!verified) renameError = L.Get("Named_Verify");

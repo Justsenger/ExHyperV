@@ -34,6 +34,7 @@ internal partial class ServerConfigJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(ReplyRequest))]
 [JsonSerializable(typeof(ConsoleDeviceEndpoints.Selection))]
 [JsonSerializable(typeof(ConsoleDeviceEndpoints.CameraFilePathRequest))]
+[JsonSerializable(typeof(ConsoleDeviceEndpoints.GuestToolsReply))]
 [JsonSerializable(typeof(GpuQuotaEndpoints.ApplyGpuQuotaRequest))]
 [JsonSerializable(typeof(GpuQuotaEndpoints.RemoveGpuQuotaRequest))]
 [JsonSerializable(typeof(GpuQuotaEndpoints.GpuQuotaItemInput))]

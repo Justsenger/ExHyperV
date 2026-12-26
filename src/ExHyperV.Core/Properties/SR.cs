@@ -12,11 +12,13 @@ internal static partial class SR
     internal static ResourceManager ResourceManager { get; } =
         new("ExHyperV.Properties.RuntimeStrings", typeof(SR).Assembly);
 
+    internal static CultureInfo? Culture { get; set; }
+
     internal static CultureInfo EffectiveLookupCulture
     {
         get
         {
-            var culture = Resources.Culture ?? CultureInfo.CurrentUICulture;
+            var culture = Culture ?? CultureInfo.CurrentUICulture;
             return culture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
                 ? ZhCnCulture
                 : CultureInfo.InvariantCulture;

@@ -751,7 +751,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async Task SampleProcessorLoopAsync(CancellationToken token)
     {
-        var cpuTask = Task.Run(() => AppBackend.Current.Host.CreateCpuThreadMonitor(), token);
+        // Reading topology and starting ETW are synchronous even when the scheduler probe completes inline.
+        var cpuTask = Task.Run(() => AppBackend.Current.Host.CreateCpuThreadMonitorAsync(), token);
         IHostCpuThreadMonitor? cpu = null;
         Task? sampleTask = null;
         try

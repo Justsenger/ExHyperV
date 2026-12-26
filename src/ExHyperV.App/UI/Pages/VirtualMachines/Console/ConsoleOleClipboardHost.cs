@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
@@ -188,7 +190,10 @@ internal sealed unsafe partial class ConsoleOleClipboardHost : IDisposable
         while (work.TryDequeue(out var action))
         {
             try { action(); }
-            catch { }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) AppDiagnostics.Failure("Clipboard", "DispatchFailed", ex, TraceEventType.Warning);
+            }
         }
     }
 

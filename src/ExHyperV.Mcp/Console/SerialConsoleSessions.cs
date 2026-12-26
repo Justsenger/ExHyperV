@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -247,7 +248,10 @@ public sealed partial class ManagedSerialSession : IAsyncDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpSerialReadFailed", TraceEventType.Warning, error: ex);
+        }
         finally
         {
             lock (gate)
@@ -288,7 +292,7 @@ public sealed partial class ManagedSerialSession : IAsyncDisposable
     }
 }
 
-public sealed class SerialConsoleSessions
+public sealed partial class SerialConsoleSessions
 {
     public const int MaxSessions = 16;
     private readonly ApiObjects objects;
@@ -461,7 +465,7 @@ public sealed class SerialConsoleSessions
         var lease = Use(id);
         try
         {
-            await scopeGuard.DemandVmIdAsync(((ManagedSerialSession)lease.Value).VmId, cancellationToken);
+            await scopeGuard.DemandWriteAsync(((ManagedSerialSession)lease.Value).VmId, cancellationToken);
             return lease;
         }
         catch
@@ -474,7 +478,7 @@ public sealed class SerialConsoleSessions
     public async Task<bool> DisconnectAsync(Guid id, VmScopeGuard? scopeGuard = null, CancellationToken cancellationToken = default)
     {
         var session = Get(id);
-        if (scopeGuard is not null) await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
+        if (scopeGuard is not null) await scopeGuard.DemandWriteAsync(session.VmId, cancellationToken);
         await objects.ReleaseAsync(id);
         return true;
     }
@@ -496,16 +500,18 @@ public sealed class SerialConsoleSessions
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern SafeProcessHandle OpenProcess(uint access, bool inheritHandle, uint processId);
+    [LibraryImport("kernel32.dll")]
+    private static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint processId);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern bool GetProcessTimes(
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessTimes(
         SafeProcessHandle process,
         out long creationTime,
         out long exitTime,
@@ -513,8 +519,9 @@ public sealed class SerialConsoleSessions
         out long userTime);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, [Out] char[] image, ref uint length);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, [Out] char[] image, ref uint length);
 
     internal static bool IsWorkerCommandLineForVm(string? commandLine, Guid expectedVmId)
     {
@@ -577,9 +584,7 @@ public sealed class SerialConsoleSessions
                 }
             }
         }
-        catch
-        {
-        }
+        catch (Exception ex) { CoreDiagnostics.Report("McpSerialProcessProbeFailed", TraceEventType.Verbose, error: ex); }
         return null;
     }
 

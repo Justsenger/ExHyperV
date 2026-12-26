@@ -83,7 +83,7 @@ public static partial class VmExportService
     {
         if (vmId == Guid.Empty)
             return ApiResponse<List<VirtualHardDiskInfo>>.Fail(
-                Properties.Resources.Error_Net_VmNotFound);
+                SR.Error_Net_VmNotFound);
 
         string escapedVmId = WmiApi.Escape(vmId.ToString("D"));
         var outer = await WmiApi.WithFirstAsync(
@@ -111,7 +111,7 @@ public static partial class VmExportService
                 outer.Error, outer.Code, outer.ErrorSource, outer.Exception, outer.ErrorKind);
 
         if (!outer.HasData)
-            return ApiResponse<List<VirtualHardDiskInfo>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+            return ApiResponse<List<VirtualHardDiskInfo>>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
         var inner = outer.Data!;
         if (!inner.Success)
@@ -142,12 +142,12 @@ public static partial class VmExportService
     {
         if (vmId == Guid.Empty)
             return ApiResponse<List<CheckpointInfo>>.Fail(
-                Properties.Resources.Error_Net_VmNotFound);
+                SR.Error_Net_VmNotFound);
 
         var vm = await WmiApi.QueryFirstAsync(
             $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}", obj => obj["Name"]?.ToString());
         if (!vm.Success) return ApiResponse<List<CheckpointInfo>>.Fail(vm.Error, vm.Code, vm.ErrorSource, vm.Exception, vm.ErrorKind);
-        if (!vm.HasData) return ApiResponse<List<CheckpointInfo>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+        if (!vm.HasData) return ApiResponse<List<CheckpointInfo>>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
         string escapedVmId = WmiApi.Escape(vmId.ToString("D"));
         var checkpointsResult = await WmiApi.QueryAsync(
@@ -229,32 +229,32 @@ public static partial class VmExportService
             try
             {
                 if (vmId == Guid.Empty)
-                    return Fail(Properties.Resources.Error_Net_VmNotFound);
+                    return Fail(SR.Error_Net_VmNotFound);
 
                 if (!Directory.Exists(destinationRoot))
-                    return Fail(Properties.Resources.VmExport_PathRequired);
+                    return Fail(SR.VmExport_PathRequired);
 
                 string vmDirectoryName = vmId.ToString("D").ToUpperInvariant();
                 exportDirectory = Path.Combine(destinationRoot, vmDirectoryName);
                 stagingDirectory = Path.Combine(destinationRoot, vmDirectoryName + ".partial");
                 if (Directory.Exists(exportDirectory) || File.Exists(exportDirectory))
                     return Fail(
-                        string.Format(Properties.Resources.VmExport_TargetExists, vmDirectoryName));
+                        SR.VmExport_TargetExists(vmDirectoryName));
                 if (Directory.Exists(stagingDirectory) || File.Exists(stagingDirectory))
                     return Fail(
-                        string.Format(Properties.Resources.VmExport_TargetExists, vmDirectoryName + ".partial"));
+                        SR.VmExport_TargetExists(vmDirectoryName + ".partial"));
 
                 if (checkpointMode != VmExportCheckpointMode.None
                     && excludedVirtualHardDisks.Count > 0)
                     return Fail(
-                        Properties.Resources.VmExport_DiskSelectionCheckpointsConflict);
+                        SR.VmExport_DiskSelectionCheckpointsConflict);
 
                 if (!Enum.IsDefined(checkpointMode))
                     return Fail(SR.VmExport_InvalidSnapshotExportMode, kind: ApiErrorKind.InvalidArgument);
                 using var service = WmiApi.GetVirtualSystemManagementService();
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
                 if (vm == null)
-                    return Fail(Properties.Resources.Error_Net_VmNotFound);
+                    return Fail(SR.Error_Net_VmNotFound);
 
                 string vmName = vm["ElementName"]?.ToString() ?? vmId.ToString("D");
                 Guid? configurationId = vmId;
@@ -263,11 +263,11 @@ public static partial class VmExportService
                 {
                     if (selectedCheckpoint == null)
                         return Fail(
-                            Properties.Resources.VmExport_CheckpointSelectionRequired);
+                            SR.VmExport_CheckpointSelectionRequired);
 
                     if (selectedCheckpoint.VirtualMachineId != vmId
                         || string.IsNullOrWhiteSpace(selectedCheckpoint.InstanceId))
-                        return Fail(Properties.Resources.VmExport_CheckpointUnavailable);
+                        return Fail(SR.VmExport_CheckpointUnavailable);
 
                     string escapedCheckpointId = WmiApi.Escape(selectedCheckpoint.InstanceId);
                     string escapedVmId = WmiApi.Escape(vmId.ToString("D"));
@@ -292,7 +292,7 @@ public static partial class VmExportService
 
                     if (!checkpointResult.HasData)
                         return Fail(
-                            Properties.Resources.VmExport_CheckpointUnavailable);
+                            SR.VmExport_CheckpointUnavailable);
 
                     var checkpoint = checkpointResult.Data!;
                     string realizedVmId = vm["Name"]?.ToString() ?? string.Empty;
@@ -306,7 +306,7 @@ public static partial class VmExportService
                             StringComparison.OrdinalIgnoreCase))
                     {
                         return Fail(
-                            Properties.Resources.VmExport_CheckpointUnavailable);
+                            SR.VmExport_CheckpointUnavailable);
                     }
 
                     validatedCheckpointPath = checkpoint.Path;
@@ -328,13 +328,13 @@ public static partial class VmExportService
                     foreach (var selectedDisk in selectedDisks)
                     {
                         if (selectedDisk == null || selectedDisk.VirtualMachineId != vmId)
-                            return Fail(Properties.Resources.Error_Storage_DiskNotFound);
+                            return Fail(SR.Error_Storage_DiskNotFound);
 
                         var currentDisk = currentDisks.FirstOrDefault(disk =>
                             string.Equals(disk.ResourceId, selectedDisk.ResourceId, StringComparison.OrdinalIgnoreCase)
                             && string.Equals(disk.Path, selectedDisk.Path, StringComparison.OrdinalIgnoreCase));
                         if (currentDisk == null)
-                            return Fail(Properties.Resources.Error_Storage_DiskNotFound);
+                            return Fail(SR.Error_Storage_DiskNotFound);
                         resolvedIds.Add(currentDisk.ResourceId);
                     }
                     validatedExcludedDiskIds = resolvedIds.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -353,7 +353,7 @@ public static partial class VmExportService
                             && !settings.HasProperty("SnapshotVirtualSystem"))
                         {
                             return ApiResponse.Fail(
-                                Properties.Resources.VmExport_CheckpointSelectionUnsupported);
+                                SR.VmExport_CheckpointSelectionUnsupported);
                         }
 
                         settings["CopySnapshotConfiguration"] = checkpointMode switch
@@ -378,7 +378,7 @@ public static partial class VmExportService
                             if (!settings.HasProperty("ExcludedVirtualHardDisks"))
                             {
                                 return ApiResponse.Fail(
-                                    Properties.Resources.VmExport_SelectDisksUnsupported);
+                                    SR.VmExport_SelectDisksUnsupported);
                             }
 
                             settings["ExcludedVirtualHardDisks"] =
@@ -431,9 +431,7 @@ public static partial class VmExportService
                     stagingDirectory,
                     configurationId);
                 if (stagedExportDirectory == null)
-                    return Fail(string.Format(
-                        Properties.Resources.VmExport_ConfigurationMissing,
-                        vmName,
+                    return Fail(SR.VmExport_ConfigurationMissing(vmName,
                         vmDirectoryName));
 
                 if (string.Equals(
@@ -455,9 +453,7 @@ public static partial class VmExportService
                     configurationId) != null;
                 return hasConfiguration
                     ? new VmExportResult(true, vmId, exportDirectory, false, [])
-                    : Fail(string.Format(
-                        Properties.Resources.VmExport_ConfigurationMissing,
-                        vmName,
+                    : Fail(SR.VmExport_ConfigurationMissing(vmName,
                         vmDirectoryName));
             }
             catch (ManagementException ex)

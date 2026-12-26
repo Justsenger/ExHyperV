@@ -154,16 +154,16 @@ public sealed class VmPowerOperationSession
                 var result = await _backend.RepairGpuAsync(VmId, selection.Data);
                 if (!result.HasData)
                 {
-                    Fail(ApiResponse.Fail(string.IsNullOrEmpty(result.Error) ? Properties.Resources.Gpu_StaleRepairFail : result.Error,
+                    Fail(ApiResponse.Fail(string.IsNullOrEmpty(result.Error) ? SR.Gpu_StaleRepairFail : result.Error,
                         result.Code, result.ErrorSource, result.Exception, result.ErrorKind), repairFailed: true);
                     return;
                 }
                 var repair = result.Data;
                 RepairNotice = repair.Rebound > 0 && repair.Removed == 0
-                    ? string.Format(Properties.Resources.Gpu_StaleRebound, repair.Rebound)
+                    ? SR.Gpu_StaleRebound(repair.Rebound)
                     : repair.Removed > 0 && repair.Rebound == 0
-                        ? string.Format(Properties.Resources.Gpu_StaleRemovedMsg, repair.Removed)
-                        : Properties.Resources.Gpu_StaleRepaired;
+                        ? SR.Gpu_StaleRemovedMsg(repair.Removed)
+                        : SR.Gpu_StaleRepaired;
             }
             else
             {
@@ -185,8 +185,8 @@ public sealed class VmPowerOperationSession
                     }
                     removed++;
                 }
-                if (removed == 0) { Fail(Properties.Resources.Storage_StaleDiskRemoveFail, repairFailed: true); return; }
-                RepairNotice = string.Format(Properties.Resources.Storage_StaleDiskRemoved, removed);
+                if (removed == 0) { Fail(SR.Storage_StaleDiskRemoveFail, repairFailed: true); return; }
+                RepairNotice = SR.Storage_StaleDiskRemoved(removed);
             }
             Failure = null;
             Error = string.Empty;
@@ -256,11 +256,11 @@ public sealed class VmPowerOperationSession
             bool allRebind = _gpuTargets.All(s => s.CanRebind);
             bool needsSelection = _gpuTargets.Any(s => s.RequiresSelection);
             Confirmation = new(VmPowerRepairKind.Gpu,
-                allRebind ? Properties.Resources.Gpu_StalePathTitle : Properties.Resources.Gpu_StaleTitle,
+                allRebind ? SR.Gpu_StalePathTitle : SR.Gpu_StaleTitle,
                 needsSelection
                     ? SR.Power_GpuRepairSelectionPrompt(_gpuTargets.Count(s => s.CanRebind),_gpuTargets.Count(s => !s.CanRebind))
-                    : string.Format(allRebind ? Properties.Resources.Gpu_StalePathMessage : Properties.Resources.Gpu_StaleMessage, VmName),
-                needsSelection ? SR.Power_ConfirmRepair : allRebind ? Properties.Resources.Gpu_StaleRebindConfirm : Properties.Resources.Gpu_StaleRemoveConfirm)
+                    : string.Format(allRebind ? SR.Gpu_StalePathMessage : SR.Gpu_StaleMessage, VmName),
+                needsSelection ? SR.Power_ConfirmRepair : allRebind ? SR.Gpu_StaleRebindConfirm : SR.Gpu_StaleRemoveConfirm)
             {
                 GpuTargets = Array.AsReadOnly(_gpuTargets.ToArray())
             };
@@ -280,10 +280,10 @@ public sealed class VmPowerOperationSession
         if (_diskTargets.Count > 0 && IsStaleDiskError(Error))
         {
             string names = string.Join(", ", _diskTargets.Select(d => !string.IsNullOrEmpty(d.DiskModel) ? d.DiskModel
-                : d.DiskNumber >= 0 ? string.Format(Properties.Resources.Storage_PhysicalDiskNumbered, d.DiskNumber)
-                : Properties.Resources.Storage_PhysicalDisk));
-            Confirmation = new(VmPowerRepairKind.PassthroughDisk, Properties.Resources.Storage_StaleDiskTitle,
-                string.Format(Properties.Resources.Storage_StaleDiskMessage, VmName, names), Properties.Resources.Storage_StaleDiskConfirm);
+                : d.DiskNumber >= 0 ? SR.Storage_PhysicalDiskNumbered(d.DiskNumber)
+                : SR.Storage_PhysicalDisk));
+            Confirmation = new(VmPowerRepairKind.PassthroughDisk, SR.Storage_StaleDiskTitle,
+                SR.Storage_StaleDiskMessage(VmName, names), SR.Storage_StaleDiskConfirm);
             Stage = VmPowerOperationStage.AwaitingConfirmation;
             return;
         }

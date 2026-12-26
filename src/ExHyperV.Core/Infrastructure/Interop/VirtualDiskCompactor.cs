@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Tools;
 
 /// <summary>通过 VirtDisk 原生接口执行两阶段虚拟磁盘压缩（静默只读挂载感知文件系统 + 脱机全零块扫描）。</summary>
-internal static class VirtualDiskCompactor
+internal static partial class VirtualDiskCompactor
 {
     private const uint VirtualDiskAccessAttachRo = 0x00010000;
     private const uint VirtualDiskAccessDetach = 0x00040000;
@@ -250,11 +250,11 @@ internal static class VirtualDiskCompactor
         internal uint Reserved;
     }
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint OpenVirtualDisk(
+        internal static partial uint OpenVirtualDisk(
             ref VirtualStorageType storageType,
             string path,
             uint accessMask,
@@ -262,9 +262,9 @@ internal static class VirtualDiskCompactor
             ref OpenParameters parameters,
             out nint handle);
 
-        [DllImport("virtdisk.dll", ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint AttachVirtualDisk(
+        internal static partial uint AttachVirtualDisk(
             SafeFileHandle handle,
             nint securityDescriptor,
             uint flags,
@@ -272,24 +272,24 @@ internal static class VirtualDiskCompactor
             ref AttachParameters parameters,
             nint overlapped);
 
-        [DllImport("virtdisk.dll", ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint CompactVirtualDisk(
+        internal static partial uint CompactVirtualDisk(
             SafeFileHandle handle,
             uint flags,
             ref CompactParameters parameters,
             nint overlapped);
 
-        [DllImport("virtdisk.dll", ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint DetachVirtualDisk(
+        internal static partial uint DetachVirtualDisk(
             SafeFileHandle handle,
             uint flags,
             nint providerSpecificFlags);
 
-        [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [LibraryImport("virtdisk.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint GetVirtualDiskInformation(SafeFileHandle handle, ref uint size,
+        internal static partial uint GetVirtualDiskInformation(SafeFileHandle handle, ref uint size,
             ref AttachmentInfo info, out uint sizeUsed);
     }
 }

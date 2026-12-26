@@ -357,9 +357,10 @@ export function bindVmAddEvents({
     }
     vmAddOsGrid.innerHTML = list.map((name) => {
       const selected = name.toLowerCase() === cur ? ' selected' : '';
-      return `<button type="button" class="os-picker-item${selected}" data-vmadd-pick-os="${name}" title="${name}">
-        <img class="os-picker-item-img" src="/ui-design/os/${name}.svg" alt="" />
-        <span class="os-picker-item-label">${name}</span>
+      const safeName = appCtx.escapeHtmlText(name);
+      return `<button type="button" class="os-picker-item${selected}" data-vmadd-pick-os="${safeName}" title="${safeName}">
+        <img class="os-picker-item-img" src="/ui-design/os/${encodeURIComponent(name)}.svg" alt="" />
+        <span class="os-picker-item-label">${safeName}</span>
       </button>`;
     }).join('');
     vmAddOsGrid.querySelectorAll('[data-vmadd-pick-os]').forEach((btn) => {

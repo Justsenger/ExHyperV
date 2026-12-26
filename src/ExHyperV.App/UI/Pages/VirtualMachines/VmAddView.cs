@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -338,7 +340,7 @@ public sealed partial class VmAddView : UserControl
             if (ReferenceEquals(source, probeCancel)) { probe = result; RefreshControls(); }
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }
-        catch (Exception) { }
+        catch (Exception ex) { AppDiagnostics.Failure("Installation", "MediaProbeFailed", ex, TraceEventType.Warning); }
         finally
         {
             if (ReferenceEquals(source, probeCancel)) probeCancel = null;

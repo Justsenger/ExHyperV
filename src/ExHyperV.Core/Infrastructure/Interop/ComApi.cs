@@ -12,7 +12,7 @@ namespace ExHyperV.Tools;
 // ══════════════════════════════════════════════════════════════════
 /// <summary>通过共享 STA 执行器访问宿主 ICS 和热点 COM/WinRT 接口。</summary>
 /// <remarks>ICS 变更作用于宿主全局，需要网络管理权限。执行器为进程共享资源；单次调用创建的 COM 对象仍由创建者负责释放。</remarks>
-internal static class ComApi
+internal static partial class ComApi
 {
     // Scoped fault source for contract tests. Ordinary callers always use the native boundary.
     private static readonly AsyncLocal<Func<Guid, Guid, ApiResponse?>?> SharingFault = new();
@@ -106,7 +106,7 @@ internal static class ComApi
         catch (Exception ex) { return ApiResponse<bool>.Fail(ex.Message, ex.HResult, ApiErrorSource.Com, ex); }
     });
 
-    private static class MobileHotspotInterop
+    private static partial class MobileHotspotInterop
     {
         // Windows SDK ABI: INetworkInformationStatics / IVectorView<ConnectionProfile> /
         // INetworkOperatorTetheringManagerStatics2 / INetworkOperatorTetheringManager.
@@ -160,11 +160,11 @@ internal static class ComApi
             finally { WindowsDeleteString(text); }
         }
 
-        [DllImport("combase.dll")] private static extern int RoInitialize(uint type);
-        [DllImport("combase.dll")] private static extern void RoUninitialize();
-        [DllImport("combase.dll", CharSet = CharSet.Unicode)] private static extern int WindowsCreateString(string source, int length, out nint value);
-        [DllImport("combase.dll")] private static extern int WindowsDeleteString(nint value);
-        [DllImport("combase.dll")] private static extern int RoGetActivationFactory(nint name, ref Guid iid, out nint factory);
+        [LibraryImport("combase.dll")] private static partial int RoInitialize(uint type);
+        [LibraryImport("combase.dll")] private static partial void RoUninitialize();
+        [LibraryImport("combase.dll", StringMarshalling = StringMarshalling.Utf16)] private static partial int WindowsCreateString(string source, int length, out nint value);
+        [LibraryImport("combase.dll")] private static partial int WindowsDeleteString(nint value);
+        [LibraryImport("combase.dll")] private static partial int RoGetActivationFactory(nint name, ref Guid iid, out nint factory);
     }
 
     // Serialize ICS calls on a native STA message pump.
@@ -188,7 +188,7 @@ internal static class ComApi
 //  直接操作 HNetCfg.HNetShare COM 对象
 //  必须在 STA 线程调用，由 ComApi.RunOnSta 保证
 // ══════════════════════════════════════════════════════════════════
-internal static class IcsCore
+internal static partial class IcsCore
 {
     // ICS 共享类型常量
     // 0 = ICSSHARINGTYPE_PUBLIC  （上游，连外网的那侧）
@@ -428,7 +428,7 @@ internal static class IcsCore
                     if (ni.Supports(NetworkInterfaceComponent.IPv6))
                         liveIndices.Add(props.GetIPv6Properties().Index);
                 }
-                catch { }
+                catch (Exception ex) { CoreDiagnostics.Report("NetworkInterfaceIndexProbeFailed", TraceEventType.Verbose, error: ex); }
             }
             if (liveIndices.Count == 0) return 0;
 
@@ -533,18 +533,22 @@ internal static class IcsCore
         public uint ServiceType, CurrentState, ControlsAccepted, Win32ExitCode, ServiceSpecificExitCode, CheckPoint, WaitHint, ProcessId, ServiceFlags;
     }
 
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint OpenSCManagerW(string? machineName, string? databaseName, uint desiredAccess);
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint OpenServiceW(nint scManager, string serviceName, uint desiredAccess);
-    [DllImport("advapi32.dll", ExactSpelling = true)]
-    private static extern bool ControlService(nint service, uint control, out ServiceStatus serviceStatus);
-    [DllImport("advapi32.dll", ExactSpelling = true)]
-    private static extern bool StartServiceW(nint service, uint numServiceArgs, nint serviceArgVectors);
-    [DllImport("advapi32.dll", ExactSpelling = true)]
-    private static extern bool QueryServiceStatusEx(nint service, int infoLevel, nint buffer, uint bufSize, out uint bytesNeeded);
-    [DllImport("advapi32.dll", ExactSpelling = true)]
-    private static extern bool CloseServiceHandle(nint handle);
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint OpenSCManagerW(string? machineName, string? databaseName, uint desiredAccess);
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint OpenServiceW(nint scManager, string serviceName, uint desiredAccess);
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ControlService(nint service, uint control, out ServiceStatus serviceStatus);
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool StartServiceW(nint service, uint numServiceArgs, nint serviceArgVectors);
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryServiceStatusEx(nint service, int infoLevel, nint buffer, uint bufSize, out uint bytesNeeded);
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseServiceHandle(nint handle);
 
     public static List<IcsConnection> GetConnections()
     {

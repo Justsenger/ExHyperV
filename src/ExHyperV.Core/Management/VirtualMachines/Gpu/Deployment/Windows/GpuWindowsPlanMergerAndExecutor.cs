@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Diagnostics;
 using System.IO;
 
@@ -63,6 +64,26 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
 
         // 3. Validate & merge NVIDIA DrsPath singleton.
         GpuNvidiaDrsSpec? mergedDrs = orderedPlans.Select(p => p.NvidiaDrsSpec).FirstOrDefault(d => d != null);
+
+        // Compute and display slots may have the same number in different device classes.
+        var intelNpuSpecs = orderedPlans.Select(plan => plan.IntelNpuRuntimeSpec).OfType<GpuIntelNpuRuntimeSpec>()
+            .Where(spec => PeArchitectureInspector.MatchesRegistryView(spec.BinaryArchitecture,
+                guestCapabilities.NativeArchitecture, GpuRegistryView.Native64))
+            .OrderBy(spec => spec.DisplayClassSubKeyName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(spec => spec.PrimaryPackageName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(spec => spec.LevelZeroDriverPath, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(spec => spec.DisplayClassSubKeyName, StringComparer.Ordinal)
+            .ThenBy(spec => spec.PrimaryPackageName, StringComparer.Ordinal)
+            .ThenBy(spec => spec.LevelZeroDriverPath, StringComparer.Ordinal)
+            .ThenBy(spec => spec.BinaryArchitecture)
+            .GroupBy(spec => spec.DisplayClassSubKeyName, StringComparer.OrdinalIgnoreCase)
+            .Select(group =>
+            {
+                var first = group.First();
+                if (group.Any(spec => !spec.LevelZeroDriverPath.Equals(first.LevelZeroDriverPath, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException($"Conflicting Intel Level Zero driver paths for ComputeAccelerator slot {group.Key}.");
+                return first;
+            }).ToArray();
 
         // Merge Intel runtime values by display-class slot and MDF COM paths by registry view.
         var intelBySubKey = new Dictionary<string, GpuIntelRuntimeSpec>(StringComparer.OrdinalIgnoreCase);
@@ -257,7 +278,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             vgpuMetadata
                 .GroupBy(x => $"{x.PartitionChannelGuid ?? string.Empty}|{x.HostInstanceId ?? string.Empty}|{x.Vendor}|{x.PrimaryPackageName}|{x.DriverVersion}", StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.First())
-                .ToArray());
+                .ToArray(),
+            IntelNpuRuntimeSpecs: intelNpuSpecs);
     }
 
     private static readonly HashSet<string> ProtectedGuestRedistributableNames = new(StringComparer.OrdinalIgnoreCase)
@@ -517,8 +539,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 cmp = lv.FilePrivatePart.CompareTo(rv.FilePrivatePart);
                 if (cmp != 0) return cmp;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("GpuFileVersionComparisonFailed", TraceEventType.Verbose, error: ex);
                 // Fall back to timestamp and canonical path tie-breaker.
             }
         }

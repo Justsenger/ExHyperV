@@ -1,0 +1,85 @@
+# Dependabot update policy
+# - /website: Astro + Starlight are build-time devDependencies; group both weekly
+#   minor/patch version updates and security updates so transitive advisories do not
+#   fragment into repetitive single-package PRs.
+# - /src/ExHyperV.WoW: dev-only tooling; disable routine version PRs and only group
+#   security updates if an advisory ever appears.
+# - NuGet (/src) is intentionally omitted from automated version PRs because the
+#   solution uses locked restore with dual normal/trimmed lockfiles and pinned .NET 11
+#   ILCompiler/ILLink packs; GitHub security alerts for NuGet remain active.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/website"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(website)"
+    groups:
+      website-build-tooling:
+        applies-to: "version-updates"
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+        patterns:
+          - "*"
+      website-runtime-assets:
+        applies-to: "version-updates"
+        dependency-type: "production"
+        update-types:
+          - "patch"
+        patterns:
+          - "*"
+      website-security-dev:
+        applies-to: "security-updates"
+        dependency-type: "development"
+        patterns:
+          - "*"
+      website-security-prod:
+        applies-to: "security-updates"
+        dependency-type: "production"
+        patterns:
+          - "*"
+    ignore:
+      # Avoid automatic major/breaking upgrades; handle them intentionally.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+      # Three.js minor releases (0.x) frequently contain rendering/API changes.
+      - dependency-name: "three"
+        update-types:
+          - "version-update:semver-minor"
+
+  - package-ecosystem: "npm"
+    directory: "/src/ExHyperV.WoW"
+    schedule:
+      interval: "monthly"
+    # Disable routine version PRs; keep security updates grouped if any arise.
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "chore(wow)"
+    groups:
+      wow-security:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

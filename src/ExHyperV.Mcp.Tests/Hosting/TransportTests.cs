@@ -362,4 +362,50 @@ public sealed class TransportTests
             if (!proc.HasExited) proc.Kill(entireProcessTree: true);
         }
     }
+
+    [TestMethod]
+    public async Task DiscoverySearchResolvesPcieDdaAndPartialQueriesWithoutMetaHijack()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
+        {
+            Command = Exe,
+            Arguments = ["--access", "manage", "--lang", "zh-CN"],
+            EnvironmentVariables = new Dictionary<string, string?> { ["EXHYPERV_MCP_STATE_DIRECTORY"] = directory }
+        }), cancellationToken: timeout.Token);
+
+        var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
+        var searchTool = tools.Single(t => t.Name == "capability_search");
+        StringAssert.Contains(searchTool.Description, "PCIe/DDA");
+        StringAssert.Contains(searchTool.Description, "GPU-PV");
+
+        async Task<JsonElement> SearchAsync(string query)
+        {
+            var reply = await client.CallToolAsync("capability_search", new Dictionary<string, object?> { ["query"] = query }, cancellationToken: timeout.Token);
+            Assert.IsFalse(reply.IsError == true, query);
+            return reply.StructuredContent!.Value.GetProperty("data");
+        }
+
+        foreach (string query in new[] { "pcie", "dda", "直通", "PCIe DDA 直通 HostPcieService", "PCIe/DDA 显卡 直通" })
+        {
+            var data = await SearchAsync(query);
+            Assert.AreEqual("api", data.GetProperty("group").GetString(), $"Expected API fallback for '{query}': {data}");
+            var entries = data.GetProperty("page").GetProperty("entries").EnumerateArray().ToArray();
+            Assert.IsTrue(entries.Any(e => e.GetProperty("type").GetString() == "ExHyperV.Services.HostPcieService"),
+                $"Expected HostPcieService in results for '{query}': {data}");
+        }
+
+        var exactMeta = await SearchAsync("core_api_list");
+        Assert.AreEqual("core_api_list", exactMeta.GetProperty("tool").GetString());
+        Assert.IsTrue(exactMeta.GetProperty("inputSchema").GetProperty("properties").TryGetProperty("search", out _));
+
+        var partialDedicated = await SearchAsync("console ocr zzzunknown");
+        var partialTools = partialDedicated.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("tool").GetString()).ToArray();
+        Assert.IsTrue(partialTools.Contains("console_ocr"),
+            $"Expected console_ocr for partial dedicated query: {partialDedicated}");
+
+        var missing = await SearchAsync("totallyunknownxyz123");
+        Assert.AreEqual("api", missing.GetProperty("group").GetString());
+        Assert.AreEqual(0, missing.GetProperty("page").GetProperty("total").GetInt32());
+    }
 }

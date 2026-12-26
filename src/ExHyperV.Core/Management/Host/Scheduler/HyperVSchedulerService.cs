@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExHyperV.Models;
 using System.Diagnostics.Eventing.Reader;
 using ExHyperV.Tools;
@@ -13,23 +14,25 @@ public static class HyperVSchedulerService
     /// <summary>读取宿主当前运行的 Hyper-V 调度器实际状态。</summary>
     /// <remarks>Build ≥ 20348 优先通过内核实时查询读取，结合本次开机启动失败事件区分 NotRunning 与 LaunchFailed；Build ≤ 19045 经本次开机系统事件日志与根分区检测判定，其中 Build ≤ 16299 运行中恒为 Classic，仅 Build 17134–19045 在 Hypervisor 运行且日志缺失时返回 Unreadable。</remarks>
     /// <returns>6 种确定状态之一：Classic、Core、Root、NotRunning、LaunchFailed 或 Unreadable。</returns>
-    public static HyperVSchedulerType GetSchedulerType()
+    public static HyperVSchedulerType GetSchedulerType() => GetSchedulerTypeAsync().GetAwaiter().GetResult();
+
+    internal static Task<HyperVSchedulerType> GetSchedulerTypeAsync()
     {
         var kernel = HypervisorSchedulerInfo.Read();
-        return ResolveRuntimeState(
+        return ResolveRuntimeStateAsync(
             Environment.OSVersion.Version.Build,
             kernel.Succeeded,
             kernel.Scheduler,
             ReadEventLogSinceLatestBoot,
-            IsLocalHypervisorRunning);
+            IsLocalHypervisorRunningAsync);
     }
 
-    internal static HyperVSchedulerType ResolveRuntimeState(
+    internal static async Task<HyperVSchedulerType> ResolveRuntimeStateAsync(
         int osBuild,
         bool kernelQuerySucceeded,
         byte kernelScheduler,
         Func<EventLogObservation> readEventLog,
-        Func<bool> isLocalHypervisorRunning)
+        Func<Task<bool>> isLocalHypervisorRunningAsync)
     {
         // 方式 1：内核实时查询（Build ≥ 20348，不依赖事件日志，不出现 Unreadable）
         if (kernelQuerySucceeded)
@@ -52,7 +55,7 @@ public static class HyperVSchedulerService
         }
 
         // 日志缺失 / 不可读 / Build ≤ 10586 无事件 2：按本机 Hypervisor 是否运行做最终闭环
-        if (!isLocalHypervisorRunning()) return HyperVSchedulerType.NotRunning;
+        if (!await isLocalHypervisorRunningAsync().ConfigureAwait(false)) return HyperVSchedulerType.NotRunning;
 
         // Build ≤ 16299 仅存在 Classic 调度器，Hypervisor 运行中恒为 Classic
         if (osBuild > 0 && osBuild <= 16299) return HyperVSchedulerType.Classic;
@@ -117,20 +120,21 @@ public static class HyperVSchedulerService
     // 判断本机 Hypervisor（根分区）是否正在运行：
     // x64 直接校验 CPUID HypervisorPresent + CreatePartitions（可精确区分嵌套虚拟机内 L1 未启用场景）；
     // ARM64 回退校验 hvhost 服务状态。
-    private static bool IsLocalHypervisorRunning()
+    private static async Task<bool> IsLocalHypervisorRunningAsync()
     {
         if (CpuId.Supported)
             return CpuId.HypervisorPresent() && CpuId.IsHyperVRootPartition();
         try
         {
-            var res = WmiApi.QueryAsync(
+            var res = await WmiApi.QueryAsync(
                 "SELECT State FROM Win32_Service WHERE Name='hvhost'",
                 obj => string.Equals(obj["State"] as string, "Running", StringComparison.OrdinalIgnoreCase),
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
             return res.Success && (res.Data?.Any(x => x) ?? false);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("SchedulerServiceProbeFailed", error: ex);
             return false;
         }
     }
@@ -172,7 +176,11 @@ public static class HyperVSchedulerService
             return build <= 0 ? HyperVSchedulerType.Unreadable
                 : build >= 17763 ? HyperVSchedulerType.Core : HyperVSchedulerType.Classic;
         }
-        catch { return HyperVSchedulerType.Unreadable; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("SchedulerDefaultProbeFailed", TraceEventType.Verbose, error: ex);
+            return HyperVSchedulerType.Unreadable;
+        }
     }
 
     /// <summary>写入宿主引导配置中的 Hyper-V 调度器选择。</summary>

@@ -71,6 +71,13 @@ public static class ToolRegistry
         [
             PublicMethods<ServerAndHostTools>(),
             PublicMethods<OsCatalogTools>(),
+            PublicMethods<GuestCredentialTools>(),
+            PublicMethods<GuestExecutionTools>(),
+            PublicMethods<GuestFileTools>(),
+            PublicMethods<GuestStatusTools>(),
+            PublicMethods<GuestDiskTools>(),
+            PublicMethods<ConsoleRecordTools>(),
+            PublicMethods<GuestOfflineTools>(),
             PublicMethods<VmTools>(),
             PublicMethods<CompactVmTools>(),
             PublicMethods<VmIsoTools>(),
@@ -87,8 +94,15 @@ public static class ToolRegistry
         bool Allowed(Definition definition)
         {
             string group = Group(definition.Name);
-            return (group == "server" || launch.Toolsets.Contains(group))
+            if (definition.Name == "vm_network_adapters")
+            {
+                bool canEdit = !launch.ReadOnly && (launch.Tools == null || launch.Tools.Contains(definition.Name));
+                if (definition.ReadOnly == canEdit) return false;
+            }
+            return (group == "server" || launch.Toolsets.Contains(group)
+                    || launch.Toolsets.Contains("guest") && IsOperationTool(definition.Name))
                 && launch.Preset.Allows(definition.Name, group)
+                && !(launch.Preset.ExcludesConsole && definition.Name == "console_record")
                 && (!launch.ReadOnly || definition.ReadOnly || IsCleanup(definition.Name));
         }
         var available = methods.SelectMany(group => group)
@@ -111,6 +125,8 @@ public static class ToolRegistry
         if (names.Overlaps(["core_api_call", "core_api_query", "core_api_get", "core_api_set"]))
             names.UnionWith(["core_operation_status", "core_operation_release", "core_object_release"]);
         if (names.Overlaps(["vm_resize", "vm_set_memory", "vm_set_cpu", "vm_start", "vm_create_checkpoint"])) names.Add("vm_inspect");
+        if (names.Any(name => Group(name) == "guest"))
+            names.UnionWith(available.Where(t => IsOperationTool(t.Name)).Select(t => t.Name));
         if (names.Contains("console_connect")) names.Add("console_disconnect");
         if (names.Contains("console_serial_connect")) names.Add("console_serial_disconnect");
         return available.Where(t => names.Contains(t.Name)).ToArray();
@@ -227,7 +243,7 @@ public static class ToolRegistry
                 ["description"] = L.Get("Schema_RequestKeyDesc")
             };
         }
-        bool hasConsoleSessionId = name.StartsWith("console_", StringComparison.Ordinal)
+        bool hasConsoleSessionId = name != "console_record" && name.StartsWith("console_", StringComparison.Ordinal)
             && input["properties"] is JsonObject propsObj && propsObj.ContainsKey("sessionId");
         protocol.InputSchema = McpJson.Element(input, SchemaJson);
         return new RegisteredTool(inner, protocol, journaled, hasConsoleSessionId,
@@ -256,16 +272,22 @@ public static class ToolRegistry
 
     internal static string Group(string name) => name.StartsWith("server_", StringComparison.Ordinal) ? "server"
         : name.StartsWith("core_", StringComparison.Ordinal) ? "core"
+        : name.StartsWith("guest_", StringComparison.Ordinal) || name.StartsWith("vm_guest_", StringComparison.Ordinal)
+            || name is "vm_wait" or "console_record" || name.StartsWith("vhd_", StringComparison.Ordinal)
+            || name.StartsWith("vm_disk_", StringComparison.Ordinal) ? "guest"
         : name.StartsWith("console_", StringComparison.Ordinal) ? "console"
         : name.Contains("gpu", StringComparison.Ordinal) ? "devices"
         : name.StartsWith("vm_", StringComparison.Ordinal) || name.StartsWith("os_catalog_", StringComparison.Ordinal) ? "vm" : "host";
 
     // A read-only server still needs to cancel its queries and release their records/resources.
+    private static bool IsOperationTool(string name) =>
+        name is "core_operation_status" or "core_operation_cancel" or "core_operation_release";
+
     internal static bool IsCleanup(string name) => name is "core_operation_release" or "core_object_release" or "core_operation_cancel" or "server_task_release";
 
     // High-frequency interactive console I/O bypasses disk-fsync InvocationJournal to avoid 1024-entry lockup and latency amplification.
     internal static bool IsInteractiveIo(string name) => name.StartsWith("console_", StringComparison.Ordinal)
-        && name is not ("console_connect" or "console_rollback");
+        && name is not ("console_connect" or "console_rollback" or "console_record");
 
     // Keep a compact uniform v2 envelope schema so tools/list stays token-efficient across all profiles.
     public static JsonObject OutputSchema(string name) => new()
@@ -325,6 +347,9 @@ public static class ToolRegistry
                 if (protocol.Name is "vm_inspect" or "vm_set_cpu" or "vm_set_memory" or "vm_start" or "vm_create_checkpoint" && request.Params?.Arguments is { } supplied &&
                     supplied.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
                     throw new ArgumentException(L.Get("Resize_One"));
+                if ((Group(protocol.Name) == "guest" || protocol.Name == "vm_network_adapters") && request.Params?.Arguments is { } fields &&
+                    fields.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
+                    throw new ArgumentException(L.Get("Access_InvalidArgs"));
                 ValidateArrayArguments(protocol.InputSchema, request.Params?.Arguments);
 
                 if (hasConsoleSessionId)

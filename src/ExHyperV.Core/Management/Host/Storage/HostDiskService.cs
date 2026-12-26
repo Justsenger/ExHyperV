@@ -93,19 +93,19 @@ namespace ExHyperV.Services
                     // 系统盘和已分配磁盘不可选择；其他磁盘由添加流程尝试脱机并交给 Hyper-V 验证。
                     string status;
                     bool can;
-                    if (d.isSystem || d.isBoot) { can = false; status = Properties.Resources.Storage_DiskStatus_System; }
+                    if (d.isSystem || d.isBoot) { can = false; status = SR.Storage_DiskStatus_System; }
                     else if (assignedTo.TryGetValue(d.number, out var vm))
                     {
                         can = false;
-                        status = string.Format(Properties.Resources.Storage_DiskStatus_Assigned,
+                        status = string.Format(SR.Storage_DiskStatus_Assigned,
                             string.IsNullOrEmpty(vm) ? "VM" : vm);
                     }
                     else
                     {
                         can = true;
                         status = (d.isReadOnly && d.isOffline == false)
-                            ? Properties.Resources.Storage_DiskStatus_ReadOnly
-                            : Properties.Resources.Storage_DiskStatus_Available;
+                            ? SR.Storage_DiskStatus_ReadOnly
+                            : SR.Storage_DiskStatus_Available;
                     }
 
                     ulong? usedBytes = null;

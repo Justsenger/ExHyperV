@@ -237,6 +237,18 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<CoreResources>();
     builder.Services.AddSingleton<ServerAndHostTools>();
     builder.Services.AddSingleton<OsCatalogTools>();
+    builder.Services.AddSingleton<GuestSessions>();
+    builder.Services.AddSingleton(provider => new GuestConditions(provider.GetRequiredService<GuestSessions>(),
+        provider.GetRequiredService<IHyperVKvpBridge>(), provider.GetRequiredService<VmScopeGuard>()));
+    builder.Services.AddSingleton<GuestCredentials>();
+    builder.Services.AddSingleton<GuestCredentialTools>();
+    builder.Services.AddSingleton<GuestExecutionTools>();
+    builder.Services.AddSingleton<GuestFileTools>();
+    builder.Services.AddSingleton<GuestStatusTools>();
+    builder.Services.AddSingleton<GuestDisks>();
+    builder.Services.AddSingleton<GuestDiskTools>();
+    builder.Services.AddSingleton<ConsoleRecordTools>();
+    builder.Services.AddSingleton<GuestOfflineTools>();
     builder.Services.AddSingleton<VmTools>();
     builder.Services.AddSingleton<CompactVmTools>();
     builder.Services.AddSingleton<VmIsoTools>();
@@ -359,7 +371,7 @@ static bool TryParseUtilityCommand(string[] args, out string? command, out strin
 
         sawNonUtilityArg = true;
         firstNonUtilityArg ??= arg;
-        if (arg is "--transport" or "--url" or "--toolsets" or "--tools" or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist")
+        if (arg is "--transport" or "--url" or "--toolsets" or "--tools" or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist" or "--vm-write-allowlist" or "--allowed-vhd-paths")
         {
             if (i + 1 < args.Length) i++;
         }

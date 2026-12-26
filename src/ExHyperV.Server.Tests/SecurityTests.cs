@@ -77,7 +77,7 @@ public sealed class SecurityTests
     }
 
     [TestMethod]
-    public void TicketsExpireAtThirtySecondsAndRevokeWithTheSession()
+    public async Task TicketsExpireAtThirtySecondsAndRevokeWithTheSession()
     {
         var clock = new Clock();
         var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, clock);
@@ -90,7 +90,7 @@ public sealed class SecurityTests
         clock.Advance(TimeSpan.FromSeconds(30));
         Assert.IsNull(auth.ConsumeTicket(ticket.Ticket));
         ticket = auth.IssueTicket(login.SessionId);
-        Assert.IsTrue(auth.Revoke(login.SessionId));
+        Assert.IsTrue(await auth.RevokeAsync(login.SessionId));
         Assert.IsNull(auth.ConsumeTicket(ticket.Ticket));
         Assert.IsFalse(auth.Authenticate(login.Token, out _));
         login = auth.Login(new(null, Root, "client"), "local");
@@ -411,7 +411,7 @@ public sealed class SecurityTests
             }
             return false;
         });
-        auth.SetPassword("test password");
+        await auth.SetPasswordAsync("test password");
         LoginReply Attempt() => auth.Login(new("wrong", null, null), "local");
         for (int i = 0; i < 4; i++) Assert.Throws<InvalidCredentialException>(() => Attempt());
         var fifth = Task.Run(() => Assert.Throws<LoginLimitedException>(() => Attempt()));
@@ -565,7 +565,7 @@ public sealed class SecurityTests
     public async Task ChangePasswordReleasesLoginSlotsBeforeAwaitingSlowSocketRevocation()
     {
         var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, TimeProvider.System);
-        auth.SetPassword("old-password-123");
+        await auth.SetPasswordAsync("old-password-123");
         var session = auth.Login(new("old-password-123", null, "viewer"), "127.0.0.1");
         var grant = auth.Principal(session.SessionId);
 

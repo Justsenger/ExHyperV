@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
@@ -178,6 +180,17 @@ public sealed partial class ConsoleWindow
             }
         });
         StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled);
+        bool showGuestToolsBtn = view == View.Disconnected && extensionStatus && extensionGuestNotReady &&
+            CanUseConsoleGuestTools();
+        StateGuestToolsAction.Visibility = ShowWhen(showGuestToolsBtn);
+        if (showGuestToolsBtn)
+        {
+            string guestToolsLabel = L10n.Get(guestToolsMountedHint ? "Console_EjectGuestTools" : "Console_MountGuestTools");
+            StateGuestToolsText.Text = guestToolsLabel;
+            StateGuestToolsAction.IsEnabled = !guestToolsBusy;
+            Tip(StateGuestToolsAction, guestToolsLabel);
+            AutomationProperties.SetName(StateGuestToolsAction, guestToolsLabel);
+        }
         if (view == View.Disabled)
         {
             var enableCondition = firstGenKnown != null && powerState is { } ps && shieldedKnown is { } sh
@@ -504,7 +517,11 @@ public sealed partial class ConsoleWindow
         {
             IReadOnlyList<ConsoleDisplayMode> choices;
             try { choices = modes.GetModes(); }
-            catch (Exception) { ResizeRejected(); return; }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) AppDiagnostics.Failure("Console", "DisplayModesReadFailed", ex, TraceEventType.Warning);
+                ResizeRejected(); return;
+            }
             var anchor = sender as FrameworkElement ?? Resolution;
             var controls = ConsoleBackend.GetDesktopControls(modes as IConsoleConnection);
             if (controls is { CanDynamicDisplay: true })
@@ -523,8 +540,17 @@ public sealed partial class ConsoleWindow
                         return;
                     }
                     ConsoleDisplayModeResult result;
-                    try { result = await Task.Run(() => controls?.SetResolution(mode.Id) ?? modes.SetMode(mode.Id)); }
-                    catch (Exception) { ResizeRejected(); return; }
+                    try
+                    {
+                        result = controls != null
+                            ? await controls.SetResolutionAsync(mode.Id)
+                            : await Task.Run(() => modes.SetMode(mode.Id));
+                    }
+                    catch (Exception ex)
+                    {
+                        if (ex is not OperationCanceledException) AppDiagnostics.Failure("Console", "ResolutionChangeFailed", ex, TraceEventType.Warning);
+                        ResizeRejected(); return;
+                    }
                     if (source != connection) return;
                     if (!result.Accepted || result.ActiveMode is not { } applied) { ResizeRejected(); return; }
                     requestedSize = (applied.Width, applied.Height);
@@ -723,6 +749,93 @@ public sealed partial class ConsoleWindow
     private void OnSessionModeMenu(object sender, RoutedEventArgs args) =>
         ShowCompactFlyout((FrameworkElement)sender, SessionModeOptions());
 
+    private bool CanUseConsoleGuestTools()
+    {
+        if (!Appearance.Settings.ShowsConsole) return false;
+        if (!AppBackend.Current.Extensions.HasConsoleGuestToolsIso) return false;
+        if (!ConsoleBackend.ExtensionRegistered) return false;
+        if (AppBackend.Current.Extensions.Current?.Console?.Allows(Extensions.ExtensionFeatures.Session) != true) return false;
+        var snapshot = ConsoleBackend.InspectExtension(vm.Id);
+        return snapshot.Host.Code == ConsoleExtensionStateCode.Ready &&
+               snapshot.Authorization.Code == ConsoleExtensionStateCode.Ready;
+    }
+
+    private bool guestToolsMountedHint;
+    private bool guestToolsBusy;
+
+    private async Task RefreshGuestToolsHintAsync(Guid targetVmId, CancellationToken token)
+    {
+        try
+        {
+            var status = await AppBackend.Current.Extensions.GetConsoleGuestToolsStatusAsync(targetVmId, token).ConfigureAwait(false);
+            if (token.IsCancellationRequested || closing || !status.Success || status.Data is null) return;
+            bool mounted = status.Data.Available && status.Data.Mounted;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (closing || vm.Id != targetVmId) return;
+                if (guestToolsMountedHint != mounted)
+                {
+                    guestToolsMountedHint = mounted;
+                    Render();
+                }
+            });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppDiagnostics.FailureOnce("Console", "GuestToolsStatusFailed", ex, TraceEventType.Warning); }
+    }
+
+    private void OnStateGuestToolsAction(object sender, RoutedEventArgs e)
+    {
+        if (closing || guestToolsBusy) return;
+        _ = UiEvent.RunAsync(ToggleConsoleGuestToolsIsoAsync, Notify);
+    }
+
+    private async Task ToggleConsoleGuestToolsIsoAsync()
+    {
+        if (guestToolsBusy) return;
+        guestToolsBusy = true;
+        Render();
+        try
+        {
+            var ext = AppBackend.Current.Extensions;
+            var status = await ext.GetConsoleGuestToolsStatusAsync(vm.Id, CancellationToken.None);
+            if (!status.Success || status.Data is null || !status.Data.Available)
+            {
+                Notify(status.Error ?? L10n.Get("Extension_Missing"), InfoBarSeverity.Warning);
+                return;
+            }
+            if (status.Data.Mounted)
+            {
+                var eject = await ext.EjectConsoleGuestToolsIsoAsync(vm.Id, CancellationToken.None);
+                if (eject.Success)
+                {
+                    guestToolsMountedHint = false;
+                    Notify(L10n.Get("Console_GuestToolsEjected"), InfoBarSeverity.Success);
+                }
+                else
+                {
+                    Notify(eject.Error ?? L10n.Get("Extension_Error"), InfoBarSeverity.Error);
+                }
+                return;
+            }
+            var mount = await ext.MountConsoleGuestToolsIsoAsync(vm.Id, CancellationToken.None);
+            if (mount.Success)
+            {
+                guestToolsMountedHint = true;
+                Notify(L10n.Get("Console_GuestToolsMounted"), InfoBarSeverity.Success);
+            }
+            else
+            {
+                Notify(mount.Error ?? L10n.Get("Extension_Error"), InfoBarSeverity.Error);
+            }
+        }
+        finally
+        {
+            guestToolsBusy = false;
+            if (!closing) Render();
+        }
+    }
+
     private List<CompactMenuOption> SessionModeOptions()
     {
         bool canEnhanced = powerState == VmState.Running && view != View.Disabled && enhancedAvailable;
@@ -732,7 +845,7 @@ public sealed partial class ConsoleWindow
             true => L10n.Get("Console_EnhancedGuestUnavailable"),
             null => L10n.Get("Console_EnhancedUnavailable")
         };
-        var options = new List<CompactMenuOption>(3)
+        var options = new List<CompactMenuOption>(4)
         {
             new(L10n.Get("Settings_Basic"), sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
             new(L10n.Get("Settings_Enhanced"), IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
@@ -743,8 +856,17 @@ public sealed partial class ConsoleWindow
             bool activeExternal = sessionState.ActiveBackend == ConsoleBackendIds.External;
             string? externalReason = null;
             bool canExternal = activeExternal || CanSelectExternalSession(out externalReason);
+            bool hasGuestIso = CanUseConsoleGuestTools();
             options.Add(new(L10n.Get("Settings_SuperSession"), activeExternal, canExternal,
-                () => SwitchSessionMode(ConsoleSessionMode.External), canExternal ? null : externalReason));
+                () => SwitchSessionMode(ConsoleSessionMode.External), canExternal ? null : externalReason, SeparatorAfter: hasGuestIso));
+            if (hasGuestIso)
+            {
+                options.Add(AsyncMenuOption(
+                    L10n.Get(guestToolsMountedHint ? "Console_EjectGuestTools" : "Console_MountGuestTools"),
+                    guestToolsMountedHint,
+                    !guestToolsBusy,
+                    ToggleConsoleGuestToolsIsoAsync));
+            }
         }
         return options;
     }

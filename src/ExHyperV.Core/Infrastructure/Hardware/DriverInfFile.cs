@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Tools;
 
 /// <summary>通过 Windows SetupAPI 只读解析驱动 INF；不执行导入或安装。</summary>
-internal sealed class DriverInfFile : IDisposable
+internal sealed partial class DriverInfFile : IDisposable
 {
     private const int ErrorInsufficientBuffer = 122;
     private const int ErrorNoMoreItems = 259;
@@ -130,16 +129,16 @@ internal sealed class DriverInfFile : IDisposable
 
     private string? ReadSectionName(uint index)
     {
-        bool success = Native.SetupEnumInfSectionsW(_handle, index, null, 0, out uint needed);
+        bool success = Native.SetupEnumInfSectionsW(_handle, index, default, 0, out uint needed);
         int error = Marshal.GetLastPInvokeError();
         if (!success && error == ErrorNoMoreItems) return null;
         if (!success && error != ErrorInsufficientBuffer)
             throw ReadError("SetupEnumInfSectionsW", error);
 
-        var buffer = new StringBuilder(checked((int)needed));
+        var buffer = new char[checked((int)needed)];
         if (!Native.SetupEnumInfSectionsW(_handle, index, buffer, needed, out _))
             throw ReadError("SetupEnumInfSectionsW", Marshal.GetLastPInvokeError());
-        return buffer.ToString();
+        return new string(NativeText.UntilNull(buffer));
     }
 
     private string[] ReadFields(ref InfContext context)
@@ -160,17 +159,17 @@ internal sealed class DriverInfFile : IDisposable
     {
         try
         {
-            if (!Native.SetupGetStringFieldW(ref context, index, null, 0, out uint needed))
+            if (!Native.SetupGetStringFieldW(ref context, index, default, 0, out uint needed))
             {
                 int error = Marshal.GetLastPInvokeError();
                 if (index == 0 && (error == ErrorLineNotFound || error == ErrorInvalidParameter)) return string.Empty;
                 throw ReadError("SetupGetStringFieldW", error);
             }
 
-            var buffer = new StringBuilder(checked((int)needed));
+            var buffer = new char[checked((int)needed)];
             if (!Native.SetupGetStringFieldW(ref context, index, buffer, needed, out _))
                 throw ReadError("SetupGetStringFieldW", Marshal.GetLastPInvokeError());
-            return buffer.ToString();
+            return new string(NativeText.UntilNull(buffer));
         }
         finally { GC.KeepAlive(_handle); }
     }
@@ -198,43 +197,43 @@ internal sealed class DriverInfFile : IDisposable
         }
     }
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("setupapi.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern SafeInfHandle SetupOpenInfFileW(string path, string? infClass, uint style, out uint errorLine);
+        internal static partial SafeInfHandle SetupOpenInfFileW(string path, string? infClass, uint style, out uint errorLine);
 
-        [DllImport("setupapi.dll", ExactSpelling = true)]
+        [LibraryImport("setupapi.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern void SetupCloseInfFile(nint inf);
+        internal static partial void SetupCloseInfFile(nint inf);
 
-        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("setupapi.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetupEnumInfSectionsW(SafeInfHandle inf, uint index, StringBuilder? buffer, uint size, out uint needed);
+        internal static partial bool SetupEnumInfSectionsW(SafeInfHandle inf, uint index, Span<char> buffer, uint size, out uint needed);
 
-        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("setupapi.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetupFindFirstLineW(SafeInfHandle inf, string section, string? key, out InfContext context);
+        internal static partial bool SetupFindFirstLineW(SafeInfHandle inf, string section, string? key, out InfContext context);
 
-        [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("setupapi.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetupFindNextLine(ref InfContext contextIn, out InfContext contextOut);
+        internal static partial bool SetupFindNextLine(ref InfContext contextIn, out InfContext contextOut);
 
-        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("setupapi.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetupFindNextMatchLineW(ref InfContext context, string key, out InfContext next);
+        internal static partial bool SetupFindNextMatchLineW(ref InfContext context, string key, out InfContext next);
 
-        [DllImport("setupapi.dll", ExactSpelling = true)]
+        [LibraryImport("setupapi.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint SetupGetFieldCount(ref InfContext context);
+        internal static partial uint SetupGetFieldCount(ref InfContext context);
 
-        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("setupapi.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool SetupGetStringFieldW(ref InfContext context, uint index, StringBuilder? buffer, uint size, out uint needed);
+        internal static partial bool SetupGetStringFieldW(ref InfContext context, uint index, Span<char> buffer, uint size, out uint needed);
     }
 }

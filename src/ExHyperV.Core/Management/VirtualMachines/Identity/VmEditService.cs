@@ -9,7 +9,7 @@ public static class VmEditService
     /// <param name="newName">待检查的名称。</param>
     /// <returns>通过检查时返回 null，否则返回错误说明。</returns>
     internal static string? GetNameError(string? newName) =>
-        string.IsNullOrWhiteSpace(newName) ? Properties.Resources.VmPage_NameEmpty : null;
+        string.IsNullOrWhiteSpace(newName) ? SR.VmPage_NameEmpty : null;
 
     /// <summary>修改虚拟机的显示名称。</summary>
     /// <param name="vmId">目标虚拟机的标识。</param>

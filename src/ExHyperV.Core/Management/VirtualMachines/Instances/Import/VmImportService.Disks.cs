@@ -391,10 +391,10 @@ public static partial class VmImportService
 
         bool hasParent = (flags & 2) != 0;
         string type = hasParent
-            ? Properties.Resources.VmImport_DiskDifferencing
+            ? SR.VmImport_DiskDifferencing
             : (flags & 1) != 0
-                ? Properties.Resources.VmImport_DiskFixed
-                : Properties.Resources.VmImport_DiskDynamic;
+                ? SR.VmImport_DiskFixed
+                : SR.VmImport_DiskDynamic;
         return new VhdMetadata("VHDX", type, virtualSize, parentPath);
     }
 
@@ -449,9 +449,9 @@ public static partial class VmImportService
         }
         return new VhdMetadata(
             "VHD",
-            type == 2 ? Properties.Resources.VmImport_DiskFixed
-                : type == 3 ? Properties.Resources.VmImport_DiskDynamic
-                : type == 4 ? Properties.Resources.VmImport_DiskDifferencing
+            type == 2 ? SR.VmImport_DiskFixed
+                : type == 3 ? SR.VmImport_DiskDynamic
+                : type == 4 ? SR.VmImport_DiskDifferencing
                 : string.Empty,
             virtualSize,
             parentPath);

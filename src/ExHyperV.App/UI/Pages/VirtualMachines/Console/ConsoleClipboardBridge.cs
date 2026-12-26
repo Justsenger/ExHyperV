@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
@@ -273,8 +274,9 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
             }
             files.ReportPublishResult(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (ex is not OperationCanceledException) AppDiagnostics.Failure("Clipboard", "FilePublishFailed", ex, TraceEventType.Warning);
             files.ReportPublishResult(false);
             if (!disposed && revision == version) notify(L10n.Get("Console_ClipboardFailed"));
         }

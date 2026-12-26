@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.ComponentModel;
 using System.IO;
 using ExHyperV.Tools;
@@ -105,7 +106,11 @@ public static partial class HostProductTypeService
             string? type = ReadProductType();
             return type != null && !type.Equals("WinNT", StringComparison.OrdinalIgnoreCase);
         }
-        catch { return false; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("HostProductTypeProbeFailed", TraceEventType.Verbose, error: ex);
+            return false;
+        }
     }
 
     /// <summary>读取宿主真实系统版本标识（EditionID），不受 ProductType 切换影响。</summary>
@@ -118,7 +123,11 @@ public static partial class HostProductTypeService
             using var key = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
             return key?.GetValue("EditionID")?.ToString()?.Trim() ?? string.Empty;
         }
-        catch { return string.Empty; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("HostEditionProbeFailed", TraceEventType.Verbose, error: ex);
+            return string.Empty;
+        }
     }
 
     /// <summary>判断宿主是否为原生 Windows Server（排除企业多会话客户端 ServerRdsh）。</summary>

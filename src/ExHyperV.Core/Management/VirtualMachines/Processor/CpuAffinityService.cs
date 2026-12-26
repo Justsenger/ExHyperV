@@ -140,7 +140,7 @@ namespace ExHyperV.Services
             coreIndices = coreIndices.Distinct().Order().ToList();
             if (vmId == Guid.Empty || coreIndices.Any(core => core < 0))
                 return Failed(ApiResponse.Fail(SR.Processor_VmGuidOrCpuIdInvalid, kind: ApiErrorKind.InvalidArgument));
-            var scheduler = HyperVSchedulerService.GetSchedulerType();
+            var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
             if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
             {
                 bool actionStarted = false;
@@ -238,7 +238,7 @@ namespace ExHyperV.Services
             cancellationToken.ThrowIfCancellationRequested();
             if (vmId == Guid.Empty)
                 throw new CoreOperationException(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
-            var scheduler = HyperVSchedulerService.GetSchedulerType();
+            var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
             if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
             {
                 var preference = await ReadHcsPreferenceAsync(vmId).ConfigureAwait(false);
@@ -290,7 +290,7 @@ namespace ExHyperV.Services
                 throw new CoreOperationException(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
             try
             {
-                var scheduler = HyperVSchedulerService.GetSchedulerType();
+                var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
                 if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
                     return await HostResourceLock.RunAsync(HcsResource, () => ReadClassicAffinityAsync(vmId)).ConfigureAwait(false);
                 if (scheduler != HyperVSchedulerType.Root)
@@ -311,7 +311,7 @@ namespace ExHyperV.Services
             if (vmId == Guid.Empty) return ApiResponse<AffinityState>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
-                var scheduler = HyperVSchedulerService.GetSchedulerType();
+                var scheduler = await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false);
                 if (scheduler == HyperVSchedulerType.Root)
                     return ApiResponse<AffinityState>.Ok(await HostResourceLock.RunAsync(RootResource(vmId),
                         () => RootAffinityWorkflow.ReadAsync(vmId, RootOperations)).ConfigureAwait(false));

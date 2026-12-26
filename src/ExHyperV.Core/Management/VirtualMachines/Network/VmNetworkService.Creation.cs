@@ -45,13 +45,13 @@ public static partial class VmNetworkService
             {
                 normalizedMac = VmNetworkService.NormalizeStaticMac(staticMacAddress);
                 if (normalizedMac is null)
-                    return BeforeCreation(Properties.Resources.Error_Net_MacInvalid, ApiErrorKind.InvalidArgument);
+                    return BeforeCreation(SR.Error_Net_MacInvalid, ApiErrorKind.InvalidArgument);
             }
 
             return await HostResourceLock.RunAsync(VmSettingsWriteLock.Resource(vmId), async () =>
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm is null) return BeforeCreation(Properties.Resources.Error_Net_VmNotFound, ApiErrorKind.NotFound);
+                if (vm is null) return BeforeCreation(SR.Error_Net_VmNotFound, ApiErrorKind.NotFound);
 
                 using var settings = WmiApi.GetVmSettings(vm);
                 if (settings is null || string.IsNullOrEmpty(settings.Path?.Path))
@@ -83,7 +83,7 @@ public static partial class VmNetworkService
                     new ObjectQuery($"SELECT * FROM {portClass} WHERE InstanceID LIKE '%Default%'"));
                 using var ports = portSearcher.Get();
                 using var port = ports.Cast<ManagementObject>().FirstOrDefault();
-                if (port is null) return BeforeCreation(Properties.Resources.Error_Net_TemplateNotFound, ApiErrorKind.NotFound);
+                if (port is null) return BeforeCreation(SR.Error_Net_TemplateNotFound, ApiErrorKind.NotFound);
                 using var allocationSearcher = new ManagementObjectSearcher(service.Scope,
                     new ObjectQuery($"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'"));
                 using var allocations = allocationSearcher.Get();
@@ -91,7 +91,7 @@ public static partial class VmNetworkService
                 if (allocation is null) return BeforeCreation(SR.Network_ConnectionTemplateNotFound, ApiErrorKind.NotFound);
 
                 // 两个模板都在第一次写入前准备，避免已知前置条件缺失后再创建半成品。
-                port["ElementName"] = Properties.Resources.Net_DefaultAdapterName;
+                port["ElementName"] = SR.Net_DefaultAdapterName;
                 if (normalizedMac is not null)
                 {
                     port["StaticMacAddress"] = true;

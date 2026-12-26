@@ -8,6 +8,12 @@
         "resolved": "0.1.0",
         "contentHash": "b/pfOzfpH+DtqOpPPHTiN+bp8eKr0XFegwEmAwKo6PcB4cn4tynT/RAhDbuVxKGaSAcL8O1q2+PPUdVeydQPQA=="
       },
+      "Microsoft.NETFramework.ReferenceAssemblies.net48": {
+        "type": "Direct",
+        "requested": "[1.0.3, )",
+        "resolved": "1.0.3",
+        "contentHash": "zMk4D+9zyiEWByyQ7oPImPN/Jhpj166Ky0Nlla4eXlNL8hI/BtSJsgR8Inldd4NNpIAH3oh8yym0W2DrhXdSLQ=="
+      },
       "SharpZipLib": {
         "type": "Direct",
         "requested": "[1.4.2, )",

@@ -168,7 +168,7 @@ internal static class GpuRegistryEnhancement
 /// <summary>
 /// 逐级校验离线注册表子键，拦截一切 REG_LINK 符号链接或越出挂载根的内核对象重定向。
 /// </summary>
-internal static class SafeOfflineRegistry
+internal static partial class SafeOfflineRegistry
 {
     private const int RegOptionNonVolatile = 0x0000;
     private const int RegOptionOpenLink = 0x0008;
@@ -669,16 +669,16 @@ internal static class SafeOfflineRegistry
         throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryKernelPathTooLong(displayPath));
     }
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegOpenKeyExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegOpenKeyExW(
         SafeRegistryHandle hKey,
         string lpSubKey,
         int ulOptions,
         int samDesired,
         out SafeRegistryHandle phkResult);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegCreateKeyExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegCreateKeyExW(
         SafeRegistryHandle hKey,
         string lpSubKey,
         int reserved,
@@ -689,8 +689,8 @@ internal static class SafeOfflineRegistry
         out SafeRegistryHandle phkResult,
         out uint lpdwDisposition);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegQueryValueExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegQueryValueExW(
         SafeRegistryHandle hKey,
         string lpValueName,
         int lpReserved,
@@ -698,8 +698,8 @@ internal static class SafeOfflineRegistry
         nint lpData,
         ref uint lpcbData);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegSetValueExW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegSetValueExW(
         SafeRegistryHandle hKey,
         string lpValueName,
         int reserved,
@@ -707,18 +707,18 @@ internal static class SafeOfflineRegistry
         nint lpData,
         uint cbData);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegDeleteValueW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegDeleteValueW(
         SafeRegistryHandle hKey,
         string lpValueName);
 
-    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int RegDeleteKeyW(
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegDeleteKeyW(
         SafeRegistryHandle hKey,
         string lpSubKey);
 
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern int NtQueryKey(
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtQueryKey(
         SafeRegistryHandle keyHandle,
         int keyInformationClass,
         nint keyInformation,

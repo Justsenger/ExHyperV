@@ -1,6 +1,5 @@
 using ExHyperV.Models;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Services;
 
@@ -145,7 +144,7 @@ public sealed partial class GpuDeploymentSession
         await gate.WaitAsync();
         try
         {
-            if (state != GpuDeploymentState.Created) throw new InvalidOperationException(R.Gpu_DecisionExpired);
+            if (state != GpuDeploymentState.Created) throw new InvalidOperationException(SR.Gpu_DecisionExpired);
             report = progress;
             return await ExecuteAsync(AdvanceAsync);
         }
@@ -183,7 +182,7 @@ public sealed partial class GpuDeploymentSession
                             await PowerOffAsync();
                             if (afterPowerOff == AfterPowerOff.Windows) await ExecuteWindowsDriverSyncAsync();
                             else if (afterPowerOff == AfterPowerOff.Scan) await ScanPartitionsAsync();
-                            else { Succeed(R.Msg_Gpu_Off); index++; await AdvanceAsync(); }
+                            else { Succeed(SR.Msg_Gpu_Off); index++; await AdvanceAsync(); }
                         }
                         break;
                     case GpuPartitionSelection choice:
@@ -203,11 +202,11 @@ public sealed partial class GpuDeploymentSession
                             pendingFullRepositoryFallback = false;
                             isDriverSkipped = true;
                             selected = null;
-                            CompleteDrivers(R.Msg_Gpu_DriverSkipped);
+                            CompleteDrivers(SR.Msg_Gpu_DriverSkipped);
                         }
                         else
                         {
-                            throw new ArgumentException(R.Gpu_DecisionExpired);
+                            throw new ArgumentException(SR.Gpu_DecisionExpired);
                         }
                         break;
                     case GpuBackToPartitions:
@@ -247,7 +246,7 @@ public sealed partial class GpuDeploymentSession
         await gate.WaitAsync();
         try
         {
-            if (state != GpuDeploymentState.CleanupRequired || outcomeUnknown) throw new InvalidOperationException(R.Gpu_DecisionExpired);
+            if (state != GpuDeploymentState.CleanupRequired || outcomeUnknown) throw new InvalidOperationException(SR.Gpu_DecisionExpired);
             if (backend.HasRecovery)
             {
                 var recovered = await backend.RetryRecoveryAsync();
@@ -295,7 +294,7 @@ public sealed partial class GpuDeploymentSession
                     else if (result.Response.Success)
                     {
                         cleanupError = string.IsNullOrWhiteSpace(result.Response.Error)
-                            ? R.Warn_Gpu_RollbackAdapterNotIdentified
+                            ? SR.Warn_Gpu_RollbackAdapterNotIdentified
                             : result.Response.Error;
                         Publish();
                         return GetStatus();
@@ -316,7 +315,7 @@ public sealed partial class GpuDeploymentSession
                     {
                         await backend.VerifyTargetAsync();
                         var adapters = await backend.GetAdaptersAsync();
-                        if (!adapters.Success) throw new InvalidOperationException(R.Gpu_CleanupRequired);
+                        if (!adapters.Success) throw new InvalidOperationException(SR.Gpu_CleanupRequired);
                         cleanupAdapterIds.RemoveAll(id => !adapters.Adapters.Any(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase)));
                     }
                     if (cleanupAdapterIds.Count == 0 && !unidentifiedAssignment && !backend.HasPendingRecovery)
@@ -353,7 +352,7 @@ public sealed partial class GpuDeploymentSession
             if (outcomeUnknown) retainedDiskCleanupError = exception.Message;
             if (exception is GpuDeploymentCleanupException) retainedDiskCleanupError = exception.Message;
             error = cancellation.IsCancellationRequested && !outcomeUnknown ? null : exception.Message;
-            SetStep(GpuDeploymentStepStatus.Failed, error ?? R.Btn_Cancel, error);
+            SetStep(GpuDeploymentStepStatus.Failed, error ?? SR.Btn_Cancel, error);
             await EndAsync(cancellation.IsCancellationRequested ? GpuDeploymentState.Cancelled : GpuDeploymentState.Failed);
         }
         return GetStatus();
@@ -365,7 +364,7 @@ public sealed partial class GpuDeploymentSession
         {
             cancellation.Token.ThrowIfCancellationRequested();
             await VerifyTargetAsync();
-            SetStep(GpuDeploymentStepStatus.Running, null, string.Format(R.Msg_Gpu_ExecTask, steps[index].Name));
+            SetStep(GpuDeploymentStepStatus.Running, null, SR.Msg_Gpu_ExecTask(steps[index].Name));
             cancellation.Token.ThrowIfCancellationRequested();
             string description;
             switch (steps[index].Type)
@@ -376,18 +375,18 @@ public sealed partial class GpuDeploymentSession
                         AskPowerOff(AfterPowerOff.Advance);
                         return;
                     }
-                    description = R.Msg_Gpu_Off;
+                    description = SR.Msg_Gpu_Off;
                     break;
                 case GpuDeploymentStepKind.Optimization:
                     await backend.PrepareHostAsync();
                     needConfig = !await backend.CheckConfigurationAsync();
                     description = needConfig && (await ReadPowerAsync()).IsOff
-                        ? (await backend.OptimizeAsync() ? R.Msg_Gpu_MmioOk : R.Error_Gpu_OptFail)
-                        : (needConfig ? R.Msg_Skip : R.Msg_Gpu_ConfigOk);
+                        ? (await backend.OptimizeAsync() ? SR.Msg_Gpu_MmioOk : SR.Error_Gpu_OptFail)
+                        : (needConfig ? SR.Msg_Skip : SR.Msg_Gpu_ConfigOk);
                     break;
                 case GpuDeploymentStepKind.Assign:
                     await AssignAsync();
-                    description = backend.IsNpuOnly ? R.Msg_Npu_AssignOk : R.Msg_Gpu_AssignOk;
+                    description = backend.IsNpuOnly ? SR.Msg_Npu_AssignOk : SR.Msg_Gpu_AssignOk;
                     break;
                 case GpuDeploymentStepKind.Driver:
                     await ScanPartitionsAsync();
@@ -416,12 +415,12 @@ public sealed partial class GpuDeploymentSession
             assignmentNeedsReconciliation = assigned.OwnershipUncertain || assigned.Response.ErrorKind == ApiErrorKind.OutcomeUnknown;
             OperationOutcomeUnknownException.ThrowIfUnknown(assigned.Response);
             if (!assigned.Response.Success) throw new InvalidOperationException(assigned.Response.Error, assigned.Response.Exception);
-            if (unidentifiedAssignment) throw new InvalidOperationException(R.Warn_Gpu_RollbackAdapterNotIdentified);
+            if (unidentifiedAssignment) throw new InvalidOperationException(SR.Warn_Gpu_RollbackAdapterNotIdentified);
             if (createdId == null)
             {
                 unidentifiedAssignment = true;
                 assignmentNeedsReconciliation = true;
-                throw new InvalidOperationException(R.Warn_Gpu_RollbackAdapterNotIdentified);
+                throw new InvalidOperationException(SR.Warn_Gpu_RollbackAdapterNotIdentified);
             }
         }
     }
@@ -442,7 +441,7 @@ public sealed partial class GpuDeploymentSession
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (!(await ReadPowerAsync()).IsOff)
         {
-            if (DateTime.UtcNow > deadline) throw new InvalidOperationException(R.Error_Gpu_PowerOffTimeout);
+            if (DateTime.UtcNow > deadline) throw new InvalidOperationException(SR.Error_Gpu_PowerOffTimeout);
             await Task.Delay(100, cancellation.Token);
         }
     }
@@ -450,7 +449,7 @@ public sealed partial class GpuDeploymentSession
     private void AskPowerOff(AfterPowerOff nextAction)
     {
         afterPowerOff = nextAction;
-        Ask(GpuDecisionKind.PowerOff, R.Task_Gpu_Power, R.Gpu_ConfirmPowerOff);
+        Ask(GpuDecisionKind.PowerOff, SR.Task_Gpu_Power, SR.Gpu_ConfirmPowerOff);
     }
 
     private async Task ScanPartitionsAsync()
@@ -462,11 +461,11 @@ public sealed partial class GpuDeploymentSession
             return;
         }
         cancellation.Token.ThrowIfCancellationRequested();
-        DriverProgress(R.Msg_Gpu_Scanning);
+        DriverProgress(SR.Msg_Gpu_Scanning);
         cancellation.Token.ThrowIfCancellationRequested();
         var found = await backend.GetPartitionsAsync();
         cancellation.Token.ThrowIfCancellationRequested();
-        if (found.Count == 0) throw new InvalidOperationException(R.Error_Gpu_NoPartFound);
+        if (found.Count == 0) throw new InvalidOperationException(SR.Error_Gpu_NoPartFound);
         partitions.Clear();
         foreach (var partition in found) partitions.Add(Guid.NewGuid().ToString("N"), ClonePartition(partition));
         selected = null;
@@ -479,7 +478,7 @@ public sealed partial class GpuDeploymentSession
             selected = ClonePartition(usable[0]);
             await PrepareSelectedPartitionAsync();
         }
-        else Ask(GpuDecisionKind.SelectPartition, R.Label_SelectPart, BuildPartitionSelectMessage(usable.Count, hasLinux, hasBitLocker));
+        else Ask(GpuDecisionKind.SelectPartition, SR.Label_SelectPart, BuildPartitionSelectMessage(usable.Count, hasLinux, hasBitLocker));
     }
 
     private void HandleBackToPartitions()
@@ -489,25 +488,25 @@ public sealed partial class GpuDeploymentSession
         int usableCount = all.Count(IsSupported);
         bool hasBitLocker = all.Any(p => p.IsBitLocker);
         bool hasLinux = all.Any(p => p.OsType == OperatingSystemType.Linux);
-        Ask(GpuDecisionKind.SelectPartition, R.Label_SelectPart, BuildPartitionSelectMessage(usableCount, hasLinux, hasBitLocker));
+        Ask(GpuDecisionKind.SelectPartition, SR.Label_SelectPart, BuildPartitionSelectMessage(usableCount, hasLinux, hasBitLocker));
     }
 
     private static string BuildPartitionSelectMessage(int usableCount, bool hasLinux, bool hasBitLocker) => (usableCount, hasLinux, hasBitLocker) switch
     {
-        (0, true, true) => R.Msg_Gpu_LinuxAndBitLockerUnsupported,
-        (0, false, true) => R.Msg_Gpu_BitLockerRequired,
-        (> 0, true, true) => R.Msg_Gpu_SelectPartWithLinuxAndBitLocker,
-        (> 0, true, false) => R.Msg_Gpu_SelectPartWithLinux,
-        (> 0, false, true) => R.Msg_Gpu_SelectPartWithBitLocker,
-        (0, true, false) => R.Msg_Gpu_NoUsableWindowsPart,
-        (0, false, false) => R.Msg_Gpu_NoUsableWindowsPart,
-        _ => R.Msg_Gpu_ManualSelect
+        (0, true, true) => SR.Msg_Gpu_LinuxAndBitLockerUnsupported,
+        (0, false, true) => SR.Msg_Gpu_BitLockerRequired,
+        (> 0, true, true) => SR.Msg_Gpu_SelectPartWithLinuxAndBitLocker,
+        (> 0, true, false) => SR.Msg_Gpu_SelectPartWithLinux,
+        (> 0, false, true) => SR.Msg_Gpu_SelectPartWithBitLocker,
+        (0, true, false) => SR.Msg_Gpu_NoUsableWindowsPart,
+        (0, false, false) => SR.Msg_Gpu_NoUsableWindowsPart,
+        _ => SR.Msg_Gpu_ManualSelect
     };
 
     private async Task PrepareSelectedPartitionAsync()
     {
-        steps[index] = steps[index] with { Name = R.Task_Gpu_Driver };
-        DriverProgress(R.Task_Gpu_Driver);
+        steps[index] = steps[index] with { Name = SR.Task_Gpu_Driver };
+        DriverProgress(SR.Task_Gpu_Driver);
         await VerifyTargetAsync();
         if (!(await ReadPowerAsync()).IsOff) AskPowerOff(AfterPowerOff.Windows);
         else await ExecuteWindowsDriverSyncAsync();
@@ -529,8 +528,8 @@ public sealed partial class GpuDeploymentSession
             {
                 Ask(
                     GpuDecisionKind.DriverFallback,
-                    R.Task_Gpu_Driver,
-                    backend.IsNpuOnly ? R.Gpu_ConfirmFullDriverFallbackNpu : R.Gpu_ConfirmFullDriverFallback,
+                    SR.Task_Gpu_Driver,
+                    backend.IsNpuOnly ? SR.Gpu_ConfirmFullDriverFallbackNpu : SR.Gpu_ConfirmFullDriverFallback,
                     canGoBack: false,
                     allowFullRepositoryFallback: true,
                     allowSkipDriver: mode != GpuDeploymentMode.UpdateDrivers,
@@ -543,7 +542,7 @@ public sealed partial class GpuDeploymentSession
                 selected = null;
                 Ask(
                     GpuDecisionKind.DriverFallback,
-                    R.Task_Gpu_Driver,
+                    SR.Task_Gpu_Driver,
                     synced.Message!,
                     canGoBack: partitions.Count > 1,
                     allowFullRepositoryFallback: false,
@@ -554,16 +553,16 @@ public sealed partial class GpuDeploymentSession
         }
         pendingFullRepositoryFallback = false;
         await backend.RecordGuestDriverVersionsAsync();
-        CompleteDrivers(R.Msg_Gpu_DriverOk);
+        CompleteDrivers(SR.Msg_Gpu_DriverOk);
     }
 
     private async Task VerifyPartitionAsync()
     {
-        var original = selected ?? throw new InvalidOperationException(R.Gpu_InvalidPartition);
+        var original = selected ?? throw new InvalidOperationException(SR.Gpu_InvalidPartition);
         selected = await RevalidateWindowsPartitionAsync(original, async () =>
         {
             await VerifyTargetAsync();
-            if (!(await ReadPowerAsync()).IsOff) throw new InvalidOperationException(R.Error_Gpu_PowerOffTimeout);
+            if (!(await ReadPowerAsync()).IsOff) throw new InvalidOperationException(SR.Error_Gpu_PowerOffTimeout);
             return await backend.GetPartitionsAsync();
         }, DriverProgress, cancellation.Token);
     }
@@ -630,7 +629,7 @@ public sealed partial class GpuDeploymentSession
             string detail = $"[GPU Partition] {reason}, attempt={attempt + 1}, expected={Describe(original)}, observed=[{string.Join(", ", found.Select(Describe))}]";
             log(detail);
             if (!transient || original.IsPhysicalDisk || attempt >= 2)
-                throw new InvalidOperationException(R.Gpu_InvalidPartition + Environment.NewLine + detail);
+                throw new InvalidOperationException(SR.Gpu_InvalidPartition + Environment.NewLine + detail);
             await Task.Delay(250 << attempt, token);
         }
 
@@ -663,7 +662,7 @@ public sealed partial class GpuDeploymentSession
     private void ValidateDecision(GpuDeploymentDecision decision)
     {
         if (state != GpuDeploymentState.WaitingForDecision || pending == null || pending.Id != decision.RequestId)
-            throw new InvalidOperationException(R.Gpu_DecisionExpired);
+            throw new InvalidOperationException(SR.Gpu_DecisionExpired);
         bool valid = decision switch
         {
             GpuConfirmation => pending.Input == GpuDecisionInput.Confirmation,
@@ -672,23 +671,23 @@ public sealed partial class GpuDeploymentSession
             GpuBackToPartitions => pending.CanGoBack,
             _ => false
         };
-        if (!valid) throw new InvalidOperationException(R.Gpu_DecisionExpired);
+        if (!valid) throw new InvalidOperationException(SR.Gpu_DecisionExpired);
         if (decision is GpuPartitionSelection choice)
         {
-            if (!partitions.TryGetValue(choice.PartitionId, out var partition)) throw new ArgumentException(R.Gpu_InvalidPartition);
-            if (partition.IsBitLocker) throw new ArgumentException(R.Error_Gpu_BitLocker);
-            if (!IsSupported(partition)) throw new ArgumentException(R.Gpu_InvalidPartition);
+            if (!partitions.TryGetValue(choice.PartitionId, out var partition)) throw new ArgumentException(SR.Gpu_InvalidPartition);
+            if (partition.IsBitLocker) throw new ArgumentException(SR.Error_Gpu_BitLocker);
+            if (!IsSupported(partition)) throw new ArgumentException(SR.Gpu_InvalidPartition);
         }
         if (decision is GpuDriverFallbackSelection fallback)
         {
             if (!Enum.IsDefined(fallback.Action))
-                throw new ArgumentException(R.Gpu_DecisionExpired);
+                throw new ArgumentException(SR.Gpu_DecisionExpired);
             if (fallback.Action == GpuDriverFallbackAction.FullRepositoryFallback && !pending.AllowFullRepositoryFallback)
-                throw new InvalidOperationException(R.Gpu_DecisionExpired);
+                throw new InvalidOperationException(SR.Gpu_DecisionExpired);
             if (fallback.Action == GpuDriverFallbackAction.SkipDriver
                 && pending.Kind == GpuDecisionKind.DriverFallback
                 && !pending.AllowSkipDriver)
-                throw new InvalidOperationException(R.Gpu_DecisionExpired);
+                throw new InvalidOperationException(SR.Gpu_DecisionExpired);
         }
     }
 
@@ -698,9 +697,9 @@ public sealed partial class GpuDeploymentSession
     private static bool IsPartitionFallbackReason(string? message)
     {
         if (string.IsNullOrWhiteSpace(message)) return false;
-        if (message.Contains(R.Error_Gpu_BitLocker, StringComparison.OrdinalIgnoreCase)) return true;
+        if (message.Contains(SR.Error_Gpu_BitLocker, StringComparison.OrdinalIgnoreCase)) return true;
 
-        var parts = R.Error_Gpu_InvalidSystemPart.Split("{0}", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var parts = SR.Error_Gpu_InvalidSystemPart.Split("{0}", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return parts.Length > 0 && parts.All(part => message.Contains(part, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -725,7 +724,7 @@ public sealed partial class GpuDeploymentSession
         };
         state = GpuDeploymentState.WaitingForDecision;
         if (kind == GpuDecisionKind.SelectPartition)
-            steps[index] = steps[index] with { Name = R.Task_Gpu_SelectPartition };
+            steps[index] = steps[index] with { Name = SR.Task_Gpu_SelectPartition };
         SetStep(GpuDeploymentStepStatus.Running, message);
     }
 
@@ -738,7 +737,7 @@ public sealed partial class GpuDeploymentSession
 
     private void DriverProgress(string text) => SetStep(GpuDeploymentStepStatus.Running, text, text);
     private void Succeed(string text) => SetStep(GpuDeploymentStepStatus.Success, text,
-        string.Format(R.Msg_Gpu_TaskOk, steps[index].Name, text));
+        SR.Msg_Gpu_TaskOk(steps[index].Name, text));
 
     private void SetStep(GpuDeploymentStepStatus status, string? description, string? log = null)
     {
@@ -757,17 +756,17 @@ public sealed partial class GpuDeploymentSession
         try
         {
             if (outcomeUnknown) throw new InvalidOperationException(SR.Gpu_OperationUnconfirmedCleanupSkipped);
-            if (unidentifiedAssignment) throw new InvalidOperationException(R.Warn_Gpu_RollbackAdapterNotIdentified);
+            if (unidentifiedAssignment) throw new InvalidOperationException(SR.Warn_Gpu_RollbackAdapterNotIdentified);
             if (cleanupAdapterIds.Count > 0)
             {
                 await backend.VerifyTargetAsync();
                 var adapters = await backend.GetAdaptersAsync();
-                if (!adapters.Success) throw new InvalidOperationException(R.Gpu_CleanupRequired);
+                if (!adapters.Success) throw new InvalidOperationException(SR.Gpu_CleanupRequired);
                 foreach (string id in cleanupAdapterIds.ToArray())
                 {
                     if (adapters.Adapters.Any(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase))
                         && !await backend.RemoveAsync(id))
-                        throw new InvalidOperationException(R.Gpu_CleanupRequired);
+                        throw new InvalidOperationException(SR.Gpu_CleanupRequired);
                     cleanupAdapterIds.Remove(id);
                 }
             }
@@ -837,14 +836,14 @@ public sealed partial class GpuDeploymentSession
         var result = new List<GpuDeploymentStep>();
         void Add(GpuDeploymentStepKind type, string name, string description) => result.Add(new(type, name, description, GpuDeploymentStepStatus.Pending));
         if (mode != GpuDeploymentMode.AddWithoutDrivers)
-            Add(GpuDeploymentStepKind.PowerCheck, R.Task_Gpu_Power, R.Msg_Gpu_CheckingPower);
+            Add(GpuDeploymentStepKind.PowerCheck, SR.Task_Gpu_Power, SR.Msg_Gpu_CheckingPower);
         if (mode != GpuDeploymentMode.UpdateDrivers)
         {
-            Add(GpuDeploymentStepKind.Optimization, R.Task_Gpu_Opt, R.Msg_Gpu_Mmio);
-            Add(GpuDeploymentStepKind.Assign, isNpuOnly ? R.Task_Npu_Assign : R.Task_Gpu_Assign, isNpuOnly ? R.Msg_Npu_Creating : R.Msg_Gpu_Creating);
+            Add(GpuDeploymentStepKind.Optimization, SR.Task_Gpu_Opt, SR.Msg_Gpu_Mmio);
+            Add(GpuDeploymentStepKind.Assign, isNpuOnly ? SR.Task_Npu_Assign : SR.Task_Gpu_Assign, isNpuOnly ? SR.Msg_Npu_Creating : SR.Msg_Gpu_Creating);
         }
         if (mode != GpuDeploymentMode.AddWithoutDrivers)
-            Add(GpuDeploymentStepKind.Driver, R.Task_Gpu_DetectPartition, R.Msg_Gpu_WaitingScan);
+            Add(GpuDeploymentStepKind.Driver, SR.Task_Gpu_DetectPartition, SR.Msg_Gpu_WaitingScan);
         return result;
     }
 }

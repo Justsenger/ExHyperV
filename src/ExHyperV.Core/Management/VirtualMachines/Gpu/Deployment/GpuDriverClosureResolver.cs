@@ -55,7 +55,8 @@ internal static class GpuDriverClosureResolver
         "usb.inf",
         "wdmaudio.inf",
         "wdma_usb.inf",
-        "wpdmtp.inf"
+        "wpdmtp.inf",
+        "wudfrd.inf"
     };
 
     internal static GpuDriverClosureResult Resolve(
@@ -552,6 +553,7 @@ internal static class GpuDriverClosureResolver
     {
         "MEDIA",
         "AudioEndpoint",
+        "AudioProcessingObject",
         "USB",
         "USBDevice",
         "USBConnectorManager",
@@ -838,6 +840,12 @@ internal static class GpuDriverClosureResolver
             foreach (GpuRegistryValueSpec value in runtime.RuntimeValues)
                 foreach (string pkg in ExtractPackagesFromRegistryValue(value))
                     yield return pkg;
+        foreach (GpuIntelNpuRuntimeSpec npuRuntime in plan.IntelNpuRuntimeSpecsOrEmpty)
+        {
+            yield return npuRuntime.PrimaryPackageName;
+            if (TryExtractPackageName(npuRuntime.LevelZeroDriverPath, out string npuPkg))
+                yield return npuPkg;
+        }
     }
 
     private static bool TryExtractPackageName(string value, out string package)

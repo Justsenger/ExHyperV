@@ -122,8 +122,8 @@ public sealed partial class VmGpuSettingsView
         standaloneQuotaWaitingForDecision = false;
 
         string adapterKey = ResolveGpuQuotaAdapterKey(gpu);
-        string stepPowerTitle = ExHyperV.Properties.Resources.Task_Gpu_Power;
-        string stepPartTitle = ExHyperV.Properties.Resources.Task_Gpu_DetectPartition;
+        string stepPowerTitle = ExHyperV.Properties.SR.Task_Gpu_Power;
+        string stepPartTitle = ExHyperV.Properties.SR.Task_Gpu_DetectPartition;
         string stepQuotaTitle = action == "remove" ? L10n.Get("GpuQuota_RemoveStep") : L10n.Get("GpuQuota_ApplyStep");
 
         var stepStatuses = new[]

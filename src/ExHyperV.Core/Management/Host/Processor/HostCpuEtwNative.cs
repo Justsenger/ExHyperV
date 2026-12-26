@@ -49,7 +49,7 @@ internal interface IKernelThreadTrace : IDisposable
     EtwHarvestWindow HarvestWindow();
 }
 
-internal static unsafe class HostCpuEtwNative
+internal static unsafe partial class HostCpuEtwNative
 {
     private const int InsufficientBuffer = 122;
     private const uint RelationProcessorCore = 0;
@@ -444,7 +444,7 @@ internal static unsafe class HostCpuEtwNative
                 {
                     int pid = checked((int)pe.th32ProcessID);
                     int ppid = checked((int)pe.th32ParentProcessID);
-                    processes[pid] = new ProcessSnapshotItem(pid, ppid, pe.szExeFile ?? string.Empty);
+                    processes[pid] = new ProcessSnapshotItem(pid, ppid, new string(NativeText.UntilNull(new ReadOnlySpan<char>(pe.szExeFile, 260))));
                 }
                 while (Native.Process32NextW(snap, ref pe));
             }
@@ -500,7 +500,11 @@ internal static unsafe class HostCpuEtwNative
                 finally { Marshal.FreeHGlobal(buf); }
             }
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("CpuProcessOwnerProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
     }
 
     internal static bool TryStartKernelThreadTrace(
@@ -1175,8 +1179,7 @@ internal static unsafe class HostCpuEtwNative
         public uint th32ParentProcessID;
         public int pcPriClassBase;
         public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string szExeFile;
+        public fixed char szExeFile[260];
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -1191,7 +1194,7 @@ internal static unsafe class HostCpuEtwNative
         public uint dwFlags;
     }
 
-    internal static class Native
+    internal static partial class Native
     {
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         internal delegate void EventRecordCallback(EVENT_RECORD* eventRecord);
@@ -1199,68 +1202,68 @@ internal static unsafe class HostCpuEtwNative
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         internal delegate uint BufferCallback(EVENT_TRACE_LOGFILEW* logfile);
 
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint StartTraceW(out ulong sessionHandle, string instanceName, IntPtr properties);
+        [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+        internal static partial uint StartTraceW(out ulong sessionHandle, string instanceName, IntPtr properties);
 
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint ControlTraceW(ulong sessionHandle, string? instanceName, IntPtr properties, uint controlCode);
+        [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+        internal static partial uint ControlTraceW(ulong sessionHandle, string? instanceName, IntPtr properties, uint controlCode);
 
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint QueryAllTracesW(IntPtr* propertyArray, uint propertyArrayCount, out uint loggerCount);
+        [LibraryImport("advapi32.dll")]
+        internal static partial uint QueryAllTracesW(IntPtr* propertyArray, uint propertyArrayCount, out uint loggerCount);
 
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-        internal static extern ulong OpenTraceW(ref EVENT_TRACE_LOGFILEW logfile);
+        [LibraryImport("advapi32.dll", SetLastError = true)]
+        internal static partial ulong OpenTraceW(ref EVENT_TRACE_LOGFILEW logfile);
 
-        [DllImport("advapi32.dll", ExactSpelling = true)]
-        internal static extern uint ProcessTrace(ulong* handleArray, uint handleCount, IntPtr startTime, IntPtr endTime);
+        [LibraryImport("advapi32.dll")]
+        internal static partial uint ProcessTrace(ulong* handleArray, uint handleCount, IntPtr startTime, IntPtr endTime);
 
-        [DllImport("advapi32.dll", ExactSpelling = true)]
-        internal static extern uint CloseTrace(ulong traceHandle);
+        [LibraryImport("advapi32.dll")]
+        internal static partial uint CloseTrace(ulong traceHandle);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetLogicalProcessorInformationEx(uint relationship, IntPtr buffer, ref uint length);
+        internal static partial bool GetLogicalProcessorInformationEx(uint relationship, IntPtr buffer, ref uint length);
 
-        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [LibraryImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool QueryPerformanceCounter(out long performanceCount);
+        internal static partial bool QueryPerformanceCounter(out long performanceCount);
 
-        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [LibraryImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool QueryPerformanceFrequency(out long frequency);
+        internal static partial bool QueryPerformanceFrequency(out long frequency);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        internal static partial IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+        internal static partial bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+        internal static partial bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool Thread32First(IntPtr snapshot, ref THREADENTRY32 entry);
+        internal static partial bool Thread32First(IntPtr snapshot, ref THREADENTRY32 entry);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool Thread32Next(IntPtr snapshot, ref THREADENTRY32 entry);
+        internal static partial bool Thread32Next(IntPtr snapshot, ref THREADENTRY32 entry);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
+        [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool CloseHandle(IntPtr handle);
+        internal static partial bool CloseHandle(IntPtr handle);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int processId);
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        internal static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int processId);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+        internal static partial bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [LibraryImport("advapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool GetTokenInformation(SafeAccessTokenHandle token, int infoClass, IntPtr info, uint length, out uint returned);
+        internal static partial bool GetTokenInformation(SafeAccessTokenHandle token, int infoClass, IntPtr info, uint length, out uint returned);
     }
 }

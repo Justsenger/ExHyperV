@@ -2,11 +2,11 @@ using System.Runtime.InteropServices;
 
 namespace ExHyperV.Tools;
 
-internal static unsafe class NativeComStream
+internal static unsafe partial class NativeComStream
 {
     internal static NativeComInterface Create()
     {
-        Marshal.ThrowExceptionForHR(CreateStreamOnHGlobal(0, 1, out var pointer));
+        Marshal.ThrowExceptionForHR(CreateStreamOnHGlobal(0, true, out var pointer));
         return new(pointer);
     }
 
@@ -41,6 +41,6 @@ internal static unsafe class NativeComStream
         return position;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CreateStreamOnHGlobal(nint memory, int deleteOnRelease, out nint stream);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("ole32.dll")]
+    private static partial int CreateStreamOnHGlobal(nint memory, [MarshalAs(UnmanagedType.Bool)] bool deleteOnRelease, out nint stream);
 }

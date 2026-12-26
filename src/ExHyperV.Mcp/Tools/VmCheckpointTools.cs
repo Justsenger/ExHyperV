@@ -75,7 +75,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId);
+        await scopeGuard.DemandWriteAsync(vmId);
 
         return await CreateVerifiedAsync(coordinator, vmId, checkpointName);
     });
@@ -112,7 +112,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId);
+        await scopeGuard.DemandWriteAsync(vmId);
 
         var reply = await coordinator.ApplyAsync(vmId, checkpointId);
         if (!reply.Success || reply.Data is null)
@@ -135,7 +135,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId);
+        await scopeGuard.DemandWriteAsync(vmId);
 
         var reply = await coordinator.DeleteAsync(vmId, checkpointId);
         if (!reply.Success || reply.Data is null)

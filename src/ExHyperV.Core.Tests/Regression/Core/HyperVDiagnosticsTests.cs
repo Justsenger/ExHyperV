@@ -9,6 +9,61 @@ namespace ExHyperV.Core.Tests;
 public sealed class HyperVDiagnosticsTests
 {
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    [DataRow(null)]
+    public async Task LegacyArm64DoesNotCallWhp(bool? present)
+    {
+        int calls = 0;
+        var result = await HypervisorPlatformInfo.ReadAsync(false,
+            () => throw new AssertFailedException("WHP is unavailable"),
+            () => { calls++; return Task.FromResult(present); });
+        Assert.AreEqual(1, calls);
+        Assert.AreEqual(present, result);
+    }
+
+    [TestMethod]
+    public async Task NativeWhpResultTakesPriorityOverGuestPresence()
+    {
+        Assert.AreEqual(false, await HypervisorPlatformInfo.ReadAsync(true, () => (0, 4, 0), () => Task.FromResult<bool?>(true)));
+        Assert.IsNull(await HypervisorPlatformInfo.ReadAsync(true, () => (-1, 0, 0), () => Task.FromResult<bool?>(true)));
+    }
+
+    [TestMethod]
+    [DataRow(true, HyperVCheckStage.Vmms)]
+    [DataRow(false, HyperVCheckStage.Hypervisor)]
+    public async Task LegacyArm64ChecksForEnablePathWithoutChangingRuntimeState(bool present, HyperVCheckStage stage)
+    {
+        var backend = new DiagnosticsBackend
+        {
+            Hypervisor = () => Task.FromResult<bool?>(present),
+            Service = () => Task.FromResult<VmmsServiceInfo?>(null)
+        };
+        var status = await HyperVEnvironmentInspector.GetAsync(backend, TimeSpan.FromSeconds(1));
+        Assert.IsFalse(status.IsReady);
+        Assert.AreEqual(stage, status.FirstIssue!.Stage);
+        Assert.AreEqual(0, backend.WmiReads);
+        Assert.AreSame(status, await HyperVEnvironmentInspector.CheckEnableSupportAsync(status, () => Task.FromResult<string?>(null)));
+        var missing = await HyperVEnvironmentInspector.CheckEnableSupportAsync(status, () => Task.FromResult<string?>("Feature absent"));
+        Assert.AreEqual(ApiErrorKind.Unsupported, missing.FirstIssue!.Failure!.Kind);
+        Assert.AreEqual(status.FirstIssue.DiagnosticKind, missing.FirstIssue.DiagnosticKind);
+        Assert.AreEqual(status.IsInstalled, missing.IsInstalled);
+        Assert.AreEqual("Feature absent", missing.StatusText);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(true)]
+    public async Task UnknownOrReadyDoesNotProbeOptionalFeatures(bool? present)
+    {
+        var backend = new DiagnosticsBackend { Hypervisor = () => Task.FromResult(present) };
+        var status = await HyperVEnvironmentInspector.GetAsync(backend, TimeSpan.FromSeconds(1));
+        int probes = 0;
+        await HyperVEnvironmentInspector.CheckEnableSupportAsync(status, () => { probes++; return Task.FromResult<string?>(null); });
+        Assert.AreEqual(0, probes);
+    }
+
+    [TestMethod]
     [DataRow(false, HyperVCheckState.NotReady)]
     [DataRow(null, HyperVCheckState.Unknown)]
     public async Task FirstIssueStopsLaterQueries(bool? active, HyperVCheckState expected)
@@ -227,7 +282,7 @@ public sealed class HyperVDiagnosticsTests
         public Task<ApiResponse> EnableFeaturesAsync() { FeatureCalls++; return Task.FromResult(Features); }
         public ApiResponse<ulong> ReadLaunchType() { BootReads++; return ApiResponse<ulong>.Ok(Launch); }
         public Task<ApiResponse> WriteLaunchTypeAsync(bool enabled) { BootWrites++; LastWrite = enabled; return Task.FromResult(ApiResponse.Ok()); }
-        public bool? ReadHypervisorState() => Active;
+        public Task<bool?> ReadHypervisorStateAsync() => Task.FromResult(Active);
         public Task<HyperVEnvironmentStatus> GetDiagnosticsAsync()
         {
             DiagnosticsCalls++;

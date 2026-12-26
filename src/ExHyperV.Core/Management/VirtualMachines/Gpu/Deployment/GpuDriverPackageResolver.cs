@@ -69,26 +69,22 @@ internal static class GpuDriverPackageResolver
         string normalizedInstanceId = NormalizeGpuInstanceId(gpuInstancePath);
         var (classGuid, classSubKeyName) = GetSelectedClassKey(baseKey, gpuInstancePath);
         if (string.IsNullOrWhiteSpace(classSubKeyName))
-            throw new InvalidOperationException(Properties.Resources.GpuDriverPackage_InstanceMapFailed);
+            throw new InvalidOperationException(SR.GpuDriverPackage_InstanceMapFailed);
 
         using RegistryKey adapterKey = baseKey.OpenSubKey(
             $@"SYSTEM\CurrentControlSet\Control\Class\{classGuid}\{classSubKeyName}")
-            ?? throw new InvalidOperationException(Properties.Resources.GpuDriverPackage_DisplayClassKeyMissing);
+            ?? throw new InvalidOperationException(SR.GpuDriverPackage_DisplayClassKeyMissing);
 
         string publishedInfName = adapterKey.GetValue("InfPath")?.ToString() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(publishedInfName))
-            throw new InvalidOperationException(Properties.Resources.GpuDriverPackage_PublishedInfMissing);
+            throw new InvalidOperationException(SR.GpuDriverPackage_PublishedInfMissing);
 
         string primaryInfPath = Win32Api.GetInfDriverStoreLocation(publishedInfName);
         DirectoryInfo primaryDirectory = GetPackageDirectory(primaryInfPath);
         DirectoryInfo fileRepository = primaryDirectory.Parent
-            ?? throw new InvalidOperationException(string.Format(
-                Properties.Resources.GpuDriverPackage_InvalidPackagePath,
-                primaryDirectory.FullName));
+            ?? throw new InvalidOperationException(SR.GpuDriverPackage_InvalidPackagePath(primaryDirectory.FullName));
         if (!fileRepository.Name.Equals("FileRepository", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(string.Format(
-                Properties.Resources.GpuDriverPackage_OutsideFileRepository,
-                primaryInfPath));
+            throw new InvalidOperationException(SR.GpuDriverPackage_OutsideFileRepository(primaryInfPath));
 
         string? matchingDeviceId = adapterKey.GetValue("MatchingDeviceId") as string;
         GpuDriverVendor vendor = ResolveVendor(
@@ -246,13 +242,9 @@ internal static class GpuDriverPackageResolver
     {
         var inf = new FileInfo(infPath);
         if (!inf.Exists)
-            throw new FileNotFoundException(string.Format(
-                Properties.Resources.GpuDriverPackage_InfNotFound,
-                infPath), infPath);
+            throw new FileNotFoundException(SR.GpuDriverPackage_InfNotFound(infPath), infPath);
         return inf.Directory
-            ?? throw new InvalidOperationException(string.Format(
-                Properties.Resources.GpuDriverPackage_InvalidInfPath,
-                infPath));
+            ?? throw new InvalidOperationException(SR.GpuDriverPackage_InvalidInfPath(infPath));
     }
 
     internal static GpuDriverVendor ResolveVendor(

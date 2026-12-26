@@ -6,7 +6,7 @@ namespace ExHyperV.Tools;
 // 直接向 Windows Hypervisor 查询宿主机物理地址位宽（PhysicalAddressWidth），免去启停虚拟机探测 MMIO 上限。
 // 优先调用公开 API WinHvPlatform.dll!WHvGetCapability(WHvCapabilityCodePhysicalAddressWidth = 0x100A)；
 // 老版本系统不支持 0x100A 时，回退到 WinHvPlatform.dll 与 vmwp.exe 同源的 vid.dll!VidGetPartitionProperty(-1, 0x00060006)。
-internal static class HypervisorAddressWidthInfo
+internal static partial class HypervisorAddressWidthInfo
 {
     private const int WhvCapabilityCodePhysicalAddressWidth = 0x0000100A;
     private const ulong HvPartitionPropertyPhysicalAddressWidth = 0x00060006UL;
@@ -91,16 +91,16 @@ internal static class HypervisorAddressWidthInfo
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("WinHvPlatform.dll", ExactSpelling = true)]
-    private static extern int WHvGetCapability(
+    [LibraryImport("WinHvPlatform.dll")]
+    private static partial int WHvGetCapability(
         int capabilityCode,
         ref uint capabilityBuffer,
         uint capabilityBufferSizeInBytes,
         out uint writtenSizeInBytes);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("vid.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern int VidGetPartitionProperty(
+    [LibraryImport("vid.dll", SetLastError = true)]
+    private static partial int VidGetPartitionProperty(
         nint partition,
         ulong propertyCode,
         out ulong propertyValue);

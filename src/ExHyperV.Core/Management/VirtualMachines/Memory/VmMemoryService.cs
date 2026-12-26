@@ -44,7 +44,7 @@ public static class VmMemoryService
                 return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(vmResponse.Error, vmResponse.Code, vmResponse.ErrorSource,
                     vmResponse.Exception, vmResponse.ErrorKind);
             if (!vmResponse.HasData || string.IsNullOrEmpty(vmResponse.Data))
-                return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(SR.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
 
             string vmInstanceId = vmResponse.Data;
             string memWql = $"SELECT * FROM Msvm_MemorySettingData WHERE InstanceID LIKE 'Microsoft:{vmInstanceId}%' AND ResourceType = 4";
@@ -53,7 +53,7 @@ public static class VmMemoryService
                 obj.Properties.Cast<PropertyData>().ToDictionary(p => p.Name, p => (object?)p.Value)));
 
             if (memResponse.IsEmpty)
-                return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(SR.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
 
             if (memResponse.HasData)
             {
@@ -295,7 +295,7 @@ public static class VmMemoryService
         if (propertyName == nameof(VmMemorySettings.Startup))
         {
             if (current.DynamicMemoryEnabled)
-                return VmModificationCondition.PoweredOff(state, Properties.Resources.Warn_DynRamRunning, ConditionReasonCode.DynamicMemoryRunningStartupLocked);
+                return VmModificationCondition.PoweredOff(state, SR.Warn_DynRamRunning, ConditionReasonCode.DynamicMemoryRunningStartupLocked);
             return generation == 2
                 ? VmModificationCondition.Allowed
                 : VmModificationCondition.PoweredOff(state);
@@ -480,7 +480,7 @@ public static class VmMemoryService
         {
             var vm = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!vm.Success) return ApiResponse.FromFailure(vm);
-            if (!vm.HasData) return ApiResponse.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
+            if (!vm.HasData) return ApiResponse.Fail(SR.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
             isVmRunning = vm.Data.State != VmState.PoweredOff;
             var hostResponse = await VmProcessorService.GetHostCapabilitiesAsync().ConfigureAwait(false);
             var hostCapabilities = hostResponse.HasData ? hostResponse.Data : null;
@@ -511,7 +511,7 @@ public static class VmMemoryService
             if (!plan.Success) return ApiResponse.FromFailure(plan);
             if (selectionError != null) return selectionError;
             if (validation is { Success: false }) return validation;
-            if (!plan.HasData) return ApiResponse.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
+            if (!plan.HasData) return ApiResponse.Fail(SR.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
             beforeSnapshot = plan.Data.Before;
             bool dynamicChanged = selection.Contains(nameof(VmMemorySettings.DynamicMemoryEnabled))
                 && plan.Data.Before.DynamicMemoryEnabled != plan.Data.Target.DynamicMemoryEnabled;

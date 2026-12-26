@@ -32,6 +32,9 @@ export function collectConsoleElements(win) {
   const modeBtn = document.getElementById('consoleModeBtn');
   const modeLabel = document.getElementById('consoleModeLabel');
   const modeFlyout = document.getElementById('consoleModeFlyout');
+  const guestToolsSep = document.getElementById('consoleGuestToolsSep');
+  const guestToolsBtn = document.getElementById('consoleGuestToolsBtn');
+  const guestToolsLabel = document.getElementById('consoleGuestToolsLabel');
 
   const cadBtn = document.getElementById('consoleCadBtn');
   const fpsBtn = document.getElementById('consoleFpsBtn');
@@ -123,6 +126,9 @@ export function collectConsoleElements(win) {
     modeBtn,
     modeLabel,
     modeFlyout,
+    guestToolsSep,
+    guestToolsBtn,
+    guestToolsLabel,
     cadBtn,
     fpsBtn,
     fpsBadge,

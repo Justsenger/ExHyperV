@@ -99,7 +99,7 @@ namespace ExHyperV.Services
         }
 
         private static ApiResponse Failure<T>(ApiResponse<T> response, string? missing = null) => ApiResponse.Fail(
-            response.Success ? missing ?? Properties.Resources.Error_Net_VmNotFound : response.Error,
+            response.Success ? missing ?? SR.Error_Net_VmNotFound : response.Error,
             response.Code, response.ErrorSource, response.Exception, response.Success ? ApiErrorKind.NotFound : response.ErrorKind);
 
         private static async Task<ApiResponse> ValidateSettingAsync(Guid vmId, Setting setting)
@@ -131,7 +131,7 @@ namespace ExHyperV.Services
                 obj => new { Tpm = obj["TpmEnabled"] is bool b && b, Enc = obj["EncryptStateAndVmMigrationTraffic"] is bool e && e, Shield = obj["ShieldingRequested"] is bool s && s }, WmiScope.HyperV);
             if (!security.HasData)
             {
-                var failure = Failure(security, Properties.Resources.Error_VmCreate_NoSecuritySettings);
+                var failure = Failure(security, SR.Error_VmCreate_NoSecuritySettings);
                 return ApiResponse<VmSecurityInfo>.Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
             }
             return ApiResponse<VmSecurityInfo>.Ok(new(sb.Data.Sb, sb.Data.Tpl, security.Data.Tpm, security.Data.Enc, security.Data.Shield));
@@ -178,7 +178,7 @@ namespace ExHyperV.Services
             var validation = await ValidateSettingAsync(vmId, Setting.SecureBoot);
             if (!validation.Success) return validation;
             return await WmiApi.WithObjectAsync(SystemSettingWql(vmId),
-                obj => { if (!obj.HasProperty("SecureBootEnabled")) throw new NotSupportedException(Properties.Resources.Error_VerNotSupport); obj["SecureBootEnabled"] = enabled; },
+                obj => { if (!obj.HasProperty("SecureBootEnabled")) throw new NotSupportedException(SR.Error_VerNotSupport); obj["SecureBootEnabled"] = enabled; },
                 submitMethod: "ModifySystemSettings", submitParamName: "SystemSettings", wrapInArray: false);
         });
 
@@ -193,7 +193,7 @@ namespace ExHyperV.Services
             var validation = await ValidateSettingAsync(vmId, Setting.SecureBootTemplate);
             if (!validation.Success) return validation;
             return await WmiApi.WithObjectAsync(SystemSettingWql(vmId),
-                obj => { if (!obj.HasProperty("SecureBootTemplateId")) throw new NotSupportedException(Properties.Resources.Error_VerNotSupport); obj["SecureBootTemplateId"] = templateId.ToString("D"); },
+                obj => { if (!obj.HasProperty("SecureBootTemplateId")) throw new NotSupportedException(SR.Error_VerNotSupport); obj["SecureBootTemplateId"] = templateId.ToString("D"); },
                 submitMethod: "ModifySystemSettings", submitParamName: "SystemSettings", wrapInArray: false);
         });
 

@@ -113,13 +113,11 @@ public static class VmExportPackagingService
                     return ApiResponse<VmExportPackageResult>.Fail(SR.VmExport_ArchiveMustBeOutsideSource, kind: ApiErrorKind.InvalidArgument);
                 if (!Directory.Exists(sourceDirectory))
                     return ApiResponse<VmExportPackageResult>.Fail(
-                        Properties.Resources.VmExport_ExportDirectoryMissing);
+                        SR.VmExport_ExportDirectoryMissing);
 
                 if (File.Exists(destinationArchivePath) || Directory.Exists(destinationArchivePath))
                     return ApiResponse<VmExportPackageResult>.Fail(
-                        string.Format(
-                            Properties.Resources.VmExport_PackageExists,
-                            Path.GetFileName(destinationArchivePath)));
+                        SR.VmExport_PackageExists(Path.GetFileName(destinationArchivePath)));
 
                 if (File.Exists(temporaryArchivePath) || Directory.Exists(temporaryArchivePath))
                     return ApiResponse<VmExportPackageResult>.Fail(SR.VmExport_TempArchiveAlreadyExists + temporaryArchivePath,
@@ -314,7 +312,7 @@ public static class VmExportPackagingService
         catch (Exception ex)
         {
             throw new InvalidDataException(
-                Properties.Resources.VmExport_PackageValidationFailed,
+                SR.VmExport_PackageValidationFailed,
                 ex);
         }
     }

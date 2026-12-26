@@ -4,25 +4,21 @@ using System.Runtime.InteropServices;
 namespace ExHyperV.Tools;
 
 // 查询本机 Windows Hypervisor Platform 的运行可用性，不读取下次启动的 BCD 配置。
-// ARM64 公开支持起点为 Windows 11 24H2 26100.3915，旧系统或缺少组件时保留未知。
-internal static class HypervisorPlatformInfo
+// ARM64 的 WHP 接口从 26100.3915 起受支持。较早的系统仍可查询 WMI。
+internal static partial class HypervisorPlatformInfo
 {
-    internal static bool? Read()
-    {
-        // 跨架构转译进程（如 ARM64 Windows 上运行 x64 进程）无法加载原生 WinHvPlatform.dll，直接回退 WMI。
-        if (RuntimeInformation.OSArchitecture != RuntimeInformation.ProcessArchitecture)
-            return TryReadWmiHypervisorPresent();
-        if (RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
-            !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915))
-            return null;
-        return Read(Query, TryReadWmiHypervisorPresent);
-    }
+    internal static bool LegacyArm64 => RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
+        !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915);
 
-    internal static bool? Read(Func<(int Status, uint Written, ulong Value)> query)
-        => Read(query, fallback: null);
+    // 来宾也可能报告 HypervisorPresent。管理能力仍须由 VMMS 和 WMI 分别确认。
+    internal static Task<bool?> ReadAsync() => ReadAsync(
+        !LegacyArm64 && RuntimeInformation.OSArchitecture == RuntimeInformation.ProcessArchitecture,
+        Query, TryReadWmiHypervisorPresentAsync);
 
-    internal static bool? Read(Func<(int Status, uint Written, ulong Value)> query, Func<bool?>? fallback)
+    internal static async Task<bool?> ReadAsync(bool canUseWhp, Func<(int Status, uint Written, ulong Value)> query,
+        Func<Task<bool?>> fallback)
     {
+        if (!canUseWhp) return await fallback().ConfigureAwait(false);
         try
         {
             var result = query();
@@ -34,7 +30,7 @@ internal static class HypervisorPlatformInfo
         catch (Exception error) when (error is BadImageFormatException or DllNotFoundException)
         {
             CoreDiagnostics.Report("PlatformQueryUnavailable", error: error);
-            return fallback?.Invoke();
+            return await fallback().ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -43,14 +39,14 @@ internal static class HypervisorPlatformInfo
         }
     }
 
-    private static bool? TryReadWmiHypervisorPresent()
+    private static async Task<bool?> TryReadWmiHypervisorPresentAsync()
     {
         try
         {
-            var response = WmiApi.QueryAsync(
+            var response = await WmiApi.QueryAsync(
                 "SELECT HypervisorPresent FROM Win32_ComputerSystem",
                 obj => obj["HypervisorPresent"] as bool?,
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
             if (!response.Success || response.Data is null)
                 return null;
             foreach (bool? present in response.Data)
@@ -75,7 +71,7 @@ internal static class HypervisorPlatformInfo
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("WinHvPlatform.dll", ExactSpelling = true)]
-    private static extern int WHvGetCapability(int capabilityCode, ref ulong capabilityBuffer,
+    [LibraryImport("WinHvPlatform.dll")]
+    private static partial int WHvGetCapability(int capabilityCode, ref ulong capabilityBuffer,
         uint capabilityBufferSizeInBytes, out uint writtenSizeInBytes);
 }

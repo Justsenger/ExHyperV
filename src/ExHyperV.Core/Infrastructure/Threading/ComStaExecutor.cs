@@ -7,7 +7,7 @@ namespace ExHyperV.Tools;
 // One STA and its native message pump, without a WPF dispatcher.
 // ComApi creates it on first use and owns it for the process lifetime. Individual
 // operations release their COM objects; finishing one must not stop the shared queue.
-internal sealed class ComStaExecutor
+internal sealed partial class ComStaExecutor
 {
     private const uint WorkMessage = 0x8001;
     private readonly ConcurrentQueue<Action> work = new();
@@ -69,13 +69,16 @@ internal sealed class ComStaExecutor
         public int Y;
         public uint Private;
     }
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
-    [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PostThreadMessage(uint id, uint message, nuint wParam, nint lParam);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PeekMessage(out Message message, nint window, uint min, uint max, uint remove);
-    [DllImport("user32.dll")] private static extern int GetMessage(out Message message, nint window, uint min, uint max);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool TranslateMessage(in Message message);
-    [DllImport("user32.dll")] private static extern nint DispatchMessage(in Message message);
+    [LibraryImport("kernel32.dll")] private static partial uint GetCurrentThreadId();
+    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageA", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostThreadMessage(uint id, uint message, nuint wParam, nint lParam);
+    [LibraryImport("user32.dll", EntryPoint = "PeekMessageA")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PeekMessage(out Message message, nint window, uint min, uint max, uint remove);
+    [LibraryImport("user32.dll", EntryPoint = "GetMessageA")] private static partial int GetMessage(out Message message, nint window, uint min, uint max);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool TranslateMessage(in Message message);
+    [LibraryImport("user32.dll", EntryPoint = "DispatchMessageA")] private static partial nint DispatchMessage(in Message message);
 }

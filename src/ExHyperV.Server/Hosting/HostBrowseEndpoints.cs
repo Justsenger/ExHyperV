@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
@@ -159,7 +160,12 @@ internal static class HostBrowseEndpoints
 
     private static long? SafeDriveMetric(Func<long> reader)
     {
-        try { return reader(); } catch { return null; }
+        try { return reader(); }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("ServerDriveMetricProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
     }
 
     private static StateTempDirectory VtpmTemp(LaunchOptions options) => new(options.StateDirectory, "tmp-vtpm", credential: true);

@@ -9,7 +9,7 @@ using ExHyperV.Models;
 namespace ExHyperV.Tools
 {
     /// <summary>读取块设备上的 GPT/MBR 分区结构，用于筛选可供来宾部署的数据分区。</summary>
-    internal class DiskParser
+    internal partial class DiskParser
     {
         private static readonly Guid WindowsBasicDataGuid = new Guid("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7");
         private static readonly Guid LinuxFileSystemGuid = new Guid("0FC63DAF-8483-4772-8E79-3D69D8477DE4");
@@ -89,13 +89,18 @@ namespace ExHyperV.Tools
                 int bps = BitConverter.ToInt32(geometry, 20);
                 return (bps == 512 || bps == 4096) ? bps : (int?)null;
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("DiskGeometryProbeFailed", TraceEventType.Verbose, error: ex);
+                return null;
+            }
         }
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool DeviceIoControl(
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool DeviceIoControl(
             Microsoft.Win32.SafeHandles.SafeFileHandle hDevice, uint dwIoControlCode,
-            IntPtr lpInBuffer, int nInBufferSize, byte[] lpOutBuffer, int nOutBufferSize,
+            IntPtr lpInBuffer, int nInBufferSize, Span<byte> lpOutBuffer, int nOutBufferSize,
             out int lpBytesReturned, IntPtr lpOverlapped);
 
         private bool CheckGptSignatureAt(Stream stream, long offset)
@@ -108,7 +113,11 @@ namespace ExHyperV.Tools
                 // "EFI PART" 的十六进制
                 return BitConverter.ToUInt64(sig, 0) == 0x5452415020494645;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("GptSignatureProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         private bool IsGptProtectiveMbr(byte[] mbrBuffer)
@@ -131,7 +140,11 @@ namespace ExHyperV.Tools
                 return boot[3] == (byte)'-' && boot[4] == (byte)'F' && boot[5] == (byte)'V' && boot[6] == (byte)'E'
                     && boot[7] == (byte)'-' && boot[8] == (byte)'F' && boot[9] == (byte)'S' && boot[10] == (byte)'-';
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("BitLockerSignatureProbeFailed", TraceEventType.Verbose, error: ex);
+                return false;
+            }
         }
 
         private List<DiskPartitionInfo> ParseGptPartitions(FileStream diskStream, int sectorSize)

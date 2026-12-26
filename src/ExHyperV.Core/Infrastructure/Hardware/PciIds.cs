@@ -52,7 +52,7 @@ namespace ExHyperV.Tools
                 {
                     var parsed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     var resourceInfo = typeof(PciIds).Assembly.GetManifestResourceStream(ResourceName)
-                        ?? throw new FileNotFoundException(Properties.Resources.Error_EmbeddedWpfResourceNotFound, ResourceName);
+                        ?? throw new FileNotFoundException(SR.Error_EmbeddedWpfResourceNotFound, ResourceName);
 
                     using (var stream = resourceInfo)
                     using (var reader = new StreamReader(stream))

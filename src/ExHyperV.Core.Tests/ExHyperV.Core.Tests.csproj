@@ -35,6 +35,7 @@
     <Compile Include="../ExHyperV.App/UI/Shared/Appearance/NativeTheme.Shared.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Shared/Appearance/ConsoleSessionModeConverter.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/Backend/**/*.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.Core/Management/VirtualMachines/Gpu/Assignment/Guest/NvDrsSetting.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.Core/Contracts/Generator/WowSyncExport.cs" Link="Scenarios/WowSyncExport.cs" />
     <Compile Include="../ExHyperV.Core/Contracts/Generator/WowTranslationKeys.cs" Link="Scenarios/WowTranslationKeys.cs" />
     <Compile Include="../ExHyperV.App/Localization/CoreMessageResolver.cs" Link="Scenarios/%(Filename)%(Extension)" />

@@ -64,7 +64,7 @@ public sealed class ContractTests
     public void CorePublicContractHasBeenReviewed()
     {
         var catalog = new ApiCatalog();
-        Assert.IsTrue(catalog.ContractReviewed, "Core 契约已变化。检查映射和只读声明后更新 Api/Contracts.sha256。");
+        Assert.IsTrue(catalog.ContractReviewed, $"Core 契约已变化（{catalog.ContractFingerprint}）。检查映射和只读声明后更新 Api/Contracts.sha256。");
         var coverage = JsonSerializer.SerializeToElement(catalog.Coverage());
         Assert.AreEqual(0, coverage.GetProperty("transportGaps").GetArrayLength());
     }
@@ -263,5 +263,25 @@ public sealed class ContractTests
             new ExHyperV.Models.VmCreationParameters { Path = @"C:\VMs", Name = "Valid-Vm" })!;
         Assert.AreEqual("Valid-Vm", safe.Name);
         Assert.AreEqual(@"C:\VMs", safe.Path);
+    }
+
+    [TestMethod]
+    public async Task DiskPartitionInfoPreservesPublicPartitionGuidAcrossServerApiCodec()
+    {
+        var expectedGuid = Guid.Parse("ea38c488-cd2a-4677-9f85-6f4f8df0b8d2");
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(new ApiCatalog(), objects);
+        var partition = new ExHyperV.Models.DiskPartitionInfo(2, 64UL << 30, ExHyperV.Models.OperatingSystemType.Windows, "Windows")
+        {
+            PartitionGuid = expectedGuid,
+            DiskPath = @"D:\VMs\DiskB.vhdx",
+            DiskDisplayName = "Disk 1 (DiskB.vhdx)"
+        };
+
+        var packed = JsonSerializer.SerializeToElement(codec.Pack(partition));
+        Assert.AreEqual(expectedGuid, packed.GetProperty("PartitionGuid").GetGuid());
+        Assert.AreEqual(2, packed.GetProperty("PartitionNumber").GetInt32());
+        if (packed.TryGetProperty("$handle", out var handle))
+            await objects.ReleaseAsync(handle.GetGuid());
     }
 }

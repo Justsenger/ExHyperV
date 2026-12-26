@@ -2,7 +2,7 @@ using System.Globalization;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
+using ExHyperV.Properties;
 
 internal static class CheckpointWorkflowChecks
 {
@@ -91,12 +91,12 @@ internal static class CheckpointWorkflowChecks
         check(sameNameOk.Success && mergeSteps.SequenceEqual(["destroy"]),
             "MergeWithParentAsync skips redundant rename when child and parent share the same name");
 
-        var originalCulture = R.Culture;
+        var originalCulture = SR.Culture;
         try
         {
             foreach (string culture in new[] { "en-US", "zh-CN" })
             {
-                R.Culture = CultureInfo.GetCultureInfo(culture);
+                SR.Culture = CultureInfo.GetCultureInfo(culture);
                 void Verify(bool result, string name) => check(result, "Checkpoint workflow: " + name + " (" + culture + ")");
                 int mutations = 0, reads = 0;
                 Task<(bool Success, string Message)> Mutate()
@@ -106,7 +106,7 @@ internal static class CheckpointWorkflowChecks
                 }
                 var denied = await VmCheckpointService.RunCheckpointMutationAsync(
                     () => { reads++; return Task.FromResult(new List<CheckpointNode> { target, mounted }); }, Mutate);
-                Verify(!denied.Success && denied.Message == R.VmCheckpointService_HintDismountHistoricalDiskFirst &&
+                Verify(!denied.Success && denied.Message == SR.VmCheckpointService_HintDismountHistoricalDiskFirst &&
                     reads == 1 && mutations == 0, "a detected node blocks mutation before its execution");
                 var allowed = await VmCheckpointService.RunCheckpointMutationAsync(
                     () => { reads++; return Task.FromResult(new List<CheckpointNode> { target }); }, Mutate);
@@ -159,10 +159,10 @@ internal static class CheckpointWorkflowChecks
                     origin, [mounted],
                     node => { steps.Add("unexpected-dismount"); return Task.FromResult((true, "dismounted")); },
                     () => { steps.Add("unexpected-apply"); return Task.FromResult((true, "applied")); });
-                Verify(!invalid.Success && invalid.Message == R.VmCheckpointService_ErrOnlyHistoricalNode && steps.Count == 0,
+                Verify(!invalid.Success && invalid.Message == SR.VmCheckpointService_ErrOnlyHistoricalNode && steps.Count == 0,
                     "logical nodes are rejected without closing resources or applying snapshots");
             }
         }
-        finally { R.Culture = originalCulture; }
+        finally { SR.Culture = originalCulture; }
     }
 }

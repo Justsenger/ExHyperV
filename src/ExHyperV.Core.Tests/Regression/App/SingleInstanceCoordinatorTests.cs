@@ -7,7 +7,7 @@ namespace ExHyperV.Core.Tests;
 
 [TestClass]
 [TestCategory("Regression")]
-public sealed class SingleInstanceCoordinatorTests
+public sealed partial class SingleInstanceCoordinatorTests
 {
     private static (string MutexName, string EventName) UniqueNames()
     {
@@ -363,32 +363,32 @@ public sealed class SingleInstanceCoordinatorTests
         Assert.AreEqual("--launch-console --vm 11111111-1111-1111-1111-111111111111", captured);
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern nint CreateFileW(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes, uint creationDisposition, uint flagsAndAttributes, nint templateFile);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial nint CreateFileW(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes, uint creationDisposition, uint flagsAndAttributes, nint templateFile);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool WriteFile(nint handle, byte[] buffer, uint bytesToWrite, out uint bytesWritten, nint overlapped);
+    private static partial bool WriteFile(nint handle, byte[] buffer, uint bytesToWrite, out uint bytesWritten, nint overlapped);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FlushFileBuffers(nint handle);
+    private static partial bool FlushFileBuffers(nint handle);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CloseHandle(nint handle);
+    private static partial bool CloseHandle(nint handle);
 
-    [DllImport("kernel32.dll")]
-    private static extern nint LocalFree(nint hMem);
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint hMem);
 
-    [DllImport("advapi32.dll", SetLastError = true)]
+    [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetTokenInformation(nint tokenHandle, int tokenInformationClass, nint tokenInformation, uint tokenInformationLength, out uint returnLength);
+    private static partial bool GetTokenInformation(nint tokenHandle, int tokenInformationClass, nint tokenInformation, uint tokenInformationLength, out uint returnLength);
 
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern uint GetSecurityInfo(nint handle, int objectType, uint securityInfo, out nint sidOwner, out nint sidGroup, out nint dacl, out nint sacl, out nint securityDescriptor);
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    private static partial uint GetSecurityInfo(nint handle, int objectType, uint securityInfo, out nint sidOwner, out nint sidGroup, out nint dacl, out nint sacl, out nint securityDescriptor);
 
-    [DllImport("advapi32.dll")]
+    [LibraryImport("advapi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EqualSid(nint sid1, nint sid2);
+    private static partial bool EqualSid(nint sid1, nint sid2);
 }

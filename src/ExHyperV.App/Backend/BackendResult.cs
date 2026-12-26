@@ -41,7 +41,10 @@ internal static class BackendDiagnosticCodes
     internal const string GuardianMetadataRequired = "GuardianMetadataRequired";
 }
 
-internal sealed record BackendFailure(BackendErrorKind Kind, int Code, BackendErrorSource Source, string Message);
+internal sealed record BackendFailure(BackendErrorKind Kind, int Code, BackendErrorSource Source, string Message)
+{
+    internal static bool IsUnsupported(ExHyperV.Services.HyperVCheckResult? issue) => BackendMapping.IsUnsupported(issue);
+}
 
 internal sealed record BackendStep(
     string Name,

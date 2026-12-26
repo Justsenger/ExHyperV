@@ -13,6 +13,8 @@ An administrator provisions the **64-bit** registry key `HKLM\SOFTWARE\ExHyperV\
 | ServiceSid | REG_SZ | Explicit Windows SID starting with `S-1-5-`. At least one identity field is required. When both are present they must identify the same SID. |
 | SignerThumbprint | REG_SZ | Exactly 64 hex digits encoding the SHA-256 fingerprint of the expected Authenticode leaf certificate. |
 | AllowProtectedSystemPathOnly | REG_DWORD | Default 1. Require the resolved executable beneath the native Program Files or Windows System32 directory. An administrator can set 0 for a separately ACL-protected installation. SID and signature checks always apply. |
+| GuestToolsIsoPath | REG_SZ | Optional (`console` slot). Absolute canonical path to the version-matched read-only guest tools `.iso` beneath `%ProgramData%\ExHyperV\Extensions\` or Program Files. |
+| GuestToolsIsoSha256 | REG_SZ | Optional (`console` slot, required when `GuestToolsIsoPath` is set). Exactly 64 hex digits encoding the SHA-256 of the guest tools ISO; verified before mounting into a VM. |
 
 Invalid values produce host 3, authorization 1 and `EXT-TRUST-01` before opening the endpoint. Authentication failure produces host 3, authorization 1 and `EXT-TRUST-02`. Diagnostics contain no paths, account names or certificate data.
 

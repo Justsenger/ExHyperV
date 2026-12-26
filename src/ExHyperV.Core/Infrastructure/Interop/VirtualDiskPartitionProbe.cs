@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using System.Text;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ICSharpCode.SharpZipLib.Checksum;
@@ -13,7 +12,7 @@ internal sealed record VirtualDiskLayout(VmPartitionLayoutMode Mode, long? LastE
 
 // Non-permanent attach. Closing this specific handle also releases its attachment,
 // including on exceptions. No persistent lease or host drive letter is requested.
-internal static class VirtualDiskPartitionProbe
+internal static partial class VirtualDiskPartitionProbe
 {
     internal static VirtualDiskLayout Read(string path, long capacity)
     {
@@ -31,10 +30,10 @@ internal static class VirtualDiskPartitionProbe
         Check(AttachVirtualDisk(image, 0, 3 /* READ_ONLY | NO_DRIVE_LETTER */, 0, ref attach, 0));
         try
         {
-            uint length = 1024;
-            var physical = new StringBuilder((int)length / 2);
+            Span<char> physical = stackalloc char[512];
+            uint length = (uint)physical.Length * sizeof(char);
             Check(GetVirtualDiskPhysicalPath(image, ref length, physical));
-            using var stream = new FileStream(physical.ToString(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var stream = new FileStream(new string(NativeText.UntilNull(physical)), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             byte[] data = ReadLayout(stream.SafeFileHandle);
             return DecodeLayout(data, capacity, offset =>
             {
@@ -218,24 +217,25 @@ internal static class VirtualDiskPartitionProbe
         [FieldOffset(8)] internal int IsLoaded;
     }
 
-    [DllImport("virtdisk.dll", ExactSpelling = true)]
+    [LibraryImport("virtdisk.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint GetVirtualDiskInformation(SafeFileHandle disk, ref uint size, ref LoadedInfo info, out uint used);
+    private static partial uint GetVirtualDiskInformation(SafeFileHandle disk, ref uint size, ref LoadedInfo info, out uint used);
 
-    [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [LibraryImport("virtdisk.dll", StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint OpenVirtualDisk(ref StorageType type, string path, uint access, uint flags, ref OpenParameters parameters, out nint handle);
-    [DllImport("virtdisk.dll", ExactSpelling = true)]
+    private static partial uint OpenVirtualDisk(ref StorageType type, string path, uint access, uint flags, ref OpenParameters parameters, out nint handle);
+    [LibraryImport("virtdisk.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint AttachVirtualDisk(SafeFileHandle disk, nint security, uint flags, uint providerFlags, ref AttachParameters parameters, nint overlapped);
-    [DllImport("virtdisk.dll", ExactSpelling = true)]
+    private static partial uint AttachVirtualDisk(SafeFileHandle disk, nint security, uint flags, uint providerFlags, ref AttachParameters parameters, nint overlapped);
+    [LibraryImport("virtdisk.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint DetachVirtualDisk(SafeFileHandle disk, uint flags, uint providerFlags);
-    [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static partial uint DetachVirtualDisk(SafeFileHandle disk, uint flags, uint providerFlags);
+    [LibraryImport("virtdisk.dll", StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint GetVirtualDiskPhysicalPath(SafeFileHandle disk, ref uint bufferBytes, StringBuilder path);
-    [DllImport("kernel32.dll", SetLastError = true)]
+    private static partial uint GetVirtualDiskPhysicalPath(SafeFileHandle disk, ref uint bufferBytes, Span<char> path);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern bool DeviceIoControl(SafeFileHandle device, uint code, nint input, int inputSize,
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle device, uint code, nint input, int inputSize,
         [Out] byte[] output, int outputSize, out int returned, nint overlapped);
 }

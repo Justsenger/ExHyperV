@@ -248,7 +248,7 @@ namespace ExHyperV.Services
                         {
                             SwitchName = switchObj["ElementName"]?.ToString() ?? string.Empty,
                             Id = switchObj["Name"]?.ToString() ?? string.Empty,
-                            StateError = Properties.Resources.Network_PortStateUnavailable
+                            StateError = SR.Network_PortStateUnavailable
                         };
                     }
                 }
@@ -344,7 +344,7 @@ namespace ExHyperV.Services
                 HostPorts = hostPorts,
                 Uplinks = uplinks,
                 Upstream = switchKind == HyperVSwitchKind.External && uplinks.Count == 1 ? uplinks[0] : networkState.Upstream,
-                StateError = hasInternal && hostIds.Count == 0 ? Properties.Resources.Network_PortStateUnavailable : networkState.StateError
+                StateError = hasInternal && hostIds.Count == 0 ? SR.Network_PortStateUnavailable : networkState.StateError
             };
         }
 
@@ -402,7 +402,7 @@ namespace ExHyperV.Services
             {
                 if (!IsExternalPortClass(new ManagementPath(path).ClassName)) continue;
                 if (!TryExtractExternalPortId(path, out var id))
-                    throw new SwitchPortReadException(Properties.Resources.Network_PortStateUnavailable);
+                    throw new SwitchPortReadException(SR.Network_PortStateUnavailable);
                 result[id] = inventory.FirstOrDefault(a => a.ConnectionId == id)
                     ?? new SwitchUpstreamAdapter(id, "", "", id.ToString("D"), path, false);
             }
@@ -431,14 +431,14 @@ namespace ExHyperV.Services
             }
         }
 
-        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern int HcnOpenNetwork(ref Guid id, out IntPtr network, out IntPtr errorRecord);
+        [LibraryImport("computenetwork.dll")]
+        private static partial int HcnOpenNetwork(ref Guid id, out IntPtr network, out IntPtr errorRecord);
 
-        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern int HcnQueryNetworkProperties(IntPtr network, string query, out IntPtr properties, out IntPtr errorRecord);
+        [LibraryImport("computenetwork.dll", StringMarshalling = StringMarshalling.Utf16)]
+        private static partial int HcnQueryNetworkProperties(IntPtr network, string query, out IntPtr properties, out IntPtr errorRecord);
 
-        [DllImport("computenetwork.dll")]
-        private static extern int HcnCloseNetwork(IntPtr network);
+        [LibraryImport("computenetwork.dll")]
+        private static partial int HcnCloseNetwork(IntPtr network);
 
         internal sealed record HcnNetwork(bool Managed, string? Prefix);
 
@@ -581,7 +581,7 @@ namespace ExHyperV.Services
                 {
                     case SwitchMode.Bridge:
                         if (upstream == null)
-                            throw new ArgumentException(Properties.Resources.Error_ExternalSwitchRequiresPhysicalAdapter);
+                            throw new ArgumentException(SR.Error_ExternalSwitchRequiresPhysicalAdapter);
                         // 桥接：外部端口 + 主机管理端口都加，主机与虚拟机一同接入该外部交换机
                         // (会生成 vEthernet (交换机名) 主机网卡；桥接下主机连接固定开启，无单独开关)
                         await CreateSwitchWmiAsync(name, isExternal: true, upstream!.ExternalPortPath, allowManagementOS: true, created => createdPath = created);
@@ -651,7 +651,7 @@ namespace ExHyperV.Services
                 string extPortPath = externalPortPath;
                 if (string.IsNullOrEmpty(extPortPath))
                     throw new InvalidOperationException(
-                        Properties.Resources.Error_ExternalSwitchRequiresPhysicalAdapter);
+                        SR.Error_ExternalSwitchRequiresPhysicalAdapter);
 
                 using var extAllocClass = new ManagementClass(ms, new ManagementPath("Msvm_EthernetPortAllocationSettingData"), null);
                 using var extAllocInstance = extAllocClass.CreateInstance();
@@ -740,7 +740,7 @@ namespace ExHyperV.Services
         {
             string trimmed = (newName ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(trimmed))
-                throw new ArgumentException(Properties.Resources.AddSwitch_Validation_NameCannotBeEmpty, nameof(newName));
+                throw new ArgumentException(SR.AddSwitch_Validation_NameCannotBeEmpty, nameof(newName));
 
             var existing = await GetSwitchListAsync(requireSuccess: true);
             using var target = await GetSwitchObjectAsync(switchId);
@@ -827,22 +827,22 @@ namespace ExHyperV.Services
             {
                 var hotspot = await ComApi.IsMobileHotspotActiveAsync();
                 if (!hotspot.Success)
-                    throw new InvalidOperationException(string.Format(Properties.Resources.Network_HotspotUnknown, hotspot.Error));
+                    throw new InvalidOperationException(SR.Network_HotspotUnknown(hotspot.Error));
                 if (hotspot.Data)
-                    throw new InvalidOperationException(Properties.Resources.Network_HotspotConflict);
+                    throw new InvalidOperationException(SR.Network_HotspotConflict);
             }
             var available = await GetPhysicalAdaptersAsync();
             var actual = available.SingleOrDefault(a => a.ConnectionId == upstream?.ConnectionId &&
                 string.Equals(a.DeviceId, upstream.DeviceId, StringComparison.OrdinalIgnoreCase));
             if (actual == null || (mode == SwitchMode.Bridge &&
                 (string.IsNullOrEmpty(actual.ExternalPortPath) || actual.ExternalPortPath != upstream!.ExternalPortPath)))
-                throw new InvalidOperationException(Properties.Resources.Network_UpstreamMissing);
+                throw new InvalidOperationException(SR.Network_UpstreamMissing);
             if (mode == SwitchMode.NAT)
             {
                 var connections = await ComApi.GetConnectionsAsync();
                 RequireSuccess(connections);
                 if (!connections.Data!.Any(c => c.Id == actual.ConnectionId))
-                    throw new InvalidOperationException(Properties.Resources.Network_UpstreamMissing);
+                    throw new InvalidOperationException(SR.Network_UpstreamMissing);
             }
         }
 
@@ -1025,7 +1025,7 @@ namespace ExHyperV.Services
             string extPortPath = externalPortPath;
             if (string.IsNullOrEmpty(extPortPath))
                 throw new InvalidOperationException(
-                    Properties.Resources.Error_ExternalSwitchRequiresPhysicalAdapter);
+                    SR.Error_ExternalSwitchRequiresPhysicalAdapter);
 
             var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
             using var switchObj = await GetSwitchObjectAsync(switchId);

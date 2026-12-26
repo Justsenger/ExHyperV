@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Vm;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -10,7 +11,7 @@ using ModelContextProtocol.Server;
 namespace ExHyperV.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = null, VmScopeGuard? scopeGuard = null)
+public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = null, VmScopeGuard? scopeGuard = null, GuestConditions? conditions = null)
 {
     private readonly SemaphoreSlim queryGate = new(1, 1);
     private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
@@ -31,10 +32,11 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
             ?? throw new ArgumentException(L.Format("Vm_InvalidQueryField", id));
     }
 
-    private async Task<Guid> RequireScopedVmIdAsync(Guid vmId, CancellationToken cancellationToken = default)
+    private async Task<Guid> RequireScopedVmIdAsync(Guid vmId, CancellationToken cancellationToken = default, bool write = false)
     {
         Guid valid = ToolReply.VmId(vmId);
-        await scopeGuard.DemandVmIdAsync(valid, cancellationToken);
+        if (write) await scopeGuard.DemandWriteAsync(valid, cancellationToken);
+        else await scopeGuard.DemandVmIdAsync(valid, cancellationToken);
         return valid;
     }
 
@@ -216,7 +218,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         if (bufferPercent.HasValue) { settings.Buffer = bufferPercent.Value; changed.Add(nameof(settings.Buffer)); }
         if (weight.HasValue) { settings.Weight = weight.Value; changed.Add(nameof(settings.Weight)); }
         if (changed.Count == 0) return ToolReply.Error(L.Get("Vm_SelectMemoryField"));
-        var write = await VmMemoryService.SetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId), settings, changedProperties: changed);
+        var write = await VmMemoryService.SetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId, write: true), settings, changedProperties: changed);
         if (!write.Success) return ToolReply.From(write);
         return await VerifySettings(vmId, write, async () =>
         {
@@ -275,7 +277,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         if (exposeVirtualizationExtensions.HasValue) { settings.ExposeVirtualizationExtensions = exposeVirtualizationExtensions; changed.Add(nameof(settings.ExposeVirtualizationExtensions)); }
         if (compatibilityForMigrationEnabled.HasValue) { settings.CompatibilityForMigrationEnabled = compatibilityForMigrationEnabled; changed.Add(nameof(settings.CompatibilityForMigrationEnabled)); }
         if (changed.Count == 0) return ToolReply.Error(L.Get("Vm_SelectProcessorField"));
-        var write = await VmProcessorService.SetVmProcessorAsync(await RequireScopedVmIdAsync(vmId), settings, changed);
+        var write = await VmProcessorService.SetVmProcessorAsync(await RequireScopedVmIdAsync(vmId, write: true), settings, changed);
         if (!write.Success) return ToolReply.From(write);
         return await VerifySettings(vmId, write, async () =>
         {
@@ -296,9 +298,14 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     [CoreBinding(typeof(VmPowerService), nameof(VmPowerService.ExecuteControlActionAsync), typeof(Guid), typeof(VmPowerAction))]
     [McpServerTool(Name = "vm_power", Title = "Control VM Power State", Destructive = true, OpenWorld = false)]
     [Description("Execute an explicit power transition: Start, Stop (graceful shutdown), Restart, Save, Suspend, or TurnOff (hard power off).")]
-    public Task<CallToolResult> Power(Guid vmId, VmPowerAction action) => ToolReply.Run(async () =>
+    public Task<CallToolResult> Power(Guid vmId, VmPowerAction action, int timeoutSeconds = 60, string credentialRef = "admin",
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        var result = await VmPowerService.ExecuteControlActionAsync(await RequireScopedVmIdAsync(vmId), action);
+        if (timeoutSeconds is < 1 or > 3600) throw new ArgumentException(L.Get("Access_InvalidArgs"));
+        await RequireScopedVmIdAsync(vmId, cancellationToken, write: true);
+        if (action == VmPowerAction.Stop && conditions != null)
+            return await conditions.ShutdownAsync(vmId, credentialRef, timeoutSeconds, cancellationToken);
+        var result = await VmPowerService.ExecuteControlActionAsync(vmId, action);
         if (!result.Success) return ToolReply.From(result);
         return await ReadBackPowerAsync(vmId, action, async token =>
         {
@@ -358,8 +365,8 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     [Description("Locate a virtual machine by its stable GUID and rename it.")]
     public Task<CallToolResult> Rename(Guid vmId, string newName) => ToolReply.Run(async () =>
     {
-        Guid valid = await RequireScopedVmIdAsync(vmId);
-        scopeGuard.DemandVmName(newName);
+        Guid valid = await RequireScopedVmIdAsync(vmId, write: true);
+        scopeGuard.DemandWriteName(newName);
         return ToolReply.From(await VmEditService.RenameVmAsync(valid, newName));
     });
 
@@ -376,12 +383,12 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     {
         ArgumentNullException.ThrowIfNull(parameters);
         ToolReply.RequireAdministrator();
-        scopeGuard.DemandVmName(parameters.Name);
-        if (scopeGuard.IsRestricted && !string.IsNullOrWhiteSpace(parameters.Name))
+        scopeGuard.DemandWriteName(parameters.Name);
+        if (scopeGuard.IsWriteRestricted && !string.IsNullOrWhiteSpace(parameters.Name))
         {
             string trimmedName = parameters.Name.Trim();
             bool renamedAllowed = true;
-            try { scopeGuard.DemandVmName($"{trimmedName} (2)"); }
+            try { scopeGuard.DemandWriteName($"{trimmedName} (2)"); }
             catch (UnauthorizedAccessException) { renamedAllowed = false; }
 
             if (!renamedAllowed)
@@ -400,6 +407,13 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
             }
         }
         parameters = (VmCreationParameters)LocalFilePaths.NormalizeModel(parameters, launch?.AllowedIsoPaths)!;
+        if (launch?.AllowedVhdPaths is { } roots && (parameters.DiskMode == 0 || parameters.DiskMode == 1 && parameters.CreateDifferencingDisk))
+        {
+            string root = parameters.StoreNewDisksWithVm ? parameters.Path :
+                parameters.DiskMode == 0 ? parameters.VhdPath : parameters.DifferencingDiskRoot;
+            LocalFilePaths.ValidateIsoSource(string.IsNullOrWhiteSpace(root) ? parameters.Path : root, roots);
+            LocalFilePaths.ValidateIsoSource(parameters.GetDiskPath(parameters.Name)!, roots);
+        }
         var result = await VmCreateService.CreateVirtualMachineAsync(parameters);
         return ToolReply.Result(result, !result.Success);
     });
@@ -415,7 +429,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     [Description("Unregister the VM identified by vmId while keeping its virtual disk files.")]
     public Task<CallToolResult> Unregister(Guid vmId, string displayName) => ToolReply.Run(async () =>
     {
-        var result = await VmDeleteService.DeleteVmAsync(displayName, await RequireScopedVmIdAsync(vmId));
+        var result = await VmDeleteService.DeleteVmAsync(displayName, await RequireScopedVmIdAsync(vmId, write: true));
         return ToolReply.Result(result, !result.Success);
     });
 
@@ -424,7 +438,8 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     [Description("Unregister the VM and delete configuration and disk files exclusively owned by it. Inspect vm_delete_preview and confirm scope with the user first.")]
     public Task<CallToolResult> Purge(Guid vmId, string displayName) => ToolReply.Run(async () =>
     {
-        var result = await VmDeleteService.PurgeVmAsync(displayName, await RequireScopedVmIdAsync(vmId));
+        if (launch?.AllowedVhdPaths != null) throw new UnauthorizedAccessException(L.Get("Scope_VhdRoots"));
+        var result = await VmDeleteService.PurgeVmAsync(displayName, await RequireScopedVmIdAsync(vmId, write: true));
         return ToolReply.Result(result, !result.Success);
     });
 
@@ -433,6 +448,32 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     [Description("Read VM network adapter identities, switch connections, and IP configuration.")]
     public Task<CallToolResult> Network(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmNetworkService.GetNetworkAdaptersAsync(await RequireScopedVmIdAsync(vmId))));
+
+    [CoreBinding(typeof(VmNetworkService), nameof(VmNetworkService.GetNetworkAdaptersAsync), typeof(Guid))]
+    [McpServerTool(Name = "vm_network_adapters", Destructive = true, Idempotent = true, OpenWorld = false)]
+    public Task<CallToolResult> NetworkSettings(Guid vmId, Guid? adapterId = null, bool? macSpoofingAllowed = null,
+        int timeoutSeconds = 30, CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        if (adapterId.HasValue != macSpoofingAllowed.HasValue || adapterId == Guid.Empty || timeoutSeconds is < 1 or > 3600)
+            return ToolReply.Error(L.Get("Access_InvalidArgs"));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        if (adapterId == null) return await Network(vmId).WaitAsync(deadline.Token);
+        if (launch?.ReadOnly != false) throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
+        await RequireScopedVmIdAsync(vmId, deadline.Token, write: true);
+        var before = await VmNetworkService.GetNetworkAdaptersAsync(vmId).WaitAsync(deadline.Token);
+        if (!before.HasData) return ToolReply.From(before);
+        var adapter = before.Data.SingleOrDefault(a => a.DeviceId == adapterId);
+        if (adapter == null) return ToolReply.Error(L.Get("Access_InvalidArgs"));
+        adapter.MacSpoofingAllowed = macSpoofingAllowed!.Value;
+        deadline.Token.ThrowIfCancellationRequested();
+        var write = await VmNetworkService.ApplySecuritySettingsAsync(vmId, adapter, [nameof(adapter.MacSpoofingAllowed)]);
+        if (!write.Success) return ToolReply.From(write);
+        var current = await VmNetworkService.GetNetworkAdaptersAsync(vmId).WaitAsync(deadline.Token);
+        var actual = current.Data?.SingleOrDefault(a => a.DeviceId == adapterId);
+        bool verified = actual?.MacSpoofingAllowed == macSpoofingAllowed;
+        return ToolReply.Result(new { vmId, adapterId, writeApplied = true, verified, actual = actual?.MacSpoofingAllowed }, !verified);
+    });
 
     [McpServerTool(Name = "vm_checkpoints", Title = "Get Raw VM Snapshot Nodes", ReadOnly = true, OpenWorld = false)]
     [Description("Read raw Core snapshot nodes (prefer vm_checkpoint_list and its create/apply/delete tools for routine checkpoint workflows).")]

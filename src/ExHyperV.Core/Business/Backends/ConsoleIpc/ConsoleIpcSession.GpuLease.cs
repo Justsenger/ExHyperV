@@ -27,7 +27,7 @@ internal sealed partial class ConsoleIpcSession
     }
 }
 
-internal sealed unsafe class ConsoleGpuMailbox
+internal sealed unsafe partial class ConsoleGpuMailbox
 {
     private readonly object lifetime = new();
     private readonly ManualResetEvent stop = new(false);
@@ -158,6 +158,7 @@ internal sealed unsafe class ConsoleGpuMailbox
         lock (lifetime) { if (!closed) { closed = true; stop.Set(); } }
     }
 
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern bool SetEvent(SafeFileHandle signal);
+    [LibraryImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetEvent(SafeFileHandle signal);
 }

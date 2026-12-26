@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -19,7 +21,7 @@ internal readonly record struct ConsoleTaskbarIdentity(
 /// Manages per-window Windows Taskbar identity (SHGetPropertyStoreForWindow),
 /// lossless PNG-in-ICO export, native ShellLink (.lnk) creation, and --launch-console CLI parsing.
 /// </summary>
-internal static unsafe class ConsoleAppShortcutService
+internal static unsafe partial class ConsoleAppShortcutService
 {
     internal const string HostAppUserModelId = "ExHyperV.Desktop";
     internal const string PortableLauncherEnvVar = "EXHYPERV_PORTABLE_LAUNCHER";
@@ -228,13 +230,15 @@ internal static unsafe class ConsoleAppShortcutService
                 CleanupStaleVersionedIcons(iconDir, normalized + ".*.ico", versionedPath);
                 if (File.Exists(legacyCachePath))
                 {
-                    try { WriteFileAtomicIfChanged(legacyCachePath, icoBytes); } catch { }
+                    try { WriteFileAtomicIfChanged(legacyCachePath, icoBytes); }
+                    catch (Exception ex) { AppDiagnostics.Failure("Shortcuts", "LegacyIconWriteFailed", ex, TraceEventType.Warning); }
                 }
                 return versionedPath;
             }
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Shortcuts", "IconCacheUpdateFailed", ex, TraceEventType.Warning);
             if (TryFindAnyVersionedIcon(iconDir, normalized + ".*.ico", out string fallbackVersioned))
                 return fallbackVersioned;
             if (File.Exists(legacyCachePath)) return legacyCachePath;
@@ -291,13 +295,13 @@ internal static unsafe class ConsoleAppShortcutService
         return Task.Run(() => MessageBoxW(0, message, "ExHyperV", 0x00000030u | 0x00010000u)); // MB_ICONWARNING | MB_SETFOREGROUND
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(nint hwnd, string text, string caption, uint type);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBoxW(nint hwnd, string text, string caption, uint type);
 
     internal static void InitializeHostProcessAppUserModelId()
     {
         try { _ = SetCurrentProcessExplicitAppUserModelID(HostAppUserModelId); }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Shortcuts", "HostAppIdFailed", ex, TraceEventType.Warning); }
     }
 
     internal static void ApplyHostWindowTaskbarIdentity(nint hwnd)
@@ -378,27 +382,24 @@ internal static unsafe class ConsoleAppShortcutService
                 string fileName = SanitizeFileName(defaultAppName) + ".lnk";
                 char[] buf = new char[1024];
                 fileName.AsSpan(0, Math.Min(fileName.Length, buf.Length - 1)).CopyTo(buf);
-                nint fileBuf = Marshal.AllocHGlobal(buf.Length * sizeof(char));
-                try
+                fixed (char* file = buf)
+                fixed (char* filter = $"{filterLabel} (*.lnk)\0*.lnk\0\0")
+                fixed (char* directory = initialDir)
+                fixed (char* extension = "lnk")
                 {
-                    Marshal.Copy(buf, 0, fileBuf, buf.Length);
                     var ofn = new OpenFileNameW
                     {
-                        StructSize = Marshal.SizeOf<OpenFileNameW>(),
+                        StructSize = sizeof(OpenFileNameW),
                         HwndOwner = ownerHwnd,
-                        Filter = $"{filterLabel} (*.lnk)\0*.lnk\0\0",
-                        File = fileBuf,
+                        Filter = filter,
+                        File = file,
                         MaxFile = buf.Length,
-                        InitialDir = initialDir,
-                        DefExt = "lnk",
+                        InitialDir = directory,
+                        DefExt = extension,
                         Flags = 0x00000002u | 0x00000800u | 0x00000008u // OVERWRITEPROMPT | PATHMUSTEXIST | NOCHANGEDIR
                     };
-                    bool ok = GetSaveFileNameW(ref ofn);
-                    tcs.TrySetResult(ok ? Marshal.PtrToStringUni(fileBuf) : null);
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(fileBuf);
+                    int end = GetSaveFileNameW(ref ofn) ? Array.IndexOf(buf, '\0') : -1;
+                    tcs.TrySetResult(end >= 0 ? new string(buf, 0, end) : null);
                 }
             }
             catch (Exception ex)
@@ -568,7 +569,7 @@ internal static unsafe class ConsoleAppShortcutService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { AppDiagnostics.Failure("Shortcuts", "IconLookupFailed", ex, TraceEventType.Warning); }
         return false;
     }
 
@@ -593,8 +594,9 @@ internal static unsafe class ConsoleAppShortcutService
             path = best ?? "";
             return path.Length > 0;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Shortcuts", "VersionedIconLookupFailed", ex, TraceEventType.Warning);
             return false;
         }
     }
@@ -606,8 +608,9 @@ internal static unsafe class ConsoleAppShortcutService
             byte[] bytes = File.ReadAllBytes(icoPath);
             return bytes.AsSpan().IndexOf(ConsoleOsIconStyleMarker) >= 0;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnostics.Failure("Shortcuts", "IconMarkerReadFailed", ex, TraceEventType.Warning);
             return false;
         }
     }
@@ -986,30 +989,30 @@ internal static unsafe class ConsoleAppShortcutService
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct OpenFileNameW
+    internal struct OpenFileNameW
     {
         public int StructSize;
         public nint HwndOwner, Instance;
-        public string? Filter;
+        public char* Filter;
         public nint CustomFilter;
         public int MaxCustomFilter, FilterIndex;
-        public nint File;
+        public char* File;
         public int MaxFile;
         public nint FileTitle;
         public int MaxFileTitle;
-        public string? InitialDir, Title;
+        public char* InitialDir, Title;
         public uint Flags;
         public ushort FileOffset, FileExtension;
-        public string? DefExt;
+        public char* DefExt;
         public nint CustData, Hook;
-        public string? TemplateName;
+        public char* TemplateName;
         public nint PvReserved;
         public int DwReserved;
         public uint FlagsEx;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SetCurrentProcessExplicitAppUserModelID(string appId);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct D2D1CreationProperties
@@ -1069,21 +1072,21 @@ internal static unsafe class ConsoleAppShortcutService
         public nint Bits;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shell32.dll", ExactSpelling = true)]
-    private static extern int SHGetPropertyStoreForWindow(nint hwnd, ref Guid riid, out nint ppv);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("shell32.dll")]
+    private static partial int SHGetPropertyStoreForWindow(nint hwnd, ref Guid riid, out nint ppv);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CoCreateInstance(ref Guid rclsid, nint pUnkOuter, uint dwClsContext, ref Guid riid, out nint ppv);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("ole32.dll")]
+    private static partial int CoCreateInstance(ref Guid rclsid, nint pUnkOuter, uint dwClsContext, ref Guid riid, out nint ppv);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int PropVariantClear(ref PropVariant pvar);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("ole32.dll")]
+    private static partial int PropVariantClear(ref PropVariant pvar);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("comdlg32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("comdlg32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetSaveFileNameW(ref OpenFileNameW ofn);
+    private static partial bool GetSaveFileNameW(ref OpenFileNameW ofn);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("d3d11.dll", ExactSpelling = true)]
-    private static extern int D3D11CreateDevice(
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("d3d11.dll")]
+    private static partial int D3D11CreateDevice(
         nint pAdapter,
         uint driverType,
         nint software,
@@ -1095,12 +1098,12 @@ internal static unsafe class ConsoleAppShortcutService
         out uint pFeatureLevel,
         out nint ppImmediateContext);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("d2d1.dll", ExactSpelling = true)]
-    private static extern int D2D1CreateDevice(
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("d2d1.dll")]
+    private static partial int D2D1CreateDevice(
         nint dxgiDevice,
         ref D2D1CreationProperties creationProperties,
         out nint d2dDevice);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shlwapi.dll", ExactSpelling = true)]
-    private static extern nint SHCreateMemStream(byte* pInit, uint cbInit);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("shlwapi.dll")]
+    private static partial nint SHCreateMemStream(byte* pInit, uint cbInit);
 }

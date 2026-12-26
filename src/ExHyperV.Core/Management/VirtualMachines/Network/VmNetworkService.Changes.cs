@@ -39,7 +39,7 @@ public static partial class VmNetworkService
         var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
         if (!vmState.HasData)
             return vmState.Success
-                ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                ? ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
                 : ApiResponse.FromFailure(vmState);
         bool isLegacy = IsLegacyAdapterId(id);
         foreach (string propertyName in selection.Names)

@@ -85,6 +85,7 @@ internal static partial class ApiCaseRegistry
         c.Equal(expected, c.Call(HostProcessorPlatformService.GetArchitecture),
             $"与 Windows 原生架构对照，进程架构为 {RuntimeInformation.ProcessArchitecture}");
     }
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool IsWow64Process2(nint process, out Machine processMachine, out Machine nativeMachine);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWow64Process2(nint process, out Machine processMachine, out Machine nativeMachine);
 }

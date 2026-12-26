@@ -12,7 +12,7 @@ internal enum CimType
 
 // VARIANT is 24 bytes on both supported (64-bit) architectures.
 [StructLayout(LayoutKind.Explicit, Size = 24)]
-internal unsafe struct WbemVariant
+internal unsafe partial struct WbemVariant
 {
     [FieldOffset(0)] internal ushort Type;
     [FieldOffset(8)] internal long Data;
@@ -151,13 +151,13 @@ internal unsafe struct WbemVariant
         }
     }
 
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern int VariantClear(WbemVariant* variant);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern nint SafeArrayCreateVector(ushort vt, int lowerBound, uint count);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern uint SafeArrayGetDim(nint array);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern uint SafeArrayGetElemsize(nint array);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern int SafeArrayAccessData(nint array, out nint data);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern int SafeArrayUnaccessData(nint array);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern int SafeArrayGetLBound(nint array, uint dimension, out int bound);
-    [DllImport("oleaut32", ExactSpelling = true)] private static extern int SafeArrayGetUBound(nint array, uint dimension, out int bound);
-    [DllImport("oleaut32", ExactSpelling = true)] internal static extern int SafeArrayDestroy(nint array);
+    [LibraryImport("oleaut32")] private static partial int VariantClear(WbemVariant* variant);
+    [LibraryImport("oleaut32")] private static partial nint SafeArrayCreateVector(ushort vt, int lowerBound, uint count);
+    [LibraryImport("oleaut32")] private static partial uint SafeArrayGetDim(nint array);
+    [LibraryImport("oleaut32")] private static partial uint SafeArrayGetElemsize(nint array);
+    [LibraryImport("oleaut32")] private static partial int SafeArrayAccessData(nint array, out nint data);
+    [LibraryImport("oleaut32")] private static partial int SafeArrayUnaccessData(nint array);
+    [LibraryImport("oleaut32")] private static partial int SafeArrayGetLBound(nint array, uint dimension, out int bound);
+    [LibraryImport("oleaut32")] private static partial int SafeArrayGetUBound(nint array, uint dimension, out int bound);
+    [LibraryImport("oleaut32")] internal static partial int SafeArrayDestroy(nint array);
 }

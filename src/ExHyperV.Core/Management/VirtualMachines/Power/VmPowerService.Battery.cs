@@ -24,7 +24,7 @@ public static partial class VmPowerService
     public static async Task<ApiResponse<VmBatteryState>> GetBatteryStateAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<VmBatteryState>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<VmBatteryState>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.InvalidArgument);
 
         string vmIdText = WmiApi.Escape(vmId.ToString("D"));
         var vmResult = await WmiApi.QueryFirstAsync(
@@ -33,7 +33,7 @@ public static partial class VmPowerService
         if (!vmResult.Success)
             return ForwardFailure<bool, VmBatteryState>(vmResult);
         if (!vmResult.HasData)
-            return ApiResponse<VmBatteryState>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+            return ApiResponse<VmBatteryState>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
         var templateResult = await WmiApi.QueryFirstAsync(
             $"SELECT * FROM {BatteryClass} WHERE InstanceID LIKE '%Default%'",
@@ -67,7 +67,7 @@ public static partial class VmPowerService
     public static Task<ApiResponse> SetBatteryEnabledAsync(Guid vmId, bool enabled)
     {
         if (vmId == Guid.Empty)
-            return Task.FromResult(ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.InvalidArgument));
 
         return VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
@@ -75,7 +75,7 @@ public static partial class VmPowerService
             if (!vmState.Success)
                 return ApiResponse.FromFailure(vmState);
             if (!vmState.HasData)
-                return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
             var templateResult = await WmiApi.QueryFirstAsync(
                 $"SELECT * FROM {BatteryClass} WHERE InstanceID LIKE '%Default%'",
@@ -112,10 +112,10 @@ public static partial class VmPowerService
                 if (!settingsResult.Success)
                     return ApiResponse.FromFailure(settingsResult);
                 if (!settingsResult.HasData)
-                    return ApiResponse.Fail(Properties.Resources.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound);
+                    return ApiResponse.Fail(SR.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound);
 
                 if (!templateResult.HasData)
-                    return ApiResponse.Fail(Properties.Resources.Error_VerNotSupport, kind: ApiErrorKind.Unsupported);
+                    return ApiResponse.Fail(SR.Error_VerNotSupport, kind: ApiErrorKind.Unsupported);
 
                 return await WmiApi.InvokeAsync(ServiceWql, "AddResourceSettings", p =>
                 {
@@ -141,7 +141,7 @@ public static partial class VmPowerService
 
     private static ApiResponse Unsupported<T>(ApiResponse<T> response)
         => ApiResponse.Fail(
-            Properties.Resources.Error_VerNotSupport,
+            SR.Error_VerNotSupport,
             response.Code,
             response.ErrorSource,
             kind: ApiErrorKind.Unsupported);

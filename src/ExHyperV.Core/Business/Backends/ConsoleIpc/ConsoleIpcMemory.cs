@@ -3,18 +3,19 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.ConsoleIpc;
 
-internal sealed class ConsoleMappedView : SafeHandleZeroOrMinusOneIsInvalid
+internal sealed partial class ConsoleMappedView : SafeHandleZeroOrMinusOneIsInvalid
 {
     public ConsoleMappedView() : base(true) { }
 
     protected override bool ReleaseHandle() => UnmapViewOfFile(handle);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern bool UnmapViewOfFile(nint address);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool UnmapViewOfFile(nint address);
 }
 
-internal static unsafe class ConsoleIpcMemory
+internal static unsafe partial class ConsoleIpcMemory
 {
     private const uint MemCommit = 0x1000;
     private const uint MemMapped = 0x40000;
@@ -102,14 +103,14 @@ internal static unsafe class ConsoleIpcMemory
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern ConsoleMappedView MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint bytes);
+    [LibraryImport("kernel32.dll")]
+    private static partial ConsoleMappedView MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint bytes);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern nuint VirtualQuery(nint address, out MemoryBasicInformation buffer, nuint length);
+    [LibraryImport("kernel32.dll")]
+    private static partial nuint VirtualQuery(nint address, out MemoryBasicInformation buffer, nuint length);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern uint K32GetMappedFileNameW(nint process, nint address, char* filename, uint size);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial uint K32GetMappedFileNameW(nint process, nint address, char* filename, uint size);
 }

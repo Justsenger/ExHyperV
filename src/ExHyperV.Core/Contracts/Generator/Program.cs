@@ -135,8 +135,7 @@ internal static partial class ApiDocument
     {
         var files = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories).Where(path =>
             !Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                .Intersect(new[] { "bin", "obj", "external", "Contracts", "Documentation" }, StringComparer.OrdinalIgnoreCase).Any()
-            && !path.EndsWith("Resources.Designer.cs", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToArray();
+                .Intersect(new[] { "bin", "obj", "external", "Contracts", "Documentation" }, StringComparer.OrdinalIgnoreCase).Any()).Order(StringComparer.Ordinal).ToArray();
         var trees = files.Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path).Replace("\r\n", "\n"), ParseOptions, path)).ToArray();
         var globals = CSharpSyntaxTree.ParseText("global using System; global using System.IO; global using System.Linq; global using System.Collections.Generic; global using System.Threading; global using System.Threading.Tasks;", ParseOptions);
         var compilation = CSharpCompilation.Create("CoreDocumentation", trees.Append(globals), PlatformReferences(),

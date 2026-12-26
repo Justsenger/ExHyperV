@@ -811,9 +811,9 @@ export function createVmSummary(appCtx) {
         ? `<span class="fi ${tab.fluent ? 'fi-fluent' : ''}" style="font-size:16px;${tab.rotate ? `transform:rotate(${tab.rotate}deg);` : ''}">${tab.glyph}</span>`
         : '';
       return `
-        <button class="vm-tab-btn ${selected ? 'selected' : ''}" data-page-tab="${tab.key}">
+        <button class="vm-tab-btn ${selected ? 'selected' : ''}" data-page-tab="${appCtx.escapeHtmlText(tab.key)}">
           ${iconHtml}
-          <span>${getLocalizedLabel(tab)}</span>
+          <span>${appCtx.escapeHtmlText(getLocalizedLabel(tab))}</span>
         </button>
       `;
     }).join('');

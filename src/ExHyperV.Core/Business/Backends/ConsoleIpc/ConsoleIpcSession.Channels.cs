@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using ExHyperV.Services;
 
 namespace ExHyperV.ConsoleIpc;
@@ -6,9 +8,11 @@ internal sealed partial class ConsoleIpcSession
 {
     public IReadOnlyList<ConsoleDisplayMode> GetModes() => access.Modes;
 
-    public ConsoleDisplayModeResult SetMode(string id) => ChangeMode(id, IpcMessage.SetMode);
+    public ConsoleDisplayModeResult SetMode(string id) => SetModeAsync(id).GetAwaiter().GetResult();
 
-    internal ConsoleDisplayModeResult SetResolution(string id) => ChangeMode(id, IpcMessage.SetResolution);
+    internal Task<ConsoleDisplayModeResult> SetModeAsync(string id) => ChangeModeAsync(id, IpcMessage.SetMode);
+
+    internal Task<ConsoleDisplayModeResult> SetResolutionAsync(string id) => ChangeModeAsync(id, IpcMessage.SetResolution);
 
     internal bool CanDynamicDisplay
     {
@@ -21,7 +25,7 @@ internal sealed partial class ConsoleIpcSession
         }
     }
 
-    internal ConsoleDisplayModeResult ResizeDisplay(int width, int height, uint desktopScale = 0, bool dynamic = true)
+    internal async Task<ConsoleDisplayModeResult> ResizeDisplayAsync(int width, int height, uint desktopScale = 0, bool dynamic = true)
     {
         bool dpiOnly = width == 0 && height == 0 && desktopScale >= 100;
         bool validSize = width is >= 640 and <= 8192 && height is >= 480 and <= 8192 &&
@@ -38,14 +42,14 @@ internal sealed partial class ConsoleIpcSession
             channel = pipe;
             generation = control.Generation;
         }
-        using var r = channel.Call(IpcMessage.ResizeDisplay, session, w =>
+        using var r = await channel.Call(IpcMessage.ResizeDisplay, session, w =>
         {
             w.Write(generation);
             w.Write(width);
             w.Write(height);
             w.Write(desktopScale);
             w.Write(dynamic ? 1u : 0u);
-        }).GetAwaiter().GetResult();
+        }).ConfigureAwait(false);
         return new(r.Flag(), r.Flag() ? ConsoleIpcClient.ReadMode(r) : null);
     }
 
@@ -59,7 +63,7 @@ internal sealed partial class ConsoleIpcSession
         }
     }
 
-    private ConsoleDisplayModeResult ChangeMode(string id, IpcMessage operation)
+    private async Task<ConsoleDisplayModeResult> ChangeModeAsync(string id, IpcMessage operation)
     {
         ConsoleIpcChannel channel;
         ulong generation;
@@ -70,7 +74,7 @@ internal sealed partial class ConsoleIpcSession
             generation = control.Generation;
         }
         if (operation == IpcMessage.SetResolution && (channel.Features & 8) == 0) return new(false, null);
-        using var r = channel.Call(operation, session, w => { w.Write(generation); w.Text(id); }).GetAwaiter().GetResult();
+        using var r = await channel.Call(operation, session, w => { w.Write(generation); w.Text(id); }).ConfigureAwait(false);
         return new(r.Flag(), r.Flag() ? ConsoleIpcClient.ReadMode(r) : null);
     }
 
@@ -226,7 +230,11 @@ internal sealed partial class ConsoleIpcSession
                     foreach (var packet in batch) w.Write(packet.Samples);
                 }).ConfigureAwait(false);
             }
-            catch { channel.Dispose(); }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("ConsoleIpcAudioSendFailed", TraceEventType.Verbose, error: ex);
+                channel.Dispose();
+            }
         }
     }
 

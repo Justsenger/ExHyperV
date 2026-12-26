@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: bf6af9cc0085b59372e3f50e8bc3e4701960daad2873af3bd08d746e55e4656e -->
+<!-- source-sha256: d9cc4f050e19bbac42c86a15f15f6efb40d640b36af292af4e7944a4197b429e -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -1968,6 +1968,7 @@ Unknown = 0
 | [` public bool IsBitLocker { get; set; } `](#api-029eab86646156d3) | 是否检测到 BitLocker 分区首扇区签名；为 true 时 GPU 部署要求先解锁。 |
 | [` public bool IsPhysicalDisk { get; set; } `](#api-647582ff53c828ac) | 是否为物理直通磁盘上的分区。 |
 | [` public OperatingSystemType OsType { get; } `](#api-5069018406e6b2a1) | 由分区类型 GUID 或 MBR 类型号推断的用途，不检查分区中的系统文件。 |
+| [` public Guid PartitionGuid { get; init; } `](#api-e54c4d3562dfbcad) | GPT 分区表记录的分区唯一 GUID；MBR 等不提供 GUID 的分区为 Guid.Empty。 |
 | [` public int PartitionNumber { get; } `](#api-2e75a37d34df9d9b) | 扫描器按分区表位置分配的编号；GPT 条目和 MBR 主分区从 1 开始，MBR 逻辑分区从 5 开始。 |
 | [` public double SizeGiB { get; } `](#api-d8e53eb0ec0a56dc) | 按 1024&#179; 字节换算的分区容量，单位为 GiB。 |
 | [` public ulong SizeInBytes { get; } `](#api-c987017560b2fd61) | 分区容量，单位为字节。 |
@@ -2094,6 +2095,25 @@ public OperatingSystemType OsType { get; }
 功能归属：管理层面 / 虚拟机 / GPU，管理层面 / 工具 / 磁盘分区解析。
 
 由分区类型 GUID 或 MBR 类型号推断的用途，不检查分区中的系统文件。
+
+<a id="api-e54c4d3562dfbcad"></a>
+
+##### 分区 GUID（属性）
+
+```csharp
+public Guid PartitionGuid { get; init; }
+```
+
+功能归属：管理层面 / 虚拟机 / GPU，管理层面 / 工具 / 磁盘分区解析。
+
+GPT 分区表记录的分区唯一 GUID；MBR 等不提供 GUID 的分区为 `Guid.Empty`。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | GPT 分区唯一 GUID。 |
+| 取值与默认 | GPT 分区返回非空 GUID；MBR 分区返回全零 GUID。 |
 
 <a id="api-2e75a37d34df9d9b"></a>
 
@@ -25180,7 +25200,7 @@ SubmittedAwaitingRestart = 0
 #### 详细说明
 
 ```csharp
-public static class HostSystemInfoService
+public static partial class HostSystemInfoService
 ```
 
 #### 静态方法说明
@@ -45732,7 +45752,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / 存储 |
-| 源文件 | ` Management/VirtualMachines/Storage/VmStorageService.Inspection.cs ` |
+| 源文件 | ` Management/VirtualMachines/Storage/VmStorageService.Differencing.cs ` |
 
 #### 成员概览
 
@@ -45745,6 +45765,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | [` public static async Task<ApiResponse> CompactDiskAsync(Guid vmId, VmStorageAttachment drive) `](#api-10e921871a468a3f) | 压缩指定虚拟机挂接的虚拟硬盘文件。 |
 | [` public static async Task<ApiResponse> CompactDiskAsync(string vhdPath) `](#api-ad2ff3fe6a3fba22) | 请求以两阶段深度压缩（只读挂载感知文件系统 + 脱机全零扫描）回收虚拟磁盘文件占用的物理空间。 |
 | [` public static Task<ApiResponse> ConvertVirtualDiskTypeAsync(Guid vmId, VmStorageAttachment drive, string targetVhdType) `](#api-ee7ff3bfa422602f) | 转换到同目录的新文件并切换原槽位。 |
+| [` public static async Task<ApiResponse> CreateDifferencingDiskAsync(string childPath, string parentPath, CancellationToken cancellationToken = default) `](#api-45195eb87e60cd59) | 以现有 VHDX 为只读父盘创建新的差异磁盘，不挂接到虚拟机。 |
 | [` public static Task<ApiResponse> DeleteAttachedMediaFileAsync(Guid vmId, VmStorageAttachment drive) `](#api-80b90a88faefac5a) | 先移除已核实的挂接，再按文件身份删除介质。 |
 | [` public static async Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk) `](#api-3baa807ff7202cde) | 按物理磁盘查询结果核对身份，并从指定虚拟机移除其直通挂接。 |
 | [` public static Task<ApiResponse> ExportDifferencingDiskAsync(Guid vmId, VmStorageAttachment drive, string destinationPath, IProgress<(int StepIndex, int Percent, string Message)>? progress = null) `](#api-a168f4535ba8296b) | 将验证后的整条差异链导出为独立动态磁盘。 |
@@ -45881,6 +45902,28 @@ public static Task<ApiResponse> ConvertVirtualDiskTypeAsync(Guid vmId, VmStorage
 | `targetVhdType` | 目标分配类型，取 Fixed 或 Dynamic。 |
 
 返回：转换并恢复挂接后的结果。
+
+<a id="api-45195eb87e60cd59"></a>
+
+##### 创建独立差异磁盘（方法）
+
+```csharp
+public static async Task<ApiResponse> CreateDifferencingDiskAsync(string childPath, string parentPath, CancellationToken cancellationToken = default);
+```
+
+功能归属：管理层面 / 虚拟机 / 存储。
+
+以现有 VHDX 为只读父盘创建新的差异磁盘，不挂接到虚拟机。
+
+| 参数 | 说明 |
+| --- | --- |
+| `childPath` | 新磁盘的绝对路径，扩展名为 .vhdx，文件不得已存在。 |
+| `parentPath` | 已有父磁盘的绝对路径。 |
+| `cancellationToken` | 提交创建请求前检查的取消令牌。提交后等待系统返回实际结果。 |
+
+返回：创建结果。结果未知时应先核验目标文件和父链，不能直接重试或删除。
+
+- 异常 `OperationCanceledException`：提交前已请求取消。
 
 <a id="api-80b90a88faefac5a"></a>
 
@@ -47622,7 +47665,7 @@ VirtualizationBasedSecurityOptOut = 1
 | [` public bool IsServerCore { get; } `](#api-bb626438f7accefa) | 安装类型是否为无桌面体验的服务器。 |
 | [` public bool IsSingleLanguage { get; } `](#api-b229a10e6fc0ad94) | 映像是否属于单语言版本。 |
 | [` public IReadOnlyList<string> Languages { get; } `](#api-f6f7234e6def5ee7) | 此索引可选的界面语言。 |
-| [` public bool RequiresKeyWarning { get; } `](#api-2734c316b8c51f88) | 缺少已知的自动密钥策略，调用方应退回普通创建。 |
+| [` public bool RequiresKeyWarning { get; } `](#api-2734c316b8c51f88) | 此索引缺少可用的无人值守安装方式。 |
 | [` public bool RequiresPassword { get; } `](#api-c803c8a9933aeec2) | 服务器安装要求为本地管理员设置非空密码。 |
 | [` public Version Version { get; } `](#api-b08b4cfe8e613411) | WIM 元数据中的主次版本、内部版本和修订号。 |
 
@@ -47742,7 +47785,7 @@ public IReadOnlyList<string> Languages { get; }
 public bool RequiresKeyWarning { get; }
 ```
 
-缺少已知的自动密钥策略，调用方应退回普通创建。
+此索引缺少可用的无人值守安装方式。
 
 <a id="api-c803c8a9933aeec2"></a>
 

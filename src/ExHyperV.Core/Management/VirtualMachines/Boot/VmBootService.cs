@@ -79,88 +79,65 @@ public static partial class VmBootService
     {
         if (vmId == Guid.Empty)
             return ApiResponse<List<BootOrderItem>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
-        return await Task.Run(() =>
+        try
         {
+            // The selector copies settings and hardware while the WMI objects are still owned by the query.
+            var snapshot = await WmiApi.QueryFirstAsync(
+                $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
+                ReadBootSettings, WmiScope.HyperV).ConfigureAwait(false);
+            if (!snapshot.Success)
+                return ApiResponse<List<BootOrderItem>>.Fail(snapshot.Error, snapshot.Code,
+                    snapshot.ErrorSource, snapshot.Exception, snapshot.ErrorKind);
+            if (!snapshot.HasData)
+                return ApiResponse<List<BootOrderItem>>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+
             var result = new List<BootOrderItem>();
-            List<ManagementObject> allHardware = [];
-            try
+            var (bootOrder, bootPaths, hardware) = snapshot.Data;
+            var hardwareMap = hardware.ToDictionary(h => h.InstanceId);
+            var childrenMap = BuildChildrenMap(hardware);
+            foreach (var code in bootOrder)
             {
-                using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse<List<BootOrderItem>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                var item = CreateGen1(code);
+                item.OwnerVmId = vmId;
+                item.Description = GetGen1HardwareSummary(code, hardware, hardwareMap, childrenMap);
+                result.Add(item);
+            }
 
-                using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse<List<BootOrderItem>>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
-
-                bool isGen2 = settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:2";
-                allHardware = GetVmHardware(settings);
-                var hardwareMap = allHardware.ToDictionary(
-                    h => h.Required<string>("InstanceID").Replace("\\\\", "\\"), h => h);
-                var childrenMap = BuildChildrenMap(allHardware);
-
-                if (!isGen2)
+            if (bootPaths.Length > 0)
+            {
+                var osDiskModels = await BuildOsDiskModelsAsync().ConfigureAwait(false);
+                foreach (var path in bootPaths)
                 {
-                    if (settings["BootOrder"] is ushort[] bootOrder)
+                    var source = await WmiApi.GetByPathAsync(path, obj => new
                     {
-                        foreach (var code in bootOrder)
-                        {
-                            var item = CreateGen1(code);
-                            item.OwnerVmId = vmId;
-                            item.Description = GetGen1HardwareSummary(
-                                (int)code, allHardware, hardwareMap, childrenMap);
-                            result.Add(item);
-                        }
-                    }
-                }
-                else
-                {
-                    var bootPaths = (string[]?)settings["BootSourceOrder"];
-                    if (bootPaths != null)
+                        Desc = obj["BootSourceDescription"]?.ToString(),
+                        Element = obj["ElementName"]?.ToString(),
+                        FwPath = obj["FirmwareDevicePath"]?.ToString(),
+                    }).ConfigureAwait(false);
+                    if (!source.Success)
+                        return ApiResponse<List<BootOrderItem>>.Fail(source.Error, source.Code,
+                            source.ErrorSource, source.Exception, source.ErrorKind);
+                    if (!source.HasData)
+                        return ApiResponse<List<BootOrderItem>>.Fail(SR.Boot_SourcesChanged, kind: ApiErrorKind.Conflict);
+
+                    var bs = source.Data;
+                    var item = new BootOrderItem
                     {
-                        var osDiskModels = BuildOsDiskModels();
-                        foreach (var path in bootPaths)
-                        {
-                            try
-                            {
-                                // F 类型：路径实例化，走 WmiApi.GetByPathAsync
-                                var bootSourceResponse = WmiApi.GetByPathAsync(path, obj => new
-                                {
-                                    Desc = obj["BootSourceDescription"]?.ToString(),
-                                    Element = obj["ElementName"]?.ToString(),
-                                    FwPath = obj["FirmwareDevicePath"]?.ToString(),
-                                }).GetAwaiter().GetResult();
-
-                                if (!bootSourceResponse.Success)
-                                    return ApiResponse<List<BootOrderItem>>.Fail(bootSourceResponse.Error, bootSourceResponse.Code,
-                                        bootSourceResponse.ErrorSource, bootSourceResponse.Exception, bootSourceResponse.ErrorKind);
-                                if (!bootSourceResponse.HasData)
-                                    return ApiResponse<List<BootOrderItem>>.Fail(SR.Boot_SourcesChanged, kind: ApiErrorKind.Conflict);
-                                var bs = bootSourceResponse.Data!;
-
-                                var item = new BootOrderItem
-                                {
-                                    Name = string.IsNullOrWhiteSpace(bs.Desc) ? bs.Element ?? string.Empty : bs.Desc,
-                                    Reference = path,
-                                    OwnerVmId = vmId,
-                                    FwPath = bs.FwPath
-                                };
-                                ParseGen2BootInfo(item, bs.FwPath, allHardware, hardwareMap, childrenMap, osDiskModels);
-                                result.Add(item);
-                            }
-                            catch (Exception ex)
-                            {
-                                return ApiResponse<List<BootOrderItem>>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
-                            }
-                        }
-                    }
+                        Name = string.IsNullOrWhiteSpace(bs.Desc) ? bs.Element ?? string.Empty : bs.Desc,
+                        Reference = path,
+                        OwnerVmId = vmId,
+                        FwPath = bs.FwPath
+                    };
+                    ParseGen2BootInfo(item, bs.FwPath, hardware, hardwareMap, childrenMap, osDiskModels);
+                    result.Add(item);
                 }
             }
-            catch (Exception ex)
-            {
-                return ApiResponse<List<BootOrderItem>>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
-            }
-            finally { foreach (var hardware in allHardware) hardware.Dispose(); }
             return ApiResponse<List<BootOrderItem>>.Ok(result);
-        });
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<List<BootOrderItem>>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+        }
     }
 
     /// <summary>写入启动顺序；第二代按稳定固件设备路径匹配当前设备，并保留未列出的设备。</summary>
@@ -184,10 +161,10 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 bool isGen2 = settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:2";
                 int generation = isGen2 ? 2 : settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:1" ? 1 : 0;
@@ -200,7 +177,7 @@ public static partial class VmBootService
                     // 原样回填 → 0x80070490(元素未找到)。改为重读当前 BootSourceOrder，用 FirmwareDevicePath(稳定键)
                     // 把用户顺序映射到"当前有效"的路径；结果保证是当前路径的一个排列——不漏源、不会 element-not-found。
                     if (settings["BootSourceOrder"] is not string[] currentPaths || currentPaths.Length == 0)
-                        return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                        return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                     var currentFw = new string?[currentPaths.Length];
                     for (int i = 0; i < currentPaths.Length; i++)
@@ -347,9 +324,9 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse<bool>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse<bool>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse<bool>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse<bool>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
                 return settings["BIOSNumLock"] is bool value ? ApiResponse<bool>.Ok(value)
                     : ApiResponse<bool>.Fail(SR.Boot_NumLockSettingUnavailable, kind: ApiErrorKind.Unsupported);
             }
@@ -370,13 +347,13 @@ public static partial class VmBootService
             try
             {
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
-                if (vm == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (vm == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 var condition = GetNumLockModificationCondition(VmMapper.MapState(Convert.ToUInt16(vm["EnabledState"])));
                 if (!condition.CanModify) return condition.ToResponse();
 
                 using var settings = WmiApi.GetVmSettings(vm);
-                if (settings == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+                if (settings == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
 
                 settings["BIOSNumLock"] = enable;
 
@@ -398,28 +375,28 @@ public static partial class VmBootService
     {
         var (name, kind) = code switch
         {
-            0 => (Properties.Resources.BootOrderItem_FloppyDisk, BootDeviceKind.Floppy),
-            1 => (Properties.Resources.BootOrderItem_OpticalDrive, BootDeviceKind.OpticalDrive),
-            2 => (Properties.Resources.BootOrderItem_IdeHardDisk, BootDeviceKind.HardDisk),
-            3 => (Properties.Resources.BootOrderItem_PxeNetworkBoot, BootDeviceKind.Network),
-            4 => (Properties.Resources.BootOrderItem_ScsiHardDisk, BootDeviceKind.HardDisk),
-            _ => (Properties.Resources.BootOrderItem_UnknownDevice, BootDeviceKind.Unknown)
+            0 => (SR.BootOrderItem_FloppyDisk, BootDeviceKind.Floppy),
+            1 => (SR.BootOrderItem_OpticalDrive, BootDeviceKind.OpticalDrive),
+            2 => (SR.BootOrderItem_IdeHardDisk, BootDeviceKind.HardDisk),
+            3 => (SR.BootOrderItem_PxeNetworkBoot, BootDeviceKind.Network),
+            4 => (SR.BootOrderItem_ScsiHardDisk, BootDeviceKind.HardDisk),
+            _ => (SR.BootOrderItem_UnknownDevice, BootDeviceKind.Unknown)
         };
         return new BootOrderItem { Name = name, Kind = kind, Reference = (int)code };
     }
 
-    private static string GetGen1HardwareSummary(int code, List<ManagementObject> all,
-        Dictionary<string, ManagementObject> map,
-        Dictionary<string, List<ManagementObject>> children)
+    private static string GetGen1HardwareSummary(int code, List<BootHardware> all,
+        Dictionary<string, BootHardware> map,
+        Dictionary<string, List<BootHardware>> children)
     {
         if (code == 3) return string.Empty;
 
         var matchedDevices = all.Where(dev =>
         {
-            ushort resType = Convert.ToUInt16(dev["ResourceType"]);
-            string? pId = GetParentId(dev);
+            ushort resType = dev.ResourceType;
+            string? pId = dev.ParentId;
             var ctrl = (pId != null && map.ContainsKey(pId)) ? map[pId] : null;
-            ushort ctrlResType = ctrl != null ? Convert.ToUInt16(ctrl["ResourceType"]) : (ushort)0;
+            ushort ctrlResType = ctrl?.ResourceType ?? 0;
 
             if (code == 0 && resType == 14) return true;
             if (code == 1 && resType == 16) return true;
@@ -433,20 +410,20 @@ public static partial class VmBootService
         var sorted = matchedDevices
             .OrderBy(d =>
             {
-                string? pId = GetParentId(d);
+                string? pId = d.ParentId;
                 return (pId != null && map.ContainsKey(pId))
-                    ? Convert.ToInt32(map[pId]["Address"] ?? 0) : 0;
+                    ? Convert.ToInt32(map[pId].Address) : 0;
             })
-            .ThenBy(d => Convert.ToInt32(d["AddressOnParent"] ?? 0))
+            .ThenBy(d => Convert.ToInt32(d.AddressOnParent))
             .ToList();
 
         return GetMediaFile(sorted.First(), children) ?? string.Empty;
     }
 
     private static void ParseGen2BootInfo(BootOrderItem item, string? fwPath,
-        List<ManagementObject> all,
-        Dictionary<string, ManagementObject> map,
-        Dictionary<string, List<ManagementObject>> children,
+        List<BootHardware> all,
+        Dictionary<string, BootHardware> map,
+        Dictionary<string, List<BootHardware>> children,
         Dictionary<int, string> osDiskModels)
     {
         if (string.IsNullOrEmpty(fwPath)) { item.Kind = BootDeviceKind.Unknown; return; }
@@ -461,12 +438,12 @@ public static partial class VmBootService
 
                 var drive = all.FirstOrDefault(d =>
                 {
-                    int resType = Convert.ToInt32(d["ResourceType"] ?? 0);
+                    int resType = d.ResourceType;
                     if (resType != 16 && resType != 17 && resType != 22) return false;
-                    if (Convert.ToInt32(d["AddressOnParent"] ?? -1) != sIdx) return false;
-                    string? pId = GetParentId(d);
+                    if (Convert.ToInt32(d.AddressOnParent ?? "-1") != sIdx) return false;
+                    string? pId = d.ParentId;
                     if (pId != null && map.ContainsKey(pId))
-                        return Convert.ToInt32(map[pId]["Address"] ?? 0) == cIdx;
+                        return Convert.ToInt32(map[pId].Address) == cIdx;
                     return false;
                 });
 
@@ -488,11 +465,11 @@ public static partial class VmBootService
                     }
                     else
                     {
-                        int rt = drive != null ? Convert.ToInt32(drive["ResourceType"] ?? 0) : -1;
+                        int rt = drive != null ? drive.ResourceType : -1;
                         item.Kind = rt == 16 ? BootDeviceKind.OpticalDrive : BootDeviceKind.HardDisk;
-                        item.Description = rt == 16 ? Properties.Resources.BootOrderItem_OpticalDrive
-                            : rt is 17 or 22 ? Properties.Resources.BootOrderItem_ScsiHardDisk
-                            : Properties.Resources.BootOrderItem_UnknownDevice;
+                        item.Description = rt == 16 ? SR.BootOrderItem_OpticalDrive
+                            : rt is 17 or 22 ? SR.BootOrderItem_ScsiHardDisk
+                            : SR.BootOrderItem_UnknownDevice;
                     }
                 }
             }
@@ -500,26 +477,26 @@ public static partial class VmBootService
         else if (fwPath.Contains("MAC("))
         {
             item.Kind = BootDeviceKind.Network;
-            item.Description = Properties.Resources.BootOrderItem_PxeNetworkBoot;
+            item.Description = SR.BootOrderItem_PxeNetworkBoot;
         }
         else if (fwPath.Contains(".efi"))
         {
             item.Kind = BootDeviceKind.FirmwareFile;
-            item.Description = Properties.Resources.VmBootService_WindowsBootManager;
+            item.Description = SR.VmBootService_WindowsBootManager;
         }
         else
         {
             item.Kind = BootDeviceKind.Firmware;
-            item.Description = Properties.Resources.VmBootService_SystemBuiltinBootEntry;
+            item.Description = SR.VmBootService_SystemBuiltinBootEntry;
         }
     }
 
     // 物理直通盘：从驱动器 HostResource(Msvm_DiskDrive 引用)解析磁盘号 → Win32_DiskDrive 型号(如 WDC WDS500G2B0C-00PXH0)。
     // 非物理盘或取不到型号返回 null，交调用方走通用兜底。
-    private static string? ResolvePhysicalDiskModel(ManagementObject drive, Dictionary<int, string> osDiskModels)
+    private static string? ResolvePhysicalDiskModel(BootHardware drive, Dictionary<int, string> osDiskModels)
     {
-        var hostRes = drive["HostResource"] as string[];
-        string raw = hostRes?.Length > 0 ? hostRes[0] : "";
+        var hostRes = drive.HostResources;
+        string raw = hostRes.Length > 0 ? hostRes[0] : "";
         if (string.IsNullOrEmpty(raw)) return null;
         bool isPhys = raw.IndexOf("Msvm_DiskDrive", StringComparison.OrdinalIgnoreCase) >= 0
                    || raw.ToUpper().Contains("PHYSICALDRIVE");
@@ -543,15 +520,15 @@ public static partial class VmBootService
     }
 
     // 磁盘号 → 型号(Win32_DiskDrive)，供引导项里物理直通盘显示型号名。
-    private static Dictionary<int, string> BuildOsDiskModels()
+    private static async Task<Dictionary<int, string>> BuildOsDiskModelsAsync()
     {
         var map = new Dictionary<int, string>();
         try
         {
-            var resp = WmiApi.QueryAsync(
+            var resp = await WmiApi.QueryAsync(
                 "SELECT Index, Model FROM Win32_DiskDrive",
                 obj => (idx: WmiApi.Prop<int>(obj, "Index", -1), model: WmiApi.PropStr(obj, "Model") ?? ""),
-                WmiScope.CimV2).GetAwaiter().GetResult();
+                WmiScope.CimV2).ConfigureAwait(false);
             if (resp.Success && resp.Data != null)
                 foreach (var (idx, model) in resp.Data)
                     if (idx >= 0) map[idx] = model;
@@ -560,70 +537,79 @@ public static partial class VmBootService
         return map;
     }
 
-    private static string? GetMediaFile(ManagementObject? drive,
-        Dictionary<string, List<ManagementObject>> children)
+    private static string? GetMediaFile(BootHardware? drive,
+        Dictionary<string, List<BootHardware>> children)
     {
-        if (drive == null) return null;
-        string? dId = NormalizeId(drive["InstanceID"]?.ToString());
-        if (dId == null || !children.ContainsKey(dId)) return null;
+        if (drive == null || !children.TryGetValue(drive.InstanceId, out var attached)) return null;
 
-        foreach (var media in children[dId])
+        foreach (var media in attached)
         {
-            ushort type = Convert.ToUInt16(media["ResourceType"]);
+            ushort type = media.ResourceType;
             if (type != 31 && type != 16 && type != 22) continue;
 
-            if (media["HostResource"] is System.Collections.IEnumerable enumerable)
+            foreach (var path in media.HostResources)
             {
-                foreach (var pathObj in enumerable)
-                {
-                    string? p = pathObj?.ToString();
-                    if (!string.IsNullOrEmpty(p))
-                        return System.IO.Path.GetFileName(
-                            p.Replace("file://", "").Replace("/", "\\"));
-                }
+                if (!string.IsNullOrEmpty(path))
+                    return System.IO.Path.GetFileName(path.Replace("file://", "").Replace("/", "\\"));
             }
         }
         return null;
     }
 
-    private static List<ManagementObject> GetVmHardware(ManagementObject settings)
+    private sealed record BootHardware(string InstanceId, string? ParentId, ushort ResourceType,
+        string? Address, string? AddressOnParent, string[] HostResources);
+
+    private sealed record BootSettings(ushort[] BootOrder, string[] BootPaths, List<BootHardware> Hardware);
+
+    private static BootSettings? ReadBootSettings(ManagementObject vm)
     {
-        var list = settings.GetRelated(
-            "Msvm_ResourceAllocationSettingData",
-            "Msvm_VirtualSystemSettingDataComponent",
-            null, null, null, null, false, null)
-            .Cast<ManagementObject>().ToList();
+        using var settings = WmiApi.GetVmSettings(vm);
+        if (settings == null) return null;
 
-        list.AddRange(settings.GetRelated(
-            "Msvm_StorageAllocationSettingData",
-            "Msvm_VirtualSystemSettingDataComponent",
-            null, null, null, null, false, null)
-            .Cast<ManagementObject>().ToList());
-
-        return list;
+        bool isGen2 = settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:2";
+        var hardware = new List<BootHardware>();
+        foreach (var type in new[] { "Msvm_ResourceAllocationSettingData", "Msvm_StorageAllocationSettingData" })
+        {
+            using var related = settings.GetRelated(type, "Msvm_VirtualSystemSettingDataComponent",
+                null, null, null, null, false, null);
+            foreach (ManagementObject device in related)
+            {
+                using (device)
+                {
+                    hardware.Add(new BootHardware(
+                        NormalizeId(device.Required<string>("InstanceID")),
+                        GetParentId(device["Parent"]?.ToString()),
+                        Convert.ToUInt16(device["ResourceType"]),
+                        device["Address"]?.ToString(), device["AddressOnParent"]?.ToString(),
+                        (device["HostResource"] as string[])?.ToArray() ?? []));
+                }
+            }
+        }
+        return isGen2
+            ? new BootSettings([], ((string[]?)settings["BootSourceOrder"])?.ToArray() ?? [], hardware)
+            : new BootSettings((settings["BootOrder"] as ushort[])?.ToArray() ?? [], [], hardware);
     }
 
-    private static Dictionary<string, List<ManagementObject>> BuildChildrenMap(
-        List<ManagementObject> hardware)
+    private static Dictionary<string, List<BootHardware>> BuildChildrenMap(
+        List<BootHardware> hardware)
     {
-        var map = new Dictionary<string, List<ManagementObject>>();
+        var map = new Dictionary<string, List<BootHardware>>();
         foreach (var res in hardware)
         {
-            string? pId = GetParentId(res);
+            string? pId = res.ParentId;
             if (pId == null) continue;
-            if (!map.ContainsKey(pId)) map[pId] = new List<ManagementObject>();
+            if (!map.ContainsKey(pId)) map[pId] = new List<BootHardware>();
             map[pId].Add(res);
         }
         return map;
     }
 
-    private static string? GetParentId(ManagementObject res)
+    private static string? GetParentId(string? p)
     {
-        string? p = res["Parent"]?.ToString();
         if (string.IsNullOrEmpty(p)) return null;
         var m = Regex.Match(p, @"InstanceID=[""']([^""']+)[""']");
         return m.Success ? NormalizeId(m.Groups[1].Value) : null;
     }
 
-    private static string? NormalizeId(string? id) => id?.Replace("\\\\", "\\");
+    private static string NormalizeId(string id) => id.Replace("\\\\", "\\");
 }

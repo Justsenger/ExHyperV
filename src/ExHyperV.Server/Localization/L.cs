@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using System.Globalization;
 using System.Resources;
 
@@ -81,7 +83,7 @@ internal static class L
         var culture = ResolveCulture(normalized);
         CultureInfo.CurrentUICulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
-        ExHyperV.Properties.Resources.Culture = null!;
+        ExHyperV.Properties.SR.Culture = null;
         return culture;
     }
 
@@ -106,8 +108,9 @@ internal static class L
         {
             Apply(langArg ?? "auto");
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("ServerLanguageSelectionFailed", TraceEventType.Verbose, error: ex);
             Apply("auto");
         }
     }

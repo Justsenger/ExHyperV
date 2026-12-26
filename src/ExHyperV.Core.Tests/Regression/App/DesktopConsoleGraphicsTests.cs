@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Core.Tests;
 
 [TestClass, TestCategory("WindowsIntegration")]
-public sealed class DesktopConsoleGraphicsTests
+public sealed partial class DesktopConsoleGraphicsTests
 {
     [TestInitialize]
     public void RequireWindowsIntegration()
@@ -268,8 +268,8 @@ public sealed class DesktopConsoleGraphicsTests
         CollectionAssert.AreEqual(expected, Readback(renderer));
     }
 
-    [DllImport("d3d11.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern unsafe int D3D11CreateDevice(nint adapter, uint type, nint software, uint flags, nint levels,
+    [LibraryImport("d3d11.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static unsafe partial int D3D11CreateDevice(nint adapter, uint type, nint software, uint flags, nint levels,
         uint count, uint sdkVersion, nint* device, nint level, nint* context);
 
     private static unsafe nint Slot(nint obj, int index) => (*(nint**)obj)[index];

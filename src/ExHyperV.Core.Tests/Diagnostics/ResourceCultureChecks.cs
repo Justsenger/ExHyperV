@@ -2,25 +2,25 @@ using System.Globalization;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
+using ExHyperV.Properties;
 
 internal static class ResourceCultureChecks
 {
     public static async Task RunAsync(Action<bool, string> check)
     {
-        var previousOverride = R.Culture;
+        var previousOverride = SR.Culture;
         var previousCulture = CultureInfo.CurrentUICulture;
         try
         {
-            R.Culture = null!;
+            SR.Culture = null;
             foreach (string language in new[] { "en-US", "zh-CN", "en-US" })
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
                 var expected = new[]
                 {
-                    R.BootOrderItem_FloppyDisk, R.BootOrderItem_OpticalDrive,
-                    R.BootOrderItem_IdeHardDisk, R.BootOrderItem_PxeNetworkBoot,
-                    R.BootOrderItem_ScsiHardDisk, R.BootOrderItem_UnknownDevice
+                    SR.BootOrderItem_FloppyDisk, SR.BootOrderItem_OpticalDrive,
+                    SR.BootOrderItem_IdeHardDisk, SR.BootOrderItem_PxeNetworkBoot,
+                    SR.BootOrderItem_ScsiHardDisk, SR.BootOrderItem_UnknownDevice
                 };
                 var items = Enumerable.Range(0, 6).Select(code => VmBootService.CreateGen1((ushort)code)).ToArray();
                 check(items.Select(item => item.Name).SequenceEqual(expected) &&
@@ -41,16 +41,16 @@ internal static class ResourceCultureChecks
                 return VmBootService.CreateGen1(0).Name;
             });
             await Task.WhenAll(english, chinese);
-            check(english.Result == R.ResourceManager.GetString(nameof(R.BootOrderItem_FloppyDisk), CultureInfo.GetCultureInfo("en-US")) &&
-                chinese.Result == R.ResourceManager.GetString(nameof(R.BootOrderItem_FloppyDisk), CultureInfo.GetCultureInfo("zh-CN")),
+            check(english.Result == SR.ResourceManager.GetString(nameof(SR.BootOrderItem_FloppyDisk), CultureInfo.GetCultureInfo("en-US")) &&
+                chinese.Result == SR.ResourceManager.GetString(nameof(SR.BootOrderItem_FloppyDisk), CultureInfo.GetCultureInfo("zh-CN")),
                 "default resource lookup preserves independent asynchronous caller languages");
 
-            R.Culture = CultureInfo.GetCultureInfo("zh-CN");
+            SR.Culture = CultureInfo.GetCultureInfo("zh-CN");
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            check(VmBootService.CreateGen1(0).Name == R.ResourceManager.GetString(nameof(R.BootOrderItem_FloppyDisk), CultureInfo.GetCultureInfo("zh-CN")),
-                "explicit Resources.Culture remains the compatible process-wide override");
+            check(VmBootService.CreateGen1(0).Name == SR.ResourceManager.GetString(nameof(SR.BootOrderItem_FloppyDisk), CultureInfo.GetCultureInfo("zh-CN")),
+                "explicit SR.Culture remains the compatible process-wide override");
 
-            R.Culture = null!;
+            SR.Culture = null;
             CheckRuntimeStringLookup(check);
             await CheckPcieSnapshotsAsync(check);
             CheckNetworkIdentity(check);
@@ -58,7 +58,7 @@ internal static class ResourceCultureChecks
         }
         finally
         {
-            R.Culture = previousOverride;
+            SR.Culture = previousOverride;
             CultureInfo.CurrentUICulture = previousCulture;
         }
     }
@@ -91,12 +91,12 @@ internal static class ResourceCultureChecks
         foreach (string originalLanguage in new[] { "en-US", "zh-CN" })
         {
             var originalCulture = CultureInfo.GetCultureInfo(originalLanguage);
-            string oldHost = "\u200B" + R.ResourceManager.GetString(nameof(R.Host), originalCulture);
-            string oldDismounted = R.ResourceManager.GetString(nameof(R.Status_Dismounted), originalCulture)!;
+            string oldHost = "\u200B" + SR.ResourceManager.GetString(nameof(SR.Common_Host), originalCulture);
+            string oldDismounted = SR.ResourceManager.GetString(nameof(SR.Status_Dismounted), originalCulture)!;
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(originalLanguage == "en-US" ? "zh-CN" : "en-US");
             check(HostPcieService.HostKey == hostKey && HostPcieService.DismountedKey == dismountedKey &&
-                HostPcieService.GetAssignmentDisplayName(hostKey) == R.Host &&
-                HostPcieService.GetAssignmentDisplayName(dismountedKey) == R.Status_Dismounted,
+                HostPcieService.GetAssignmentDisplayName(hostKey) == SR.Common_Host &&
+                HostPcieService.GetAssignmentDisplayName(dismountedKey) == SR.Status_Dismounted,
                 "PCIe identities remain stable while their display follows the caller language: " + originalLanguage);
 
             var executed = new List<(string Target, string Current)>();
@@ -125,7 +125,7 @@ internal static class ResourceCultureChecks
             var companion = new PcieDeviceInfo { InstanceId = "audio", FriendlyName = "Audio", ClassType = "Media", Assignment = HostPcieService.FromInternalStatus("22222222-2222-2222-2222-222222222222"), Path = "PCIROOT(0)#PCI(0600)#PCI(0001)" };
             state = await new PcieAssignmentSession(gpu, [gpu, companion], oldHost, backend).AdvanceAsync();
             check(state.Step == PcieAssignmentStep.ConfirmCompanions &&
-                state.Message == string.Format(R.PCIePage_Msg_CompanionDevice, "GPU", "• Audio", R.Host),
+                state.Message == SR.PCIePage_Msg_CompanionDevice("GPU", "• Audio", SR.Common_Host),
                 "PCIe companion confirmation displays the localized host name instead of its stable key: " + originalLanguage);
         }
         check(HostPcieService.NormalizeAssignmentTarget("主机") == "主机" &&
@@ -140,13 +140,13 @@ internal static class ResourceCultureChecks
         var adapter = new VmNetworkAdapter();
         var legacyDisconnected = adapter.SwitchName;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-        check(adapter.SwitchIdentity == string.Empty && adapter.SwitchName == R.Status_Unconnected,
+        check(adapter.SwitchIdentity == string.Empty && adapter.SwitchName == SR.Status_Unconnected,
             "an existing disconnected adapter follows a later caller language without changing its raw identity");
 
         adapter.SwitchIdentity = null;
         var legacyUnknown = adapter.SwitchName;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-        check(adapter.SwitchIdentity == null && adapter.SwitchName == R.Common_UnknownSwitch,
+        check(adapter.SwitchIdentity == null && adapter.SwitchName == SR.Common_UnknownSwitch,
             "unknown switch identity remains absent while its original placeholder is localized");
         adapter = new VmNetworkAdapter { SwitchName = legacyUnknown };
         check(adapter.SwitchIdentity == null,
@@ -155,7 +155,7 @@ internal static class ResourceCultureChecks
         check(adapter.SwitchIdentity == string.Empty,
             "old disconnected display values are accepted at the legacy boundary after language changes");
 
-        foreach (string switchName in new[] { "Disconnected", "未连接", R.Common_UnknownSwitch })
+        foreach (string switchName in new[] { "Disconnected", "未连接", SR.Common_UnknownSwitch })
         {
             adapter = new VmNetworkAdapter { SwitchIdentity = switchName };
             check(adapter.SwitchIdentity == switchName && adapter.SwitchName == switchName,
@@ -177,7 +177,7 @@ internal static class ResourceCultureChecks
     {
         foreach (string originalLanguage in new[] { "en-US", "zh-CN" })
         {
-            string legacyNone = R.ResourceManager.GetString(nameof(R.Common_None), CultureInfo.GetCultureInfo(originalLanguage))!;
+            string legacyNone = SR.ResourceManager.GetString(nameof(SR.Common_None), CultureInfo.GetCultureInfo(originalLanguage))!;
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(originalLanguage == "en-US" ? "zh-CN" : "en-US");
             check(VmCreateService.IsNoSwitchSelection(legacyNone) && VmCreateService.IsNoSwitchSelection(null) &&
                 VmCreateService.IsNoSwitchSelection(" \t") && !VmCreateService.IsNoSwitchSelection("Fixture Switch"),

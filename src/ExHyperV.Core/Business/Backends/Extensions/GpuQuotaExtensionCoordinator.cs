@@ -1,3 +1,4 @@
+using ExHyperV.Tools;
 using System.Buffers;
 using System.Diagnostics;
 using System.IO;
@@ -57,6 +58,14 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
         if (!process.Start())
             throw new IOException("Failed to start on-demand extension process.");
 
+        return await ExecuteStartedProcessAsync(process, request, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<GpuQuotaExecutionResult> ExecuteStartedProcessAsync(
+        Process process,
+        GpuQuotaRequest request,
+        CancellationToken cancellationToken)
+    {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(DefaultTimeout);
         var ct = timeoutCts.Token;
@@ -121,7 +130,7 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
             }
             throw;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or InvalidDataException)
         {
             TryKill(process);
             return new GpuQuotaExecutionResult(
@@ -383,8 +392,9 @@ internal sealed class GpuQuotaExtensionCoordinator(
                 if (reconciled.Outcome is GpuQuotaOutcome.Completed or GpuQuotaOutcome.Skipped or GpuQuotaOutcome.Unconfirmed or GpuQuotaOutcome.Failed)
                     return reconciled;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("GpuQuotaReconciliationFailed", TraceEventType.Warning, error: ex);
                 // Preserve OutcomeUnknown so Core keeps recovery safeguards before releasing the disk.
             }
         }

@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Tools;
 
 /// <summary>宿主存储操作共享的资源身份；映像先于它对应的磁盘编号取锁。</summary>
-internal static class HostDiskResource
+internal static partial class HostDiskResource
 {
     internal static string Disk(int diskNumber)
     {
@@ -53,7 +53,7 @@ internal static class HostDiskResource
         {
             if (handle.IsInvalid || !GetFileInformationByHandleEx(handle, 9, out AttributeTag tag, 8))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), path);
-            if ((tag.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+            if (((FileAttributes)tag.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
                 throw new IOException(SR.HostStorage_NotVerifiableDirectory + path);
             return handle;
         }
@@ -70,7 +70,7 @@ internal static class HostDiskResource
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct AttributeTag { internal FileAttributes Attributes; internal uint Tag; }
+    internal struct AttributeTag { internal uint Attributes, Tag; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FileIdentity
@@ -78,16 +78,17 @@ internal static class HostDiskResource
         internal ulong VolumeSerial, IdLow, IdHigh;
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint sharing,
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string fileName, uint access, uint sharing,
         nint security, uint disposition, uint attributes, nint template);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int informationClass,
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int informationClass,
         out AttributeTag information, uint informationSize);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int informationClass,
+    private static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int informationClass,
         out FileIdentity information, uint informationSize);
 }

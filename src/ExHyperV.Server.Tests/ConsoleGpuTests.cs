@@ -7,10 +7,10 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Server.Tests;
 
 [TestClass]
-public sealed unsafe class ConsoleGpuTests
+public sealed unsafe partial class ConsoleGpuTests
 {
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("d3d11.dll", ExactSpelling = true)]
-    private static extern int D3D11CreateDevice(nint adapter, uint driverType, nint software, uint flags, nint levels,
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("d3d11.dll")]
+    private static partial int D3D11CreateDevice(nint adapter, uint driverType, nint software, uint flags, nint levels,
         uint count, uint sdkVersion, nint* device, nint level, nint* context);
     private static nint Slot(nint obj, int slot) => (*(nint**)obj)[slot];
     private static void Check(int hr) => Assert.AreEqual(0, hr, $"HRESULT 0x{hr:X8}");

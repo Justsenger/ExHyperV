@@ -6,7 +6,7 @@ namespace ExHyperV.Services;
 internal sealed record HostInterfaceRow(Guid Id, uint Index, ulong Luid, string Name, string Description,
     uint OperStatus, bool Online, uint Type, uint PhysicalMedium, byte Flags, ulong Speed, string Mac, ulong Received, ulong Sent);
 
-internal static unsafe class HostInterfaceTable
+internal static unsafe partial class HostInterfaceTable
 {
     // netioapi.h MIB_IF_ROW2 and the naturally aligned first row of MIB_IF_TABLE2.
     [StructLayout(LayoutKind.Sequential)]
@@ -34,10 +34,10 @@ internal static unsafe class HostInterfaceTable
     [StructLayout(LayoutKind.Sequential)]
     private struct Table { internal uint Count; internal Row First; }
 
-    [DllImport("iphlpapi.dll")]
-    private static extern uint GetIfTable2(out Table* table);
-    [DllImport("iphlpapi.dll")]
-    private static extern void FreeMibTable(Table* table);
+    [LibraryImport("iphlpapi.dll")]
+    private static partial uint GetIfTable2(out Table* table);
+    [LibraryImport("iphlpapi.dll")]
+    private static partial void FreeMibTable(Table* table);
 
     internal static IReadOnlyList<HostInterfaceRow> Read()
     {

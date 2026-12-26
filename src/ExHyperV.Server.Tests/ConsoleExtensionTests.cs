@@ -363,7 +363,7 @@ public sealed partial class ConsoleFanoutTests
         CollectionAssert.AreEqual(idr, same);
         var auth = host.App.Services.GetRequiredService<Authentication>();
         var subscription = auth.Subscribers(b.SessionId).Single();
-        Assert.IsTrue(auth.Revoke(b.SessionId));
+        Assert.IsTrue(await auth.RevokeAsync(b.SessionId));
         long delivered = subscription.DeliveredFrames;
         var idle = await first.Binary();
         Assert.AreEqual(1, idle[2]); Assert.AreEqual(1, idle[3]);
@@ -443,7 +443,7 @@ public sealed partial class ConsoleFanoutTests
         Assert.AreEqual(HttpStatusCode.BadRequest, (await host.Http.GetAsync("binaries/" + frame)).StatusCode);
         var list = await host.Http.GetFromJsonAsync<JsonElement>("objects");
         Assert.AreEqual(0, list.GetProperty("objects").GetArrayLength());
-        Assert.IsTrue(auth.Revoke(login.SessionId));
+        Assert.IsTrue(await auth.RevokeAsync(login.SessionId));
         Assert.AreEqual(0, fake.LiveFrames);
     }
 

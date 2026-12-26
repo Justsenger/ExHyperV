@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Text;
 using ExHyperV.Models;
 using ExHyperV.Server.Localization;
 using ExHyperV.Services;
@@ -148,6 +147,7 @@ internal static class LocalFilePaths
         || (owner == typeof(HyperVHostSettingsService) && method == nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync))
         || (owner == typeof(VmStorageService) && method is nameof(VmStorageService.InspectDifferencingChainAsync)
             or nameof(VmStorageService.CompactDiskAsync)
+            or nameof(VmStorageService.CreateDifferencingDiskAsync)
             or nameof(VmStorageService.ReconnectParentDiskAsync)
             or nameof(VmStorageService.ExportDifferencingDiskAsync)
             or nameof(VmStorageService.MergeDifferencingDiskAsync))
@@ -186,7 +186,7 @@ internal static class LocalFilePaths
     }
 }
 
-internal class LocalPathResolver
+internal partial class LocalPathResolver
 {
     internal static LocalPathResolver Default { get; } = new();
     private const string ExtendedPrefix = @"\\?\";
@@ -233,27 +233,27 @@ internal class LocalPathResolver
 
     private static string? Resolve(SafeFileHandle handle, uint volumeName)
     {
-        var buffer = new StringBuilder(512);
-        uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, volumeName);
+        Span<char> buffer = stackalloc char[512];
+        uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, volumeName);
         if (length > 32768) return null;
-        if (length >= buffer.Capacity)
+        if (length >= buffer.Length)
         {
-            buffer.EnsureCapacity((int)length + 1);
-            length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, volumeName);
+            buffer = new char[length + 1];
+            length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, volumeName);
         }
-        return length > 0 && length < buffer.Capacity ? buffer.ToString() : null;
+        return length > 0 && length < buffer.Length ? new string(buffer[..(int)length]) : null;
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern DriveType GetDriveTypeW(string rootPathName);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial DriveType GetDriveTypeW(string rootPathName);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
         FileMode creation, uint flags, nint template);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, StringBuilder path, uint length, uint flags);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetFinalPathNameByHandleW(SafeFileHandle handle, Span<char> path, uint length, uint flags);
 }

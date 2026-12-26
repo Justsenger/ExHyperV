@@ -76,16 +76,7 @@ public sealed class ApiTools
         if (!new[] { "All", "Type", "Method", "Constructor", "Property", "Field", "Event" }.Contains(kind, StringComparer.OrdinalIgnoreCase))
             return ToolReply.Error(L.Get("Api_InvalidListKind"));
         var terms = SearchTerms(search);
-        var items = catalog.Members.Values.Where(member => policy.Visible(member) && (includeAuxiliary || !ApiValuePolicy.IsHelper(member))
-            && (group == null || catalog.Group(member) == group)).Where(member => kind.Equals("All", StringComparison.OrdinalIgnoreCase)
-            || kind.Equals("Type", StringComparison.OrdinalIgnoreCase) && member is Type
-            || kind.Equals("Method", StringComparison.OrdinalIgnoreCase) && member is MethodBase
-            || member.MemberType.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase))
-            .Where(member => includeUnavailable || !policy.ReadOnly || member is Type ||
-                catalog.ContractReviewed && catalog.IsReadOnly(member))
-            .Select(member => (member, score: Rank(member, terms)))
-            .Where(item => item.score >= 0)
-            .OrderByDescending(item => item.score).ThenBy(item => item.member.Name, StringComparer.Ordinal).ToArray();
+        var (items, _) = MatchMembers(terms, kind, includeAuxiliary, group, includeUnavailable);
         return ToolReply.Result(new
         {
             total = items.Length,
@@ -97,34 +88,102 @@ public sealed class ApiTools
         });
     }
 
+    internal (CallToolResult Page, int Total, int BestMatchedTerms) SearchForCatalog(string query, int offset, int limit)
+    {
+        var terms = SearchTerms(query);
+        var (items, bestMatched) = MatchMembers(terms, "Method", includeAuxiliary: false, group: null, includeUnavailable: false);
+        var result = ToolReply.Result(new
+        {
+            total = items.Length,
+            offset,
+            limit,
+            coreModuleId = ApiCatalog.Core.ManifestModule.ModuleVersionId,
+            hint = items.Length == 0 ? L.Get("Api_SearchHint") : null,
+            entries = items.Skip(offset).Take(limit).Select(item => SearchEntry(item.member))
+        });
+        return (result, items.Length, bestMatched);
+    }
+
+    private ((MemberInfo member, int matched, int score)[] Items, int BestMatched) MatchMembers(
+        string[] terms, string kind, bool includeAuxiliary, string? group, bool includeUnavailable)
+    {
+        var candidates = catalog.Members.Values.Where(member => policy.Visible(member) && (includeAuxiliary || !ApiValuePolicy.IsHelper(member))
+            && (group == null || catalog.Group(member) == group)).Where(member => kind.Equals("All", StringComparison.OrdinalIgnoreCase)
+            || kind.Equals("Type", StringComparison.OrdinalIgnoreCase) && member is Type
+            || kind.Equals("Method", StringComparison.OrdinalIgnoreCase) && member is MethodBase
+            || member.MemberType.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase))
+            .Where(member => includeUnavailable || !policy.ReadOnly || member is Type ||
+                catalog.ContractReviewed && catalog.IsReadOnly(member));
+
+        if (terms.Length == 0)
+        {
+            var all = candidates
+                .OrderBy(member => member.Name, StringComparer.Ordinal)
+                .Select(member => (member, matched: 0, score: 0))
+                .ToArray();
+            return (all, 0);
+        }
+
+        var scored = candidates
+            .Select(member =>
+            {
+                var (matched, score) = Rank(member, terms);
+                return (member, matched, score);
+            })
+            .Where(item => item.matched > 0)
+            .ToArray();
+
+        if (scored.Length == 0)
+            return ([], 0);
+
+        int bestMatched = scored.Max(item => item.matched);
+        var exact = scored.Where(item => item.matched == terms.Length).ToArray();
+        var chosen = exact.Length > 0 ? exact : scored;
+        var ordered = chosen
+            .OrderByDescending(item => item.matched)
+            .ThenByDescending(item => item.score)
+            .ThenBy(item => item.member.Name, StringComparer.Ordinal)
+            .ToArray();
+        return (ordered, bestMatched);
+    }
+
     private static string[] SearchTerms(string? search)
     {
         string query = (search ?? "").Trim();
         string[] tokens = ["vm", "memory", "processor", "checkpoint", "checkpoint", "partition",
-            "gpu", "adapter", "switch", "get", "get", "settings"];
+            "gpu", "adapter", "switch", "get", "get", "settings", "pcie"];
         foreach (var (key, value) in L.SearchAliases.Zip(tokens))
             query = query.Replace(key, " " + value + " ", StringComparison.Ordinal);
-        return query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(t => t.Equals("cpu", StringComparison.OrdinalIgnoreCase) ? "processor" : t).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return query.Split([' ', '\t', '\r', '\n', '/', ',', '+'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(NormalizeToken)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
-    private int Rank(MemberInfo member, string[] terms)
+    private static string NormalizeToken(string token)
     {
-        int score = 0;
+        if (token.Equals("cpu", StringComparison.OrdinalIgnoreCase)) return "processor";
+        if (token.Equals("dda", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("passthrough", StringComparison.OrdinalIgnoreCase)) return "pcie";
+        return token;
+    }
+
+    private (int Matched, int Score) Rank(MemberInfo member, string[] terms)
+    {
+        int matched = 0, score = 0;
         string? summary = null;
         foreach (var term in terms)
         {
-            if (member.Name.Equals(term, StringComparison.OrdinalIgnoreCase)) score += 100;
-            else if (member.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) score += 10;
-            else if (catalog.MemberId(member).Contains(term, StringComparison.OrdinalIgnoreCase)) score += 4;
+            if (member.Name.Equals(term, StringComparison.OrdinalIgnoreCase)) { matched++; score += 100; }
+            else if (member.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) { matched++; score += 10; }
+            else if (catalog.MemberId(member).Contains(term, StringComparison.OrdinalIgnoreCase)) { matched++; score += 4; }
             else
             {
                 summary ??= catalog.SearchText(member);
-                if (!summary.Contains(term, StringComparison.OrdinalIgnoreCase)) return -1;
-                score++;
+                if (summary.Contains(term, StringComparison.OrdinalIgnoreCase)) { matched++; score++; }
             }
         }
-        return score;
+        return (matched, score);
     }
 
     private JsonObject SearchEntry(MemberInfo member)
@@ -188,7 +247,7 @@ public sealed class ApiTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         var member = catalog.Find(apiId);
-        policy.Demand(member);
+        await policy.DemandCallAsync(member, arguments ?? default, cancellationToken);
         if (member is MethodBase && catalog.Group(member) is "host" or "vm" or "devices" or "console" or "utilities"
             && !IsUnprivilegedReadOnlyMethod(member))
             requireAdministrator();

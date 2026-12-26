@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using ExHyperV.Models;
-using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Tools;
 
@@ -14,7 +13,7 @@ internal sealed record PresentedError(
     string ErrorKind);
 
 /// <summary>跨 App / Server / MCP 共用的唯一错误文本清洗与摘要提炼出口。</summary>
-internal static class CoreErrorPresenter
+internal static partial class CoreErrorPresenter
 {
     private const uint FormatMessageIgnoreInserts = 0x00000200;
     private const uint FormatMessageFromSystem = 0x00001000;
@@ -188,7 +187,7 @@ internal static class CoreErrorPresenter
         CultureInfo? culture = null,
         ApiErrorSource source = ApiErrorSource.None)
     {
-        var uiCulture = culture ?? R.Culture ?? CultureInfo.CurrentUICulture;
+        var uiCulture = culture ?? SR.Culture ?? CultureInfo.CurrentUICulture;
         var previousCulture = CultureInfo.CurrentUICulture;
         bool switched = !uiCulture.Equals(previousCulture);
         if (switched)
@@ -286,7 +285,7 @@ internal static class CoreErrorPresenter
     public static string? ResolveConditionReason(VmModificationCondition condition, CultureInfo? culture = null)
     {
         if (condition.CanModify) return null;
-        var uiCulture = culture ?? R.Culture ?? CultureInfo.CurrentUICulture;
+        var uiCulture = culture ?? SR.Culture ?? CultureInfo.CurrentUICulture;
         var previousCulture = CultureInfo.CurrentUICulture;
         bool switched = !uiCulture.Equals(previousCulture);
         if (switched)
@@ -296,10 +295,10 @@ internal static class CoreErrorPresenter
         {
             var resolved = CoreErrorMessageResolver.ResolveConditionReason(condition);
             if (string.IsNullOrWhiteSpace(resolved))
-                return CleanDisplayText(R.Cond_UnsupportedVmVersion, uiCulture);
+                return CleanDisplayText(SR.Cond_UnsupportedVmVersion, uiCulture);
             var cleaned = FormatWmiText(resolved, uiCulture);
             if (string.IsNullOrWhiteSpace(cleaned) || ContainsCjkWhenNonChinese(cleaned, uiCulture))
-                return CleanDisplayText(R.Cond_UnsupportedVmVersion, uiCulture);
+                return CleanDisplayText(SR.Cond_UnsupportedVmVersion, uiCulture);
             return cleaned;
         }
         finally
@@ -312,7 +311,7 @@ internal static class CoreErrorPresenter
     public static string FormatWmiText(string? rawText, CultureInfo? culture = null)
     {
         if (string.IsNullOrWhiteSpace(rawText)) return string.Empty;
-        var uiCulture = culture ?? R.Culture ?? CultureInfo.CurrentUICulture;
+        var uiCulture = culture ?? SR.Culture ?? CultureInfo.CurrentUICulture;
         var lines = FormatWmiLines(rawText, uiCulture);
         if (lines.Count == 0)
             return CleanDisplayText(rawText.Trim(), uiCulture);
@@ -322,7 +321,7 @@ internal static class CoreErrorPresenter
     public static string CleanDisplayText(string? text, CultureInfo? culture = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return string.Empty;
-        bool isZh = IsChineseCulture(culture ?? R.Culture ?? CultureInfo.CurrentUICulture);
+        bool isZh = IsChineseCulture(culture ?? SR.Culture ?? CultureInfo.CurrentUICulture);
         char comma = isZh ? '\uff0c' : ',';
         return text
             .Replace('\u003b', comma)
@@ -334,7 +333,7 @@ internal static class CoreErrorPresenter
     internal static bool ContainsCjkWhenNonChinese(string? text, CultureInfo? culture = null)
     {
         if (string.IsNullOrEmpty(text)) return false;
-        if (IsChineseCulture(culture ?? R.Culture ?? CultureInfo.CurrentUICulture))
+        if (IsChineseCulture(culture ?? SR.Culture ?? CultureInfo.CurrentUICulture))
             return false;
         foreach (char ch in text)
         {
@@ -473,8 +472,8 @@ internal static class CoreErrorPresenter
         }
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "FormatMessageW")]
-    private static extern uint FormatMessageW(
+    [LibraryImport("kernel32.dll", EntryPoint = "FormatMessageW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial uint FormatMessageW(
         uint dwFlags,
         IntPtr lpSource,
         uint dwMessageId,
@@ -528,14 +527,14 @@ internal static class CoreErrorPresenter
 
     private static string GetLocalizedFallback(CoreErrorCode code) => code switch
     {
-        CoreErrorCode.Unsupported => R.Err_Unsupported,
-        CoreErrorCode.FileNotFound => R.Err_FileNotFound,
-        CoreErrorCode.InvalidParameter => R.Err_InvalidParameter,
-        CoreErrorCode.InvalidState => R.Err_InvalidState,
-        CoreErrorCode.AccessDenied => R.Err_AccessDenied,
-        CoreErrorCode.NotFound => R.Err_NotFound,
-        CoreErrorCode.MethodFailed => R.Err_MethodFailed,
-        _ => R.Err_GenericDefault
+        CoreErrorCode.Unsupported => SR.Err_Unsupported,
+        CoreErrorCode.FileNotFound => SR.Err_FileNotFound,
+        CoreErrorCode.InvalidParameter => SR.Err_InvalidParameter,
+        CoreErrorCode.InvalidState => SR.Err_InvalidState,
+        CoreErrorCode.AccessDenied => SR.Err_AccessDenied,
+        CoreErrorCode.NotFound => SR.Err_NotFound,
+        CoreErrorCode.MethodFailed => SR.Err_MethodFailed,
+        _ => SR.Err_GenericDefault
     };
 
     private static ApiErrorKind MapExceptionKind(Exception exception) => exception switch

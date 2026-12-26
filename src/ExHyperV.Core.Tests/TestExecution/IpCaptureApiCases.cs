@@ -9,7 +9,7 @@ using ExHyperV.Core.Tests.TestPlanning;
 
 namespace ExHyperV.Core.Tests.TestExecution;
 
-internal static class IpCaptureApiCases
+internal static partial class IpCaptureApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api is "VmIpService.ResolveAdapterAddresses()" or "VmIpService.LookupAsync()" or "ArpSnoopService.TryGetIp()" or "ArpSnoopService.Start()" or "ArpSnoopService.Dispose()" or "SharedBackgroundServices.ShutdownAsync()";
     private static bool Lifecycle(CatalogTest p) => p.Api is "ArpSnoopService.Start()" or "ArpSnoopService.Dispose()" or "SharedBackgroundServices.ShutdownAsync()";
@@ -131,5 +131,5 @@ internal static class IpCaptureApiCases
         var snapshot = await WindowsTestCommand.RunAsync("$s=pktmon status 2>&1;$ec=$LASTEXITCODE;$f=pktmon filter list 2>&1;if($ec -ne 0 -or $LASTEXITCODE -ne 0){throw '系统捕获基准读取失败'};@{status=($s -join \"`n\");filters=($f -join \"`n\")}|ConvertTo-Json", timeoutSeconds: 15, mayMutate: false);
         return snapshot.GetProperty("status").GetString()!.Trim() + "\n" + snapshot.GetProperty("filters").GetString()!.Trim();
     }
-    [DllImport("iphlpapi.dll")] private static extern uint SendARP(uint destination, uint source, byte[] hardware, ref uint length);
+    [LibraryImport("iphlpapi.dll")] private static partial uint SendARP(uint destination, uint source, Span<byte> hardware, ref uint length);
 }

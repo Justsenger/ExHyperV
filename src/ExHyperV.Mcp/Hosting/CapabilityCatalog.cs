@@ -87,7 +87,7 @@ internal sealed class CapabilityCatalog
         }
         if (search)
         {
-            fields["group"]!["enum"] = new JsonArray("vm", "host", "devices", "console", "core", "server", "api");
+            fields["group"]!["enum"] = new JsonArray("vm", "host", "devices", "console", "core", "server", "guest", "api");
             fields["offset"]!["minimum"] = 0;
             fields["query"]!["maxLength"] = 160;
         }
@@ -104,18 +104,17 @@ internal sealed class CapabilityCatalog
         };
     }
 
-    private static int Rank(Entry e, string[] terms)
+    private static (int Matched, int Score) Rank(Entry e, string[] terms)
     {
-        int score = 0;
+        int matched = 0, score = 0;
         foreach (string term in terms)
         {
-            if (e.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) score += 10;
-            else if (term.Contains('_')) return -1;
-            else if (e.Title?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) score += 6;
-            else if (e.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase)) score += 2;
-            else return -1;
+            if (e.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) { matched++; score += 10; }
+            else if (term.Contains('_')) return (-1, -1);
+            else if (e.Title?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) { matched++; score += 6; }
+            else if (e.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase)) { matched++; score += 2; }
         }
-        return score;
+        return (matched, score);
     }
 
     // Keep both search paths bounded. Exact lookups always return the entire schema.
@@ -132,14 +131,14 @@ internal sealed class CapabilityCatalog
 
     private CallToolResult Find(string query, string? group, int offset, IServiceProvider? services)
     {
-        if (query.Length > 160 || offset < 0 || group is not (null or "vm" or "host" or "devices" or "console" or "core" or "server" or "api"))
+        if (query.Length > 160 || offset < 0 || group is not (null or "vm" or "host" or "devices" or "console" or "core" or "server" or "guest" or "api"))
             return ToolReply.Error(L.Get("Access_InvalidSearch"));
         const int limit = 6;
-        CallToolResult ApiPage()
+        (CallToolResult Reply, int Total, int BestMatched) BuildApiPage()
         {
-            if (!entries.ContainsKey("core_api_list")) return ToolReply.Error(L.Get("Access_Denied"));
-            var page = services!.GetRequiredService<ApiTools>().List(query, offset: offset, limit: limit);
-            if (page.IsError == true || page.StructuredContent is not { } data) return page;
+            if (!entries.ContainsKey("core_api_list")) return (ToolReply.Error(L.Get("Access_Denied")), 0, 0);
+            var (page, total, bestMatched) = services!.GetRequiredService<ApiTools>().SearchForCatalog(query, offset: offset, limit: limit);
+            if (page.IsError == true || page.StructuredContent is not { } data) return (page, 0, 0);
             var methods = JsonNode.Parse(data.GetRawText())!.AsObject();
             int budget = SchemaBudget;
             foreach (var item in methods["entries"]!.AsArray())
@@ -153,23 +152,61 @@ internal sealed class CapabilityCatalog
                 if (method["recommendedTool"] != null && TakeSchema(target, ref budget) is { } schema)
                     method["inputSchema"] = JsonNode.Parse(schema.GetRawText());
             }
-            return ToolReply.Result(new { group = "api", page = methods, hint = L.Get("Access_ApiHint") });
+            return (ToolReply.Result(new { group = "api", page = methods, hint = L.Get("Access_ApiHint") }), total, bestMatched);
         }
-        if (group == "api") return ApiPage();
+        if (group == "api") return BuildApiPage().Reply;
         if (entries.TryGetValue(query, out var exact) && (group == null || group == ToolRegistry.Group(query)))
             return ToolReply.Result(new
             {
                 tool = exact.Name, via = exact.Route, layout = exact.Layout, exact.Definition.Description, exact.Definition.InputSchema,
                 readOnly = exact.Definition.Annotations?.ReadOnlyHint == true
             });
-        string[] terms = query.Split([' ', '\t', '-', '.'], StringSplitOptions.RemoveEmptyEntries);
+        string[] terms = query.Split([' ', '\t', '-', '.', '/', ','], StringSplitOptions.RemoveEmptyEntries);
         var preferred = CapabilityIntent.Preferred(query);
-        var hits = entries.Values.Where(e => group == null || ToolRegistry.Group(e.Name) == group)
-            .Select(e => (entry: e, rank: e.Name == preferred ? int.MaxValue : Rank(e, terms))).Where(x => x.rank >= 0)
-            .OrderByDescending(x => x.rank).ThenBy(x => x.entry.Name, StringComparer.Ordinal)
-            .Select(x => x.entry).ToArray();
-        if (hits.Length == 0 && group == null && query.Length > 0 && !query.Contains('_')
-            && entries.ContainsKey("core_api_list")) return ApiPage();
+        var scored = entries.Values.Where(e => group == null || ToolRegistry.Group(e.Name) == group)
+            .Select(e =>
+            {
+                if (e.Name == preferred) return (entry: e, matched: terms.Length + 1, score: int.MaxValue);
+                var (matched, score) = Rank(e, terms);
+                return (entry: e, matched, score);
+            })
+            .ToArray();
+
+        Entry[] hits;
+        if (terms.Length == 0)
+        {
+            hits = scored.OrderBy(x => x.entry.Name, StringComparer.Ordinal).Select(x => x.entry).ToArray();
+        }
+        else
+        {
+            var fullHits = scored.Where(x => x.matched >= terms.Length && x.score >= 0)
+                .OrderByDescending(x => x.score).ThenBy(x => x.entry.Name, StringComparer.Ordinal)
+                .Select(x => x.entry).ToArray();
+            var partialToolHits = terms.Length > 1
+                ? scored.Where(x => x.matched > 0 && x.score >= 0 && x.entry.Name != "core_api_list")
+                    .OrderByDescending(x => x.matched).ThenByDescending(x => x.score).ThenBy(x => x.entry.Name, StringComparer.Ordinal)
+                    .ToArray()
+                : [];
+            bool onlyMetaOrEmpty = fullHits.Length == 0 || (fullHits.Length == 1 && fullHits[0].Name == "core_api_list");
+            if (onlyMetaOrEmpty && group == null && query.Length > 0 && !query.Contains('_')
+                && entries.ContainsKey("core_api_list"))
+            {
+                var (apiReply, apiTotal, apiBestMatched) = BuildApiPage();
+                int bestToolMatched = partialToolHits.Length > 0 ? partialToolHits[0].matched : 0;
+                if (apiTotal > 0 && apiBestMatched >= bestToolMatched) return apiReply;
+                if (partialToolHits.Length > 0) hits = partialToolHits.Select(x => x.entry).ToArray();
+                else if (fullHits.Length > 0) hits = fullHits;
+                else return apiReply;
+            }
+            else if (fullHits.Length > 0)
+            {
+                hits = fullHits;
+            }
+            else
+            {
+                hits = partialToolHits.Select(x => x.entry).ToArray();
+            }
+        }
 
         // Include complete schemas for focused searches without flooding broad directory pages.
         int remaining = query.Length == 0 ? 0 : SchemaBudget;

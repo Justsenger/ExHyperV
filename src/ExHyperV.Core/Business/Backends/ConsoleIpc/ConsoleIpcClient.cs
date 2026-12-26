@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.Tools;
 using ExHyperV.Services;
 
 namespace ExHyperV.ConsoleIpc;
@@ -75,7 +77,11 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
 
     private async Task Observe(ConsoleIpcChannel pipe)
     {
-        try { await pipe.Completion.ConfigureAwait(false); } catch (Exception) { }
+        try { await pipe.Completion.ConfigureAwait(false); }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("ConsoleIpcChannelFault", TraceEventType.Warning, error: ex);
+        }
         lock (gate)
         {
             if (control != pipe) return;
@@ -223,7 +229,11 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
         catch (IpcFailure e) when (e.Code == IpcFailure.Incompatible) { access = IpcAccess.Offline("EXT-IPC-02", ConsoleExtensionStateCode.Incompatible); }
         catch (IpcFailure e) when (e.Code == IpcFailure.Denied) { access = IpcAccess.Offline("EXT-403", ConsoleExtensionStateCode.AccessDenied); }
         catch (ConsoleIpcDiscovery.MissingRegistrationException) { access = IpcAccess.Offline(host: ConsoleExtensionStateCode.Missing); }
-        catch (Exception) { access = IpcAccess.Offline(); }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("ConsoleIpcInspectionFailed", TraceEventType.Verbose, error: ex);
+            access = IpcAccess.Offline();
+        }
         bool changed;
         lock (gate)
         {
@@ -272,9 +282,6 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
         for (int i = 0; i < modes.Length; i++) modes[i] = ReadMode(r);
         return modes;
     }
-
-    internal bool AllowsFallback(Guid vm, string backend, string subject) =>
-        Task.Run(() => AllowsFallbackAsync(vm, backend, subject)).GetAwaiter().GetResult();
 
     internal async Task<bool> AllowsFallbackAsync(Guid vm, string backend, string subject, CancellationToken token = default)
     {

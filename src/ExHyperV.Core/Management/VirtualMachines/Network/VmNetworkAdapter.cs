@@ -121,18 +121,18 @@ namespace ExHyperV.Models
         /// <summary>交换机的显示名称；修改此值不改变连接目标，连接操作仅使用显式传入的交换机 GUID。</summary>
         public string SwitchName
         {
-            get => _switchIdentity == null ? Properties.Resources.Common_UnknownSwitch
-                : _switchIdentity.Length == 0 ? Properties.Resources.Status_Unconnected : _switchIdentity;
+            get => _switchIdentity == null ? SR.Common_UnknownSwitch
+                : _switchIdentity.Length == 0 ? SR.Status_Unconnected : _switchIdentity;
             set
             {
-                SwitchIdentity = IsLegacySwitchLabel(value, "Status_Unconnected") ? string.Empty
-                    : IsLegacySwitchLabel(value, "Common_UnknownSwitch") ? null : value;
+                SwitchIdentity = IsLegacySwitchLabel(value, nameof(SR.Status_Unconnected)) ? string.Empty
+                    : IsLegacySwitchLabel(value, nameof(SR.Common_UnknownSwitch)) ? null : value;
             }
         }
 
         private static bool IsLegacySwitchLabel(string value, string resourceName) =>
-            value == Properties.Resources.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("en-US")) ||
-            value == Properties.Resources.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("zh-CN"));
+            value == SR.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("en-US")) ||
+            value == SR.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("zh-CN"));
 
         /// <summary>虚拟网卡 MAC 地址。</summary>
         public string MacAddress { get => _macAddress; set => _macAddress = value; }

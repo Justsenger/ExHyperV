@@ -5,7 +5,7 @@ namespace ExHyperV.Services;
 
 internal static class Iso9660Directory
 {
-    internal static Dictionary<string, OpticalFile> Read(Stream source, CancellationToken cancel)
+    internal static OpticalFiles Read(Stream source, CancellationToken cancel)
     {
         byte[]? descriptor = null;
         bool joliet = false;
@@ -24,15 +24,15 @@ internal static class Iso9660Directory
             }
         }
         Require(descriptor != null);
-        var files = new Dictionary<string, OpticalFile>(StringComparer.OrdinalIgnoreCase);
+        var files = new OpticalFiles();
         var visited = new HashSet<long>();
         int entries = 0;
-        Visit(Extent(descriptor!.AsSpan(156)), true);
+        Visit(Extent(descriptor!.AsSpan(156)), "");
         return files;
 
-        void Visit(OpticalExtent directory, bool root)
+        void Visit(OpticalExtent directory, string parent)
         {
-            Require(visited.Count < 2 && visited.Add(directory.Offset));
+            Require(visited.Count < MaxDirectories && visited.Add(directory.Offset));
             var data = new OpticalFile(source, [directory], directory.Length).Directory();
             List<OpticalExtent> segments = [];
             string? pending = null;
@@ -51,16 +51,18 @@ internal static class Iso9660Directory
                 var name = (joliet ? Encoding.BigEndianUnicode : Encoding.ASCII).GetString(record.Slice(33, nameSize));
                 name = name.Split(';')[0].TrimEnd('.');
                 bool dir = (record[25] & 2) != 0;
+                files.Observe(parent, name, dir);
                 Require(pending == null || pending.Equals(name, StringComparison.OrdinalIgnoreCase));
-                if (!Wanted(name, root, dir)) continue;
+                if (!Wanted(name, parent, dir)) continue;
                 Require(record[26] == 0 && record[27] == 0);
                 var extent = Extent(record);
-                if (dir) { Require((record[25] & 128) == 0); Visit(extent, false); continue; }
+                string path = EntryPath(parent, name);
+                if (dir) { Require((record[25] & 128) == 0); Visit(extent, path); continue; }
                 Require(segments.Count < MaxExtents);
                 segments.Add(extent);
                 if ((record[25] & 128) != 0) { pending = name; continue; }
                 var file = new OpticalFile(source, segments, segments.Sum(x => x.Length));
-                Require(files.TryAdd(name, file));
+                Require(files.TryAdd(path, file));
                 segments.Clear();
                 pending = null;
             }

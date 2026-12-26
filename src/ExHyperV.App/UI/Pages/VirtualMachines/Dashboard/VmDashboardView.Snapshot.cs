@@ -264,7 +264,7 @@ public sealed partial class VmDashboardView
                         var panel = new StackPanel { Spacing = 12 };
                         panel.Children.Add(new TextBlock
                         {
-                            Text = string.Format(ExHyperV.Properties.Resources.Gpu_StalePathMessage, vmName),
+                            Text = string.Format(ExHyperV.Properties.SR.Gpu_StalePathMessage, vmName),
                             TextWrapping = TextWrapping.Wrap
                         });
                         panel.Children.Add(new TextBlock
@@ -280,9 +280,9 @@ public sealed partial class VmDashboardView
                         {
                             XamlRoot = XamlRoot,
                             RequestedTheme = ActualTheme,
-                            Title = ExHyperV.Properties.Resources.Gpu_StalePathTitle,
+                            Title = ExHyperV.Properties.SR.Gpu_StalePathTitle,
                             Content = panel,
-                            PrimaryButtonText = ExHyperV.Properties.Resources.Gpu_StaleRebindConfirm,
+                            PrimaryButtonText = ExHyperV.Properties.SR.Gpu_StaleRebindConfirm,
                             PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
                             CloseButtonText = L10n.Get("Common_Cancel"),
                             DefaultButton = ContentDialogButton.None
@@ -395,7 +395,7 @@ public sealed partial class VmDashboardView
                     Title = L10n.Get("Vtpm_VerifyCertificate"),
                     Content = new TextBlock
                     {
-                        Text = ExHyperV.Properties.Resources.Err_GuardianMetadataRequired,
+                        Text = ExHyperV.Properties.SR.Err_GuardianMetadataRequired,
                         TextWrapping = TextWrapping.Wrap
                     },
                     PrimaryButtonText = L10n.Get("Vtpm_SelectHostXml"),

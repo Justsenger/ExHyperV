@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ExHyperV.App.Diagnostics;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using ExHyperV.App.Backend;
@@ -42,8 +44,9 @@ internal static class WindowsInstallCoordinator
             if (inventory.HasData)
                 await RecoverAsync(installs, inventory.Data.VirtualMachines.Select(row => Guid.Parse(row.Key))).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (ex is not OperationCanceledException) AppDiagnostics.Failure("Installation", "RecoveryProbeFailed", ex, TraceEventType.Warning);
             // VMMS may still be starting at logon. The VM page also requests recovery on inventory refresh.
         }
     });
@@ -129,7 +132,7 @@ internal static class WindowsInstallCoordinator
             installs.Watching.TryRemove(vm, out _);
             WindowsInstallStatus? status = null;
             try { status = installs.Backend.Lifecycle.GetInstallStatus(vm); }
-            catch (Exception) { }
+            catch (Exception statusError) { AppDiagnostics.Failure("Installation", "StatusReadFailed", statusError, TraceEventType.Warning); }
             Publish(installs, new(vm, status, true, serverCore, status?.Error ?? ex.Message));
             return;
         }

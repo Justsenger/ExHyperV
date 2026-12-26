@@ -76,7 +76,7 @@ internal static class VmProjectionApiCases
         using var rows = query.Get(); var result = new Dictionary<Guid, Baseline>();
         foreach (ManagementObject row in rows) using (row)
             if (Guid.TryParse(row["Name"]?.ToString(), out var id))
-                result.Add(id, new((string)row["ElementName"], Convert.ToUInt16(row["EnabledState"])));
+                result.Add(id, new(row.Required<string>("ElementName"), Convert.ToUInt16(row["EnabledState"])));
         return result;
     }
     private static void EnsureStable(Dictionary<Guid, Baseline> before, Dictionary<Guid, Baseline> after)

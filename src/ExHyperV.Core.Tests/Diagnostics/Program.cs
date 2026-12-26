@@ -130,21 +130,29 @@ if (baselineArg >= 0)
 {
     var baseline = Assembly.LoadFrom(Path.GetFullPath(args[baselineArg + 1]));
     var baselineMemoryType = baseline.GetType("ExHyperV.Models.VmMemorySettings", true)!;
-    var baselineResources = baseline.GetType("ExHyperV.Properties.Resources", true)!;
-    foreach (string culture in new[] { "en-US", "zh-CN" })
+    var previousCulture = CultureInfo.CurrentUICulture;
+    var previousOverride = ExHyperV.Properties.SR.Culture;
+    try
     {
-        ExHyperV.Properties.Resources.Culture = CultureInfo.GetCultureInfo(culture);
-        baselineResources.GetProperty("Culture")!.SetValue(null, CultureInfo.GetCultureInfo(culture));
-        object original = Activator.CreateInstance(baselineMemoryType)!;
-        var extracted = new VmMemorySettings();
-        Check(JsonSerializer.Serialize(original, baselineMemoryType) == JsonSerializer.Serialize(extracted), "Original memory defaults and text: " + culture);
-        baselineMemoryType.GetMethod("ConfigurePageSizeSupport")!.Invoke(original, new object[] { false });
-        extracted.ConfigurePageSizeSupport(false);
-        baselineMemoryType.GetProperty("SgxEnabled")!.SetValue(original, true);
-        extracted.SgxEnabled = true;
-        Check(JsonSerializer.Serialize(original, baselineMemoryType) == JsonSerializer.Serialize(extracted), "Original compatibility and SGX behavior: " + culture);
+        foreach (string culture in new[] { "en-US", "zh-CN" })
+        {
+            ExHyperV.Properties.SR.Culture = CultureInfo.GetCultureInfo(culture);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            object original = Activator.CreateInstance(baselineMemoryType)!;
+            var extracted = new VmMemorySettings();
+            Check(JsonSerializer.Serialize(original, baselineMemoryType) == JsonSerializer.Serialize(extracted), "Original memory defaults and text: " + culture);
+            baselineMemoryType.GetMethod("ConfigurePageSizeSupport")!.Invoke(original, new object[] { false });
+            extracted.ConfigurePageSizeSupport(false);
+            baselineMemoryType.GetProperty("SgxEnabled")!.SetValue(original, true);
+            extracted.SgxEnabled = true;
+            Check(JsonSerializer.Serialize(original, baselineMemoryType) == JsonSerializer.Serialize(extracted), "Original compatibility and SGX behavior: " + culture);
+        }
     }
-    ExHyperV.Properties.Resources.Culture = null;
+    finally
+    {
+        ExHyperV.Properties.SR.Culture = previousOverride;
+        CultureInfo.CurrentUICulture = previousCulture;
+    }
 }
 
 int ownedArg = Array.IndexOf(args, "--owned-native-root");

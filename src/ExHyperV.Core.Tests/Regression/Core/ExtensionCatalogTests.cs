@@ -225,6 +225,57 @@ public sealed class ExtensionCatalogTests
         ConsoleDeviceClient.ResetPool(peer);
     }
 
+    [TestMethod]
+    public void GuestToolsIsoRegistrationValidatesProtectedRootAndDigestIntegrity()
+    {
+        string protectedDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "ExHyperV", "Extensions", "console");
+        string validPath = Path.Combine(protectedDir, "guest-tools.iso");
+        var validRaw = Registration("console", "ok") with
+        {
+            GuestToolsIsoPath = validPath,
+            GuestToolsIsoSha256 = PinA
+        };
+        var resolved = ExtensionSlotDiscovery.Resolve([validRaw]).Single();
+        Assert.AreEqual(ExtensionSlotStatus.Valid, resolved.Status);
+        Assert.IsNotNull(resolved.GuestToolsIso);
+        Assert.AreEqual(validPath, resolved.GuestToolsIso.Path);
+        Assert.AreEqual(PinA.ToUpperInvariant(), resolved.GuestToolsIso.Sha256);
+
+        // Untrusted path, non-.iso extension, traversal, or malformed SHA must not produce a mountable GuestToolsIso.
+        foreach (var bad in new[]
+        {
+            validRaw with { GuestToolsIsoPath = @"C:\Temp\guest-tools.iso" },
+            validRaw with { GuestToolsIsoPath = @"\\server\share\guest-tools.iso" },
+            validRaw with { GuestToolsIsoPath = Path.Combine(protectedDir, "..", "evil.iso") },
+            validRaw with { GuestToolsIsoPath = Path.Combine(protectedDir, "guest-tools.exe") },
+            validRaw with { GuestToolsIsoSha256 = "not-a-sha256" },
+            validRaw with { GuestToolsIsoSha256 = null }
+        })
+        {
+            var slot = ExtensionSlotDiscovery.Resolve([bad]).Single();
+            Assert.AreEqual(ExtensionSlotStatus.Valid, slot.Status);
+            Assert.IsNull(slot.GuestToolsIso);
+        }
+
+        // On-disk SHA-256 verification accepts exact bytes and rejects tampered files.
+        string tempIso = Path.Combine(Path.GetTempPath(), $"exhyperv-guest-iso-{Guid.NewGuid():N}.iso");
+        try
+        {
+            byte[] content = System.Text.Encoding.ASCII.GetBytes("CD001-GUEST-TOOLS-TEST-IMAGE");
+            File.WriteAllBytes(tempIso, content);
+            string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content));
+            Assert.IsTrue(ExHyperV.Services.ExtensionGuestToolsService.VerifyIsoOnDisk(new(tempIso, sha), allowUnprotectedPathForTests: true));
+            Assert.IsFalse(ExHyperV.Services.ExtensionGuestToolsService.VerifyIsoOnDisk(new(tempIso, PinB), allowUnprotectedPathForTests: true));
+            Assert.IsFalse(ExHyperV.Services.ExtensionGuestToolsService.VerifyIsoOnDisk(new(tempIso, sha), allowUnprotectedPathForTests: false));
+        }
+        finally
+        {
+            if (File.Exists(tempIso)) File.Delete(tempIso);
+        }
+    }
+
     private sealed class CountingDevicePeer : ConsoleIpcDiscovery, IDisposable
     {
         private readonly Guid instance = Guid.NewGuid();

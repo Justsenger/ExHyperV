@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Services;
 
 // Rename/delete the handle whose identity was verified, without reopening its pathname.
-internal static class OwnedFileOperations
+internal static partial class OwnedFileOperations
 {
     internal static SafeFileHandle PinImage(string path, string expected)
     {
@@ -85,11 +85,13 @@ internal static class OwnedFileOperations
         internal byte DeletePending, Directory;
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int kind, out StandardInfo info, uint length);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int kind, out StandardInfo info, uint length);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint mode, uint flags, nint template);
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte[] data, uint length);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint mode, uint flags, nint template);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte[] data, uint length);
 }

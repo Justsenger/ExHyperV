@@ -8,7 +8,7 @@ using ExHyperV.Services;
 namespace ExHyperV.ConsoleIpc.Tests;
 
 // Only native handle transfers need the destination process pinned to the session pipe.
-internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
+internal sealed partial class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 {
     private readonly string name;
     private readonly int expectedClient;
@@ -339,8 +339,14 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
         target?.Dispose(); writes.Dispose(); stop.Dispose();
     }
 
-    [DllImport("kernel32.dll")] private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint pid);
-    [DllImport("kernel32.dll")] private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
-    [DllImport("kernel32.dll")] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
-    [DllImport("kernel32.dll")] private static extern bool DuplicateHandle(nint from, SafeHandle source, SafeProcessHandle to, out nint copy, uint access, bool inherit, uint options);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint pid);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+    [LibraryImport("kernel32.dll")] private static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DuplicateHandle(nint from, SafeHandle source, SafeProcessHandle to, out nint copy, uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint options);
 }

@@ -26,7 +26,8 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
             case "memory":
                 return HostSystemInfoService.TryReadHostMemoryMiB() is { } ram ? new { ram.AvailableMiB, ram.TotalMiB } : null;
             case "hostThreads":
-                return (threads ??= new()).GetThreadUsage();
+                threads ??= await HostCpuThreadMonitorService.CreateAsync().ConfigureAwait(false);
+                return threads.GetThreadUsage();
             case "disk":
                 var disks = await HostDiskService.GetHostDisksAsync();
                 if (!disks.HasData) return TelemetrySocket.Issue(disks.Error);

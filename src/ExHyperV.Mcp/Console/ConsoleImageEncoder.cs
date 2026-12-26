@@ -46,7 +46,7 @@ public sealed record EncodedConsoleImage(
     bool IsBlank,
     bool MarksOverlay = false);
 
-internal static class ConsoleImageEncoder
+internal static partial class ConsoleImageEncoder
 {
     private const int UnitPixel = 2;
     private const int CompositingModeSourceOver = 0;
@@ -407,34 +407,34 @@ internal static class ConsoleImageEncoder
     [StructLayout(LayoutKind.Sequential)]
     private struct RectF { internal float X, Y, Width, Height; }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipSetCompositingMode(nint graphics, int compositingMode);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipSetTextRenderingHint(nint graphics, int hint);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipCreatePen1(uint color, float width, int unit, out nint pen);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipDeletePen(nint pen);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipDrawLineI(nint graphics, nint pen, int x1, int y1, int x2, int y2);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipDrawRectangleI(nint graphics, nint pen, int x, int y, int width, int height);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipCreateSolidFill(uint color, out nint brush);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipDeleteBrush(nint brush);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipFillRectangleI(nint graphics, nint brush, int x, int y, int width, int height);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll", CharSet = CharSet.Unicode)]
-    private static extern int GdipCreateFontFamilyFromName(string name, nint fontCollection, out nint fontFamily);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipGetGenericFontFamilySansSerif(out nint nativeFamily);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipDeleteFontFamily(nint fontFamily);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipCreateFont(nint fontFamily, float emSize, int style, int unit, out nint font);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll")]
-    private static extern int GdipDeleteFont(nint font);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdiplus.dll", CharSet = CharSet.Unicode)]
-    private static extern int GdipDrawString(nint graphics, string text, int length, nint font, in RectF layoutRect, nint stringFormat, nint brush);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipSetCompositingMode(nint graphics, int compositingMode);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipSetTextRenderingHint(nint graphics, int hint);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipCreatePen1(uint color, float width, int unit, out nint pen);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipDeletePen(nint pen);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipDrawLineI(nint graphics, nint pen, int x1, int y1, int x2, int y2);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipDrawRectangleI(nint graphics, nint pen, int x, int y, int width, int height);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipCreateSolidFill(uint color, out nint brush);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipDeleteBrush(nint brush);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipFillRectangleI(nint graphics, nint brush, int x, int y, int width, int height);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GdipCreateFontFamilyFromName(string name, nint fontCollection, out nint fontFamily);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipGetGenericFontFamilySansSerif(out nint nativeFamily);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipDeleteFontFamily(nint fontFamily);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipCreateFont(nint fontFamily, float emSize, int style, int unit, out nint font);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll")]
+    private static partial int GdipDeleteFont(nint font);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("gdiplus.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GdipDrawString(nint graphics, string text, int length, nint font, in RectF layoutRect, nint stringFormat, nint brush);
 }

@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>

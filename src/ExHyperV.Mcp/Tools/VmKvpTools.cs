@@ -79,7 +79,7 @@ public sealed class VmKvpTools
                 throw new ArgumentException(L.Format("Kvp_InvalidValueLength", k));
         }
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
 
         int updatedCount = await bridge.SetHostItemsAsync(vmId, items, cancellationToken);
         return ToolReply.Result(new
@@ -106,7 +106,7 @@ public sealed class VmKvpTools
                 throw new ArgumentException(L.Get("Kvp_BlankKey"));
         }
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
 
         int removedCount = await bridge.RemoveHostItemsAsync(vmId, keys, cancellationToken);
         return ToolReply.Result(new

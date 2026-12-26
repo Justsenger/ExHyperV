@@ -87,10 +87,10 @@ public static class VmDeleteService
         try
         {
             if (vmId == Guid.Empty)
-                return new(false, state, null, [], Properties.Resources.Error_Net_VmNotFound);
+                return new(false, state, null, [], SR.Error_Net_VmNotFound);
             PurgeTargets targets = await CollectPurgeTargetsAsync(vmId.ToString("D"));
             if (string.IsNullOrWhiteSpace(targets.ConfigDirectory))
-                return new(false, state, null, [], string.Format(Properties.Resources.VmDelete_ConfigRootMissing, vmName));
+                return new(false, state, null, [], SR.VmDelete_ConfigRootMissing(vmName));
 
             Directory.CreateDirectory(recoveryRoot);
             var export = await VmExportService.ExportAsync(vmId, recoveryRoot,
@@ -178,7 +178,7 @@ public static class VmDeleteService
         try
         {
             if (vmId == Guid.Empty)
-                return new(false, state, null, [], string.Format(Properties.Resources.Error_Net_VmNotFound, vmName));
+                return new(false, state, null, [], string.Format(SR.Error_Net_VmNotFound, vmName));
 
             // 先确保目标虚拟机处于关机态再收集配置与磁盘归属，避免运行中的工作进程占用或残留瞬态文件；
             // 预览不批准固定范围，依赖未知只阻止磁盘删除，不阻止注销。
@@ -446,7 +446,7 @@ public static class VmDeleteService
         if (!remaining.HasData)
             return new(request.Success, VmRegistrationState.Unregistered, null, [], request.Success ? null : request.Error) { Failure = ApiFailure.From(request) };
         return new(false, request.Success ? VmRegistrationState.Registered : VmRegistrationState.Unknown,
-            null, [], request.Success ? string.Format(Properties.Resources.VmDelete_DestroyVerifyFail, vmName) : request.Error) { Failure = request.Success ? new(ApiErrorKind.Conflict, -1, ApiErrorSource.None, SR.VmDelete_VmStillQueryableAfterUnregister) : ApiFailure.From(request) };
+            null, [], request.Success ? SR.VmDelete_DestroyVerifyFail(vmName) : request.Error) { Failure = request.Success ? new(ApiErrorKind.Conflict, -1, ApiErrorSource.None, SR.VmDelete_VmStillQueryableAfterUnregister) : ApiFailure.From(request) };
     }
 
     internal static async Task RestoreConfigurationPackageAsync(
@@ -513,7 +513,7 @@ public static class VmDeleteService
     private static async Task<(bool Success, string Message)> EnsureOffAsync(string vmName, Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return (false, string.Format(Properties.Resources.Error_Net_VmNotFound, vmName));
+            return (false, string.Format(SR.Error_Net_VmNotFound, vmName));
 
         var state = await WmiApi.QueryFirstAsync(
             $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE Name = '{vmId:D}'",
@@ -528,7 +528,7 @@ public static class VmDeleteService
             obj => Convert.ToInt32(obj["EnabledState"] ?? (ushort)0), WmiScope.HyperV);
         if (!after.Success) return (false, after.Error);
         if (after.HasData && !IsOffOrOrphan(after.Data))
-            return (false, off.Success ? string.Format(Properties.Resources.VmDelete_TurnOffFail, vmName) : off.Error);
+            return (false, off.Success ? SR.VmDelete_TurnOffFail(vmName) : off.Error);
         return (true, string.Empty);
     }
 

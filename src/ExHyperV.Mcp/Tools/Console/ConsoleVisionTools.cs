@@ -51,7 +51,7 @@ public sealed class ConsoleVisionTools
         this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
-    [McpServerTool(Name = "console_screenshot", Title = "Capture VM Console Screenshot", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_screenshot", Title = "Capture VM Console Screenshot", ReadOnly = false, OpenWorld = false)]
     [Description("Atomically capture the current frame with optional Set-of-Mark boxes (text and icons) and coordinate grid. Supports cropToChanged 1:1 region inspection, skipUnchangedImage to save vision tokens, showLastAction crosshair, and waiting for frame change or idle before capture.")]
     public Task<CallToolResult> Screenshot(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -151,7 +151,7 @@ public sealed class ConsoleVisionTools
             : ToolReply.Result(payload);
     });
 
-    [McpServerTool(Name = "console_ocr", Title = "Recognize Screen Text and Coordinates", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_ocr", Title = "Recognize Screen Text and Coordinates", ReadOnly = false, OpenWorld = false)]
     [Description("Run offline host Windows OCR on the current VM frame (or crop region) to extract lines, word segments, and 0 to 1000 normalized center coordinates with per-frame caching. Returns raw text and installed languages without local keyword filtering.")]
     public Task<CallToolResult> Ocr(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -198,7 +198,7 @@ public sealed class ConsoleVisionTools
         });
     });
 
-    [McpServerTool(Name = "console_wait", Title = "Wait Locally for Screen Condition", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_wait", Title = "Wait Locally for Screen Condition", ReadOnly = false, OpenWorld = false)]
     [Description("Poll locally inside the MCP process at zero vision-token cost until the VM screen satisfies conditions (non-blank, frame change, idle stability, or literal OCR text appearing or disappearing, skipping duplicate OCR on static frames), then return once with an optional screenshot.")]
     public Task<CallToolResult> Wait(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -451,7 +451,11 @@ public sealed class ConsoleVisionTools
             if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
             return FormatHostDiagnostic(reply.Data.VirtualMachines[0]);
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpConsoleHostProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
     }
 
     internal static object FormatHostDiagnostic(VmQueryRow vm)

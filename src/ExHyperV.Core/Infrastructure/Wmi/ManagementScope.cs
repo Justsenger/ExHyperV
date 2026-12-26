@@ -23,7 +23,7 @@ internal sealed class ObjectGetOptions : ManagementOptions;
 internal sealed class InvokeMethodOptions : ManagementOptions;
 internal sealed class ObjectQuery(string text) { internal string QueryString { get; } = text; }
 
-internal sealed unsafe class ManagementScope(string path, ConnectionOptions? options = null)
+internal sealed unsafe partial class ManagementScope(string path, ConnectionOptions? options = null)
 {
     private readonly ConnectionOptions connection = options ?? new();
     private readonly object sync = new();
@@ -133,13 +133,13 @@ internal sealed unsafe class ManagementScope(string path, ConnectionOptions? opt
         return input == null ? Execute(0) : input.Use(Execute);
     });
 
-    [DllImport("ole32", ExactSpelling = true)] private static extern int CoSetProxyBlanket(nint proxy, uint authentication, uint authorization, nint principal, uint level, uint impersonation, AuthIdentity* identity, uint capabilities);
-    [DllImport("ole32", ExactSpelling = true)] private static extern int CoQueryProxyBlanket(nint proxy, uint* authentication, uint* authorization, nint* principal, uint* level, uint* impersonation, nint* identity, uint* capabilities);
+    [LibraryImport("ole32")] private static partial int CoSetProxyBlanket(nint proxy, uint authentication, uint authorization, nint principal, uint level, uint impersonation, AuthIdentity* identity, uint capabilities);
+    [LibraryImport("ole32")] private static partial int CoQueryProxyBlanket(nint proxy, uint* authentication, uint* authorization, nint* principal, uint* level, uint* impersonation, nint* identity, uint* capabilities);
 }
 
 // The BCD provider requests all privileges already granted to the caller.
 // Adjust an impersonation token for this RPC call only and restore it on exit.
-internal sealed unsafe class WbemPrivileges : IDisposable
+internal sealed unsafe partial class WbemPrivileges : IDisposable
 {
     private readonly SafeAccessTokenHandle original;
     private WbemPrivileges(SafeAccessTokenHandle original) => this.original = original;
@@ -181,12 +181,24 @@ internal sealed unsafe class WbemPrivileges : IDisposable
         }
         finally { original.Dispose(); }
     }
-    [DllImport("kernel32")] private static extern nint GetCurrentThread();
-    [DllImport("kernel32")] private static extern nint GetCurrentProcess();
-    [DllImport("advapi32", SetLastError = true)] private static extern bool OpenThreadToken(nint thread, uint access, bool self, out SafeAccessTokenHandle token);
-    [DllImport("advapi32", SetLastError = true)] private static extern bool OpenProcessToken(nint process, uint access, out SafeAccessTokenHandle token);
-    [DllImport("advapi32", SetLastError = true)] private static extern bool DuplicateTokenEx(SafeAccessTokenHandle source, uint access, nint attributes, int level, int type, out SafeAccessTokenHandle result);
-    [DllImport("advapi32", SetLastError = true)] private static extern bool GetTokenInformation(SafeAccessTokenHandle token, int kind, byte* buffer, uint length, out uint needed);
-    [DllImport("advapi32", SetLastError = true)] private static extern bool AdjustTokenPrivileges(SafeAccessTokenHandle token, bool disable, byte* changes, int size, nint old, nint written);
-    [DllImport("advapi32", SetLastError = true)] private static extern bool SetThreadToken(nint thread, SafeAccessTokenHandle token);
+    [LibraryImport("kernel32")] private static partial nint GetCurrentThread();
+    [LibraryImport("kernel32")] private static partial nint GetCurrentProcess();
+    [LibraryImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenThreadToken(nint thread, uint access, [MarshalAs(UnmanagedType.Bool)] bool self, out SafeAccessTokenHandle token);
+    [LibraryImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenProcessToken(nint process, uint access, out SafeAccessTokenHandle token);
+    [LibraryImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DuplicateTokenEx(SafeAccessTokenHandle source, uint access, nint attributes, int level, int type, out SafeAccessTokenHandle result);
+    [LibraryImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetTokenInformation(SafeAccessTokenHandle token, int kind, byte* buffer, uint length, out uint needed);
+    [LibraryImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AdjustTokenPrivileges(SafeAccessTokenHandle token, [MarshalAs(UnmanagedType.Bool)] bool disable, byte* changes, int size, nint old, nint written);
+    [LibraryImport("advapi32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetThreadToken(nint thread, SafeAccessTokenHandle token);
 }

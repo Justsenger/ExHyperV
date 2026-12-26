@@ -15,7 +15,7 @@ namespace ExHyperV.Core.Tests;
 
 [TestClass]
 [TestCategory("Regression")]
-public sealed class VmImportSecurityTests
+public sealed partial class VmImportSecurityTests
 {
     [TestMethod]
     [DataRow(true)]
@@ -147,9 +147,9 @@ public sealed class VmImportSecurityTests
         metadata.Write(contents);
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateHardLinkW(string lpFileName, string lpExistingFileName, nint lpSecurityAttributes);
+    private static partial bool CreateHardLinkW(string lpFileName, string lpExistingFileName, nint lpSecurityAttributes);
 
     internal static byte[] BuildSyntheticVhdx(string? parentRelativePath = null)
     {

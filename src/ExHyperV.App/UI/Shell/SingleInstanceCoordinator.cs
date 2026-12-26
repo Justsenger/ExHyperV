@@ -1,3 +1,4 @@
+using ExHyperV.App.Diagnostics;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
@@ -369,7 +370,7 @@ internal sealed partial class SingleInstanceCoordinator : IDisposable
             using (existing)
             {
                 try { beforeSignal?.Invoke(); }
-                catch (Exception) { }
+                catch (Exception ex) { AppDiagnostics.Failure("SingleInstance", "BeforeSignalFailed", ex, TraceEventType.Warning); }
                 existing.Set();
                 return SignalOutcome.Signaled;
             }

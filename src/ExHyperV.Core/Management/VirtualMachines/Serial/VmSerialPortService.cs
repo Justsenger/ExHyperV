@@ -1,7 +1,6 @@
 using System.Management;
 using ExHyperV.Models;
 using ExHyperV.Tools;
-using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Services;
 
@@ -55,19 +54,19 @@ public static class VmSerialPortService
         if (string.IsNullOrEmpty(normalized)) return null;
         const string prefix = @"\\.\pipe\";
         if (!normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return R.Serial_Error_LocalPipeOnly;
+            return SR.Serial_Error_LocalPipeOnly;
 
         ReadOnlySpan<char> name = normalized.AsSpan(prefix.Length);
         if (name.IsWhiteSpace())
-            return R.Serial_Error_PipeNameEmpty;
+            return SR.Serial_Error_PipeNameEmpty;
         foreach (Range range in name.Split('\\'))
         {
             var segment = name[range];
             if (segment.IsEmpty || segment is "." or "..")
-                return R.Serial_Error_PipeInvalidSegment;
+                return SR.Serial_Error_PipeInvalidSegment;
             foreach (char c in segment)
                 if (c < ' ' || c is ':' or '/' or '*' or '?' or '"' or '<' or '>' or '|')
-                    return R.Serial_Error_PipeInvalidChars;
+                    return SR.Serial_Error_PipeInvalidChars;
         }
         return null;
     }
@@ -78,7 +77,7 @@ public static class VmSerialPortService
     public static async Task<ApiResponse<List<VmSerialPort>>> GetSerialPortsAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<List<VmSerialPort>>.Fail(R.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<List<VmSerialPort>>.Fail(SR.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument);
 
         var vssdResponse = await WmiApi.QueryFirstAsync(
             $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
@@ -88,7 +87,7 @@ public static class VmSerialPortService
             return ApiResponse<List<VmSerialPort>>.Fail(
                 vssdResponse.Error, vssdResponse.Code, vssdResponse.ErrorSource, vssdResponse.Exception, vssdResponse.ErrorKind);
         if (!vssdResponse.HasData)
-            return ApiResponse<List<VmSerialPort>>.Fail(R.Serial_Error_VmConfigNotFound, kind: ApiErrorKind.NotFound);
+            return ApiResponse<List<VmSerialPort>>.Fail(SR.Serial_Error_VmConfigNotFound, kind: ApiErrorKind.NotFound);
 
         string escapedSettingId = WmiApi.Escape(vssdResponse.Data!);
         var portsResponse = await WmiApi.QueryAsync(
@@ -115,9 +114,9 @@ public static class VmSerialPortService
     public static Task<ApiResponse> SetPipePathAsync(Guid vmId, int portNumber, string? pipePath)
     {
         if (vmId == Guid.Empty)
-            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument));
         if (portNumber is not (1 or 2))
-            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_InvalidPortNumber, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Serial_Error_InvalidPortNumber, kind: ApiErrorKind.InvalidArgument));
 
         string normalizedPipe = NormalizePipePath(pipePath);
         if (GetPipePathError(normalizedPipe) is { } pipeError)
@@ -134,9 +133,9 @@ public static class VmSerialPortService
     public static Task<ApiResponse> SetDebuggerModeAsync(Guid vmId, int portNumber, bool enabled)
     {
         if (vmId == Guid.Empty)
-            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument));
         if (portNumber is not (1 or 2))
-            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_InvalidPortNumber, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Serial_Error_InvalidPortNumber, kind: ApiErrorKind.InvalidArgument));
 
         return ModifyPortAsync(vmId, portNumber, normalizedPipe: null, updatePipe: false, debuggerMode: enabled);
     }
@@ -150,11 +149,11 @@ public static class VmSerialPortService
     public static Task<ApiResponse> SetPortSettingsAsync(Guid vmId, int portNumber, string? pipePath, bool? debuggerMode)
     {
         if (vmId == Guid.Empty || portNumber is not (1 or 2))
-            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_VmAndPortRequired, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Serial_Error_VmAndPortRequired, kind: ApiErrorKind.InvalidArgument));
         if (GetPipePathError(pipePath) is { } error)
             return Task.FromResult(ApiResponse.Fail(error, kind: ApiErrorKind.InvalidArgument));
         if (debuggerMode == true && string.IsNullOrWhiteSpace(pipePath))
-            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_DebuggerRequiresPipe, kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Serial_Error_DebuggerRequiresPipe, kind: ApiErrorKind.InvalidArgument));
         return ModifyPortAsync(vmId, portNumber, NormalizePipePath(pipePath), true, debuggerMode);
     }
 
@@ -165,7 +164,7 @@ public static class VmSerialPortService
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData)
                 return state.Success
-                    ? ApiResponse.Fail(R.Serial_Error_VmNotFound, kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Serial_Error_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
 
             var condition = GetModificationCondition(state.Data!.State);
@@ -178,10 +177,10 @@ public static class VmSerialPortService
 
             var target = portsResponse.Data!.FirstOrDefault(p => p.PortNumber == portNumber);
             if (target == null)
-                return ApiResponse.Fail(string.Format(R.Serial_Error_PortNotFound, portNumber), kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Serial_Error_PortNotFound(portNumber), kind: ApiErrorKind.NotFound);
 
             if (debuggerMode.HasValue && !target.DebuggerModeAvailable)
-                return ApiResponse.Fail(R.Serial_Error_DebuggerModeUnsupported, kind: ApiErrorKind.Unsupported);
+                return ApiResponse.Fail(SR.Serial_Error_DebuggerModeUnsupported, kind: ApiErrorKind.Unsupported);
 
             string escapedId = WmiApi.Escape(target.WmiInstanceId);
             return await WmiApi.WithObjectAsync(

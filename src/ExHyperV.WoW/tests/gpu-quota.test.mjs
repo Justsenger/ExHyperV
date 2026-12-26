@@ -489,3 +489,28 @@ test('live gpu quota session scans partitions, posts apply/remove REST payload, 
   assert.ok(removeCall);
   assert.equal(removeCall.body.partitionId, '11111111-1111-1111-1111-111111111111');
 });
+
+test('DiskPartitionInfo public contract exports PartitionGuid and all fields consumed by WoW quota scan', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const apiUrl = new URL('../../ExHyperV.Core/Contracts/API.json', import.meta.url);
+  const apiDoc = JSON.parse(await readFile(apiUrl, 'utf8'));
+  const diskPartitionType = apiDoc.types.find((t) => t.uid === 'T:ExHyperV.Models.DiskPartitionInfo');
+  assert.ok(diskPartitionType, 'DiskPartitionInfo must exist in Core public API.json');
+  const exportedProps = new Set(
+    (diskPartitionType.members || [])
+      .filter((m) => String(m.uid || '').startsWith('P:'))
+      .map((m) => m.name)
+  );
+  for (const required of [
+    'PartitionGuid',
+    'PartitionNumber',
+    'SizeInBytes',
+    'OsType',
+    'TypeDescription',
+    'DiskPath',
+    'DiskDisplayName',
+    'IsBitLocker'
+  ]) {
+    assert.ok(exportedProps.has(required), `DiskPartitionInfo must publicly export ${required} for Server ApiCodec serialization`);
+  }
+});

@@ -283,7 +283,7 @@ internal static class DismApi
 // ══════════════════════════════════════════════════════════════════
 //  NativeMethods — dismapi.dll P/Invoke 声明
 // ══════════════════════════════════════════════════════════════════
-internal static class DismNativeMethods
+internal static partial class DismNativeMethods
 {
     public const string DISM_ONLINE_IMAGE = "DISM_{53BFAE52-B167-4E2F-A258-0A37B57FF845}";
 
@@ -302,28 +302,28 @@ internal static class DismNativeMethods
         internal uint CustomPropertyCount;
     }
 
-    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)]
-    public static extern int DismInitialize(
+    [LibraryImport("dismapi.dll")]
+    public static partial int DismInitialize(
         DismLogLevel logLevel,
         [MarshalAs(UnmanagedType.LPWStr)] string? logFilePath,
         [MarshalAs(UnmanagedType.LPWStr)] string? scratchDirectory);
 
-    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)]
-    public static extern int DismOpenSession(
+    [LibraryImport("dismapi.dll")]
+    public static partial int DismOpenSession(
         [MarshalAs(UnmanagedType.LPWStr)] string imagePath,
         [MarshalAs(UnmanagedType.LPWStr)] string? windowsDirectory,
         [MarshalAs(UnmanagedType.LPWStr)] string? systemDrive,
         out uint session);
 
-    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)]
-    internal static extern int DismGetFeatureInfo(uint session, string featureName,
+    [LibraryImport("dismapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int DismGetFeatureInfo(uint session, string featureName,
         string? identifier, DismPackageIdentifier packageIdentifier, out nint featureInfo);
 
-    [DllImport("dismapi.dll")]
-    internal static extern int DismDelete(nint structure);
+    [LibraryImport("dismapi.dll")]
+    internal static partial int DismDelete(nint structure);
 
-    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)]
-    public static extern int DismAddPackage(
+    [LibraryImport("dismapi.dll")]
+    public static partial int DismAddPackage(
         uint session,
         [MarshalAs(UnmanagedType.LPWStr)] string packagePath,
         [MarshalAs(UnmanagedType.Bool)] bool ignoreCheck,
@@ -332,8 +332,8 @@ internal static class DismNativeMethods
         nint progress,
         nint userData);
 
-    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)]
-    public static extern int DismEnableFeature(
+    [LibraryImport("dismapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int DismEnableFeature(
         uint session,
         [MarshalAs(UnmanagedType.LPWStr)] string featureName,
         [MarshalAs(UnmanagedType.LPWStr)] string? identifier,
@@ -346,8 +346,8 @@ internal static class DismNativeMethods
         nint progress,
         nint userData);
 
-    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)]
-    public static extern int DismDisableFeature(
+    [LibraryImport("dismapi.dll")]
+    public static partial int DismDisableFeature(
         uint session,
         [MarshalAs(UnmanagedType.LPWStr)] string featureName,
         [MarshalAs(UnmanagedType.LPWStr)] string? packageName,
@@ -356,9 +356,9 @@ internal static class DismNativeMethods
         nint progress,
         nint userData);
 
-    [DllImport("dismapi.dll")]
-    public static extern int DismCloseSession(uint session);
+    [LibraryImport("dismapi.dll")]
+    public static partial int DismCloseSession(uint session);
 
-    [DllImport("dismapi.dll")]
-    public static extern int DismShutdown();
+    [LibraryImport("dismapi.dll")]
+    public static partial int DismShutdown();
 }

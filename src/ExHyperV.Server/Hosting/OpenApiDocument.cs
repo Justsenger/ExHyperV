@@ -138,6 +138,10 @@ internal static class OpenApiDocument
         Route("post", devicePath + "usb/assign", L.Get("OpenApi_PostDeviceUsbAssign"), devices, selection);
         Route("post", devicePath + "usb/return", L.Get("OpenApi_PostDeviceUsbReturn"), devices, selection);
         Route("post", devicePath + "usb/recover", L.Get("OpenApi_PostDeviceUsbRecover"), devices, selection);
+        var guestTools = Shape(("available", Flag), ("mounted", Flag), ("canChange", Flag));
+        Route("get", "/vms/{vmId}/console/guest-tools", L.Get("OpenApi_GetConsoleGuestTools"), guestTools);
+        Route("post", "/vms/{vmId}/console/guest-tools/mount", L.Get("OpenApi_PostConsoleGuestToolsMount"), guestTools);
+        Route("post", "/vms/{vmId}/console/guest-tools/eject", L.Get("OpenApi_PostConsoleGuestToolsEject"), guestTools);
         Route("get", "/host/fs", L.Get("OpenApi_GetHostFs"),
             Shape(("currentPath", Text), ("parentPath", Text), ("truncated", Flag), ("entries", ArrayOf(Shape(("name", Text), ("fullPath", Text), ("isDirectory", Flag), ("kind", Text))))),
             queries: [Query("path", Text), Query("kind", Text), Query("ext", Text)]);

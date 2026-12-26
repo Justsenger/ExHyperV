@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.ConsoleIpc;
 
-internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Action<ulong> close) : IConsoleGpuDelivery
+internal sealed partial class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Action<ulong> close) : IConsoleGpuDelivery
 {
     private sealed record Slot(long Adapter, int Width, int Height, SafeFileHandle Handle);
     private readonly Dictionary<int, Slot> slots = [];
@@ -248,6 +248,8 @@ internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Ac
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")] private static extern bool DuplicateHandle(nint from, SafeFileHandle source, nint to,
-        out SafeFileHandle result, uint access, bool inherit, uint options);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DuplicateHandle(nint from, SafeFileHandle source, nint to,
+        out SafeFileHandle result, uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint options);
 }

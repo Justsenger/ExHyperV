@@ -1,7 +1,6 @@
 using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using ExHyperV.Models;
 using ExHyperV.Tools;
@@ -343,7 +342,7 @@ namespace ExHyperV.Services
                 return new([], [state.Success ? SR.Gpu_VmMustBeOffForPartitionScan : state.Error], []);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) return new([], [storage.Error], []);
-            var targets = storage.Data!.Where(i => i.DriveType == "HardDisk").Select(i => new VmDiskTarget
+            var targets = storage.Data!.Where(IsEligibleGpuDiskAttachment).Select(i => new VmDiskTarget
             {
                 IsPhysical = i.DiskType == "Physical",
                 Path = i.PathOrDiskNumber,
@@ -499,11 +498,11 @@ namespace ExHyperV.Services
                 if (paths.Length != 1) return false;
                 string volumeGuidPath = paths[0];
 
-                var fsName = new StringBuilder(64);
-                if (!GetVolumeInformationW(volumeGuidPath, null, 0, out _, out _, out _, fsName, (uint)fsName.Capacity))
+                Span<char> fsName = stackalloc char[64];
+                if (!GetVolumeInformationW(volumeGuidPath, default, 0, out _, out _, out _, fsName, (uint)fsName.Length))
                     return false;
 
-                return fsName.ToString().Equals("NTFS", StringComparison.OrdinalIgnoreCase);
+                return NativeText.UntilNull(fsName).Equals("NTFS", StringComparison.OrdinalIgnoreCase);
             }
             catch
             {
@@ -511,17 +510,23 @@ namespace ExHyperV.Services
             }
         }
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        private static extern bool GetVolumeInformationW(
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetVolumeInformationW(
             string lpRootPathName,
-            StringBuilder? lpVolumeNameBuffer,
+            Span<char> lpVolumeNameBuffer,
             uint nVolumeNameSize,
             out uint lpVolumeSerialNumber,
             out uint lpMaximumComponentLength,
             out uint lpFileSystemFlags,
-            StringBuilder lpFileSystemNameBuffer,
+            Span<char> lpFileSystemNameBuffer,
             uint nFileSystemNameSize);
+
+        internal static bool IsEligibleGpuDiskAttachment(VmStorageAttachment item)
+            => item.DriveType == "HardDisk"
+               && !item.IsPassthroughStale
+               && (item.DiskType != "Physical" || item.DiskNumber >= 0);
 
         private static async Task VerifyDiskTargetAsync(Guid vmId, VmDiskTarget target)
         {
@@ -530,7 +535,7 @@ namespace ExHyperV.Services
                 throw new InvalidOperationException(SR.Gpu_VmNotOffDiskOperationStopped);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) throw new IOException(storage.Error);
-            if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
+            if (!storage.Data!.Any(item => IsEligibleGpuDiskAttachment(item) &&
                 (item.DiskType == "Physical") == target.IsPhysical &&
                 (target.IsPhysical ? item.DiskNumber == target.PhysicalDiskNumber :
                     string.Equals(item.PathOrDiskNumber, target.Path, StringComparison.OrdinalIgnoreCase))))
@@ -627,7 +632,7 @@ namespace ExHyperV.Services
             if (!hosts.HasData) return ApiResponse.Fail(hosts.Error, hosts.Code, hosts.ErrorSource, hosts.Exception, hosts.ErrorKind);
             var current = hosts.Data!.FirstOrDefault(item => string.Equals(item.InstanceId, gpu.InstanceId, StringComparison.OrdinalIgnoreCase));
             if (current is null || string.IsNullOrEmpty(current.PartitionableGpuPath))
-                return ApiResponse.Fail(Properties.Resources.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
             return (await AssignGpuPartitionWithOwnershipAsync(vmId, current.PartitionableGpuPath)).Response;
         }
 
@@ -660,7 +665,7 @@ namespace ExHyperV.Services
                 var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
                 if (!vmState.HasData)
                     return new(vmState.Success
-                        ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                        ? ApiResponse.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound)
                         : ApiResponse.FromFailure(vmState));
                 var condition = GetPartitionModificationCondition(vmState.Data.State);
                 if (!condition.CanModify)
@@ -669,15 +674,15 @@ namespace ExHyperV.Services
                 var gpuResp = await WmiApi.QueryAsync(
                     "SELECT * FROM Msvm_PartitionableGpu",
                     obj => new { WmiPath = obj.Path.Path, Name = obj["Name"]?.ToString() ?? "" });
-                if (!gpuResp.HasData) return new(ApiResponse.Fail(Properties.Resources.Error_Gpu_NoPartition));
+                if (!gpuResp.HasData) return new(ApiResponse.Fail(SR.Error_Gpu_NoPartition));
                 var matched = gpuResp.Data.FirstOrDefault(g =>
                     string.Equals(g.Name, gpuInstancePath, StringComparison.OrdinalIgnoreCase));
-                if (matched == null) return new(ApiResponse.Fail(Properties.Resources.Error_Gpu_NoPartition));
+                if (matched == null) return new(ApiResponse.Fail(SR.Error_Gpu_NoPartition));
                 string gpuWmiPath = matched.WmiPath;
 
                 var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
                 using var template = VmGpuPartitionHotSwap.FindDefaultPartitionTemplate(ms);
-                if (template == null) return new(ApiResponse.Fail(Properties.Resources.Error_Gpu_NoPartition));
+                if (template == null) return new(ApiResponse.Fail(SR.Error_Gpu_NoPartition));
 
                 template["InstanceID"] = null;
                 template["HostResource"] = new string[] { gpuWmiPath };
@@ -686,7 +691,7 @@ namespace ExHyperV.Services
                 var vmSettingResp = await WmiApi.QueryFirstAsync(
                     $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                     obj => obj.Path.Path);
-                if (!vmSettingResp.HasData) return new(ApiResponse.Fail(Properties.Resources.Error_Vm_GetSettings));
+                if (!vmSettingResp.HasData) return new(ApiResponse.Fail(SR.Error_Vm_GetSettings));
 
                 var aligned = await VmMemoryService.AlignDynamicMemoryMinimumToStartupIfNeededAsync(vmId).ConfigureAwait(false);
                 if (!aligned.Success) return new(aligned);
@@ -726,25 +731,25 @@ namespace ExHyperV.Services
                 if (paths.Length == 0 && !result.Response.Success && !result.OutcomeUnknown)
                     return new(result.Response);
                 if (paths.Length != 1)
-                    return new(ApiResponse.Fail(result.Response.Success ? Properties.Resources.Warn_Gpu_RollbackAdapterNotIdentified : result.Response.Error,
+                    return new(ApiResponse.Fail(result.Response.Success ? SR.Warn_Gpu_RollbackAdapterNotIdentified : result.Response.Error,
                         result.Response.Code, result.Response.ErrorSource, result.Response.Exception, ApiErrorKind.OutcomeUnknown),
                         OwnershipUncertain: true);
 
                 var path = new ManagementPath(paths[0]);
                 if (!string.Equals(path.ClassName, "Msvm_GpuPartitionSettingData", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(Properties.Resources.Warn_Gpu_RollbackAdapterNotIdentified);
+                    throw new InvalidOperationException(SR.Warn_Gpu_RollbackAdapterNotIdentified);
                 using var created = new ManagementObject(ms, path, null);
                 created.Get();
                 string adapterId = created["InstanceID"]?.ToString() ?? "";
                 var currentAdapters = await TryGetVmGpuAdaptersAsync(vmId, allowDisplayFallback: false);
                 if (!currentAdapters.Success || string.IsNullOrWhiteSpace(adapterId)
                     || !currentAdapters.Adapters.Any(adapter => string.Equals(adapter.Id, adapterId, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException(Properties.Resources.Warn_Gpu_RollbackAdapterNotIdentified);
+                    throw new InvalidOperationException(SR.Warn_Gpu_RollbackAdapterNotIdentified);
 
                 createdAdapterId = adapterId;
                 ownershipUncertain = result.OutcomeUnknown;
                 if (ownershipUncertain || !result.Response.Success)
-                    return new(ApiResponse.Fail(result.Response.Success ? Properties.Resources.Warn_Gpu_RollbackAdapterNotIdentified : result.Response.Error,
+                    return new(ApiResponse.Fail(result.Response.Success ? SR.Warn_Gpu_RollbackAdapterNotIdentified : result.Response.Error,
                         result.Response.Code, result.Response.ErrorSource, result.Response.Exception,
                         ownershipUncertain ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired),
                         createdAdapterId, ownershipUncertain);
@@ -778,7 +783,7 @@ namespace ExHyperV.Services
             var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!vmState.HasData)
                 return vmState.Success
-                    ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(SR.Error_Vm_NotFound(vmId), kind: ApiErrorKind.NotFound)
                     : ApiResponse.FromFailure(vmState);
             var condition = GetPartitionModificationCondition(vmState.Data.State);
             if (!condition.CanModify)

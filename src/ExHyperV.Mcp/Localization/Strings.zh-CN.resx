@@ -22,11 +22,13 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
 --version（-v、-V）查看版本与 CPU 架构，--help（-h）查看本帮助。
 --api-catalog 导出当前 Core 的完整 API 目录，--contract-fingerprint 输出契约指纹，--verify-contracts 校验契约基线。
 --doctor 检查本机，--print-config 生成客户端配置。两者默认使用 --access read 只读接入。
---access read 只读，--access manage 允许管理。使用 capability_search 按需查找工具。--tools 按名称授权，清单加 @read 可保留允许范围内的全部查询，--toolsets core,host,vm,devices,console,utilities 按组筛选。
+--access read 只读，--access manage 允许管理。使用 capability_search 按需查找工具。--tools 按名称授权，清单加 @read 可保留允许范围内的全部查询，--toolsets core,host,vm,devices,console,utilities,guest 按组筛选。
 无参数启动与 --access read 一致。--profile 可选 full（全部工具）、computer-use（桌面操控及配套管理）、vm-manage（不含控制台的虚拟机管理）。
 --loading auto 按需发现，all 直接列出授权范围内的工具。默认 --profile full --access read --loading auto，三项可自由组合。
 --text-only-vision 省略截图像素并输出结构化编号与变化文本（也可设 EXHYPERV_MCP_TEXT_ONLY=1）。
 --allowed-iso-paths &lt;目录1,目录2&gt; 限制临时 ISO 可读取的宿主机目录（也可通过 EXHYPERV_MCP_ISO_ROOTS 设置）。
+--vm-write-allowlist 限制写入和全部控制台操作（EXHYPERV_MCP_VM_WRITE_ALLOWLIST）。
+--allowed-vhd-paths 指定可操作的磁盘目录（EXHYPERV_MCP_VHD_ROOTS）。
 --vm-allowlist &lt;GUID或通配名,...&gt; 按 GUID 或名称通配符限制可访问的虚拟机范围（也可通过 EXHYPERV_MCP_VM_ALLOWLIST 设置）。</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -105,7 +107,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>检查点已恢复。请重新连接控制台并核对桌面，不要重复恢复。</value>
   </data>
   <data name="Api_SearchAliases" xml:space="preserve">
-    <value>虚拟机,内存,处理器,检查点,快照,分区,显卡,网卡,交换机,查询,读取,设置</value>
+    <value>虚拟机,内存,处理器,检查点,快照,分区,显卡,网卡,交换机,查询,读取,设置,直通</value>
   </data>
   <data name="Err_DuplicateLookupKey" xml:space="preserve">
     <value>请只用 lookupKey 查询原收据。</value>
@@ -357,7 +359,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>发现可用能力</value>
   </data>
   <data name="Tool_capability_search_Desc" xml:space="preserve">
-    <value>按任务搜索工具和参数，未命中时自动查找底层方法。完整工具名返回全部参数定义。</value>
+    <value>按任务搜索 Hyper-V 工具与参数（虚拟机、GPU-PV、PCIe/DDA 直通、磁盘与 VHD、网络、导入导出、控制台、来宾执行），未命中时自动查找底层方法。完整工具名返回全部参数定义。</value>
   </data>
   <data name="Tool_capability_query_Title" xml:space="preserve">
     <value>执行查询</value>
@@ -375,7 +377,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>--profile 请使用 full、computer-use 或 vm-manage。</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
-    <value>--toolsets 使用 core, host, vm, devices, console, utilities，可用逗号组合。</value>
+    <value>--toolsets 使用 core, host, vm, devices, console, utilities, guest，可用逗号组合。</value>
   </data>
   <data name="Err_InvalidTransport" xml:space="preserve">
     <value>--transport 可填写 stdio 或 http。</value>
@@ -3060,5 +3062,353 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Intent_Network" xml:space="preserve">
     <value>网卡,网络适配器</value>
+  </data>
+  <data name="Scope_VhdRoots" xml:space="preserve">
+    <value>请使用专用磁盘工具，目录须经 --allowed-vhd-paths 授权</value>
+  </data>
+  <data name="Scope_Write" xml:space="preserve">
+    <value>此操作需要已授权的虚拟机编号</value>
+  </data>
+  <data name="Guest_Credential" xml:space="preserve">
+    <value>当前账户无法使用此凭据</value>
+  </data>
+  <data name="Guest_Timeout" xml:space="preserve">
+    <value>操作超时，请检查已完成的部分</value>
+  </data>
+  <data name="Tool_guest_credential_set_Title" xml:space="preserve">
+    <value>保存虚拟机凭据</value>
+  </data>
+  <data name="Tool_guest_credential_set_Desc" xml:space="preserve">
+    <value>为当前账户加密保存 Windows 凭据，请通过可信本地客户端输入密码</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_userName" xml:space="preserve">
+    <value>Windows 账户名</value>
+  </data>
+  <data name="Tool_guest_credential_set_Param_password" xml:space="preserve">
+    <value>仅配置凭据时提供的密码</value>
+  </data>
+  <data name="Tool_guest_credential_list_Title" xml:space="preserve">
+    <value>列出凭据名</value>
+  </data>
+  <data name="Tool_guest_credential_list_Desc" xml:space="preserve">
+    <value>列出保存的名称，不解密凭据</value>
+  </data>
+  <data name="Tool_guest_credential_list_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Title" xml:space="preserve">
+    <value>移除虚拟机凭据</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Desc" xml:space="preserve">
+    <value>从当前服务移除指定凭据</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_guest_credential_remove_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Guest_Failed" xml:space="preserve">
+    <value>Windows 虚拟机操作失败，请检查连接和指定账户</value>
+  </data>
+  <data name="Guest_Desktop" xml:space="preserve">
+    <value>没有与指定账户匹配的 Windows 交互会话</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Title" xml:space="preserve">
+    <value>在 Windows 虚拟机内执行命令</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Desc" xml:space="preserve">
+    <value>通过 PowerShell Direct 执行脚本或程序，交互模式要求指定账户已登录</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaVmId" xml:space="preserve">
+    <value>访问嵌套虚拟机时指定中间虚拟机编号</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_viaCredentialRef" xml:space="preserve">
+    <value>中间虚拟机的凭据名</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_script" xml:space="preserve">
+    <value>PowerShell 脚本，不能与 command 同时提供</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_command" xml:space="preserve">
+    <value>虚拟机内的可执行程序</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_args" xml:space="preserve">
+    <value>程序参数数组</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_workingDirectory" xml:space="preserve">
+    <value>虚拟机内的工作目录</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_environment" xml:space="preserve">
+    <value>进程环境变量</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_outputFormat" xml:space="preserve">
+    <value>返回 text 文本或将标准输出解析为 json</value>
+  </data>
+  <data name="Tool_vm_guest_exec_Param_session" xml:space="preserve">
+    <value>选择 service 服务会话或 interactive 交互会话</value>
+  </data>
+  <data name="Guest_File" xml:space="preserve">
+    <value>文件传输失败或超过限额，仅列出已校验的文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Title" xml:space="preserve">
+    <value>向虚拟机发送文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Desc" xml:space="preserve">
+    <value>复制文件或目录并校验 SHA-256，每次最多 4 GiB</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaVmId" xml:space="preserve">
+    <value>访问嵌套虚拟机时指定中间虚拟机编号</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_viaCredentialRef" xml:space="preserve">
+    <value>中间虚拟机的凭据名</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_hostPath" xml:space="preserve">
+    <value>宿主机上授权共享目录内的文件或目录路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_guestPath" xml:space="preserve">
+    <value>虚拟机内文件或目录的绝对路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_recursive" xml:space="preserve">
+    <value>递归复制目录</value>
+  </data>
+  <data name="Tool_vm_guest_file_push_Param_overwrite" xml:space="preserve">
+    <value>校验通过后替换已有文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Title" xml:space="preserve">
+    <value>从虚拟机取回文件</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Desc" xml:space="preserve">
+    <value>复制文件或目录并校验 SHA-256，每次最多 4 GiB</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaVmId" xml:space="preserve">
+    <value>访问嵌套虚拟机时指定中间虚拟机编号</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_viaCredentialRef" xml:space="preserve">
+    <value>中间虚拟机的凭据名</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_hostPath" xml:space="preserve">
+    <value>宿主机上授权共享目录内的文件或目录路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_guestPath" xml:space="preserve">
+    <value>虚拟机内文件或目录的绝对路径</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_recursive" xml:space="preserve">
+    <value>递归复制目录</value>
+  </data>
+  <data name="Tool_vm_guest_file_pull_Param_overwrite" xml:space="preserve">
+    <value>校验通过后替换已有文件</value>
+  </data>
+  <data name="Tool_vm_guest_status_Title" xml:space="preserve">
+    <value>检查虚拟机就绪状态</value>
+  </data>
+  <data name="Tool_vm_guest_status_Desc" xml:space="preserve">
+    <value>查询电源、心跳、键值交换、磁盘合并和可选的 Windows 会话状态</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_guest_status_Param_probeGuest" xml:space="preserve">
+    <value>运行时使用 PowerShell Direct 探测</value>
+  </data>
+  <data name="Tool_vm_wait_Title" xml:space="preserve">
+    <value>等待虚拟机就绪</value>
+  </data>
+  <data name="Tool_vm_wait_Desc" xml:space="preserve">
+    <value>等待指定条件，超时保留最后一次状态</value>
+  </data>
+  <data name="Tool_vm_wait_Param_credentialRef" xml:space="preserve">
+    <value>凭据名，默认为 admin</value>
+  </data>
+  <data name="Tool_vm_wait_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_wait_Param_condition" xml:space="preserve">
+    <value>可选条件为 off、running、heartbeat、exec-ready、desktop-ready 或 merge-done</value>
+  </data>
+  <data name="Tool_vm_power_Param_timeoutSeconds" xml:space="preserve">
+    <value>正常关机超时秒数，超时不会强制断电</value>
+  </data>
+  <data name="Tool_vm_power_Param_credentialRef" xml:space="preserve">
+    <value>正常关机诊断使用的凭据名</value>
+  </data>
+  <data name="Disk_Unsafe" xml:space="preserve">
+    <value>无法确认磁盘归属、父链或独占状态</value>
+  </data>
+  <data name="Disk_Target" xml:space="preserve">
+    <value>请选择一个 VHDX 或允许直通的脱机物理盘，并指定匹配的 SCSI 槽位</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Title" xml:space="preserve">
+    <value>创建差异磁盘</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Desc" xml:space="preserve">
+    <value>在已授权目录创建 VHDX，不挂接到虚拟机</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_childPath" xml:space="preserve">
+    <value>新建 VHDX 的绝对路径</value>
+  </data>
+  <data name="Tool_vhd_create_differencing_Param_parentPath" xml:space="preserve">
+    <value>仅用于读取的父盘路径</value>
+  </data>
+  <data name="Tool_vhd_delete_Title" xml:space="preserve">
+    <value>删除托管差异磁盘</value>
+  </data>
+  <data name="Tool_vhd_delete_Desc" xml:space="preserve">
+    <value>只删除有匹配创建收据且未被引用的差异磁盘</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vhd_delete_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_inspect_Title" xml:space="preserve">
+    <value>检查虚拟磁盘</value>
+  </data>
+  <data name="Tool_vhd_inspect_Desc" xml:space="preserve">
+    <value>查询格式、父链和虚拟机引用情况</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vhd_inspect_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Title" xml:space="preserve">
+    <value>挂接磁盘</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Desc" xml:space="preserve">
+    <value>按 SCSI 槽位挂接已有 VHDX 或物理盘</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_location" xml:space="preserve">
+    <value>SCSI 槽位，范围为 0 到 63</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>脱机物理盘编号，与路径互斥</value>
+  </data>
+  <data name="Tool_vm_disk_attach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI 控制器编号，范围为 0 到 3</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Title" xml:space="preserve">
+    <value>移除磁盘</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Desc" xml:space="preserve">
+    <value>按 SCSI 槽位移除已有 VHDX 或物理盘</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_path" xml:space="preserve">
+    <value>VHDX 绝对路径</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_location" xml:space="preserve">
+    <value>SCSI 槽位，范围为 0 到 63</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_physicalDiskNumber" xml:space="preserve">
+    <value>脱机物理盘编号，与路径互斥</value>
+  </data>
+  <data name="Tool_vm_disk_detach_Param_controllerNumber" xml:space="preserve">
+    <value>SCSI 控制器编号，范围为 0 到 3</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_adapterId" xml:space="preserve">
+    <value>网卡查询返回的设备编号，修改时必填</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_macSpoofingAllowed" xml:space="preserve">
+    <value>只修改指定网卡的 MAC 地址欺骗开关</value>
+  </data>
+  <data name="Tool_vm_network_adapters_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Record_Backend" xml:space="preserve">
+    <value>会话不可用或后端不匹配</value>
+  </data>
+  <data name="Record_Stopped" xml:space="preserve">
+    <value>录制提前结束，请检查已保存的帧和停止原因</value>
+  </data>
+  <data name="Tool_console_record_Title" xml:space="preserve">
+    <value>录制控制台画面事件</value>
+  </data>
+  <data name="Tool_console_record_Desc" xml:space="preserve">
+    <value>指定会话或临时连接虚拟机，以 JSONL 记录逐帧时间并按间隔保存 PNG</value>
+  </data>
+  <data name="Tool_console_record_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_console_record_Param_sessionId" xml:space="preserve">
+    <value>已有控制台会话编号，与 vmId 互斥</value>
+  </data>
+  <data name="Tool_console_record_Param_backend" xml:space="preserve">
+    <value>新连接的后端或已有会话必须匹配的后端</value>
+  </data>
+  <data name="Tool_console_record_Param_durationSeconds" xml:space="preserve">
+    <value>录制时长，单位为秒</value>
+  </data>
+  <data name="Tool_console_record_Param_imageEvery" xml:space="preserve">
+    <value>保存首帧后每隔指定帧数保存，1 为全量，0 为仅记录元数据</value>
+  </data>
+  <data name="Offline_Failed" xml:space="preserve">
+    <value>离线操作失败，请检查挂载、功能和清理结果</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Title" xml:space="preserve">
+    <value>检查离线挂载</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Desc" xml:space="preserve">
+    <value>临时只读挂载 VHDX，识别 Windows 卷并卸载</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_path" xml:space="preserve">
+    <value>已授权的本地 VHDX 路径</value>
+  </data>
+  <data name="Tool_vhd_mount_offline_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Title" xml:space="preserve">
+    <value>离线启用 Windows 功能</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Desc" xml:space="preserve">
+    <value>在未使用的托管差异磁盘上启用 Windows 功能，结束后卸载</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_path" xml:space="preserve">
+    <value>已授权的本地 VHDX 路径</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_timeoutSeconds" xml:space="preserve">
+    <value>超时秒数，范围为 1 到 3600</value>
+  </data>
+  <data name="Tool_vhd_enable_features_Param_features" xml:space="preserve">
+    <value>Windows 功能名，最多 32 项</value>
   </data>
 </root>

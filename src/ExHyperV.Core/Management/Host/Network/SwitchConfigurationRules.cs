@@ -1,5 +1,4 @@
 using ExHyperV.Models;
-using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Services;
 
@@ -16,7 +15,7 @@ public static class SwitchConfigurationRules
     /// <returns>受保护时的本地化错误，否则为 null。</returns>
     /// <param name="targetId">待删除交换机 ID。</param>
     public static string? GetDeletionError(string targetId) =>
-        IsDefaultSwitch(targetId) ? R.Warning_CannotModifyDefaultSwitch : null;
+        IsDefaultSwitch(targetId) ? SR.Warning_CannotModifyDefaultSwitch : null;
 
     /// <summary>判断指定连接模式是否要求上游网卡。</summary>
     /// <returns>桥接或 NAT 需要上游时为 true。</returns>
@@ -56,16 +55,16 @@ public static class SwitchConfigurationRules
         IReadOnlyList<SwitchInfo> existing, IEnumerable<SwitchUpstreamAdapter> physical, IEnumerable<SwitchUpstreamAdapter> bridgeable)
     {
         if (!Enum.IsDefined(mode) || mode == SwitchMode.Unknown) throw new ArgumentOutOfRangeException(nameof(mode));
-        if (string.IsNullOrWhiteSpace(name)) return R.AddSwitch_Validation_NameCannotBeEmpty;
+        if (string.IsNullOrWhiteSpace(name)) return SR.AddSwitch_Validation_NameCannotBeEmpty;
         if (existing.Any(s => s.SwitchName.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            return string.Format(R.AddSwitch_Validation_NameExists, name);
+            return SR.AddSwitch_Validation_NameExists(name);
         var available = GetAvailableCreationAdapters(mode, existing, physical, bridgeable);
-        if (RequiresUpstream(mode) && available.Count == 0) return R.AddSwitch_Validation_NoAdaptersForExternalOrNat;
-        if (!IsConfigurationComplete(mode, upstream)) return R.AddSwitch_Validation_AdapterRequiredForExternalOrNat;
+        if (RequiresUpstream(mode) && available.Count == 0) return SR.AddSwitch_Validation_NoAdaptersForExternalOrNat;
+        if (!IsConfigurationComplete(mode, upstream)) return SR.AddSwitch_Validation_AdapterRequiredForExternalOrNat;
         if (mode == SwitchMode.NAT && existing.Any(s => !IsDefaultSwitch(s.Id) && s.NatEngine is not (SwitchNatEngine.HcnManaged or SwitchNatEngine.WinNat) && s.SwitchType == SwitchMode.NAT))
-            return R.AddSwitch_Validation_OnlyOneNatAllowed;
+            return SR.AddSwitch_Validation_OnlyOneNatAllowed;
         if (RequiresUpstream(mode) && !available.Any(a => a.ConnectionId == upstream!.ConnectionId))
-            return R.Network_UpstreamMissing;
+            return SR.Network_UpstreamMissing;
         return null;
     }
 
@@ -76,13 +75,13 @@ public static class SwitchConfigurationRules
     /// <param name="existing">当前交换机配置。</param>
     public static string? GetRenameError(string targetId, string newName, IEnumerable<SwitchInfo> existing)
     {
-        if (IsDefaultSwitch(targetId)) return R.Warning_CannotModifyDefaultSwitch;
+        if (IsDefaultSwitch(targetId)) return SR.Warning_CannotModifyDefaultSwitch;
         string trimmed = (newName ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmed)) return R.AddSwitch_Validation_NameCannotBeEmpty;
+        if (string.IsNullOrEmpty(trimmed)) return SR.AddSwitch_Validation_NameCannotBeEmpty;
         if (existing.Any(s =>
             !string.Equals(s.Id.Trim('{', '}'), targetId.Trim('{', '}'), StringComparison.OrdinalIgnoreCase) &&
             s.SwitchName.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
-            return string.Format(R.AddSwitch_Validation_NameExists, trimmed);
+            return SR.AddSwitch_Validation_NameExists(trimmed);
         return null;
     }
 
@@ -96,14 +95,14 @@ public static class SwitchConfigurationRules
         IEnumerable<SwitchInfo> existing)
     {
         if (!Enum.IsDefined(mode) || mode == SwitchMode.Unknown) throw new ArgumentOutOfRangeException(nameof(mode));
-        if (IsDefaultSwitch(targetId)) return R.Warning_CannotModifyDefaultSwitch;
+        if (IsDefaultSwitch(targetId)) return SR.Warning_CannotModifyDefaultSwitch;
         var others = existing.Where(s => !string.Equals(s.Id.Trim('{', '}'), targetId.Trim('{', '}'), StringComparison.OrdinalIgnoreCase)).ToList();
         var nat = mode == SwitchMode.NAT
             ? others.FirstOrDefault(s => !IsDefaultSwitch(s.Id) && s.NatEngine is not (SwitchNatEngine.HcnManaged or SwitchNatEngine.WinNat) && s.SwitchType == SwitchMode.NAT) : null;
-        if (nat != null) return string.Format(R.Error_OnlyOneNatNetworkAllowed, nat.SwitchName);
+        if (nat != null) return SR.Error_OnlyOneNatNetworkAllowed(nat.SwitchName);
         var occupied = RequiresUpstream(mode) && upstream != null
             ? others.FirstOrDefault(s => s.Upstream?.ConnectionId == upstream.ConnectionId || s.Uplinks.Any(a => a.ConnectionId == upstream.ConnectionId)) : null;
-        return occupied == null ? null : string.Format(R.Error_PhysicalAdapterInUse, upstream, occupied.SwitchName);
+        return occupied == null ? null : SR.Error_PhysicalAdapterInUse(upstream, occupied.SwitchName);
     }
 }
 

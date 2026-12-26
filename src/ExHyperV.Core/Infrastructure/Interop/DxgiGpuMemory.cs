@@ -6,7 +6,7 @@ namespace ExHyperV.Tools;
 internal sealed record DxgiAdapterMemoryInfo(ulong? DedicatedVideoMemory, ulong? SharedSystemMemory);
 
 /// <summary>读取 DXGI DedicatedVideoMemory 与 SharedSystemMemory；D3DKMT 仅用于把适配器 LUID 精确关联到 PnP 实例。</summary>
-internal static class DxgiGpuMemory
+internal static partial class DxgiGpuMemory
 {
     internal static IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> ReadAdapterMemoryInfo()
         => ReadAdapterMemoryInfo(knownAdapters: null);
@@ -191,7 +191,7 @@ internal static class DxgiGpuMemory
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { CoreDiagnostics.Report("DxgiAdapterEnumerationFailed", TraceEventType.Verbose, error: ex); }
         finally { Release(factory); }
 
         var wddm = D3dkmtTelemetryReader.EnumerateWddmAdapters();
@@ -375,19 +375,19 @@ internal static class DxgiGpuMemory
     [StructLayout(LayoutKind.Sequential)]
     private struct PhysicalAdapterPnpKey { internal uint Index, KeyType; internal nint Destination, CharacterCount; }
 
-    private static class Native
+    private static partial class Native
     {
-        [DllImport("dxgi.dll", ExactSpelling = true)]
+        [LibraryImport("dxgi.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int CreateDXGIFactory1(ref Guid iid, out nint factory);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int CreateDXGIFactory1(ref Guid iid, out nint factory);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTOpenAdapterFromLuid(ref OpenAdapter adapter);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int D3DKMTOpenAdapterFromLuid(ref OpenAdapter adapter);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTQueryAdapterInfo(ref QueryAdapter query);
-        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static partial int D3DKMTQueryAdapterInfo(ref QueryAdapter query);
+        [LibraryImport("gdi32.dll")]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern int D3DKMTCloseAdapter(ref uint handle);
+        internal static partial int D3DKMTCloseAdapter(ref uint handle);
     }
 }

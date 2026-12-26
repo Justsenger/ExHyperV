@@ -7,20 +7,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, System.Drawing.Common
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class AppTestWindow {
-    [StructLayout(LayoutKind.Sequential)]
-    public struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-    [DllImport("user32")] public static extern uint GetDpiForWindow(IntPtr window);
-    [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr window);
-    [DllImport("user32")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
-    [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
-    [DllImport("user32")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+$helper = Join-Path $PSScriptRoot 'AppTestWindow.csproj'
+$assembly = Join-Path $OutputRoot 'interop/AppTestWindow.dll'
+if (-not ('AppTestWindow' -as [type])) {
+    dotnet build $helper --output (Split-Path $assembly) --configuration Release -p:RestoreLockedMode=true
+    if ($LASTEXITCODE) { throw 'Failed to build the desktop capture helper.' }
+    Add-Type -Path $assembly
 }
-'@
 
 function Find-Control([string]$Id) {
     $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)

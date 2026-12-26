@@ -301,6 +301,30 @@ export function initUiDesignWorkbench() {
             : true),
           isExternalExtensionAvailable: () => appCtx.extensions.available(),
           getExtensionReason: () => appCtx.extensions.reason(),
+          getConsoleGuestTools: async (vmId) => {
+            if (!vmId || !appCtx.extensions.available()) return { available: false, mounted: false, canChange: false };
+            if (!serverAdapter.isLive) {
+              state.demoGuestToolsByVm ??= new Map();
+              const mounted = Boolean(state.demoGuestToolsByVm.get(vmId));
+              return { available: true, mounted, canChange: true };
+            }
+            try {
+              return await serverAdapter.client.consoleGuestTools(vmId);
+            } catch {
+              return { available: false, mounted: false, canChange: false };
+            }
+          },
+          toggleConsoleGuestTools: async (vmId, mounted) => {
+            if (!serverAdapter.isLive) {
+              state.demoGuestToolsByVm ??= new Map();
+              const nextMounted = !mounted;
+              state.demoGuestToolsByVm.set(vmId, nextMounted);
+              return { available: true, mounted: nextMounted, canChange: true };
+            }
+            return mounted
+              ? await serverAdapter.client.ejectConsoleGuestTools(vmId)
+              : await serverAdapter.client.mountConsoleGuestTools(vmId);
+          },
           executeVmPowerAction: async (vmId, action) => {
             if (!serverAdapter.isLive) return false;
             await serverAdapter.executeVmPower(vmId, action);

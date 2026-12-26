@@ -112,7 +112,7 @@ public static partial class VmConsoleSupportService
         {
 
         using var vm = WmiApi.GetVmComputerSystem(vmId);
-        if (vm == null) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+        if (vm == null) return ApiResponse.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
         var state = VmConfigurationState.Read(vm);
         var condition = GetModificationCondition(state.Generation, state.State);
         if (!condition.CanModify) return condition.ToResponse();
@@ -144,7 +144,7 @@ public static partial class VmConsoleSupportService
             {
                 if (existingPath != null) continue;   // 已有 → 跳过(幂等)
                 string? tmplXml = FindDefaultTemplate(scope, cls, sub);
-                if (tmplXml == null) return ApiResponse.Fail(string.Format(Properties.Resources.VmConsole_TemplateNotFound, cls, sub));
+                if (tmplXml == null) return ApiResponse.Fail(SR.VmConsole_TemplateNotFound(cls, sub));
                 changes.Add(tmplXml);
             }
             else

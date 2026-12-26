@@ -34,7 +34,7 @@ public sealed class VmIsoTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        await scopeGuard.DemandWriteAsync(vmId, cancellationToken);
         var snapshot = await deliveries.MountFilesAsync(vmId, paths, volumeLabel, cancellationToken);
         return ToolReply.Result(snapshot);
     });

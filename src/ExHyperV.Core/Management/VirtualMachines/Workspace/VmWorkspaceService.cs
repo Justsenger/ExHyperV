@@ -609,7 +609,7 @@ public static class VmWorkspaceService
         if (input.ConsoleEnabled == false)
         {
             return VmFieldConditionSnapshot.FromCondition(
-                VmModificationCondition.Denied(Properties.Resources.Error_Video_NoController),
+                VmModificationCondition.Denied(SR.Error_Video_NoController),
                 available: featureAvailable);
         }
 

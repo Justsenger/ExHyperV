@@ -23,61 +23,73 @@ internal static class Win32Api
 
         try
         {
-            if (NativeMethods.CM_Locate_DevNode(out uint devInst, normalized, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
-                return (false, Array.Empty<string>(), Array.Empty<string>());
-
-            Guid driverKeyGuid = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6");
-            Guid extendedConfigGuid = new("540B947E-8B40-45BC-A8A2-6A0B894CBDA2");
-            Guid relationsGuid = new("4340A6C5-93FA-4706-972C-7B648008A5A7");
-
-            var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, extendedConfigGuid, 15))
-                TryAddPackageFromPublishedInf(entry, extensions);
-            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 16))
-                TryAddPackageFromPublishedInf(entry, extensions);
-            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 20))
-                TryAddPackageFromPublishedInf(entry, extensions);
-
-            var software = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var visitedSwd = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var pendingSwd = new Queue<string>();
-            foreach (string child in GetDevNodeStringListProperty(devInst, normalized, relationsGuid, 9))
-            {
-                if (child.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(child))
-                    pendingSwd.Enqueue(child);
-            }
-
-            while (pendingSwd.Count > 0)
-            {
-                string child = pendingSwd.Dequeue();
-                try
-                {
-                    if (NativeMethods.CM_Locate_DevNode(out uint childInst, child, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
-                        continue;
-                    string inf = GetDevNodeStringProperty(childInst, child, driverKeyGuid, 5);
-                    TryAddPackageFromPublishedInf(inf, software);
-                    foreach (string ext in GetDevNodeStringListProperty(childInst, child, extendedConfigGuid, 15))
-                        TryAddPackageFromPublishedInf(ext, software);
-                    foreach (string ext in GetDevNodeStringListProperty(childInst, child, driverKeyGuid, 16))
-                        TryAddPackageFromPublishedInf(ext, software);
-                    foreach (string grandChild in GetDevNodeStringListProperty(childInst, child, relationsGuid, 9))
-                    {
-                        if (grandChild.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(grandChild))
-                            pendingSwd.Enqueue(grandChild);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    CoreDiagnostics.Report("ProbeGpuSwdNodeSkipped", error: ex);
-                }
-            }
-
-            return (true, extensions.ToArray(), software.ToArray());
+            return ProbeGpuDependencyGraph(normalized,
+                id => NativeMethods.CM_Locate_DevNode(out uint node, id, NativeMethods.CM_LOCATE_DEVNODE_NORMAL)
+                    == NativeMethods.CR_SUCCESS ? node : null,
+                (node, id, key, pid) => pid == 5
+                    ? [GetDevNodeStringProperty(node, id, key, pid)]
+                    : GetDevNodeStringListProperty(node, id, key, pid),
+                GetInfDriverStoreLocation);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("GpuDriverDependencyProbeFailed", TraceEventType.Verbose, error: ex);
             return (false, Array.Empty<string>(), Array.Empty<string>());
         }
+    }
+
+    internal static (bool Success, IReadOnlyList<string> ExtensionPackages, IReadOnlyList<string> SoftwareComponentPackages)
+        ProbeGpuDependencyGraph(string rootId, Func<string, uint?> locate,
+            Func<uint, string, Guid, uint, IReadOnlyList<string>> readProperty, Func<string, string> resolveInf)
+    {
+        if (locate(rootId) is not uint root) return (false, [], []);
+
+        Guid driverKeyGuid = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6");
+        Guid extendedConfigGuid = new("540B947E-8B40-45BC-A8A2-6A0B894CBDA2");
+        Guid relationsGuid = new("4340A6C5-93FA-4706-972C-7B648008A5A7");
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var software = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Queue<string>();
+
+        void Collect(uint node, string id, ISet<string> packages, bool isSoftware)
+        {
+            void AddPackages(Guid key, uint pid)
+            {
+                foreach (string entry in readProperty(node, id, key, pid))
+                    TryAddPackageFromPublishedInf(entry, packages, resolveInf);
+            }
+
+            if (isSoftware) AddPackages(driverKeyGuid, 5);
+            AddPackages(extendedConfigGuid, 15);
+            AddPackages(driverKeyGuid, 16);
+            AddPackages(driverKeyGuid, 20);
+            foreach (string child in readProperty(node, id, relationsGuid, 9))
+            {
+                if (string.IsNullOrWhiteSpace(child) || !visited.Add(child)) continue;
+                if (child.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase))
+                    pending.Enqueue(child);
+                else
+                    CoreDiagnostics.Report("ProbeGpuNonSwdChildSkipped", details: child);
+            }
+        }
+
+        if (rootId.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase)) visited.Add(rootId);
+        Collect(root, rootId, extensions, isSoftware: false);
+        while (pending.TryDequeue(out string? child))
+        {
+            try
+            {
+                if (locate(child) is uint childNode)
+                    Collect(childNode, child, software, isSoftware: true);
+            }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("ProbeGpuSwdNodeSkipped", error: ex);
+            }
+        }
+
+        return (true, extensions.ToArray(), software.ToArray());
     }
 
     internal static bool TryAddPackageFromPublishedInf(
@@ -128,7 +140,7 @@ internal static class Win32Api
             publishedInfName,
             nint.Zero,
             nint.Zero,
-            null,
+            default,
             0,
             out requiredSize);
         int firstError = Marshal.GetLastWin32Error();
@@ -138,13 +150,13 @@ internal static class Win32Api
                 firstError,
                 $"Unable to resolve the DriverStore location for {publishedInfName}.");
 
-        var buffer = new StringBuilder(checked((int)requiredSize));
+        var buffer = new char[checked((int)requiredSize)];
         if (!NativeMethods.SetupGetInfDriverStoreLocation(
                 publishedInfName,
                 nint.Zero,
                 nint.Zero,
                 buffer,
-                (uint)buffer.Capacity,
+                (uint)buffer.Length,
                 out requiredSize))
         {
             throw new System.ComponentModel.Win32Exception(
@@ -152,7 +164,7 @@ internal static class Win32Api
                 $"Unable to resolve the DriverStore location for {publishedInfName}.");
         }
 
-        return buffer.ToString();
+        return new string(NativeText.UntilNull(buffer));
     }
 
     // ── PnP 设备控制 ──────────────────────────────────────────────
@@ -205,7 +217,7 @@ internal static class Win32Api
         // 设备本身不可禁用（USB4 主机路由器、板载老式 PCI 设备等）→ 无法从主机分离直通。
         // 给出「不支持」提示，而非裸 CM_Disable_DevNode 失败名。
         if (!enable && cr == NativeMethods.CR_NOT_DISABLEABLE)
-            return ApiResponse.Fail(Properties.Resources.Error_DeviceNotAssignable, cr, ApiErrorSource.Win32);
+            return ApiResponse.Fail(SR.Error_DeviceNotAssignable, cr, ApiErrorSource.Win32);
 
         if (!enable && cr is NativeMethods.CR_REMOVE_VETOED or NativeMethods.CR_NEED_RESTART)
             return ApiResponse.Fail(
@@ -896,8 +908,9 @@ internal static class Win32Api
                 if (!unsupportedFlags)
                     return null;
             }
-            catch
+            catch (Exception ex)
             {
+                CoreDiagnostics.Report("DisplayConfigRefreshRateProbeFailed", TraceEventType.Verbose, error: ex);
                 return null;
             }
         }
@@ -905,7 +918,7 @@ internal static class Win32Api
         return null;
     }
 
-    private static int? TryGetMaxRefreshRateFromEnumDisplaySettings()
+    private static unsafe int? TryGetMaxRefreshRateFromEnumDisplaySettings()
     {
         const uint DisplayDeviceAttachedToDesktop = 0x00000001u;
         const uint DisplayDeviceMirroringDriver = 0x00000008u;
@@ -920,12 +933,13 @@ internal static class Win32Api
             var dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
             for (uint devIndex = 0; NativeMethods.EnumDisplayDevicesW(null, devIndex, ref dd, 0); devIndex++)
             {
+                string deviceName = new(NativeText.UntilNull(new ReadOnlySpan<char>(dd.DeviceName, 32)));
                 if ((dd.StateFlags & DisplayDeviceAttachedToDesktop) != 0 &&
                     (dd.StateFlags & DisplayDeviceMirroringDriver) == 0 &&
-                    !string.IsNullOrWhiteSpace(dd.DeviceName))
+                    !string.IsNullOrWhiteSpace(deviceName))
                 {
                     var currentDm = new NativeMethods.DEVMODEW { dmSize = dmSize };
-                    if (NativeMethods.EnumDisplaySettingsExW(dd.DeviceName, EnumCurrentSettings, ref currentDm, 0) &&
+                    if (NativeMethods.EnumDisplaySettingsExW(deviceName, EnumCurrentSettings, ref currentDm, 0) &&
                         currentDm.dmDisplayFrequency is >= MinValidDisplayRefreshRateHz and <= MaxValidDisplayRefreshRateHz)
                     {
                         if (currentDm.dmDisplayFrequency > maxHz)
@@ -937,7 +951,7 @@ internal static class Win32Api
                             for (int modeIndex = 0; modeIndex < MaxDisplayModesToScan; modeIndex++)
                             {
                                 var modeDm = new NativeMethods.DEVMODEW { dmSize = dmSize };
-                                if (!NativeMethods.EnumDisplaySettingsExW(dd.DeviceName, modeIndex, ref modeDm, 0))
+                                if (!NativeMethods.EnumDisplaySettingsExW(deviceName, modeIndex, ref modeDm, 0))
                                     break;
 
                                 if (modeDm.dmPelsWidth == currentDm.dmPelsWidth &&
@@ -955,7 +969,7 @@ internal static class Win32Api
                 dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
             }
         }
-        catch { }
+        catch (Exception ex) { CoreDiagnostics.Report("DisplayModeRefreshRateProbeFailed", TraceEventType.Verbose, error: ex); }
 
         return maxHz > 0 ? maxHz : null;
     }
@@ -981,8 +995,9 @@ internal static class Win32Api
             }
             return SelectMaxRefreshRateFromWmiSamples(samples);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("DisplayWmiRefreshRateProbeFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }
@@ -995,8 +1010,9 @@ internal static class Win32Api
             if (raw == null) return null;
             return Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
         }
-        catch
+        catch (Exception ex)
         {
+            CoreDiagnostics.Report("DisplayRefreshRatePropertyReadFailed", TraceEventType.Verbose, error: ex);
             return null;
         }
     }
@@ -1051,7 +1067,7 @@ internal class PciDeviceInfo
         ?? LocationPaths.FirstOrDefault();
 }
 
-internal static class NativeMethods
+internal static partial class NativeMethods
 {
     public static readonly nint INVALID_HANDLE_VALUE = new(-1);
     public static readonly nint HKEY_LOCAL_MACHINE = new(unchecked((int)0x80000002));
@@ -1064,24 +1080,27 @@ internal static class NativeMethods
     public const uint DICS_DISABLE = 2;
     public const uint DICS_FLAG_GLOBAL = 1;
 
-    [DllImport("setupapi.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    public static extern nint SetupDiGetClassDevs(nint classGuid, string? enumerator, nint hwndParent, uint flags);
-    [DllImport("setupapi.dll", SetLastError = true)]
-    public static extern bool SetupDiEnumDeviceInfo(nint deviceInfoSet, uint memberIndex, ref SP_DEVINFO_DATA deviceInfoData);
-    [DllImport("setupapi.dll", SetLastError = true)]
-    public static extern bool SetupDiSetClassInstallParams(nint deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData, ref SP_PROPCHANGE_PARAMS classInstallParams, uint classInstallParamsSize);
-    [DllImport("setupapi.dll", SetLastError = true)]
-    public static extern bool SetupDiCallClassInstaller(int installFunction, nint deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData);
-    [DllImport("setupapi.dll", SetLastError = true)]
-    public static extern bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
-    [DllImport("setupapi.dll", EntryPoint = "SetupGetInfDriverStoreLocationW", CharSet = CharSet.Unicode,
-        SetLastError = true, ExactSpelling = true)]
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial nint SetupDiGetClassDevs(nint classGuid, string? enumerator, nint hwndParent, uint flags);
+    [LibraryImport("setupapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool SetupGetInfDriverStoreLocation(
+    public static partial bool SetupDiEnumDeviceInfo(nint deviceInfoSet, uint memberIndex, ref SP_DEVINFO_DATA deviceInfoData);
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiSetClassInstallParamsA", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetupDiSetClassInstallParams(nint deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData, ref SP_PROPCHANGE_PARAMS classInstallParams, uint classInstallParamsSize);
+    [LibraryImport("setupapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetupDiCallClassInstaller(int installFunction, nint deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData);
+    [LibraryImport("setupapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupGetInfDriverStoreLocationW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetupGetInfDriverStoreLocation(
         [MarshalAs(UnmanagedType.LPWStr)] string fileName,
         nint alternatePlatformInfo,
         nint localeName,
-        StringBuilder? returnBuffer,
+        Span<char> returnBuffer,
         uint returnBufferSize,
         out uint requiredSize);
 
@@ -1111,22 +1130,22 @@ internal static class NativeMethods
     public const uint DN_HAS_PROBLEM = 0x00000400;
     public const uint DN_DISABLEABLE = 0x00002000;
 
-    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-    public static extern int CM_Locate_DevNode(out uint pdnDevInst, string pDeviceID, uint ulFlags);
-    [DllImport("cfgmgr32.dll")]
-    public static extern int CM_Enable_DevNode(uint dnDevInst, uint ulFlags);
-    [DllImport("cfgmgr32.dll")]
-    public static extern int CM_Disable_DevNode(uint dnDevInst, uint ulFlags);
-    [DllImport("cfgmgr32.dll")]
-    public static extern int CM_Uninstall_DevNode(uint dnDevInst, uint ulFlags);
-    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-    public static extern int CM_Get_Device_ID_List_Size(out uint pulLen, string? pszFilter, uint ulFlags);
-    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-    public static extern int CM_Get_Device_ID_List(string? pszFilter, char[] Buffer, uint BufferLen, uint ulFlags);
-    [DllImport("cfgmgr32.dll")]
-    public static extern int CM_Get_DevNode_Status(out uint pulStatus, out uint pulProblemNumber, uint dnDevInst, uint ulFlags);
-    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-    public static extern int CM_Get_DevNode_Property(uint dnDevInst, ref DEVPROPKEY PropertyKey, out uint PropertyType, byte[]? PropertyBuffer, ref uint PropertyBufferSize, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Locate_DevNodeW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int CM_Locate_DevNode(out uint pdnDevInst, string pDeviceID, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll")]
+    public static partial int CM_Enable_DevNode(uint dnDevInst, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll")]
+    public static partial int CM_Disable_DevNode(uint dnDevInst, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll")]
+    public static partial int CM_Uninstall_DevNode(uint dnDevInst, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Get_Device_ID_List_SizeW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int CM_Get_Device_ID_List_Size(out uint pulLen, string? pszFilter, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Get_Device_ID_ListW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int CM_Get_Device_ID_List(string? pszFilter, Span<char> Buffer, uint BufferLen, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll")]
+    public static partial int CM_Get_DevNode_Status(out uint pulStatus, out uint pulProblemNumber, uint dnDevInst, uint ulFlags);
+    [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_PropertyW")]
+    public static partial int CM_Get_DevNode_Property(uint dnDevInst, ref DEVPROPKEY PropertyKey, out uint PropertyType, Span<byte> PropertyBuffer, ref uint PropertyBufferSize, uint ulFlags);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct DEVPROPKEY { public Guid fmtid; public uint pid; }
@@ -1137,54 +1156,55 @@ internal static class NativeMethods
     public const uint KEY_SET_VALUE = 0x0002;
     public const int REG_SZ = 1;
 
-    [DllImport("advapi32.dll", EntryPoint = "RegOpenKeyExW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegOpenKeyEx(nint hKey, string lpSubKey, uint ulOptions, int samDesired, out nint phkResult);
-    [DllImport("advapi32.dll", EntryPoint = "RegSaveKeyW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegSaveKey(nint hKey, string lpFile, nint lpSecurityAttributes);
-    [DllImport("advapi32.dll", EntryPoint = "RegReplaceKeyW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegReplaceKey(nint hKey, string lpSubKey, string lpNewFile, string lpOldFile);
-    [DllImport("advapi32.dll", SetLastError = true)]
-    public static extern int RegCloseKey(nint hKey);
-    [DllImport("advapi32.dll", EntryPoint = "RegLoadKeyW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegLoadKey(nint hKey, string lpSubKey, string lpFile);
-    [DllImport("advapi32.dll", EntryPoint = "RegUnLoadKeyW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegUnLoadKey(nint hKey, string lpSubKey);
-    [DllImport("advapi32.dll", SetLastError = true)]
-    public static extern int RegFlushKey(nint hKey);
-    [DllImport("advapi32.dll", EntryPoint = "RegSetValueExW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegSetValueEx(nint hKey, string lpValueName, int reserved, int dwType, byte[] lpData, int cbData);
-    [DllImport("advapi32.dll", EntryPoint = "RegQueryValueExW", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern int RegQueryValueEx(nint hKey, string lpValueName, nint lpReserved, ref int lpType, ref int lpData, ref int lpcbData);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegOpenKeyExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegOpenKeyEx(nint hKey, string lpSubKey, uint ulOptions, int samDesired, out nint phkResult);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegSaveKeyW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegSaveKey(nint hKey, string lpFile, nint lpSecurityAttributes);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegReplaceKeyW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegReplaceKey(nint hKey, string lpSubKey, string lpNewFile, string lpOldFile);
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    public static partial int RegCloseKey(nint hKey);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegLoadKeyW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegLoadKey(nint hKey, string lpSubKey, string lpFile);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegUnLoadKeyW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegUnLoadKey(nint hKey, string lpSubKey);
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    public static partial int RegFlushKey(nint hKey);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegSetValueExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegSetValueEx(nint hKey, string lpValueName, int reserved, int dwType, byte[] lpData, int cbData);
+    [LibraryImport("advapi32.dll", EntryPoint = "RegQueryValueExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    public static partial int RegQueryValueEx(nint hKey, string lpValueName, nint lpReserved, ref int lpType, ref int lpData, ref int lpcbData);
 
     #endregion
 
     #region kernel32
-    [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern nint GetCurrentProcess();
-    [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern bool CloseHandle(nint hObject);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial nint GetCurrentProcess();
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint hObject);
     #endregion
 
     #region user32
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    public struct DISPLAY_DEVICEW
+    public unsafe struct DISPLAY_DEVICEW
     {
         public uint cb;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+        public fixed char DeviceName[32];
+        public fixed char DeviceString[128];
         public uint StateFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        public fixed char DeviceID[128];
+        public fixed char DeviceKey[128];
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    public struct DEVMODEW
+    public unsafe struct DEVMODEW
     {
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public fixed char dmDeviceName[32];
         public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
         public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
         public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public fixed char dmFormName[32];
         public short dmLogPixels;
         public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
         public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
@@ -1270,14 +1290,14 @@ internal static class NativeMethods
         public DISPLAYCONFIG_TARGET_MODE targetMode;
     }
 
-    [DllImport("user32.dll", EntryPoint = "GetDisplayConfigBufferSizes", ExactSpelling = true)]
-    public static extern int GetDisplayConfigBufferSizes(
+    [LibraryImport("user32.dll", EntryPoint = "GetDisplayConfigBufferSizes")]
+    public static partial int GetDisplayConfigBufferSizes(
         uint flags,
         out uint numPathArrayElements,
         out uint numModeInfoArrayElements);
 
-    [DllImport("user32.dll", EntryPoint = "QueryDisplayConfig", ExactSpelling = true)]
-    public static extern int QueryDisplayConfig(
+    [LibraryImport("user32.dll", EntryPoint = "QueryDisplayConfig")]
+    public static partial int QueryDisplayConfig(
         uint flags,
         ref uint numPathArrayElements,
         [Out] DISPLAYCONFIG_PATH_INFO[] pathArray,
@@ -1285,10 +1305,12 @@ internal static class NativeMethods
         [Out] DISPLAYCONFIG_MODE_INFO[] modeInfoArray,
         nint currentTopologyId);
 
-    [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    public static extern bool EnumDisplayDevicesW(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICEW lpDisplayDevice, uint dwFlags);
+    [LibraryImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplayDevicesW(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICEW lpDisplayDevice, uint dwFlags);
 
-    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    public static extern bool EnumDisplaySettingsExW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode, uint dwFlags);
+    [LibraryImport("user32.dll", EntryPoint = "EnumDisplaySettingsExW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplaySettingsExW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode, uint dwFlags);
     #endregion
 }

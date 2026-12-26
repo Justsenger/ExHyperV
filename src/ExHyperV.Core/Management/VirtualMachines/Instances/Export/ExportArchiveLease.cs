@@ -7,7 +7,7 @@ namespace ExHyperV.Services;
 
 // Write, validate and rename the same open file. A name-based reopen between
 // validation and commit could substitute a different archive before source deletion.
-internal sealed class ExportArchiveLease : IDisposable
+internal sealed partial class ExportArchiveLease : IDisposable
 {
     internal FileStream Stream { get; }
     internal string Path { get; }
@@ -58,12 +58,12 @@ internal sealed class ExportArchiveLease : IDisposable
 
     public void Dispose() => Stream.Dispose();
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string name, uint access, uint sharing, nint security, uint disposition, uint attributes, nint template);
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string name, uint access, uint sharing, nint security, uint disposition, uint attributes, nint template);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, nint info, uint size);
-    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle handle, int kind, nint info, uint size);
+    [LibraryImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetFileDisposition(SafeFileHandle handle, int kind, ref byte info, uint size);
+    private static partial bool SetFileDisposition(SafeFileHandle handle, int kind, ref byte info, uint size);
 }

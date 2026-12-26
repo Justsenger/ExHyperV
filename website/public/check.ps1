@@ -1785,7 +1785,7 @@ foreach ($item in $results) {
   Write-Host ("  {0,-15} : {1}" -f "GPU Model", $item.model) -ForegroundColor White
   $idText = if ($item.vendorId -and $item.deviceId) { " ($($item.vendorId):$($item.deviceId))" } else { "" }
   Write-Host ("  {0,-15} : {1}{2}" -f "Vendor / ID", $item.vendor, $idText) -ForegroundColor Gray
-  Write-Host ("  {0,-15} : {1}" -f "GPU-PV", $(if ($item.isGpuPv) { "Yes" } else { "No" })) -ForegroundColor $(if ($item.isGpuPv) { "Cyan" } else { "Gray" })
+  Write-Host ("  {0,-15} : {1}" -f "Environment", $(if ($item.isGpuPv) { "Virtual Machine (GPU-PV)" } else { "Physical Host" })) -ForegroundColor $(if ($item.isGpuPv) { "Cyan" } else { "Gray" })
   if ($item.isGpuPv -and $item.hostOsBuild) {
     Write-Host ("  {0,-15} : {1} ({2})" -f "Host OS", $item.hostOsBuild, $item.arch) -ForegroundColor Gray
   }
@@ -1847,6 +1847,13 @@ foreach ($item in $results) {
       Write-Host "  Note: Host GPU driver files are not mapped into this VM (generic virtual render device)." -ForegroundColor Yellow
     }
   }
+}
+
+$hasGpuPvAdapter = @($results | Where-Object { $_.isGpuPv }).Count -gt 0
+if (-not $hasGpuPvAdapter) {
+  Write-Host "--------------------------------------------------------------" -ForegroundColor DarkGray
+  Write-Host "  Note: Running on a physical host only records native GPU capabilities." -ForegroundColor Yellow
+  Write-Host "  Deploy GPU-PV first, then run this command inside the VM to test GPU-PV capabilities." -ForegroundColor Gray
 }
 
 Write-Host "==============================================================" -ForegroundColor DarkCyan

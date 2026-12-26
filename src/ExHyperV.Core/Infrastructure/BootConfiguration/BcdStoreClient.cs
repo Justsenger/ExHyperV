@@ -11,7 +11,7 @@ internal enum BcdSetting
 }
 
 // 只管理本项目使用的当前启动项元素；不公开通用 BCD 编辑或原生对象。
-internal static class BcdStoreClient
+internal static partial class BcdStoreClient
 {
     private const string CurrentBootObject = "{fa926493-6f1c-4193-a414-58f0b2456d1e}";
 
@@ -274,17 +274,17 @@ internal static class BcdStoreClient
     [UnmanagedFunctionPointer(CallingConvention.Winapi, CharSet = CharSet.Unicode)]
     private delegate void BcdLogCallback(int level, [MarshalAs(UnmanagedType.LPWStr)] string message);
 
-    [DllImport("bcd.dll", ExactSpelling = true)]
-    private static extern int BcdSetLogging(int level, BcdLogCallback? callback);
+    [LibraryImport("bcd.dll")]
+    private static partial int BcdSetLogging(int level, BcdLogCallback? callback);
 
-    [DllImport("bcd.dll", ExactSpelling = true)]
-    private static extern int BcdOpenSystemStore(out nint store);
+    [LibraryImport("bcd.dll")]
+    private static partial int BcdOpenSystemStore(out nint store);
 
-    [DllImport("bcd.dll", ExactSpelling = true)]
-    private static extern int BcdCloseStore(nint store);
+    [LibraryImport("bcd.dll")]
+    private static partial int BcdCloseStore(nint store);
 
-    [DllImport("ntdll.dll", ExactSpelling = true)]
-    private static extern int RtlNtStatusToDosError(int status);
+    [LibraryImport("ntdll.dll")]
+    private static partial int RtlNtStatusToDosError(int status);
 
     private static ManagementBaseObject RequiredObject(ManagementBaseObject output, string property)
         => output[property] as ManagementBaseObject

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -16,8 +17,10 @@ public sealed class InvocationJournal : IHostedService, IDisposable
 {
     public sealed record Receipt(string Id, string Fingerprint, string Tool, string State, DateTimeOffset StartedAt,
         DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null,
-        string? OwnerProcess = null, string? ResizeField = null);
+        string? OwnerProcess = null, string? ResizeField = null, string? ScriptSha256 = null, Vm.DiskOwnership? Disk = null);
 
+    // A process-local key supports duplicate detection without storing a reusable password verifier.
+    private static readonly byte[] CredentialKey = RandomNumberGenerator.GetBytes(32);
     private readonly AsyncLocal<Action<Guid, string>?> resizeBinding = new();
 
     private static readonly StoreJsonContext Json = new(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -123,7 +126,9 @@ public sealed class InvocationJournal : IHostedService, IDisposable
     {
         if (key?.Length > 128) throw new ArgumentException(L.Get("Journal_KeyTooLong"));
         string id = key == null ? Guid.NewGuid().ToString("N") : Hash(key);
-        string fingerprint = Hash(tool + "\n" + Canonical(arguments));
+        string fingerprint = tool == "guest_credential_set"
+            ? Convert.ToHexString(HMACSHA256.HashData(CredentialKey, Encoding.UTF8.GetBytes(Canonical(arguments))))
+            : Hash(tool + "\n" + Canonical(arguments));
 
         lock (gate)
         {
@@ -158,9 +163,11 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                     if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
                         throw new InvalidOperationException(L.Get("Journal_MaxReceipts"));
                 }
-                string? apiId = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
+                string? apiId = ToolRegistry.Group(tool) != "guest" && arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
                 receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId,
-                    ResourceIds: IsNamedWrite(tool) ? null : ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
+                    ScriptSha256: tool == "vm_guest_exec" && arguments.TryGetProperty("script", out var script)
+                        && script.ValueKind == JsonValueKind.String ? Hash(script.GetString()!) : null,
+                    ResourceIds: IsNamedWrite(tool) || tool.StartsWith("guest_credential_", StringComparison.Ordinal) ? null : ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
                 Write(file, receipt, overwrite: false);
                 running.Add(id, (fingerprint, completion.Task));
             }
@@ -224,7 +231,10 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             if (accepted && operation is Guid operationId && operationResult != null)
             {
                 try { pending = operationResult(operationId); }
-                catch { /* Preserve the Accepted receipt if the operation is no longer available. */ }
+                catch (Exception ex)
+                {
+                    if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpJournalOperationLookupFailed", TraceEventType.Verbose, error: ex);
+                }
             }
             var identifiers = new Dictionary<string, string>(receipt.ResourceIds ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
             if (data is { ValueKind: JsonValueKind.Object } payload)
@@ -236,7 +246,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             }
             var updated = receipt with
             {
-                ResourceIds = identifiers,
+                ResourceIds = identifiers, Disk = Ownership(receipt, result),
                 State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation,
                 OwnerProcess = accepted && pending is null ? null : receipt.OwnerProcess
             };
@@ -261,7 +271,10 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 using (AcquireDiskGateScope(finishing: true))
                     TryUpdate(file, receipt, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow });
             }
-            catch { /* Preserve the original invocation error. */ }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("McpJournalFailureSaveFailed", TraceEventType.Warning, error: ex);
+            }
             lock (gate)
             {
                 running.Remove(receipt.Id);
@@ -276,18 +289,31 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         try
         {
             string state;
-            try { state = (await pending).IsError == true ? "RequiresVerification" : "Completed"; }
-            catch { state = "RequiresVerification"; }
+            Vm.DiskOwnership? disk = null;
+            try
+            {
+                var result = await pending;
+                state = result.IsError == true ? "RequiresVerification" : "Completed";
+                disk = Ownership(receipt, result);
+            }
+            catch (Exception ex)
+            {
+                if (ex is not OperationCanceledException) CoreDiagnostics.Report("McpJournalOperationFault", TraceEventType.Verbose, error: ex);
+                state = "RequiresVerification";
+            }
             using (AcquireDiskGateScope(finishing: true))
             {
                 lock (gate)
                 {
-                    TryUpdate(file, receipt, receipt with { State = state, EndedAt = DateTimeOffset.UtcNow });
+                    TryUpdate(file, receipt, receipt with { State = state, Disk = disk, EndedAt = DateTimeOffset.UtcNow });
                     FinishTracking();
                 }
             }
         }
-        catch { /* The durable Accepted receipt remains available for reconciliation. */ }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("McpJournalCompletionSaveFailed", TraceEventType.Warning, error: ex);
+        }
         finally
         {
             lock (gate) FinishTracking();
@@ -299,6 +325,21 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             if (isAnonymous) running.Remove(receipt.Id);
             operations.Remove(receipt.Id);
         }
+    }
+
+    private static Vm.DiskOwnership? Ownership(Receipt receipt, CallToolResult result)
+    {
+        if (receipt.Tool != "vhd_create_differencing" || result.IsError == true ||
+            result.StructuredContent is not { } body || !body.TryGetProperty("ownership", out var disk)) return null;
+        return new(disk.GetProperty("path").GetString()!, disk.GetProperty("identity").GetString()!,
+            disk.GetProperty("parent").GetString()!, disk.GetProperty("parentIdentity").GetString()!);
+    }
+
+    internal Vm.DiskOwnership[] DiskReceipts()
+    {
+        using (AcquireDiskGateScope())
+            return ReadAll().Where(r => r is { Tool: "vhd_create_differencing", State: "Completed", Disk: not null })
+                .Select(r => r.Disk!).ToArray();
     }
 
     private static bool IsNamedWrite(string tool) => IsResize(tool) || tool is "vm_start" or "vm_create_checkpoint";
@@ -337,7 +378,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 var records = ReadAll(lookupKey is null ? "*.json" : Hash(lookupKey) + ".json")
                     .OrderByDescending(record => record.StartedAt).ToArray();
                 return new { total = records.Length, offset, entries = records.Skip(offset).Take(limit).Select(Reconcile)
-                    .Select(record => new { record.Id, record.Tool, record.ApiId, record.ResizeField, record.ResourceIds, record.State, record.StartedAt, record.EndedAt, record.OperationId,
+                    .Select(record => new { record.Id, record.Tool, record.ApiId, record.ResizeField, record.ScriptSha256, record.ResourceIds, record.State, record.StartedAt, record.EndedAt, record.OperationId,
                         retryAllowed = false,
                         nextAction = record.State switch
                         {
@@ -438,10 +479,14 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         }
     }
 
+    // Keep the proof of creation while the managed disk still exists.
+    private static bool KeepsDisk(Receipt receipt) => receipt.Disk is { } disk && File.Exists(disk.Path);
+
     private void Prune()
     {
         foreach (var receipt in ReadAll().Where(record => record.State is "Completed" or "Failed" && DateTimeOffset.UtcNow - record.EndedAt > TimeSpan.FromDays(7)).ToList())
         {
+            if (KeepsDisk(receipt)) continue;
             try { File.Delete(Path.Combine(directory, receipt.Id + ".json")); } catch { }
             running.Remove(receipt.Id);
             operations.Remove(receipt.Id);
@@ -488,6 +533,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 continue;
             }
 
+            if (KeepsDisk(parsed!)) continue;
             if (parsed!.Id.Length == 32 && parsed.State is "Completed" or "Failed" or "RequiresVerification")
                 candidates.Add((parsed.Id, file, parsed.EndedAt ?? parsed.StartedAt));
         }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Management;
 using ExHyperV.Models;
 using ExHyperV.Tools;
@@ -36,31 +37,32 @@ namespace ExHyperV.Services
         public static async Task<VmScreenshotImage?> CaptureAsync(Guid vmId, int desiredWidth, int desiredHeight)
         {
             if (vmId == Guid.Empty || !IsValidDimension(desiredWidth) || !IsValidDimension(desiredHeight)) return null;
-            return await Task.Run(() =>
+            try
             {
-                try
+                // 始终按稳定身份读取目标，不因虚拟机重命名或名称复用而改取其他画面。
+                var settingsResp = await WmiApi.QueryAsync(
+                    $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
+                    vm => ReadCurrentSettingsPath(vm, vmId), WmiScope.HyperV).ConfigureAwait(false);
+                if (!settingsResp.HasData || settingsResp.Data.Count != 1) return null;
+                var targetPath = settingsResp.Data[0];
+                if (string.IsNullOrWhiteSpace(targetPath)) return null;
+
+                // 按 guest 当前分辨率的真实比例把请求尺寸缩进边界框，同时不放大超过来宾实际分辨率
+                var (reqW, reqH) = await FitToGuestAspectAsync(vmId, desiredWidth, desiredHeight).ConfigureAwait(false);
+                if (!IsValidDimension(reqW) || !IsValidDimension(reqH)) return null;
+
+                // The thumbnail provider exposes a synchronous COM invocation only.
+                return await Task.Run(() =>
                 {
-                    // 始终按稳定身份读取目标，不因虚拟机重命名或名称复用而改取其他画面。
-                    var settingsResp = WmiApi.QueryAsync(
-                        $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
-                        vm => ReadCurrentSettingsPath(vm, vmId), WmiScope.HyperV).GetAwaiter().GetResult();
-                    if (!settingsResp.HasData || settingsResp.Data.Count != 1) return null;
-                    var targetPath = settingsResp.Data[0];
-                    if (string.IsNullOrWhiteSpace(targetPath)) return null;
-
-                    // 按 guest 当前分辨率的真实比例把请求尺寸缩进边界框，同时不放大超过来宾实际分辨率
-                    var (reqW, reqH) = FitToGuestAspect(vmId, desiredWidth, desiredHeight);
-                    if (!IsValidDimension(reqW) || !IsValidDimension(reqH)) return null;
-
                     using var svc = WmiApi.GetVirtualSystemManagementService();
                     return CaptureThumbnailWithFallback(svc, targetPath, reqW, reqH);
-                }
-                catch (Exception ex)
-                {
-                    CoreDiagnostics.Report("ThumbnailReadFailed", error: ex);
-                    return null;
-                }
-            });
+                }).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("ThumbnailReadFailed", error: ex);
+                return null;
+            }
         }
 
         private static readonly int[] FallbackMaxDims = [1280, 1024, 800, 640];
@@ -161,25 +163,29 @@ namespace ExHyperV.Services
 
         // 直接使用请求的 VM GUID；设置 InstanceID 不是显示头的稳定身份。
         // 分辨率不可用时沿用包围框尺寸，不影响缩略图接口本身的读取。
-        private static (int w, int h) FitToGuestAspect(Guid vmId, int maxW, int maxH)
+        private static async Task<(int w, int h)> FitToGuestAspectAsync(Guid vmId, int maxW, int maxH)
         {
             try
             {
                 // 多显示头的 guest 会有多个 VideoHead（含 0x0 的失效头）；> 0 过滤掉失效头，取第一个有效头。
-                var resp = WmiApi.QueryFirstAsync(
+                var resp = await WmiApi.QueryFirstAsync(
                     $"SELECT CurrentHorizontalResolution, CurrentVerticalResolution FROM Msvm_VideoHead WHERE SystemName='{vmId:D}' AND CurrentHorizontalResolution > 0 AND CurrentVerticalResolution > 0",
                     o =>
                     {
                         int gw = o["CurrentHorizontalResolution"] is null ? 0 : Convert.ToInt32(o["CurrentHorizontalResolution"]);
                         int gh = o["CurrentVerticalResolution"] is null ? 0 : Convert.ToInt32(o["CurrentVerticalResolution"]);
                         return (gw, gh);
-                    }, WmiScope.HyperV).GetAwaiter().GetResult();
+                    }, WmiScope.HyperV).ConfigureAwait(false);
 
                 if (!resp.HasData) return (maxW, maxH);
                 var (gw2, gh2) = resp.Data;
                 return FitBoundsToGuestResolution(gw2, gh2, maxW, maxH);
             }
-            catch { return (maxW, maxH); }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("ThumbnailResolutionProbeFailed", TraceEventType.Verbose, error: ex);
+                return (maxW, maxH);
+            }
         }
 
         internal static (int w, int h) FitBoundsToGuestResolution(int guestW, int guestH, int maxW, int maxH)

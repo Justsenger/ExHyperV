@@ -21195,6 +21195,19 @@
       "group": "vm",
       "readOnly": false
     },
+    "M:ExHyperV.Services.VmStorageService.CreateDifferencingDiskAsync(System.String,System.String,System.Threading.CancellationToken)": {
+      "title": "创建独立差异磁盘",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
     "M:ExHyperV.Services.VmStorageService.ExportDifferencingDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String,System.IProgress{System.ValueTuple{System.Int32,System.Int32,System.String}})": {
       "title": "导出独立虚拟磁盘",
       "paths": [
@@ -22325,6 +22338,24 @@
     },
     "P:ExHyperV.Models.DiskPartitionInfo.OsType": {
       "title": "操作系统分类",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ],
+        [
+          "管理层面",
+          "工具",
+          "磁盘分区解析"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.DiskPartitionInfo.PartitionGuid": {
+      "title": "分区 GUID",
       "paths": [
         [
           "管理层面",
