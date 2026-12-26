@@ -1,27 +1,22 @@
 using System.Diagnostics;
-using System.Globalization;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
-using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.Services;
 using ExHyperV.Tools;
 
 namespace ExHyperV.App.Diagnostics;
 
 internal static partial class AppDiagnostics
 {
-    internal static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExHyperV");
-    internal static string DirectoryPath => Path.Combine(DataDirectory, "Logs");
-    private static RollingLog? log;
+    internal static string DataDirectory => DiagnosticHost.Root;
+    internal static string DirectoryPath => DiagnosticHost.DirectoryPath;
     private static int shutdownOnce;
+
+    private static DiagnosticMode Mode(AppearanceSettings settings) => !settings.LoggingEnabled
+        ? DiagnosticMode.Off : settings.VerboseDiagnostics ? DiagnosticMode.Detailed : DiagnosticMode.Basic;
 
     internal static void Start(AppearanceSettings settings)
     {
-        log = new RollingLog(DirectoryPath, settings.LoggingEnabled, settings.VerboseDiagnostics);
-        recorder = new LocalTraceListener(log);
-        if (settings.LoggingEnabled) CoreDiagnostics.Reported += recorder.OnCoreEvent;
-        Trace.Listeners.Add(recorder);
+        KernelSession.CleanupOrphan();
+        log = new DiagnosticHost(DirectoryPath, Mode(settings), recorder => new KernelSession(recorder), trace: true);
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Crash("UnhandledException", args.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, args) => Crash("UnobservedTaskException", args.Exception);
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Shutdown();
@@ -34,64 +29,21 @@ internal static partial class AppDiagnostics
         log?.Dispose();
     }
 
-    internal static void Configure(AppearanceSettings settings)
-    {
-        log!.Configure(settings.LoggingEnabled, settings.VerboseDiagnostics);
-        CoreDiagnostics.Reported -= recorder!.OnCoreEvent;
-        if (settings.LoggingEnabled) CoreDiagnostics.Reported += recorder!.OnCoreEvent;
-    }
+    internal static void Configure(AppearanceSettings settings) => log?.Configure(Mode(settings));
 
     internal static void StartupHeader(AppearanceSettings settings)
     {
-        if (settings.LoggingEnabled) Write("App", "Startup", EnvironmentHeader(settings));
+        if (settings.LoggingEnabled) Write("App", "Startup", $"mode={(int)Mode(settings)}");
     }
 
     internal static void Write(string category, string name, string? fields = null, TraceEventType level = TraceEventType.Information) =>
-        log?.Write(level, category, name, fields);
+        log?.Write(category, name, fields, level);
 
     internal static void Crash(string name, Exception? error) => Failure("App", name, error, TraceEventType.Critical);
 
-    private static string EnvironmentHeader(AppearanceSettings settings)
-    {
-        string admin;
-        try
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            admin = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator).ToString();
-        }
-        catch (Exception ex)
-        {
-            Failure("Environment", "AdminQueryFailed", ex);
-            admin = "Unknown";
-        }
-        return $"appVersion={typeof(App).Assembly.GetName().Version} coreVersion={typeof(ApiResponse).Assembly.GetName().Version}" +
-            $" windowsBuild={Environment.OSVersion.Version} osArchitecture={RuntimeInformation.OSArchitecture} processArchitecture={RuntimeInformation.ProcessArchitecture}" +
-            $" administrator={admin} language={L10n.UiCulture.Name} logging={settings.LoggingEnabled} verbose={settings.VerboseDiagnostics}" +
-            $" theme={settings.Theme} accentEnabled={settings.AccentEnabled} autoOpenConsole={settings.AutoOpenConsole} powerAction={AppearanceSettings.NormalizePowerAction(settings.DefaultPowerAction)}";
-    }
-
-    internal static async Task ExportAsync(string destination, AppearanceSettings settings)
-    {
-        string header = EnvironmentHeader(settings);
-        await Task.Run(async () =>
-        {
-            string hypervisor = "Unknown", vmms = "Unknown", scheduler = "Unknown";
-            try
-            {
-                var status = await HyperVHostService.GetHyperVDiagnosticsAsync().ConfigureAwait(false);
-                hypervisor = status.Hypervisor.State.ToString();
-                vmms = status.Vmms.State == HyperVCheckState.NotChecked
-                    ? (await HyperVHostService.GetVmmsStatusAsync().ConfigureAwait(false)) switch { 1 => "Running", 2 => "NotRunning", _ => "UnknownOrMissing" }
-                    : $"{status.Vmms.State} ({status.Vmms.DiagnosticKind})";
-            }
-            catch (Exception ex) { Failure("Environment", "HyperVQueryFailed", ex); }
-            try { scheduler = (await HyperVSchedulerService.GetSchedulerTypeAsync().ConfigureAwait(false)).ToString(); }
-            catch (Exception ex) { Failure("Environment", "SchedulerQueryFailed", ex); }
-
-            DiagnosticBundle.Export(log!, Path.Combine(DataDirectory, "Config.xml"), destination,
-                $"{header}\nhypervisor={hypervisor}\nvmms={vmms}\nscheduler={scheduler}");
-        });
-    }
+    internal static Task ExportAsync(string destination, AppearanceSettings settings) =>
+        Task.Run(() => DiagnosticBundle.Export(log!.Log, Path.Combine(DataDirectory, "Config.xml"), destination,
+            DiagnosticBundle.Collect, log.Flight));
 
     internal static Task ClearAsync() => Task.Run(() => log!.Clear());
 }

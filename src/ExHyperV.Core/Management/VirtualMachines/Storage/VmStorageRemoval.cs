@@ -38,6 +38,7 @@ internal static class VmStorageRemoval
         Func<Task<ApiResponse<List<VmStorageAttachment>>>> read,
         Func<string, Task<ApiResponse>> remove)
     {
+        using var diagnosticScope = DiagnosticScope.Begin();
         bool mediaRemoved = false;
         try
         {

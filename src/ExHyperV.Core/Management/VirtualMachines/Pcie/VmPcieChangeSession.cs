@@ -76,6 +76,7 @@ public sealed class VmPcieChangeSession
 
     private async Task<VmPcieChangeResult> ApplyCoreAsync(bool confirmed)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(_vmId);
         if (_vmId == Guid.Empty || !Enum.IsDefined(_kind) || (_kind == VmPcieChangeKind.DeviceMode && !Enum.IsDefined(_mode)))
             return new(false, ApiResponse.Fail(SR.Pcie_ModifyRequestInvalid, kind: ApiErrorKind.InvalidArgument));
         if (RequiresConfirmation && !confirmed) return new(true, ApiResponse.Fail(SR.Pcie_PermanentEmulationNotConfirmed, kind: ApiErrorKind.Cancelled));
@@ -84,7 +85,7 @@ public sealed class VmPcieChangeSession
 
         var current = await _backend.ReadSettings(_vmId);
         if (!current.Success)
-            return new(false, ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind));
+            return new(false, ApiResponse.FromFailure(current));
         if (!current.HasData)
             return new(false, ApiResponse.Fail(SR.VmPcie_SettingsNotFound, kind: ApiErrorKind.NotFound));
 

@@ -27,7 +27,7 @@ namespace ExHyperV.Services
         {
             var state = await GetVmStateAsync(vmId);
             return state.HasData ? ApiResponse<bool>.Ok(state.Data == VmState.PoweredOff)
-                : ApiResponse<bool>.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
+                : ApiResponse<bool>.FromFailure(state);
         }
 
         /// <summary>按稳定身份读取虚拟机配置文件所在的根路径。</summary>

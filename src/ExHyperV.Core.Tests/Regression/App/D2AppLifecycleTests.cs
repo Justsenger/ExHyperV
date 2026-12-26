@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using ExHyperV.App.Diagnostics;
+using ExHyperV.Tools;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

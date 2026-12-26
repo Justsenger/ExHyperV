@@ -21,6 +21,7 @@ public sealed partial class SettingsPage : Page
     private readonly ToggleSwitch accent = Switch();
     private readonly SettingsSegmentedPill logging = new() { MinWidth = 264 };
     private readonly SettingsSegmentedPill startup = new() { MinWidth = 264 }, close = new() { MinWidth = 220 };
+    private readonly Button exportLogs;
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
     private bool updating = true;
@@ -58,11 +59,11 @@ public sealed partial class SettingsPage : Page
         logging.SetOptions((SettingOption[])[Option(LoggingMode.Off, "Common_Off"), Option(LoggingMode.Basic, "Settings_LogBasic"),
             Option(LoggingMode.Detailed, "Settings_LogDetailed")]);
         LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logging));
-        var export = ActionButton("Settings_ExportLogs", ExportLogsAsync);
-        export.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        export.MinWidth = 96;
-        export.Height = 32;
-        LogsSection.Children.Add(Card("Settings_LogExport", "Settings_LogExportHelp", export));
+        exportLogs = ActionButton("Settings_ExportLogs", ExportLogsAsync);
+        exportLogs.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        exportLogs.MinWidth = 96;
+        exportLogs.Height = 32;
+        LogsSection.Children.Add(Card("Settings_LogExport", "Settings_LogExportHelp", exportLogs));
         BuildAbout();
 
         language.SelectionChanged += OnLanguageChanged;
@@ -224,6 +225,7 @@ public sealed partial class SettingsPage : Page
         close.SelectedValue = prefs.CloseBehavior;
         logging.SelectedValue = !prefs.LoggingEnabled ? LoggingMode.Off
             : prefs.VerboseDiagnostics ? LoggingMode.Detailed : LoggingMode.Basic;
+        exportLogs.IsEnabled = prefs.LoggingEnabled;
         AutoUpdate.IsOn = prefs.AutoCheckUpdate;
         RefreshPalette();
         updating = false;

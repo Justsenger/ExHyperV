@@ -16,7 +16,7 @@ public static class HostProcessorService
             if (scheduler == HyperVSchedulerType.Root)
             {
                 var root = await Task.Run(ProcessAffinityService.GetTopology).ConfigureAwait(false);
-                if (!root.HasData) return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(root.Error, root.Code, root.ErrorSource, root.Exception, root.ErrorKind);
+                if (!root.HasData) return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.FromFailure(root);
                 return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Ok(Array.AsReadOnly(root.Data.Indices
                     .Select(i => new HostAffinityProcessor(i, null, null, null, HyperVCpuMonitorService.GetCoreType(i))).ToArray()));
             }
@@ -24,7 +24,7 @@ public static class HostProcessorService
                 return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(SR.Common_HyperVSchedulerUnknown, kind: ApiErrorKind.Unsupported);
             var topology = await HcsApi.GetProcessorTopologyAsync().ConfigureAwait(false);
             if (!topology.HasData)
-                return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(topology.Error, topology.Code, topology.ErrorSource, topology.Exception, topology.ErrorKind);
+                return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.FromFailure(topology);
             if (topology.Data.Count == 0 || topology.Data.Any(p => p.LpIndex > int.MaxValue))
                 return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(SR.HostCpu_HcsTopologyInvalid, kind: ApiErrorKind.InvalidState);
             var coreTypes = HostCpuEtwNative.ReadProcessorTopology()

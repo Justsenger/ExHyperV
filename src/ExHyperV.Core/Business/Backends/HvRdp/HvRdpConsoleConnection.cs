@@ -130,12 +130,14 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
 
     private void Run()
     {
+        using var diagnosticScope = DiagnosticScope.Begin(options.VmId);
         uint error = 0;
         string? message = null;
         IConsoleRdpSession? owned = null;
         try
         {
-            CoreDiagnostics.Report("ConsoleConnecting", TraceEventType.Information, details: $"enhanced={enhanced}", vmId: options.VmId);
+            CoreDiagnostics.Report("ConsoleConnecting", TraceEventType.Information, vmId: options.VmId, metrics: new(enhanced ? 1 : 0));
+            DiagnosticScope.Step("NativeCreate", enhanced ? 1 : 0, vmId: options.VmId);
             owned = backend.Create(options, OnSessionEvent, OnSessionFrame);
             bool openGpuNow;
             lock (gate)
@@ -205,7 +207,7 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
             }
             // A Disconnected subscriber can safely await/perform disposal: session cleanup is finished.
             CoreDiagnostics.Report("ConsoleDisconnected", error == 0 ? TraceEventType.Information : TraceEventType.Error,
-                details: $"errorCode={error}", vmId: options.VmId);
+                errorCode: unchecked((int)error), vmId: options.VmId);
             if (notifyClipboard) Raise(ClipboardAvailabilityChanged, false);
             if (notifyAudioOutput) audioOutput?.RaiseAvailabilityChanged(false);
             if (notifyAudioInput) audioInput?.RaiseAvailabilityChanged(false);
@@ -228,9 +230,11 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
                     audioStartStamp = Stopwatch.GetTimestamp();
                 }
                 CoreDiagnostics.Report("ConsoleConnected", TraceEventType.Information, vmId: options.VmId);
+                DiagnosticScope.Step("Handshake", enhanced ? 1 : 0, vmId: options.VmId);
                 Raise(Connected);
                 break;
             case 2:
+                DiagnosticScope.Step("LoginCompleted", vmId: options.VmId);
                 if (State == ConsoleConnectionState.Connected) Raise(LoginCompleted);
                 break;
             case 4:

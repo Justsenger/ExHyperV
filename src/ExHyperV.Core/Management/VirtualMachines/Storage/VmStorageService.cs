@@ -54,8 +54,8 @@ namespace ExHyperV.Services
             if (!resp.HasData) return ApiResponse<List<VmStorageAttachment>>.Fail(resp.Error, resp.Code, resp.ErrorSource,
                 resp.Exception, resp.Success ? ApiErrorKind.NotFound : resp.ErrorKind);
             var (rasdResp, sasdResp) = resp.Data!;
-            if (!rasdResp.Success) return ApiResponse<List<VmStorageAttachment>>.Fail(rasdResp.Error, rasdResp.Code, rasdResp.ErrorSource, rasdResp.Exception, rasdResp.ErrorKind);
-            if (!sasdResp.Success) return ApiResponse<List<VmStorageAttachment>>.Fail(sasdResp.Error, sasdResp.Code, sasdResp.ErrorSource, sasdResp.Exception, sasdResp.ErrorKind);
+            if (!rasdResp.Success) return ApiResponse<List<VmStorageAttachment>>.FromFailure(rasdResp);
+            if (!sasdResp.Success) return ApiResponse<List<VmStorageAttachment>>.FromFailure(sasdResp);
 
             var allResources = (rasdResp.Data ?? []).Concat(sasdResp.Data ?? []).ToList();
             try
@@ -80,7 +80,7 @@ namespace ExHyperV.Services
         {
             var identity = await VmIdentity.ResolveAsync(vmName);
             return identity.HasData ? await GetVmStorageItemsAsync(identity.Data)
-                : ApiResponse<List<VmStorageAttachment>>.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind);
+                : ApiResponse<List<VmStorageAttachment>>.FromFailure(identity);
         }
 
         // 该 VM 悬空的直通物理硬盘(HostResource 钉的盘已从可直通池 Msvm_DiskDrive 消失——被拔出/联机)。
@@ -94,7 +94,7 @@ namespace ExHyperV.Services
             var response = await GetVmStorageItemsAsync(vmId);
             return response.HasData
                 ? ApiResponse<List<VmStorageAttachment>>.Ok(response.Data.Where(i => i.IsPassthroughStale && i.DiskType == "Physical" && i.DriveType == "HardDisk").ToList())
-                : ApiResponse<List<VmStorageAttachment>>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+                : ApiResponse<List<VmStorageAttachment>>.FromFailure(response);
         }
 
         internal static async Task<List<VmStorageAttachment>> FindStalePassthroughDisksAsync(string vmName)
@@ -357,6 +357,8 @@ namespace ExHyperV.Services
         /// <returns>压缩结果；虚拟机未关机返回 InvalidState，挂接已变化返回 Conflict。</returns>
         public static async Task<ApiResponse> CompactDiskAsync(Guid vmId, VmStorageAttachment drive)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
+            DiagnosticScope.Target(ResourceKind.Disk, drive?.PathOrDiskNumber);
             if (vmId == Guid.Empty || drive == null || string.IsNullOrWhiteSpace(drive.SelectionToken))
                 return ApiResponse.Fail(SR.Storage_VmAndAttachmentRequired, kind: ApiErrorKind.InvalidArgument);
             string token = drive.SelectionToken;
@@ -383,6 +385,8 @@ namespace ExHyperV.Services
     /// <editentry label="压缩虚拟磁盘" category="存储"/>
         public static async Task<ApiResponse> CompactDiskAsync(string vhdPath)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
+            DiagnosticScope.Target(ResourceKind.Disk, vhdPath);
             if (string.IsNullOrWhiteSpace(vhdPath))
                 return ApiResponse.Fail(SR.Common_VhdPathRequired, kind: ApiErrorKind.InvalidArgument);
 
@@ -515,9 +519,11 @@ namespace ExHyperV.Services
         internal static async Task<ApiResponse<VmStorageSlot>> AddDriveAsync(
             Guid vmId, VmStorageAddRequest request, Action<string>? onVhdCreated)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             var validation = ValidateAddRequest(request);
             if (!validation.Success)
                 return ApiResponse<VmStorageSlot>.Fail(validation.Error, kind: validation.ErrorKind);
+            DiagnosticScope.Target(ResourceKind.Disk, request.PathOrNumber);
             request = request with { PhysicalDisk = SnapshotPhysicalDisk(request.PhysicalDisk) };
             try
             {
@@ -636,7 +642,7 @@ namespace ExHyperV.Services
                 // before adding controllers, creating a VHD or changing physical disks.
                 var inventory = await GetVmStorageItemsAsync(vmId);
                 if (!inventory.HasData)
-                    return ApiResponse<VmStorageSlot>.Fail(inventory.Error, inventory.Code, inventory.ErrorSource, inventory.Exception, inventory.ErrorKind);
+                    return ApiResponse<VmStorageSlot>.FromFailure(inventory);
                 string subtype = settings["VirtualSystemSubType"]?.ToString() ?? string.Empty;
                 int generation = subtype.EndsWith(":1") ? 1 : 2;
                 string? slotError = GetAddSlotError(generation, VmMapper.IsActiveState((ushort)enabledState), request, inventory.Data!);
@@ -658,7 +664,7 @@ namespace ExHyperV.Services
                         return ApiResponse<VmStorageSlot>.Fail(SR.Storage_PhysicalOpticalGen1Only, kind: ApiErrorKind.Unsupported);
                     var optical = await HostDiskService.GetHostOpticalDrivesAsync();
                     if (!optical.Success)
-                        return ApiResponse<VmStorageSlot>.Fail(optical.Error, optical.Code, optical.ErrorSource, optical.Exception, optical.ErrorKind);
+                        return ApiResponse<VmStorageSlot>.FromFailure(optical);
                     if (!optical.Data!.Any(item => string.Equals(item.PnpDeviceId, pathOrNumber, StringComparison.OrdinalIgnoreCase)))
                         return ApiResponse<VmStorageSlot>.Fail(SR.Storage_PhysicalOpticalDriveNotFound, kind: ApiErrorKind.NotFound);
                 }
@@ -682,7 +688,7 @@ namespace ExHyperV.Services
                         WmiScope.HyperV);
 
                     if (!allRasdResp.Success)
-                        return ApiResponse<VmStorageSlot>.Fail(allRasdResp.Error, allRasdResp.Code, allRasdResp.ErrorSource, allRasdResp.Exception, allRasdResp.ErrorKind);
+                        return ApiResponse<VmStorageSlot>.FromFailure(allRasdResp);
 
                     scsiCtrlList = (allRasdResp.Data ?? [])
                         .Where(r => r.ResourceType == 6)
@@ -1028,6 +1034,7 @@ namespace ExHyperV.Services
             string path, string vhdType, int sizeGb,
             string sectorFormat, string blockSize, string? parentPathStr)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             try
             {
                 string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
@@ -1112,6 +1119,8 @@ namespace ExHyperV.Services
     /// <editentry label="移除存储设备" category="存储"/>
         public static async Task<ApiResponse> RemoveDriveAsync(Guid vmId, VmStorageAttachment drive)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
+            DiagnosticScope.Target(ResourceKind.Disk, drive?.PathOrDiskNumber);
             if (vmId == Guid.Empty || drive == null || string.IsNullOrWhiteSpace(drive.SelectionToken))
                 return ApiResponse.Fail(SR.Storage_VmAndSelectionTokenRequired, kind: ApiErrorKind.InvalidArgument);
             // 在第一次 await 前固定选择；调用方随后修改展示模型不会转移操作目标。
@@ -1244,6 +1253,8 @@ namespace ExHyperV.Services
         private static async Task<ApiResponse> ModifySelectedMediaAsync(Guid vmId, VmStorageAttachment drive,
             string driveType, string resourceSubType, string newPath)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
+            DiagnosticScope.Target(ResourceKind.Disk, drive?.PathOrDiskNumber);
             if (vmId == Guid.Empty || drive == null || string.IsNullOrWhiteSpace(drive.DeviceToken))
                 return ApiResponse.Fail(SR.Storage_VmAndDeviceTokenRequired, kind: ApiErrorKind.InvalidArgument);
             string token = drive.DeviceToken;
@@ -1337,6 +1348,7 @@ namespace ExHyperV.Services
         /// <returns>成功时包含原控制器类型、编号和槽位，供重新挂接使用；失败不返回默认槽位。</returns>
         public static async Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (vmId == Guid.Empty || disk == null || disk.Number < 0)
                 return ApiResponse<VmStorageSlot>.Fail(SR.Storage_VmGuidAndPhysicalDiskRequired, kind: ApiErrorKind.InvalidArgument);
             var snapshot = SnapshotPhysicalDisk(disk)!;
@@ -1362,7 +1374,7 @@ namespace ExHyperV.Services
             if (!validation.Success) return ApiResponse<VmStorageSlot>.Fail(validation.Error, kind: validation.ErrorKind);
             HostResourceLock.AssertHeld(HostDiskResource.Disk(snapshot.Number));
             var state = await ReadPhysicalDiskAsync(snapshot.Number);
-            if (!state.Success) return ApiResponse<VmStorageSlot>.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
+            if (!state.Success) return ApiResponse<VmStorageSlot>.FromFailure(state);
             var selection = ValidatePhysicalDiskSelection(snapshot, state.Data);
             if (!selection.Success) return ApiResponse<VmStorageSlot>.Fail(selection.Error, kind: selection.ErrorKind);
             return await DetachPhysicalDiskCoreAsync(vmId, snapshot.Number, beforeDetach);
@@ -1388,7 +1400,7 @@ namespace ExHyperV.Services
                 SR.Storage_PhysicalDiskAttachmentAmbiguous, kind: ApiErrorKind.NotFound);
             static ApiResponse<VmStorageSlot> Failed<T>(ApiResponse<T> response)
             {
-                var failure = ApiResponse<VmStorageSlot>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+                var failure = ApiResponse<VmStorageSlot>.FromFailure(response);
                 return response.DiagnosticCode == CoreErrorCode.None
                     ? failure
                     : failure.WithDiagnostic(response.DiagnosticCode, response.DiagnosticArgs.ToArray());

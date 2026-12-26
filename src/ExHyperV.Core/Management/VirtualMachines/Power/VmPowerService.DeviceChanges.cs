@@ -13,7 +13,7 @@ public static partial class VmPowerService
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => Convert.ToUInt16(obj["EnabledState"]));
             var state = await ReadState();
-            if (!state.Success) return ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
+            if (!state.Success) return ApiResponse.FromFailure(state);
             if (!state.HasData) return ApiResponse.Fail(SR.Common_SpecifiedVmNotFound, kind: ApiErrorKind.NotFound);
             if (state.Data == 3) return ApiResponse.Ok();
             var off = await VmPowerService.ExecuteControlActionAsync(vmId, VmPowerAction.TurnOff);
@@ -22,7 +22,7 @@ public static partial class VmPowerService
             {
                 await Task.Delay(1000);
                 state = await ReadState();
-                if (!state.Success) return ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
+                if (!state.Success) return ApiResponse.FromFailure(state);
                 if (!state.HasData) return ApiResponse.Fail(SR.Power_VmUnqueryableDuringShutdown, kind: ApiErrorKind.NotFound);
                 if (state.Data == 3) return ApiResponse.Ok();
             }

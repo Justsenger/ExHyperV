@@ -49,6 +49,10 @@ public static partial class VmProcessorService
     {
         /// <summary>宿主是否为 x64 平台。</summary>
         public bool IsX64 => !IsArm64;
+
+        // Synthetic snapshots have no live probes. The async host query fills both values.
+        internal VmPerfControlSupportInfo? PerfControl { get; init; }
+        internal bool DynamicClusterAllowed { get; init; } = true;
     }
 
     /// <summary>生成可供选择的虚拟处理器数量。</summary>
@@ -82,7 +86,11 @@ public static partial class VmProcessorService
             if (!isolation.HasData)
                 return ApiResponse<HostCapabilities>.Fail(isolation.Error, isolation.Code, isolation.ErrorSource,
                     isolation.Exception, isolation.ErrorKind);
-            return ApiResponse<HostCapabilities>.Ok(GetHostCapabilities(platform, isolation.Data.Supported, isolation.Data.Types));
+            return ApiResponse<HostCapabilities>.Ok(GetHostCapabilities(platform, isolation.Data.Supported, isolation.Data.Types) with
+            {
+                PerfControl = VmPerfControlSupportInfo.Read(VmFeatureDiagnostics.GetCurrentHostBuild()),
+                DynamicClusterAllowed = VmPerfControlSupportInfo.AllowsDynamicCpuClusterCompatibility()
+            });
         }
         catch (Exception ex)
         {
@@ -108,8 +116,14 @@ public static partial class VmProcessorService
     }
 
     internal static ApiResponse ValidateProcessorChange(VmProcessorSettings current, VmProcessorSettings requested,
-        VmState state, HostCapabilities host, string? vmVersion = null)
+        VmState state, HostCapabilities host, string? vmVersion = null, int generation = 2)
     {
+        if (generation == 1 && requested.ApicMode == VmApicMode.X2Apic && current.ApicMode != requested.ApicMode)
+            return VmModificationCondition.RequiresGeneration2().ToResponse();
+        if (!host.DynamicClusterAllowed && requested.CompatibilityForMigrationMode == VmMigrationCompatibilityMode.CommonClusterFeatureSet
+            && current.CompatibilityForMigrationMode != requested.CompatibilityForMigrationMode)
+            return ApiResponse.Fail(SR.Err_Unsupported, kind: ApiErrorKind.Unsupported);
+
         foreach (var property in typeof(VmProcessorSettings).GetProperties())
         {
             if (!property.CanWrite || property.Name == nameof(VmProcessorSettings.SupportedProps)) continue;
@@ -120,7 +134,9 @@ public static partial class VmProcessorService
                 after ??= "";
             }
             if (Equals(before, after)) continue;
-            if (ProcessorProperties.TryGetValue(property.Name, out var mapping))
+            bool disablingCluster = property.Name == nameof(VmProcessorSettings.CompatibilityForMigrationMode)
+                && before is VmMigrationCompatibilityMode.CommonClusterFeatureSet && after is VmMigrationCompatibilityMode.MinimumFeatureSet;
+            if (!disablingCluster && ProcessorProperties.TryGetValue(property.Name, out var mapping))
             {
                 var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(mapping.NativeName, isMemory: false, vmVersion);
                 if (!versionCondition.CanModify) return versionCondition.ToResponse();
@@ -185,8 +201,15 @@ public static partial class VmProcessorService
         if (!settings.SupportedProps.Contains(mapping.NativeName))
             return VmFeatureDiagnostics.EvaluateMissingProperty(mapping.NativeName, isMemory: false, vmVersion);
 
-        var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(mapping.NativeName, isMemory: false, vmVersion);
-        if (!versionCondition.CanModify) return versionCondition;
+        if (propertyName != nameof(VmProcessorSettings.CompatibilityForMigrationMode)
+            || settings.CompatibilityForMigrationMode != VmMigrationCompatibilityMode.CommonClusterFeatureSet)
+        {
+            var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(mapping.NativeName, isMemory: false, vmVersion);
+            if (!versionCondition.CanModify) return versionCondition;
+        }
+
+        var frequency = GetFrequencyCondition(propertyName, host);
+        if (!frequency.CanModify) return frequency;
 
         // 硬件与架构硬阻断优先于电源状态，避免引导用户关机后才发现硬件不支持。
         bool allowingTurnOffUnsupported = propertyName == nameof(VmProcessorSettings.ExposeVirtualizationExtensions)
@@ -223,8 +246,19 @@ public static partial class VmProcessorService
         return needsPowerOff ? VmModificationCondition.PoweredOff(state) : VmModificationCondition.Allowed;
     }
 
+    private static VmModificationCondition GetFrequencyCondition(string propertyName, HostCapabilities host)
+    {
+        if (host.PerfControl is { } perf &&
+            (IsPreviewFrequencySetting(propertyName) && !perf.SupportsHints ||
+             propertyName == nameof(VmProcessorSettings.PerfCpuFreqCapMhz) && !perf.SupportsCap))
+            return VmModificationCondition.Denied(SR.Err_Unsupported, ApiErrorKind.Unsupported);
+        return VmModificationCondition.Allowed;
+    }
+
     private static VmModificationCondition GetProcessorCondition(string propertyName, VmState state, HostCapabilities host)
     {
+        var frequency = GetFrequencyCondition(propertyName, host);
+        if (!frequency.CanModify) return frequency;
         if (ProcessorProperties.TryGetValue(propertyName, out var mapping))
         {
             var platform = VmFeatureDiagnostics.EvaluateProcessorPlatform(mapping.NativeName, host);
@@ -312,7 +346,7 @@ public static partial class VmProcessorService
         });
 
         if (!results.Success)
-            return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(results.Error, results.Code, results.ErrorSource, results.Exception, results.ErrorKind);
+            return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.FromFailure(results);
         var settings = results.Data?.FirstOrDefault();
         return settings == null
             ? ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(SR.Error_Cpu_ConfigNotFound, kind: ApiErrorKind.NotFound)
@@ -345,6 +379,7 @@ public static partial class VmProcessorService
     public static async Task<ApiResponse> SetVmProcessorAsync(
         Guid vmId, VmProcessorSettings newSettings, IReadOnlyCollection<string> changedProperties)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty || newSettings == null)
             return ApiResponse.Fail(SR.Processor_VmGuidAndConfigRequired, kind: ApiErrorKind.InvalidArgument);
         SettingsSelection<VmProcessorSettings> selection;
@@ -361,6 +396,7 @@ public static partial class VmProcessorService
 
     private static async Task<ApiResponse> ApplyProcessorSettingsAsync(Guid vmId, SettingsSelection<VmProcessorSettings> selection)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         try
         {
             var host = await GetHostCapabilitiesAsync();
@@ -394,7 +430,8 @@ public static partial class VmProcessorService
 
                 string? vmVersion = settingData["Version"]?.ToString();
                 validation = ValidateProcessorChange(current, newSettings,
-                    VmMapper.MapState(Convert.ToUInt16(vmEntry["EnabledState"])), host.Data, vmVersion);
+                    VmMapper.MapState(Convert.ToUInt16(vmEntry["EnabledState"])), host.Data, vmVersion,
+                    VmConfigurationState.ParseGeneration(settingData["VirtualSystemSubType"]?.ToString()));
                 if (!validation.Success) return null;
 
                 var writes = BuildProcessorWrites(current, newSettings, selection);
@@ -433,15 +470,19 @@ public static partial class VmProcessorService
             if (result.Success && (selection.Contains(nameof(VmProcessorSettings.MaxProcessorsPerNumaNode))
                 || selection.Contains(nameof(VmProcessorSettings.MaxNumaNodesPerSocket))))
             {
+                var steps = new List<OperationStepResult> { OperationStepResult.From("Processor", result) };
                 var mem = await VmMemoryService.GetVmMemorySettingsAsync(vmId).ConfigureAwait(false);
-                if (mem.HasData && !mem.Data.Values.DynamicMemoryEnabled)
+                if (!mem.HasData)
                 {
-                    var numa = await WmiApi.QueryFirstAsync(
-                        $"SELECT VirtualNumaEnabled FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-                        obj => obj.TryGet<bool>("VirtualNumaEnabled")).ConfigureAwait(false);
-                    if (numa.HasData && numa.Data == false)
-                        await VmMemoryService.SetVirtualNumaEnabledAsync(vmId, true).ConfigureAwait(false);
+                    var failure = mem.Success
+                        ? ApiResponse.Fail(SR.Memory_VirtualNumaVerifyFailed, kind: ApiErrorKind.Unsupported)
+                        : ApiResponse.FromFailure(mem);
+                    steps.Add(OperationStepResult.From("ReadMemory", failure));
+                    return failure.WithDiagnostic(CoreErrorCode.PartialVnumaRestoreFailed, failure.Error).WithSteps(steps);
                 }
+                if (!mem.Data.Values.DynamicMemoryEnabled)
+                    result = await VmMemoryService.EnsureVirtualNumaAsync(vmId, steps).ConfigureAwait(false);
+                else result = result.WithSteps(steps);
             }
 
             if (!result.Success || checkAfterWrite.Count == 0) return result;
@@ -450,16 +491,16 @@ public static partial class VmProcessorService
             if (!readBack.HasData)
                 return ApiResponse.Fail("Processor settings were submitted, but verification readback failed: " + readBack.Error, readBack.Code,
                     readBack.ErrorSource, readBack.Exception, ApiErrorKind.OutcomeUnknown)
-                    .WithDiagnostic(CoreErrorCode.ReadBackUnavailable);
+                    .WithDiagnostic(CoreErrorCode.ReadBackUnavailable).WithSteps(result.Steps);
             foreach (var (name, expected) in checkAfterWrite)
             {
                 var actual = readBack.Data![name];
                 if (actual is null)
                     return ApiResponse.Fail($"Host did not report {name} after apply.", kind: ApiErrorKind.OutcomeUnknown)
-                        .WithDiagnostic(CoreErrorCode.ReadBackUnavailable, name);
+                        .WithDiagnostic(CoreErrorCode.ReadBackUnavailable, name).WithSteps(result.Steps);
                 if (!Equals(actual, expected))
                     return ApiResponse.Fail($"{name} read back as {actual}, expected {expected}.", kind: ApiErrorKind.Conflict)
-                        .WithDiagnostic(CoreErrorCode.ReadBackMismatch, name, actual?.ToString() ?? "", expected?.ToString() ?? "");
+                        .WithDiagnostic(CoreErrorCode.ReadBackMismatch, name, actual?.ToString() ?? "", expected?.ToString() ?? "").WithSteps(result.Steps);
             }
             return result;
         }

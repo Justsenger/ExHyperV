@@ -36,6 +36,7 @@ namespace ExHyperV.Services
         /// <summary>执行保存状态；若命中 Hyper-V GPU-PV 不支持保存限制，按 VmSettingsWriteLock -> VmPowerGate 顺序持久化分区规格、热摘除并重试保存。</summary>
         internal static async Task<ApiResponse> ExecuteSaveWithGpuHotSwapAsync(Guid vmId, GpuSaveBackend backend)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             var initial = await backend.WithPowerGate(backend.SaveDirect).ConfigureAwait(false);
             if (initial.Success || !IsGpuSaveUnsupported(initial))
                 return initial;
@@ -114,6 +115,7 @@ namespace ExHyperV.Services
             VmPowerAction action,
             GpuSaveBackend backend)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             var peek = await backend.ReadSavedMetadata().ConfigureAwait(false);
             if (!peek.HasData)
             {
@@ -122,7 +124,8 @@ namespace ExHyperV.Services
                 if (!peek.Success)
                 {
                     CoreDiagnostics.Report("SavedGpuMetadataPeekFailed", TraceEventType.Warning,
-                        details: $"action={action} error={peek.Error}", vmId: vmId);
+                        vmId: vmId, errorKind: peek.ErrorKind, errorSource: peek.ErrorSource,
+                        errorCode: peek.Code, diagnostic: peek.DiagnosticCode);
                 }
                 return ApiResponse.Ok();
             }
@@ -168,7 +171,8 @@ namespace ExHyperV.Services
                 if (!cleared.Success)
                 {
                     CoreDiagnostics.Report("SavedGpuMetadataClearFailed", TraceEventType.Warning,
-                        details: $"action={action} error={cleared.Error}", vmId: vmId);
+                        vmId: vmId, errorKind: cleared.ErrorKind, errorSource: cleared.ErrorSource,
+                        errorCode: cleared.Code, diagnostic: cleared.DiagnosticCode);
                 }
 
                 CoreDiagnostics.Report("PowerRestoreGpuReattached", TraceEventType.Information,
@@ -190,7 +194,8 @@ namespace ExHyperV.Services
             {
                 var cleared = await backend.ClearSavedMetadata().ConfigureAwait(false);
                 if (!cleared.Success)
-                    CoreDiagnostics.Report(eventName, TraceEventType.Warning, details: cleared.Error, vmId: vmId);
+                    CoreDiagnostics.Report(eventName, TraceEventType.Warning, vmId: vmId, errorKind: cleared.ErrorKind, errorSource: cleared.ErrorSource,
+                        errorCode: cleared.Code, diagnostic: cleared.DiagnosticCode);
             }
             catch (Exception ex)
             {

@@ -131,6 +131,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
 
     private async Task<OperationResult> RunAsync(ApiOperation operation, Func<ApiOperation, Task<object?>> action)
     {
+        using var diagnostics = ExHyperV.Tools.GatewayDiagnostics.Operation("Server");
         bool entered = false;
         OperationResult response;
         try
@@ -151,6 +152,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         }
         catch (Exception error)
         {
+            ExHyperV.Tools.GatewayDiagnostics.Error(error);
             response = OperationResult.FromException(error, codec);
         }
         finally
@@ -198,6 +200,9 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             foreach (string name in inputs.Keys)
                 if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(L.Format("Exec_InvalidParamName", name));
             object?[] values = parameters.Select(parameter => Argument(parameter, inputs, operation)).ToArray();
+            int vmIndex = ExHyperV.Tools.DiagnosticScope.Current == null ? -1 : Array.FindIndex(parameters, static p => p.Name == "vmId" && p.ParameterType == typeof(Guid));
+            using var invocation = ExHyperV.Tools.GatewayDiagnostics.Invocation(definition.DeclaringType?.Name, definition.Name,
+                vmIndex >= 0 && values[vmIndex] is Guid vm ? vm : null, ExHyperV.Tools.DiagnosticScope.Current != null && catalog.IsReadOnly(definition));
             // Keep the existing creation contract while forwarding this operation's cancellation.
             if (callable.DeclaringType == typeof(VmCreateService) && callable.Name == nameof(VmCreateService.CreateVirtualMachineAsync))
                 return await VmCreateService.CreateCancellableAsync((VmCreationParameters)values[0]!,

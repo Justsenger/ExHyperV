@@ -29,6 +29,7 @@
     <InternalsVisibleTo Include="ExHyperV.CoreChecks" />
     <InternalsVisibleTo Include="ExHyperV" />
     <InternalsVisibleTo Include="ExHyperV.Server" />
+    <InternalsVisibleTo Include="ExHyperV.Mcp" />
     <InternalsVisibleTo Include="ExHyperV.Core.Tests" />
     <InternalsVisibleTo Include="ExHyperV.Server.Tests" />
   </ItemGroup>

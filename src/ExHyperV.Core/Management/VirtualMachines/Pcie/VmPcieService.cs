@@ -50,6 +50,11 @@ public static class VmPcieService
             : device.GuestModeAvailable ? VmModificationCondition.PoweredOff(state)
                 : VmModificationCondition.Unsupported(SR.Pcie_GuestModeModifyUnsupported);
 
+    internal static ApiResponse ValidateTopology(ushort topology, ushort effectiveEmulation, int hostBuild)
+        => topology > 2 || topology == 1 && effectiveEmulation != 1 || topology == 2 && hostBuild < 29683
+            ? ApiResponse.Fail(SR.Pcie_SettingUnavailableForVm, kind: ApiErrorKind.Unsupported)
+            : ApiResponse.Ok();
+
     private static async Task<ApiResponse> CheckPoweredOffAsync(Guid vmId)
     {
         var current = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
@@ -66,6 +71,7 @@ public static class VmPcieService
     /// <returns>当前配置和支持情况；读取失败通过响应返回。</returns>
     public static async Task<ApiResponse<VmPcieSettings>> GetSettingsAsync(Guid vmId)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId, detail: true);
         if (vmId == Guid.Empty) return ApiResponse<VmPcieSettings>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var vssdResponse = await WmiApi.QueryFirstAsync(
             $"SELECT * FROM Msvm_VirtualSystemSettingData " +
@@ -131,7 +137,7 @@ public static class VmPcieService
         {
             // 归属由当前 GUID 的配置资源确定，仅存在已分配设备时才拉取宿主清单补充物理设备资料。
             var host = await HostPcieService.GetPCIeInfoAsync();
-            if (!host.HasData) return ApiResponse<VmPcieSettings>.Fail(host.Error, host.Code, host.ErrorSource, host.Exception, host.ErrorKind);
+            if (!host.HasData) return ApiResponse<VmPcieSettings>.FromFailure(host);
             var assignedDevices = host.Data.Devices
                 .Select(device => new
                 {
@@ -192,6 +198,7 @@ public static class VmPcieService
     public static async Task<ApiResponse> SetSystemSettingsAsync(
         Guid vmId, bool enableEmulation, ushort topology)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var preflight = await CheckPoweredOffAsync(vmId).ConfigureAwait(false);
         if (!preflight.Success) return preflight;
@@ -214,6 +221,9 @@ public static class VmPcieService
                 $"WHERE InstanceID LIKE '{escapedId}\\\\%'",
                 obj =>
                 {
+                    ushort effectiveEmulation = enableEmulation ? (ushort)1 : obj.TryGet<ushort>("EmulationMode") ?? 0;
+                    var validation = ValidateTopology(topology, effectiveEmulation, VmFeatureDiagnostics.GetCurrentHostBuild());
+                    if (!validation.Success) throw new CoreOperationException(validation);
                     if (enableEmulation) obj["EmulationMode"] = (ushort)1;
                     obj["Topology"] = topology;
                 },
@@ -234,6 +244,7 @@ public static class VmPcieService
     public static async Task<ApiResponse> SetDeviceModeAsync(
         Guid vmId, VmPcieDeviceSetting device, VmPcieGuestMode mode)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty || device == null || !Enum.IsDefined(mode)) return ApiResponse.Fail(SR.Pcie_VmDeviceOrGuestModeInvalid, kind: ApiErrorKind.InvalidArgument);
         if (string.IsNullOrEmpty(device.WmiInstanceId))
             return ApiResponse.Fail(SR.Pcie_QueriedDeviceRequired, kind: ApiErrorKind.InvalidArgument);
@@ -242,7 +253,7 @@ public static class VmPcieService
         Task<ApiResponse> ApplyAsync() => VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
             var current = await GetSettingsAsync(vmId);
-            if (!current.Success) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+            if (!current.Success) return ApiResponse.FromFailure(current);
             var target = current.Data?.Devices.FirstOrDefault(item =>
                 string.Equals(item.WmiInstanceId, requestedId, StringComparison.OrdinalIgnoreCase));
             if (target is null) return ApiResponse.Fail(SR.Pcie_DeviceNotOwnedByVm, kind: ApiErrorKind.Conflict);
@@ -295,6 +306,7 @@ public static class VmPcieService
     /// </remarks>
     public static async Task<ApiResponse> SetBootPciExpressAsync(Guid vmId, bool enabled)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         return await VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
@@ -320,28 +332,28 @@ public static class VmPcieService
     {
         var identity = await VmIdentity.ResolveAsync(vmName);
         return identity.HasData ? await GetSettingsAsync(identity.Data)
-            : ApiResponse<VmPcieSettings>.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind);
+            : ApiResponse<VmPcieSettings>.FromFailure(identity);
     }
 
     internal static async Task<ApiResponse> SetSystemSettingsAsync(string vmName, bool enabled, ushort topology)
     {
         var identity = await VmIdentity.ResolveAsync(vmName);
         return identity.HasData ? await SetSystemSettingsAsync(identity.Data, enabled, topology)
-            : ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind);
+            : ApiResponse.FromFailure(identity);
     }
 
     internal static async Task<ApiResponse> SetDeviceModeAsync(string vmName, VmPcieDeviceSetting device, VmPcieGuestMode mode)
     {
         var identity = await VmIdentity.ResolveAsync(vmName);
         return identity.HasData ? await SetDeviceModeAsync(identity.Data, device, mode)
-            : ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind);
+            : ApiResponse.FromFailure(identity);
     }
 
     internal static async Task<ApiResponse> SetBootPciExpressAsync(string vmName, bool enabled)
     {
         var identity = await VmIdentity.ResolveAsync(vmName);
         return identity.HasData ? await SetBootPciExpressAsync(identity.Data, enabled)
-            : ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind);
+            : ApiResponse.FromFailure(identity);
     }
 
     internal static string ExtractPhysicalDeviceId(string hostResource)

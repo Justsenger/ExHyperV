@@ -31,16 +31,12 @@ const RUNTIME_PROCESSOR_PROPS = new Set([
   'PerfCpuIgnoreHostMaxFrequency'
 ]);
 
-const PROCESSOR_MIN_VERSIONS = Object.freeze({
+export const PROCESSOR_MIN_VERSIONS = Object.freeze({
   ExposeVirtualizationExtensions: '8.0',
   CompatibilityForMigrationMode: '10.0',
-  CpuBrandString: '10.0',
-  PerfCpuFreqCapMhz: '10.0',
-  PerfCpuFreqMinMhz: '12.3',
-  PerfCpuFreqDesiredMhz: '12.3',
-  PerfCpuEnergyPerformancePreference: '12.3',
-  PerfCpuAutonomousActivityWindow: '12.3',
-  PerfCpuIgnoreHostMaxFrequency: '12.3'
+  EnablePerfmonArchPmu: '10.0',
+  PhysicalAddressWidth: '11.1',
+  LpiMode: '12.1'
 });
 
 const X64_ONLY_PROCESSOR_PROPS = new Set([

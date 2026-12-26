@@ -31,7 +31,7 @@ public sealed partial class SettingsPage
                         Notice.Show(message);
                 });
             }
-            finally { button.IsEnabled = true; }
+            finally { button.IsEnabled = button != exportLogs || appearance.Settings.LoggingEnabled; }
         };
         return button;
     }
@@ -46,9 +46,10 @@ public sealed partial class SettingsPage
 
     private async Task ExportLogsAsync()
     {
+        if (!appearance.Settings.LoggingEnabled) return;
         string? path = await StoragePickers.SaveAsync($"ExHyperV-Diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
             L10n.Get("Settings_ZipType"), ".zip");
-        if (path == null) return;
+        if (path == null || !appearance.Settings.LoggingEnabled) return;
         await AppDiagnostics.ExportAsync(path, appearance.Settings);
         ShowSuccess(L10n.Get("Settings_Exported"));
     }
@@ -87,7 +88,7 @@ public sealed partial class SettingsPage
         {
             button.IsEnabled = false;
             try { await UiEvent.RunAsync(() => AppUpdates.OpenLinkAsync(url), message => Notice.Show(message)); }
-            finally { button.IsEnabled = true; }
+            finally { button.IsEnabled = button != exportLogs || appearance.Settings.LoggingEnabled; }
         };
     }
 

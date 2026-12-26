@@ -217,7 +217,8 @@ public static partial class VmNetworkService
             if (includeDynamicIps)
             {
                 var addresses = await FillDynamicIpsCoreAsync(vmId, adapters, validateOwnership: false);
-                if (!addresses.Success) CoreDiagnostics.Report("AdapterAddressLookupFailed", details: addresses.Error);
+                if (!addresses.Success) CoreDiagnostics.Report("AdapterAddressLookupFailed", errorKind: addresses.ErrorKind, errorSource: addresses.ErrorSource,
+                    errorCode: addresses.Code, diagnostic: addresses.DiagnosticCode);
             }
             return ApiResponse<List<VmNetworkAdapter>>.Ok(adapters);
         }
@@ -248,7 +249,7 @@ public static partial class VmNetworkService
                 obj["Address"]?.ToString(), obj.TryGet<bool>("StaticMacAddress") ?? false));
 
     private static ApiResponse<TResult> QueryFailure<TResult, TSource>(ApiResponse<TSource> response) =>
-        ApiResponse<TResult>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+        ApiResponse<TResult>.FromFailure(response);
 
     /// <summary>读取当前宿主可用虚拟交换机的 GUID 和显示名称。</summary>
     /// <returns>以 GUID 为键、名称为值的只读字典；允许重名，空字典表示没有交换机。</returns>
@@ -487,6 +488,9 @@ public static partial class VmNetworkService
     public static async Task<ApiResponse> UpdateConnectionAsync(
         Guid vmId, VmNetworkAdapter adapter, Guid? switchId)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
+        if (diagnosticScope != null) DiagnosticScope.Target(ResourceKind.Nic, adapter?.DeviceId.ToString("D"));
+        if (diagnosticScope != null) DiagnosticScope.Target(ResourceKind.Switch, switchId?.ToString("D"));
         ArgumentNullException.ThrowIfNull(adapter);
         if (vmId == Guid.Empty)
             return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
@@ -610,6 +614,8 @@ public static partial class VmNetworkService
     public static async Task<ApiResponse> SetMacAddressAsync(
         Guid vmId, VmNetworkAdapter adapter, string newMac)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
+        if (diagnosticScope != null) DiagnosticScope.Target(ResourceKind.Nic, adapter?.DeviceId.ToString("D"));
         ArgumentNullException.ThrowIfNull(adapter);
         if (vmId == Guid.Empty)
             return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
@@ -703,9 +709,11 @@ public static partial class VmNetworkService
     public static async Task<VmNetworkSettingsApplyResult> ApplySecurityAndOffloadSettingsWithResultAsync(Guid vmId,
         VmNetworkAdapter adapter, IReadOnlyCollection<string> changedProperties)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         SettingsSelection<VmNetworkAdapter> selection;
         try { selection = SettingsSelection<VmNetworkAdapter>.Capture(adapter, changedProperties, SecurityFields.Concat(OffloadFields)); }
         catch (ArgumentException ex) { return new(false, ex.Message, false, false) { Failure = ApiFailure.From(ex) }; }
+        if (diagnosticScope != null) DiagnosticScope.Target(ResourceKind.Nic, adapter.DeviceId.ToString("D"));
         string id = adapter.Id;
         try
         {
@@ -751,6 +759,7 @@ public static partial class VmNetworkService
         Func<Task<ApiResponse>> applySecurity,
         Func<Task<ApiResponse>> applyOffload)
     {
+        using var diagnosticScope = DiagnosticScope.Begin();
         var security = await applySecurity();
         if (!security.Success)
             return new(false, SR.Error_Net_Security(security.Error), false, false) { Failure = ApiFailure.From(security), Security = OperationStepResult.From("Security", security) };

@@ -223,7 +223,7 @@ internal static class ProcessAffinityService
         => ApiResponse<RootProcessAffinity>.Fail(message, kind: kind);
 
     private static ApiResponse<RootProcessAffinity> CopyFailure(ApiResponse response)
-        => ApiResponse<RootProcessAffinity>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+        => ApiResponse<RootProcessAffinity>.FromFailure(response);
 
     private static ApiResponse<RootProcessAffinity> CopyFailure<T>(ApiResponse<T> response, string emptyMessage)
         => ApiResponse<RootProcessAffinity>.Fail(response.Success ? emptyMessage : response.Error,

@@ -33,6 +33,7 @@ namespace ExHyperV.Services
         /// <remarks>旧宿主缺少 HostResource 时，会用第一张可分区 GPU（优先 \GPUPARAV）补充候选信息。精确关联使用 VmGpuFields 查询，并检查字段状态。</remarks>
         public async Task<ApiResponse<IReadOnlyList<VmGpuAssignment>>> GetVmGpuAssignmentsAsync(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId, detail: true);
             if (vmId == Guid.Empty) return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
@@ -204,6 +205,7 @@ namespace ExHyperV.Services
             bool allowDisplayFallback,
             bool singlePoolFallbackOnly)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId, detail: true);
             var entries = new List<VmGpuPartitionEntry>();
             try
             {
@@ -294,6 +296,7 @@ namespace ExHyperV.Services
         /// <returns>数据为 true 表示满足条件，false 表示需要配置；读取错误为失败响应。</returns>
         public async Task<ApiResponse<bool>> CheckVmForGpuAsync(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId, detail: true);
             try
             {
                 var r = await WmiApi.QueryFirstAsync(
@@ -323,6 +326,7 @@ namespace ExHyperV.Services
         /// <editentry label="配置 GPU 所需环境" category="GPU"/>
         public async Task<ApiResponse> OptimizeVmForGpuAsync(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             return await VmMmioService.ConfigureMmioAsync(vmId);
         }
         #endregion
@@ -335,6 +339,7 @@ namespace ExHyperV.Services
         /// <remarks>同磁盘或映像的 Core 操作跨进程排队，锁覆盖原状态读取、扫描及恢复。借用已有挂载，本次新增挂载在结束后卸载；核对磁盘身份后恢复原状态，并覆盖期间的外部修改。</remarks>
         public async Task<VmPartitionScanResult> ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId, detail: true);
             if (cancellationToken.IsCancellationRequested) return new([], [], [], true);
             if (vmId == Guid.Empty) return new([], [SR.Common_VmGuidRequired], []);
             var state = await VmConfigurationState.ReadAsync(vmId);
@@ -626,10 +631,11 @@ namespace ExHyperV.Services
         /// <editentry label="分配 GPU 分区" category="GPU"/>
         public async Task<ApiResponse> AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             ArgumentNullException.ThrowIfNull(gpu);
             var hosts = await HostGpuService.GetHostGpusAsync();
-            if (!hosts.HasData) return ApiResponse.Fail(hosts.Error, hosts.Code, hosts.ErrorSource, hosts.Exception, hosts.ErrorKind);
+            if (!hosts.HasData) return ApiResponse.FromFailure(hosts);
             var current = hosts.Data!.FirstOrDefault(item => string.Equals(item.InstanceId, gpu.InstanceId, StringComparison.OrdinalIgnoreCase));
             if (current is null || string.IsNullOrEmpty(current.PartitionableGpuPath))
                 return ApiResponse.Fail(SR.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
@@ -659,6 +665,8 @@ namespace ExHyperV.Services
 
         private async Task<GpuAssignmentAttempt> AssignUnderLockAsync(Guid vmId, string gpuInstancePath, WmiCreationTrace? trace)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
+            DiagnosticScope.Target(ResourceKind.Device, gpuInstancePath);
             bool ownershipUncertain = false;
             try
             {
@@ -778,6 +786,7 @@ namespace ExHyperV.Services
 
         private async Task<ApiResponse> RemoveUnderLockAsync(Guid vmId, string adapterId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);

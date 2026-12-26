@@ -64,6 +64,7 @@ namespace ExHyperV.Services
 
         internal static async Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action, bool requireSettledTurnOff)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (!Enum.IsDefined(action)) return InvalidAction();
             if (vmId == Guid.Empty)
                 return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
@@ -72,7 +73,7 @@ namespace ExHyperV.Services
             Task<ApiResponse> RequestAsync(ushort state) => WmiApi.InvokeAsync(
                 wql, "RequestStateChange", parameters => parameters["RequestedState"] = state);
             var gpuSaveBackend = CreateGpuSaveBackend(vmId, () => RequestAsync(6));
-            CoreDiagnostics.Report("PowerRequested", TraceEventType.Information, details: $"action={action}", vmId: vmId);
+            CoreDiagnostics.Report("PowerRequested", TraceEventType.Information, vmId: vmId, metrics: new((int)action));
             ApiResponse result;
             if (action == VmPowerAction.Save)
             {
@@ -83,7 +84,11 @@ namespace ExHyperV.Services
                 var backend = new PowerActionBackend(RequestAsync,
                     () => ForceTurnOffAsync(vmId, wql, predicate),
                     () => StartWithDiagnosticsAsync(vmId, () => HostAzureFeatureSetService.RunTemporarilyDisabledAsync(() => RequestAsync(2))),
-                    () => { _ = ApplyStartupAffinityAsync(predicate); });
+                    () =>
+                    {
+                        _ = ApplyStartupAffinityAsync(predicate);
+                        _ = Task.Run(() => ApplyStartupCppcFrequencyHintsAsync(vmId));
+                    });
                 Func<Task<ApiResponse>>? restoreSavedGpu = action is VmPowerAction.Start or VmPowerAction.TurnOff or VmPowerAction.Restart
                     ? () => RestoreSavedGpuPartitionsIfAnyAsync(vmId, action, gpuSaveBackend)
                     : null;
@@ -95,7 +100,7 @@ namespace ExHyperV.Services
                     requireSettledTurnOff,
                     restoreSavedGpu).ConfigureAwait(false);
             }
-            CoreDiagnostics.Report("PowerCompleted", TraceEventType.Information, details: $"action={action} success={result.Success}", vmId: vmId);
+            CoreDiagnostics.Report("PowerCompleted", TraceEventType.Information, vmId: vmId, metrics: new((int)action, result.Success ? 1 : 0));
             return result;
         }
 
@@ -121,6 +126,7 @@ namespace ExHyperV.Services
             bool requireSettledTurnOff = false,
             Func<Task<ApiResponse>>? onPostSuccess = null)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (!Enum.IsDefined(action)) return InvalidAction();
             if (vmId == Guid.Empty)
                 return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
@@ -223,6 +229,7 @@ namespace ExHyperV.Services
 
         internal static async Task<ApiResponse> ExecuteControlActionAsync(VmPowerAction action, PowerActionBackend backend)
         {
+            using var diagnosticScope = DiagnosticScope.Begin();
             switch (action)
             {
                 case VmPowerAction.Start:
@@ -437,6 +444,7 @@ namespace ExHyperV.Services
 
         private static async Task<ApiResponse> StartWithDiagnosticsAsync(Guid vmId, Func<Task<ApiResponse>> startCore)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             var result = await startCore().ConfigureAwait(false);
             if (result.Success) return result;
 

@@ -107,7 +107,7 @@ public sealed class VmPowerOperationSession
             var identity = await _backend.ResolveIdentityAsync(_unresolvedName);
             if (!identity.HasData)
             {
-                Fail(ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind));
+                Fail(ApiResponse.FromFailure(identity));
                 return;
             }
             VmId = identity.Data;
@@ -292,6 +292,7 @@ public sealed class VmPowerOperationSession
 
     private async Task ChangeAsync(Func<Task> change, Func<VmPowerOperationStage, bool> allowed)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(VmId);
         if (!await _gate.WaitAsync(0)) throw new InvalidOperationException("A power operation is already in progress.");
         try
         {

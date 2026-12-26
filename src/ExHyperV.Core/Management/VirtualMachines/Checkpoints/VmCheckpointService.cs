@@ -226,6 +226,7 @@ public static class VmCheckpointService
 
     internal static async Task<ApiResponse> RunCheckpointOperationAsync(Guid vmId, Func<Task<(bool Success, string Message)>> operation)
     {
+        using var diagnosticScope = DiagnosticScope.Begin(vmId);
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try
         {
@@ -641,7 +642,7 @@ public static class VmCheckpointService
             {
                 var (result, detached) = await VmGpuPartitionHotSwap.DetachAllAsync(vmId).ConfigureAwait(false);
                 if (!result.Success)
-                    return ApiResponse<int>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                    return ApiResponse<int>.FromFailure(result);
                 detachedGpus = detached;
                 return ApiResponse<int>.Ok(detached.Count);
             },
@@ -703,6 +704,7 @@ public static class VmCheckpointService
 
     internal static async Task<ApiResponse> ExecuteApplySnapshotAsync(SnapshotApplyBackend backend)
     {
+        using var diagnosticScope = DiagnosticScope.Begin();
         var steps = new List<OperationStepResult>();
         string stage = "StateBeforeApply";
         int detachedGpuCount = 0;
@@ -1020,6 +1022,7 @@ public static class VmCheckpointService
 
     internal static async Task<ApiResponse> CreateWithPolicyAsync(ushort policy, Func<Task<ApiResponse>> create)
     {
+        using var diagnosticScope = DiagnosticScope.Begin();
         if (policy == 2) return ApiResponse.Fail(SR.Checkpoint_DisabledForVm, kind: ApiErrorKind.InvalidState);
         if (policy is not (3 or 4 or 5)) return ApiResponse.Fail(SR.Checkpoint_PolicyUnrecognized, kind: ApiErrorKind.Unsupported);
         try { return await create(); }
@@ -1297,7 +1300,7 @@ public static class VmCheckpointService
 
         return result.Success
             ? ApiResponse.Ok()
-            : ApiResponse.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+            : ApiResponse.FromFailure(result);
     }
 
     private static async Task<(string, int, int)> FindFreeScsiSlotAsync(Guid vmId)

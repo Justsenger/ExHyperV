@@ -193,6 +193,10 @@ public static class VmWorkspaceService
     /// <param name="input">包含电源状态、代数、配置版本、宿主能力与各设置可用性标记的输入上下文。</param>
     /// <returns>包含全部规范化字段条件与 16 位小写十六进制 VmRevision 的只读快照。</returns>
     public static VmWorkspaceConditionsSnapshot EvaluateConditions(VmWorkspaceConditionInput input)
+        => EvaluateConditions(input, null);
+
+    private static VmWorkspaceConditionsSnapshot EvaluateConditions(VmWorkspaceConditionInput input,
+        VmProcessorService.HostCapabilities? observedHost)
     {
         ArgumentNullException.ThrowIfNull(input);
 
@@ -200,7 +204,7 @@ public static class VmWorkspaceService
         bool isArm64 = input.IsArm64Host ?? VmProcessorService.IsArm64Host;
         bool isIntel = input.IsIntelHost ?? DetectIsIntelHostSync(isArm64);
         bool hwIsolation = input.HardwareIsolationSupported ?? false;
-        var hostCaps = new VmProcessorService.HostCapabilities(isIntel, isArm64, hwIsolation);
+        var hostCaps = observedHost ?? new VmProcessorService.HostCapabilities(isIntel, isArm64, hwIsolation);
 
         bool? effectiveShielded = input.Shielded ?? input.Security?.Shielded;
         bool? effectiveTpmEnabled = input.TpmEnabled ?? input.Security?.TpmEnabled;
@@ -560,7 +564,7 @@ public static class VmWorkspaceService
             input.MigratableAvailable = migratable.HasValue && migratable.Value <= 1;
         }
 
-        return ApiResponse<VmWorkspaceConditionsSnapshot>.Ok(EvaluateConditions(input));
+        return ApiResponse<VmWorkspaceConditionsSnapshot>.Ok(EvaluateConditions(input, hostCapsResp is { HasData: true } ? hostCapsResp.Data : null));
     }
 
     private static VmFieldConditionSnapshot EvaluateBasicConsole(VmWorkspaceConditionInput input, bool? effectiveShielded)

@@ -157,7 +157,7 @@ namespace ExHyperV.Services
         {
             var response = await WmiApi.QueryAsync("SELECT Name FROM Msvm_PartitionableGpu", obj => obj["Name"]?.ToString() ?? string.Empty);
             return response.Success ? ApiResponse<IReadOnlyList<string>>.Ok((response.Data ?? []).Where(n => !string.IsNullOrEmpty(n)).ToArray())
-                : ApiResponse<IReadOnlyList<string>>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+                : ApiResponse<IReadOnlyList<string>>.FromFailure(response);
         }
         /// <summary>从 GPUPARAV 路径提取硬件标识段(VEN_xxxx&amp;DEV_xxxx&amp;SUBSYS_xxxx&amp;REV_xx)，用于寻找同型号硬件候选。
         /// 路径形如 \\?\PCI#&lt;标识&gt;#&lt;PCIe位置&gt;#{接口GUID}\GPUPARAV,标识是第一个 '#' 与第二个 '#' 之间那段。</summary>
@@ -175,7 +175,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse<IReadOnlyList<StaleGpuPartition>>> FindStaleGpuPartitionsAsync(Guid vmId)
         {
             var location = await ResolveVmcxAsync(vmId);
-            if (!location.HasData) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Fail(location.Error, location.Code, location.ErrorSource, location.Exception, location.ErrorKind);
+            if (!location.HasData) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.FromFailure(location);
             try
             {
                 var devices = await Task.Run(() => VmcxSchema.GpuPvDevices(VmcxDocument.Read(location.Data.Path).ToLegacyNodes()));
@@ -192,7 +192,7 @@ namespace ExHyperV.Services
             var pinned = devices.Where(p => p.IsStructurallyComplete && !string.IsNullOrEmpty(p.HostResource)).ToList();
             if (pinned.Count == 0) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Ok(result.AsReadOnly());
             var pool = await GetPartitionableGpuPoolAsync();
-            if (!pool.HasData) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Fail(pool.Error, pool.Code, pool.ErrorSource, pool.Exception, pool.ErrorKind);
+            if (!pool.HasData) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.FromFailure(pool);
             var exact = new HashSet<string>(pool.Data, StringComparer.OrdinalIgnoreCase);
             foreach (var device in pinned)
             {
@@ -234,14 +234,14 @@ namespace ExHyperV.Services
             return await VmSettingsWriteLock.RunAsync(vmId, async () =>
             {
                 var location = await ResolveVmcxAsync(vmId);
-                if (!location.HasData) return ApiResponse<RepairResult>.Fail(location.Error, location.Code, location.ErrorSource, location.Exception, location.ErrorKind);
+                if (!location.HasData) return ApiResponse<RepairResult>.FromFailure(location);
                 if (location.Data.State != State_Off) return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairRequiresVmPoweredOff, kind: ApiErrorKind.InvalidState);
                 try
                 {
                     var document = await Task.Run(() => VmcxDocument.Read(location.Data.Path));
                     var currentDevices = VmcxSchema.GpuPvDevices(document.ToLegacyNodes());
                     var scan = await FindStaleGpuPartitionsFromDevicesAsync(vmId, currentDevices);
-                    if (!scan.HasData) return ApiResponse<RepairResult>.Fail(scan.Error, scan.Code, scan.ErrorSource, scan.Exception, scan.ErrorKind);
+                    if (!scan.HasData) return ApiResponse<RepairResult>.FromFailure(scan);
                     var refreshed = ValidateRepairSnapshot(list, scan.Data);
                     if (!refreshed.Success) return ApiResponse<RepairResult>.Fail(refreshed.Error, kind: refreshed.ErrorKind);
 
@@ -273,7 +273,7 @@ namespace ExHyperV.Services
                         }
                     }
                     var confirm = await ResolveVmcxAsync(vmId);
-                    if (!confirm.HasData) return ApiResponse<RepairResult>.Fail(confirm.Error, confirm.Code, confirm.ErrorSource, confirm.Exception, confirm.ErrorKind);
+                    if (!confirm.HasData) return ApiResponse<RepairResult>.FromFailure(confirm);
                     if (confirm.Data.State != State_Off || !string.Equals(confirm.Data.Path, location.Data.Path, StringComparison.OrdinalIgnoreCase))
                         return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairVmStateChangedRescan, kind: ApiErrorKind.Conflict);
                     await Task.Run(() => edit.Commit());
@@ -291,7 +291,8 @@ namespace ExHyperV.Services
 
                     var metaSync = await VmMetadataService.SyncRepairedGpuDriversUnderLockAsync(vmId, reboundPairs, removedResources, remainingResources);
                     if (!metaSync.Success)
-                        CoreDiagnostics.Report("GpuRepairMetadataSyncFailed", details: $"vm={vmId:D}, error={metaSync.Error}");
+                        CoreDiagnostics.Report("GpuRepairMetadataSyncFailed", vmId: vmId, errorKind: metaSync.ErrorKind, errorSource: metaSync.ErrorSource,
+                            errorCode: metaSync.Code, diagnostic: metaSync.DiagnosticCode);
                     return ApiResponse<RepairResult>.Ok(new(rebound, removed));
                 }
                 catch (Exception error)

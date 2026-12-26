@@ -72,7 +72,7 @@ public static partial class VmStorageService
         catch (Exception ex)
         {
             var f = Failure(ex);
-            return ApiResponse<T>.Fail(f.Error, f.Code, f.ErrorSource, f.Exception, f.ErrorKind);
+            return ApiResponse<T>.FromFailure(f);
         }
     }
 

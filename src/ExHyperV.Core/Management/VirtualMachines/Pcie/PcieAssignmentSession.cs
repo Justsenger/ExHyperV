@@ -291,6 +291,7 @@ public sealed class PcieAssignmentSession
 
     private async Task<PcieAssignmentState> ExecuteAsync()
     {
+        using var diagnosticScope = DiagnosticScope.Begin();
         _refreshRequired = true;
         var errors = new List<string>();
         var result = LeavingHost
@@ -347,6 +348,7 @@ public sealed class PcieAssignmentSession
 
     private async Task<ApiResponse> ExecuteStorageAsync()
     {
+        using var diagnosticScope = DiagnosticScope.Begin();
         if (_backend.ExecuteStorage is { } execute)
             return await execute(_target, HostPcieService.ToInternalStatus(_device.Assignment), _device.InstanceId, _device.Path, _controllerDisks, _offlineApproved);
 

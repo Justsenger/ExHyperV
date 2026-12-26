@@ -53,6 +53,7 @@ public static partial class VmMmioService
         /// <editentry label="应用推荐 MMIO 配置" category="MMIO"/>
         public static async Task<ApiResponse> UpdateMmioSpaceAsync(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             var stopped = await VmPowerService.EnsureStoppedForDeviceChangeAsync(vmId);
             return stopped.Success ? await VmMmioService.ConfigureMmioAsync(vmId) : stopped;
         }

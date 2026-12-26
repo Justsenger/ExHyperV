@@ -75,7 +75,7 @@ public static class HyperVSchedulerService
     }
 
     // 以最新一次开机事件 12 的 RecordId 为界，检查本次开机是否出现启动失败事件 41，再读取本次启动的事件 2。
-    private static EventLogObservation ReadEventLogSinceLatestBoot()
+    internal static EventLogObservation ReadEventLogSinceLatestBoot()
     {
         try
         {

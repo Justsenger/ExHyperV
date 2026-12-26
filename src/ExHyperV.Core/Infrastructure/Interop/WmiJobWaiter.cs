@@ -55,6 +55,8 @@ internal static class WmiJobWaiter
     {
         try
         {
+            using var diagnosticScope = DiagnosticScope.Begin(detail: true);
+            ushort? lastState = null;
             using var timeoutCts = new CancellationTokenSource(timeout ?? TimeSpan.FromMinutes(30));
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
             try
@@ -63,6 +65,11 @@ internal static class WmiJobWaiter
                 {
                     linked.Token.ThrowIfCancellationRequested();
                     var snapshot = read();
+                    if (lastState != snapshot.State)
+                    {
+                        DiagnosticScope.Step("WmiJobState", snapshot.State, snapshot.ErrorCode);
+                        lastState = snapshot.State;
+                    }
                     var result = Evaluate(snapshot, hyperV);
                     Report(progress, result?.Success == true ? 100 : snapshot.PercentComplete);
                     if (result is not null) return result;
@@ -108,10 +115,7 @@ internal static class WmiJobWaiter
     internal static ApiResponse<T> FromQueryException<T>(Exception ex)
     {
         var failure = FromException(ex, submitted: false);
-        var typed = ApiResponse<T>.Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
-        return failure.DiagnosticCode == CoreErrorCode.None
-            ? typed
-            : typed.WithDiagnostic(failure.DiagnosticCode, failure.DiagnosticArgs.ToArray());
+        return ApiResponse<T>.FromFailure(failure);
     }
 
     private static void Report(IProgress<int>? progress, int value)

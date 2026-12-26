@@ -220,6 +220,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
 
     private async Task Run()
     {
+        using var diagnosticScope = ExHyperV.Tools.DiagnosticScope.Begin(options.VmId);
         ConsoleDisconnectInfo end = new(0, null);
         ConsoleIpcChannel? channel = null;
         try
@@ -234,6 +235,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             if (channel.Instance != access.Instance) throw new IpcFailure(IpcFailure.Denied);
             if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0)
                 throw new IpcFailure(IpcFailure.Incompatible);
+            ExHyperV.Tools.DiagnosticScope.Step("IpcOpen", (int)access.Snapshot.TransportKind, unchecked((long)channel.Features), options.VmId);
             using var opened = await channel.Call(IpcMessage.OpenSession, 0, w =>
             {
                 w.Write(options.VmId.ToByteArray());
@@ -252,6 +254,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             }
             using var registration = SessionGrant.Register(channel.Dispose);
             using var ack = await channel.Call(IpcMessage.StartSession, assigned, null, negotiation.Token).ConfigureAwait(false);
+            ExHyperV.Tools.DiagnosticScope.Step("IpcStartAck", vmId: options.VmId);
             lock (gate)
             {
                 acceptingDeliveries = true;
@@ -290,6 +293,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 else if (stopping) end = new(0, null);
                 stopping = true;
                 state = ConsoleConnectionState.Disconnected;
+                ExHyperV.Tools.DiagnosticScope.Step("IpcDisconnected", vmId: options.VmId);
                 pipe = null;
                 foreach (var delivery in deliveries.Values.ToArray()) delivery.Dispose();
                 StopDirectCpu();
@@ -304,6 +308,9 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             }
             done.TrySetResult();
             controlChanged(null);
+            ExHyperV.Tools.CoreDiagnostics.Report("IpcClosed", end.ErrorCode == 0
+                ? System.Diagnostics.TraceEventType.Information : System.Diagnostics.TraceEventType.Error,
+                vmId: options.VmId, errorCode: unchecked((int)end.ErrorCode));
             Raise(Disconnected, end);
         }
     }
@@ -429,9 +436,13 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 break;
             case IpcMessage.SessionConnected:
                 lock (gate) { if (stopping) return; state = ConsoleConnectionState.Connected; }
+                ExHyperV.Tools.DiagnosticScope.Step("IpcHandshake", vmId: options.VmId);
                 Raise(Connected);
                 break;
-            case IpcMessage.SessionLoginCompleted: Raise(LoginCompleted); break;
+            case IpcMessage.SessionLoginCompleted:
+                ExHyperV.Tools.DiagnosticScope.Step("IpcLogin", vmId: options.VmId);
+                Raise(LoginCompleted);
+                break;
             case IpcMessage.SessionDisconnected:
                 EndView(new(r.ReadUInt32(), r.SafeReason()));
                 break;

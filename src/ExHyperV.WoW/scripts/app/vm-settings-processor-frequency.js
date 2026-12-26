@@ -1,7 +1,7 @@
 import { bindSliderKeys } from './slider-keys.js';
 import { t, tf } from '../i18n.js';
 import { PROCESSOR_SECTIONS } from '../ui-design-data.js';
-import { getVmFieldCondition } from '../vm-conditions.js';
+import { getVmFieldCondition, PROCESSOR_MIN_VERSIONS } from '../vm-conditions.js';
 import { isVmVersionBelow } from '../vm-state.js';
 
 export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSection }) {
@@ -18,8 +18,8 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
     if (!fieldObj) return { disabled: true, reason: t('当前无法读取此设置'), tone: 'action' };
     const obs = appCtx.resolveObservationDisabled(freqProcStates, fieldObj.id);
     if (obs) return { disabled: true, reason: obs.reason, tone: obs.tone };
-    const minVer = fieldObj.id === 'PerfCpuFreqCapMhz' ? '10.0' : '12.3';
-    if (isVmVersionBelow(freqVm, minVer)) {
+    const minVer = PROCESSOR_MIN_VERSIONS[fieldObj.id];
+    if (minVer && isVmVersionBelow(freqVm, minVer)) {
       return { disabled: true, reason: tf('需要虚拟机配置版本 {0} 或更高', minVer), tone: 'hard' };
     }
     if (fieldObj.id === 'PerfCpuFreqCapMhz') {

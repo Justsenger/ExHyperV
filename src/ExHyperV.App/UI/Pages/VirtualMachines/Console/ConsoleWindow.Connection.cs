@@ -532,6 +532,7 @@ public sealed partial class ConsoleWindow
 
     private async Task StartConnectionAsync(Guid id, ConsoleSessionMode mode, CancellationToken token, CancellationToken attempt, VmQueryRow settings)
     {
+        Diagnostics.AppDiagnostics.Write("Console", "ConnectAttempt", $"vmId={id:D} mode={(int)mode}", System.Diagnostics.TraceEventType.Verbose);
         SetView(View.Connecting);
         var features = enhancedFeatures;
         int version = switchVersion;
@@ -793,7 +794,7 @@ public sealed partial class ConsoleWindow
                 video.ResizeRejected -= Rejected;
             }
         };
-        renderWorker ??= new(ex => Diagnostics.AppDiagnostics.Write("Console", "RenderWorkFailed", ex.ToString()));
+        renderWorker ??= new(ex => Diagnostics.AppDiagnostics.Failure("Console", "RenderWorkFailed", ex));
         renderWorker.Enqueue(() =>
         {
             if (connection != session || closing || gpuRenderer?.IsReadStalled != true) return;

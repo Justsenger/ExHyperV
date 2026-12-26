@@ -46,7 +46,7 @@ internal static class VmKvpService
                 IntrinsicItems: row["GuestIntrinsicExchangeItems"] as string[] ?? [],
                 GuestItems: row["GuestExchangeItems"] as string[] ?? [])).ConfigureAwait(false);
         if (!exchange.Success)
-            return ApiResponse<VmKvpExchangeSnapshot>.Fail(exchange.Error, exchange.Code, exchange.ErrorSource, exchange.Exception, exchange.ErrorKind);
+            return ApiResponse<VmKvpExchangeSnapshot>.FromFailure(exchange);
 
         foreach (var comp in exchange.Data ?? [])
         {
@@ -58,7 +58,7 @@ internal static class VmKvpService
         cancellationToken.ThrowIfCancellationRequested();
         var hostPool = await ReadHostPoolAsync(vmId).ConfigureAwait(false);
         if (!hostPool.Success)
-            return ApiResponse<VmKvpExchangeSnapshot>.Fail(hostPool.Error, hostPool.Code, hostPool.ErrorSource, hostPool.Exception, hostPool.ErrorKind);
+            return ApiResponse<VmKvpExchangeSnapshot>.FromFailure(hostPool);
         foreach (var pair in hostPool.Data ?? [])
             host[pair.Key] = pair.Value;
 
@@ -89,7 +89,7 @@ internal static class VmKvpService
 
             var existingHost = await ReadHostPoolAsync(vmId).ConfigureAwait(false);
             if (!existingHost.HasData)
-                return ApiResponse.Fail(existingHost.Error, existingHost.Code, existingHost.ErrorSource, existingHost.Exception, existingHost.ErrorKind);
+                return ApiResponse.FromFailure(existingHost);
 
             var toAdd = new List<string>();
             var toModify = new List<string>();
@@ -127,7 +127,7 @@ internal static class VmKvpService
 
         return response.Success
             ? ApiResponse<int>.Ok(count)
-            : ApiResponse<int>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+            : ApiResponse<int>.FromFailure(response);
     }
 
     public static async Task<ApiResponse<int>> RemoveHostItemsAsync(
@@ -154,7 +154,7 @@ internal static class VmKvpService
 
             var existingHost = await ReadHostPoolAsync(vmId).ConfigureAwait(false);
             if (!existingHost.HasData)
-                return ApiResponse.Fail(existingHost.Error, existingHost.Code, existingHost.ErrorSource, existingHost.Exception, existingHost.ErrorKind);
+                return ApiResponse.FromFailure(existingHost);
 
             var toRemove = new List<string>();
             try
@@ -183,7 +183,7 @@ internal static class VmKvpService
 
         return response.Success
             ? ApiResponse<int>.Ok(count)
-            : ApiResponse<int>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+            : ApiResponse<int>.FromFailure(response);
     }
 
     private static Task<ApiResponse<string>> QueryVmPathAsync(Guid vmId)
@@ -198,7 +198,7 @@ internal static class VmKvpService
             $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemIdentifier = '{vmId:D}' AND VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'",
             row => row.Path.Path).ConfigureAwait(false);
         if (!settings.Success)
-            return ApiResponse<Dictionary<string, string>>.Fail(settings.Error, settings.Code, settings.ErrorSource, settings.Exception, settings.ErrorKind);
+            return ApiResponse<Dictionary<string, string>>.FromFailure(settings);
         if (string.IsNullOrWhiteSpace(settings.Data))
             return ApiResponse<Dictionary<string, string>>.Ok(host);
 
@@ -206,7 +206,7 @@ internal static class VmKvpService
             $"ASSOCIATORS OF {{{settings.Data}}} WHERE ResultClass = {SettingComponentClass}",
             row => row["HostExchangeItems"] as string[] ?? []).ConfigureAwait(false);
         if (!components.Success)
-            return ApiResponse<Dictionary<string, string>>.Fail(components.Error, components.Code, components.ErrorSource, components.Exception, components.ErrorKind);
+            return ApiResponse<Dictionary<string, string>>.FromFailure(components);
 
         foreach (string[] items in components.Data ?? [])
             ParseExchangeItems(items, host);

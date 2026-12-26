@@ -342,13 +342,29 @@ internal static class Win32Api
             // Status
             string status;
             bool? isDisableable = null;
-            lcr = NativeMethods.CM_Get_DevNode_Status(out uint dnStatus, out _, devInst, 0);
+            uint? rawDnStatus = null;
+            uint? rawProblemNumber = null;
+            uint? rawProblemStatus = null;
+            lcr = NativeMethods.CM_Get_DevNode_Status(out uint dnStatus, out uint problemNum, devInst, 0);
             if (lcr != NativeMethods.CR_SUCCESS)
                 status = "Unknown";
             else
             {
+                rawDnStatus = dnStatus;
+                rawProblemNumber = problemNum;
                 isDisableable = (dnStatus & NativeMethods.DN_DISABLEABLE) != 0;
                 status = (dnStatus & NativeMethods.DN_HAS_PROBLEM) != 0 ? "Error" : "OK";
+            }
+            if ((rawDnStatus.HasValue && (rawDnStatus.Value & NativeMethods.DN_HAS_PROBLEM) != 0) || rawProblemNumber is > 0)
+            {
+                var probKey = new NativeMethods.DEVPROPKEY { fmtid = new("4340a6c5-93fa-4706-972c-7b648008a5a7"), pid = 12 };
+                var probBuf = new byte[4];
+                uint probLen = 4;
+                if (NativeMethods.CM_Get_DevNode_Property(devInst, ref probKey, out uint probType, probBuf, ref probLen, 0) == NativeMethods.CR_SUCCESS
+                    && probType == 0x18 && probLen == 4)
+                {
+                    rawProblemStatus = BitConverter.ToUInt32(probBuf);
+                }
             }
 
             // Name/Class/Service：优先 cfgmgr32 DEVPKEY（支持 Unknown 状态设备）
@@ -392,12 +408,14 @@ internal static class Win32Api
                 nativePciExpressControl = nativeControl;
             }
 
-            // DEVPKEY_PciDevice_*（RMRR / DeviceType / BaseClass / InterruptSupport / OnPostPath，挂在 PCI/PCIP 设备节点自身）
+            // DEVPKEY_PciDevice_*（RMRR / DeviceType / BaseClass / InterruptSupport / AcsCompatibleUpHierarchy / OnPostPath，挂在 PCI/PCIP 设备节点自身）
             bool? requiresReservedMemoryRegion = null;
             uint? pciDeviceType = null;
             uint? pciBaseClass = null;
             uint? pciInterruptSupport = null;
+            uint? acsCompatibleUpHierarchy = null;
             bool? onPostPath = null;
+            string driverVersion = string.Empty;
             if (instanceId.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase)
                 || instanceId.StartsWith(@"PCIP\", StringComparison.OrdinalIgnoreCase))
             {
@@ -410,8 +428,12 @@ internal static class Win32Api
                     pciBaseClass = baseClass;
                 if (TryGetDevNodeUInt32Property(devInst, pciDeviceGuid, 14, out uint interruptSupport))
                     pciInterruptSupport = interruptSupport;
+                if (TryGetDevNodeUInt32Property(devInst, pciDeviceGuid, 31, out uint acsUp))
+                    acsCompatibleUpHierarchy = acsUp;
                 if (TryGetDevNodeBooleanProperty(devInst, pciDeviceGuid, 37, out bool postPath))
                     onPostPath = postPath;
+                driverVersion = GetDevNodeStringProperty(devInst, instanceId,
+                    new Guid("A8B865DD-2E3D-4094-AD97-E593A70C75D6"), 3);
             }
 
             return new PciDeviceInfo
@@ -434,7 +456,12 @@ internal static class Win32Api
                 PciDeviceType = pciDeviceType,
                 PciBaseClass = pciBaseClass,
                 PciInterruptSupport = pciInterruptSupport,
+                AcsCompatibleUpHierarchy = acsCompatibleUpHierarchy,
                 IsDisableable = isDisableable,
+                DnStatus = rawDnStatus,
+                ProblemNumber = rawProblemNumber,
+                ProblemStatus = rawProblemStatus,
+                DriverVersion = driverVersion,
                 OnPostPath = onPostPath
             };
         }).Where(x => x != null).Cast<PciDeviceInfo>().ToList();
@@ -1055,8 +1082,18 @@ internal class PciDeviceInfo
     public uint? PciBaseClass { get; set; }
     /// <summary>DEVPKEY_PciDevice_InterruptSupport 位掩码（1=INTx，2=MSI，4=MSI-X）；未声明时为 null。</summary>
     public uint? PciInterruptSupport { get; set; }
+    /// <summary>DEVPKEY_PciDevice_AcsCompatibleUpHierarchy（PID 31）；未声明时为 null。</summary>
+    public uint? AcsCompatibleUpHierarchy { get; set; }
     /// <summary>PnP 节点是否允许停用（DN_DISABLEABLE）；非在位或无法读取时为 null。</summary>
     public bool? IsDisableable { get; set; }
+    /// <summary>CM_Get_DevNode_Status 返回的原始 DN_* 状态掩码；无法读取时为 null。</summary>
+    public uint? DnStatus { get; set; }
+    /// <summary>CM_Get_DevNode_Status 返回的 ConfigManager 问题编号；无法读取时为 null。</summary>
+    public uint? ProblemNumber { get; set; }
+    /// <summary>DEVPKEY_Device_ProblemStatus 原始 NTSTATUS；无故障或未声明时为 null。</summary>
+    public uint? ProblemStatus { get; set; }
+    /// <summary>DEVPKEY_Device_DriverVersion；未绑定驱动或无法读取时为空。</summary>
+    public string DriverVersion { get; set; } = string.Empty;
     /// <summary>DEVPKEY_PciDevice_OnPostPath，标识显示设备是否位于宿主机主显示输出引导路径；未声明时为 null。</summary>
     public bool? OnPostPath { get; set; }
 

@@ -814,7 +814,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                     token.ThrowIfCancellationRequested();
                     if (!stopping && ReferenceEquals(currentInv, inventory))
                     {
-                        Diagnostics.AppDiagnostics.Write("HostMonitor", "Sample", level: TraceEventType.Verbose);
                         overviewView.ApplyDeviceSample(sample);
                     }
                 }

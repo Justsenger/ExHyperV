@@ -40,7 +40,7 @@ namespace ExHyperV.Services
             catch (InventoryReadException ex)
             {
                 var failure = ex.Result;
-                return ApiResponse<VmInventorySnapshot>.Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
+                return ApiResponse<VmInventorySnapshot>.FromFailure(failure);
             }
             catch (Exception ex) { return ApiResponse<VmInventorySnapshot>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
         }

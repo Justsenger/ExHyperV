@@ -73,7 +73,7 @@ public static partial class HostDiskService
     {
         var current = await GetDiskReferenceAsync(expected.Number);
         return current.HasData ? ValidateDiskReference(expected, current.Data) :
-            ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+            ApiResponse.FromFailure(current);
     }
 
     internal static async Task<ApiResponse> ModifyPartitionAccessPathAsync(HostPartitionReference partition, char letter, bool add)
@@ -88,5 +88,5 @@ public static partial class HostDiskService
     }
 
     private static ApiResponse<HostPartitionReference> PartitionFailure(ApiResponse failure)
-        => ApiResponse<HostPartitionReference>.Fail(failure.Error, failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
+        => ApiResponse<HostPartitionReference>.FromFailure(failure);
 }

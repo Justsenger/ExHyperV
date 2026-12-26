@@ -113,7 +113,7 @@ internal sealed class GpuRecoveryJournal
         foreach (var item in reverseItems)
         {
             var before = await item.InspectAsync().ConfigureAwait(false);
-            if (!before.HasData) return ApiResponse.Fail(before.Error, before.Code, before.ErrorSource, before.Exception, before.ErrorKind);
+            if (!before.HasData) return ApiResponse.FromFailure(before);
             if (before.Data) continue;
             ApiResponse restored;
             try { restored = await RunAsync("Recovery:" + item.Kind, item.Restore, restoring: true).ConfigureAwait(false); }

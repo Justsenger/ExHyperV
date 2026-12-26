@@ -44,10 +44,20 @@ namespace ExHyperV.Services
         /// <returns>WMI 修改结果；无效属性名或执行失败通过错误响应报告。</returns>
         public static async Task<ApiResponse> SetSettingAsync(Guid vmId, VmMmioSettings settings, string propertyName)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (vmId == Guid.Empty || settings == null)
                 return ApiResponse.Fail(SR.Mmio_VmGuidAndConfigRequired, kind: ApiErrorKind.InvalidArgument);
             if (propertyName is not (nameof(VmMmioSettings.LowSizeMiB) or nameof(VmMmioSettings.HighSizeMiB) or nameof(VmMmioSettings.HighBaseMiB)))
                 return ApiResponse.Fail(SR.Mmio_PropertyUnsupported, kind: ApiErrorKind.InvalidArgument);
+            var (nativeName, value) = propertyName switch
+            {
+                nameof(VmMmioSettings.LowSizeMiB) => ("LowMmioGapSize", settings.LowSizeMiB),
+                nameof(VmMmioSettings.HighSizeMiB) => ("HighMmioGapSize", settings.HighSizeMiB),
+                _ => ("HighMmioGapBase", settings.HighBaseMiB)
+            };
+            if (value is null)
+                return ApiResponse.Fail(SR.Mmio_VmGuidAndConfigRequired, kind: ApiErrorKind.InvalidArgument);
+
             return await VmSettingsWriteLock.RunAsync(vmId, async () =>
             {
                 var state = await VmConfigurationState.ReadAsync(vmId);
@@ -59,24 +69,15 @@ namespace ExHyperV.Services
                 if (!condition.CanModify) return condition.ToResponse();
                 return await WmiApi.WithObjectAsync(
                     wql: RealizedSettingsWql(vmId),
-                    modifier: obj =>
-                    {
-                        switch (propertyName)
-                        {
-                            case nameof(VmMmioSettings.LowSizeMiB):
-                                obj.TrySet("LowMmioGapSize", settings.LowSizeMiB);
-                                break;
-                            case nameof(VmMmioSettings.HighSizeMiB):
-                                obj.TrySet("HighMmioGapSize", settings.HighSizeMiB);
-                                break;
-                            case nameof(VmMmioSettings.HighBaseMiB):
-                                obj.TrySet("HighMmioGapBase", settings.HighBaseMiB);
-                                break;
-                            default:
-                                throw new ArgumentOutOfRangeException(nameof(propertyName), propertyName, "Unsupported MMIO setting");
-                        }
-                    });
+                    modifier: obj => WriteSetting(nativeName, value.Value, obj.HasProperty, (name, size) => obj[name] = size));
             });
+        }
+
+        internal static void WriteSetting(string name, ulong value, Func<string, bool> hasProperty, Action<string, ulong> write)
+        {
+            if (!hasProperty(name))
+                throw new CoreOperationException(ApiResponse.Fail(SR.Mmio_PropertyUnsupported, kind: ApiErrorKind.Unsupported));
+            write(name, value);
         }
 
         private const ulong ProbeSizeMb = 1024UL;
@@ -133,6 +134,7 @@ namespace ExHyperV.Services
     /// <editentry label="自动配置 MMIO" category="MMIO"/>
         public static async Task<ApiResponse> ConfigureMmioAsync(Guid vmId)
         {
+            using var diagnosticScope = DiagnosticScope.Begin(vmId);
             if (vmId == Guid.Empty)
                 return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             return await VmSettingsWriteLock.RunAsync(vmId, async () =>
@@ -157,9 +159,9 @@ namespace ExHyperV.Services
                             var p = ComputeMmioPlan(effectiveCeilingMb);
 
                             CoreDiagnostics.Report("MmioCalculated", TraceEventType.Verbose);
-                            CoreDiagnostics.Report("HighMmioBase", TraceEventType.Verbose, details: $"mib={p.BaseMiB}");
-                            CoreDiagnostics.Report("HighMmioSize", TraceEventType.Verbose, details: $"mib={p.HighSizeMiB}");
-                            CoreDiagnostics.Report("LowMmioSize", TraceEventType.Verbose, details: $"mib={p.LowSizeMiB}");
+                            CoreDiagnostics.Report("HighMmioBase", TraceEventType.Verbose, metrics: new(Value: (long)p.BaseMiB));
+                            CoreDiagnostics.Report("HighMmioSize", TraceEventType.Verbose, metrics: new(Value: (long)p.HighSizeMiB));
+                            CoreDiagnostics.Report("LowMmioSize", TraceEventType.Verbose, metrics: new(Value: (long)p.LowSizeMiB));
 
                             obj["HighMmioGapBase"] = p.BaseMiB;
                             obj["HighMmioGapSize"] = p.HighSizeMiB;
@@ -358,7 +360,7 @@ namespace ExHyperV.Services
         {
             foreach (ulong ceilingMb in ProbeCeilingCandidatesMb)
             {
-                CoreDiagnostics.Report("MmioCeilingProbe", TraceEventType.Verbose, details: $"mib={ceilingMb}");
+                CoreDiagnostics.Report("MmioCeilingProbe", TraceEventType.Verbose, metrics: new(Value: (long)ceilingMb));
 
                 var setResp = await configure(ceilingMb);
                 OperationOutcomeUnknownException.ThrowIfUnknown(setResp);
@@ -368,7 +370,7 @@ namespace ExHyperV.Services
                 OperationOutcomeUnknownException.ThrowIfUnknown(startResp);
                 if (!startResp.Success) continue;
 
-                CoreDiagnostics.Report("MmioCeilingDetected", TraceEventType.Information, details: $"mib={ceilingMb}");
+                CoreDiagnostics.Report("MmioCeilingDetected", TraceEventType.Information, metrics: new(Value: (long)ceilingMb));
                 var stop = await power(StateDisabled);
                 OperationOutcomeUnknownException.ThrowIfUnknown(stop);
                 if (!stop.Success)

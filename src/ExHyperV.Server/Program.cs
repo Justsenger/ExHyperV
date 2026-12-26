@@ -54,6 +54,7 @@ internal static class Program
                     Console.WriteLine(L.Get("Cli_PasswordCleared")); return 0;
             }
 
+            using var diagnostics = ExHyperV.Tools.GatewayDiagnostics.Start("Server");
             await using var app = Build(options, Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN"));
             if (!options.Service && Console.IsInputRedirected)
                 _ = Task.Run(() =>

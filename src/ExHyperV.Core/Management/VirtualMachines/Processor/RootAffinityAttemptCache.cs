@@ -99,5 +99,5 @@ internal sealed class RootAffinityAttemptCache
         => response.Success ? ApiResponse<RootProcessAffinity>.Fail(message, kind: ApiErrorKind.InvalidState) : response;
 
     private static ApiResponse<bool> CopyFailure(ApiResponse<RootProcessAffinity> response)
-        => ApiResponse<bool>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+        => ApiResponse<bool>.FromFailure(response);
 }
