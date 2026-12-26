@@ -14,8 +14,8 @@ importers:
   .:
     dependencies:
       '@fontsource-variable/comfortaa':
-        specifier: 5.3.0
-        version: 5.3.0
+        specifier: 5.3.1
+        version: 5.3.1
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -325,8 +325,8 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
 
-  '@fontsource-variable/comfortaa@5.3.0':
-    resolution: {integrity: sha512-al/XR/3rUwZRLPAgAN7VsHKudQ27++W2sEQPhRpkg7x9a8VISekS3eQr4c3lICNWDfflz+gVes8dfekL/yY+Ng==}
+  '@fontsource-variable/comfortaa@5.3.1':
+    resolution: {integrity: sha512-9PMZL1W4jKl5tORjV+1yUqph4JS0mmZvgRGtKdYyL/eZJmVMww1Uv8/uuTngEwxQKLKROXDsWbKuU/I00JRVrA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2038,7 +2038,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
-  '@fontsource-variable/comfortaa@5.3.0': {}
+  '@fontsource-variable/comfortaa@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true
