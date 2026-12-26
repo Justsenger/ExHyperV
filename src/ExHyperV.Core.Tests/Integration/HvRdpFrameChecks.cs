@@ -1,6 +1,6 @@
 using ExHyperV.Services;
 using HvRDP;
-using HvRDP.Graphics.D3D11;
+using HvRDP.Graphics;
 using HvRDP.Memory;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
