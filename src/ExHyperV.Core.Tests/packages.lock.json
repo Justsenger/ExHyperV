@@ -55,7 +55,7 @@
       "HvRDP": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "NIpoaEUSg7v5VcSxuaB+5Z/80gpw5Qg56Vqnh7Ee7W3T01V4ec9HrQpgV72pqZIv0oC2OXg9fwbPYUhEUo82WQ=="
+        "contentHash": "kohT8/CEVIL3I+t97YyAu3X0TMt7N+7bjOJCG5vuiFMKSqBJ4S6Dfg0vh12OoFsS7Kn6586LctxIcgVkZuXEpg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
