@@ -225,13 +225,17 @@ public sealed class HvRdpTransportTests
         }
     }
 
-    [TestMethod]
+    [TestMethod, DoNotParallelize]
     public void HvRdpDiagnosticObserverPublishesValidV2LinesForAllEventKinds()
     {
         var vmId = Guid.NewGuid();
         var observer = new HvRdpDiagnosticObserver(vmId);
-        var structured = new List<ExHyperV.Tools.CoreDiagnosticEvent>();
-        ExHyperV.Tools.CoreDiagnostics.Structured += structured.Add;
+        var structured = new System.Collections.Concurrent.ConcurrentQueue<ExHyperV.Tools.CoreDiagnosticEvent>();
+        void Collect(ExHyperV.Tools.CoreDiagnosticEvent e)
+        {
+            if (e.VmId == vmId) structured.Enqueue(e);
+        }
+        ExHyperV.Tools.CoreDiagnostics.Structured += Collect;
         try
         {
             foreach (var kind in Enum.GetValues<HvRdpDiagnosticKind>())
@@ -247,13 +251,14 @@ public sealed class HvRdpTransportTests
         }
         finally
         {
-            ExHyperV.Tools.CoreDiagnostics.Structured -= structured.Add;
+            ExHyperV.Tools.CoreDiagnostics.Structured -= Collect;
         }
 
+        var items = structured.ToArray();
         var kinds = Enum.GetValues<HvRdpDiagnosticKind>();
-        Assert.HasCount(kinds.Length, structured);
+        Assert.HasCount(kinds.Length, items);
         string sessionHex = new('A', 32);
-        foreach (var item in structured)
+        foreach (var item in items)
         {
             Assert.IsNull(item.Details);
             Assert.IsNull(item.Stack);
