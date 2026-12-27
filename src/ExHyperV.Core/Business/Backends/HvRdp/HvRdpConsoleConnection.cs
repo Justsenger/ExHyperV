@@ -124,11 +124,11 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
             if (started || stopping) throw new InvalidOperationException("This console connection has already been started or stopped.");
             started = true;
             state = ConsoleConnectionState.Connecting;
-            _ = Task.Factory.StartNew(Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            _ = Task.Run(RunAsync);
         }
     }
 
-    private void Run()
+    private async Task RunAsync()
     {
         using var diagnosticScope = DiagnosticScope.Begin(options.VmId);
         uint error = 0;
@@ -165,7 +165,7 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
                     transport?.Stop();
                 }
             }, null, options.ConnectTimeout, Timeout.InfiniteTimeSpan);
-            error = owned.Run();
+            error = await owned.RunAsync().ConfigureAwait(false);
             message = owned.DisconnectMessage;
         }
         catch (Exception ex) { error = 0xffffffff; message = ex.Message; }
@@ -189,7 +189,7 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleConnection, ICons
             {
                 try { owned?.CloseGpu(); } catch (Exception ex) { CoreDiagnostics.Report("NativeGpuCloseFailed", error: ex); }
             }
-            try { owned?.Dispose(); }
+            try { if (owned is not null) await owned.DisposeAsync().ConfigureAwait(false); }
             catch (Exception ex) { error = 0xffffffff; message ??= ex.Message; }
             bool notifyClipboard, notifyAudioOutput, notifyAudioInput;
             lock (gate)

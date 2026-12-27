@@ -2,9 +2,15 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Services;
 
-internal interface IConsoleRdpSession : IDisposable
+internal interface IConsoleRdpSession : IDisposable, IAsyncDisposable
 {
+    ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
     uint Run();
+    Task<uint> RunAsync() => Task.FromResult(Run());
     bool SetEnhancedQuality(ConsoleEnhancedQuality quality) => false;
     void Stop();
     bool Send(uint kind, ReadOnlySpan<byte> payload);

@@ -224,4 +224,46 @@ public sealed class HvRdpTransportTests
             Assert.AreEqual("<b>test</b>\0", Encoding.UTF8.GetString(data.Formats[1].Data.Span));
         }
     }
+
+    [TestMethod]
+    public void HvRdpDiagnosticObserverPublishesValidV2LinesForAllEventKinds()
+    {
+        var vmId = Guid.NewGuid();
+        var observer = new HvRdpDiagnosticObserver(vmId);
+        var structured = new List<ExHyperV.Tools.CoreDiagnosticEvent>();
+        ExHyperV.Tools.CoreDiagnostics.Structured += structured.Add;
+        try
+        {
+            foreach (var kind in Enum.GetValues<HvRdpDiagnosticKind>())
+            {
+                var item = new HvRdpDiagnosticEvent(
+                    kind,
+                    HvRdpDiagnosticSeverity.Warning,
+                    State: 0x000B0300,
+                    Value: (0x10DEL << 32) | 0x2684u,
+                    HResult: unchecked((int)0x887A0005));
+                observer.OnDiagnostic(in item);
+            }
+        }
+        finally
+        {
+            ExHyperV.Tools.CoreDiagnostics.Structured -= structured.Add;
+        }
+
+        var kinds = Enum.GetValues<HvRdpDiagnosticKind>();
+        Assert.HasCount(kinds.Length, structured);
+        string sessionHex = new('A', 32);
+        foreach (var item in structured)
+        {
+            Assert.IsNull(item.Details);
+            Assert.IsNull(item.Stack);
+            Assert.AreEqual(vmId, item.VmId);
+            Assert.AreEqual(0x000B0300L, item.Metrics.State);
+            Assert.AreEqual((0x10DEL << 32) | 0x2684u, item.Metrics.Value);
+            Assert.AreEqual(unchecked((int)0x887A0005), item.ErrorCode);
+            string line = ExHyperV.Tools.LogRecord.Format(item.Timestamp, item.Level, sessionHex, item.Category, item.EventName, null, item);
+            Assert.IsTrue(ExHyperV.Tools.LogRecord.Valid(line), line);
+            Assert.IsFalse(line.Contains("=Other", StringComparison.Ordinal), line);
+        }
+    }
 }

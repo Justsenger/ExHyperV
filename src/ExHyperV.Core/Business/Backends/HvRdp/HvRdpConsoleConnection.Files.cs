@@ -118,7 +118,7 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleRemoteFileSource
                 case 12 when data.Length == 28:
                     // At most 32 requests can be outstanding. Disk IO runs outside both transport locks.
                     var source = a == clipboardRevision ? localFiles : null;
-                    ThreadPool.QueueUserWorkItem(_ => ReplyToFileRequest(source, a, data));
+                    _ = Task.Run(() => ReplyToFileRequest(source, a, data));
                     break;
                 case 13 when a == clipboardRevision && b == remoteFileEpoch:
                     ConsoleFileDescriptor[] entries;

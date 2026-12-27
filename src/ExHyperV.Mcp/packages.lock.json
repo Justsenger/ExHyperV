@@ -2,12 +2,6 @@
   "version": 1,
   "dependencies": {
     "net11.0-windows7.0": {
-      "Microsoft.NET.ILLink.Tasks": {
-        "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
-      },
       "ModelContextProtocol": {
         "type": "Direct",
         "requested": "[2.3.0, )",
@@ -38,7 +32,7 @@
       "HvRDP": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "kohT8/CEVIL3I+t97YyAu3X0TMt7N+7bjOJCG5vuiFMKSqBJ4S6Dfg0vh12OoFsS7Kn6586LctxIcgVkZuXEpg=="
+        "contentHash": "QujZhwGSyO58wyFtY3wEtRHZmJFjsVXz6zI0PxGm+FW5XW6qv1JqT6rZLk+4DPFtlg3pUAt8VzqywIW2PDsM3Q=="
       },
       "Microsoft.Extensions.AI.Abstractions": {
         "type": "Transitive",
@@ -85,6 +79,16 @@
           "HvRDP": "[0.1.0, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Diagnostics.PerformanceCounter": "[8.0.0, )"
+        }
+      }
+    },
+    "net11.0-windows7.0/win-arm64": {
+      "System.Diagnostics.PerformanceCounter": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "lX6DXxtJqVGWw7N/QmVoiCyVQ+Q/Xp+jVXPr3gLK1jJExSn1qmAjJQeb8gnOYeeBTG3E3PmG1nu92eYj/TEjpg==",
+        "dependencies": {
+          "System.Configuration.ConfigurationManager": "8.0.0"
         }
       }
     },

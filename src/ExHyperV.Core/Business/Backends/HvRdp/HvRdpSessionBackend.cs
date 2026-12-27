@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using ExHyperV.Tools;
 using HvRDP;
 using Microsoft.Win32.SafeHandles;
 
@@ -20,8 +22,67 @@ internal sealed class HvRdpSessionBackend(bool enhanced) : IConsoleRdpBackend
             NativeCursorMode = options.HostCursor,
             RedirectClipboard = options.RedirectClipboard,
             RedirectAudioOutput = options.RedirectAudioOutput,
-            RedirectAudioInput = options.RedirectAudioInput
+            RedirectAudioInput = options.RedirectAudioInput,
+            DiagnosticSink = new HvRdpDiagnosticObserver(options.VmId)
         }), callback, frameCallback);
+}
+
+internal sealed class HvRdpDiagnosticObserver(Guid vmId) : IHvRdpDiagnosticSink
+{
+    private static TraceEventType MapSeverity(HvRdpDiagnosticSeverity severity) => severity switch
+    {
+        HvRdpDiagnosticSeverity.Verbose => TraceEventType.Verbose,
+        HvRdpDiagnosticSeverity.Information => TraceEventType.Information,
+        HvRdpDiagnosticSeverity.Warning => TraceEventType.Warning,
+        _ => TraceEventType.Error,
+    };
+
+    public void OnDiagnostic(in HvRdpDiagnosticEvent diagnostic)
+    {
+        if (!CoreDiagnostics.Observed) return;
+        var level = MapSeverity(diagnostic.Severity);
+        int? code = diagnostic.HResult != 0 ? diagnostic.HResult : null;
+        var metrics = new DiagnosticMetrics(diagnostic.State, diagnostic.Value);
+        switch (diagnostic.Kind)
+        {
+            case HvRdpDiagnosticKind.TransportConnected:
+                CoreDiagnostics.Report("HvRdpTransportConnected", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.SecurityNegotiated:
+                CoreDiagnostics.Report("HvRdpSecurityNegotiated", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.SessionActivated:
+                CoreDiagnostics.Report("HvRdpSessionActivated", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.GraphicsDeviceInitialized:
+                CoreDiagnostics.Report("HvRdpGraphicsDeviceInitialized", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.GfxCapabilitiesConfirmed:
+                CoreDiagnostics.Report("HvRdpGfxCapsConfirmed", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.GfxCodecObserved:
+                CoreDiagnostics.Report("HvRdpGfxCodecObserved", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.VideoDecoderFailed:
+                CoreDiagnostics.Report("HvRdpVideoDecoderFailed", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.GraphicsDeviceLost:
+                CoreDiagnostics.Report("HvRdpGraphicsDeviceLost", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.SessionReconnecting:
+                CoreDiagnostics.Report("HvRdpSessionReconnecting", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.DisplayResizeRejected:
+                CoreDiagnostics.Report("HvRdpDisplayResizeRejected", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.ClipboardTimeoutRecovered:
+                CoreDiagnostics.Report("HvRdpClipboardTimeoutRecovered", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+            case HvRdpDiagnosticKind.SessionDisconnected:
+                CoreDiagnostics.Report("HvRdpSessionDisconnected", level, vmId: vmId, errorCode: code, metrics: metrics);
+                break;
+        }
+    }
 }
 
 // Winlogon may reject a layout with ERROR_NOT_READY. The display and clipboard
@@ -174,6 +235,14 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
         return MapError(info, connected);
     }
 
+    public async Task<uint> RunAsync()
+    {
+        if (!ended.Task.IsCompleted) session.Start();
+        var info = await ended.Task.ConfigureAwait(false);
+        DisconnectMessage = info.Message;
+        return MapError(info, connected);
+    }
+
     // Stop can run under the connection lock or inside an engine callback. Only the
     // owning worker drains the session after detaching observers and GPU readers.
     public void Stop() => ended.TrySetResult(new(HvRdpErrorCode.Cancelled, 0, null, true));
@@ -195,7 +264,7 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
         };
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         lock (gpuGate)
         {
@@ -203,8 +272,10 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
             disposed = true;
         }
         try { CloseGpu(); }
-        finally { session.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+        finally { await session.DisposeAsync().ConfigureAwait(false); }
     }
+
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     public bool Send(uint kind, ReadOnlySpan<byte> payload)
     {
