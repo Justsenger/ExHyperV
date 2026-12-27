@@ -11,7 +11,7 @@ internal static class WorkflowSessionApiCases
         or "GpuDeploymentSession.CancelAsync()" or "GpuDeploymentSession.RequestCancellation()" or "GpuDeploymentSession.GetStatus()"
         or "GpuDeploymentSession.RetryCleanupAsync()" or "GpuDeploymentSession.ReconcileAsync()" or "VmPowerOperationSession.构造()"
         or "VmPowerOperationSession.AdvanceAsync()" or "VmPowerOperationSession.SubmitDecisionAsync()" or "VmPowerOperationSession.RunAsync()"
-        or "VmPcieChangeSession.构造()" or "VmPcieChangeSession.ApplyAsync()" or "PcieAssignmentSession.构造()" or "PcieAssignmentSession.AdvanceAsync()";
+        or "PcieAssignmentSession.构造()" or "PcieAssignmentSession.AdvanceAsync()";
     internal static Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
         c.Evidence.Add("状态机契约：使用受控底层响应，逐次调用真实 Core 会话 API，设备效果由对应实机 API 项核验。");
@@ -137,34 +137,17 @@ internal static class WorkflowSessionApiCases
     private static async Task PcieAsync(CatalogTest p, ApiCaseContext c)
     {
         Guid id = Guid.NewGuid(); var device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "Display", Assignment = PcieAssignmentTarget.Host, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" };
-        if (p.Api.StartsWith("PcieAssignmentSession."))
+        if (p.Api.Contains("构造")) { var created = c.Call(() => new PcieAssignmentSession(device, [device], PcieAssignmentTarget.ForVirtualMachine(id, "fixture"))); c.Equal(PcieAssignmentStep.Ready, created.State.Step, "分配初始阶段"); return; }
+        var backend = new DeviceWorkflowChecks.PcieBackend { Mmio = MmioCheckResultType.NeedsExpansion };
+        var session = new PcieAssignmentSession(device, [device], id.ToString(), backend.Create());
+        var state = await c.CallAsync(() => session.AdvanceAsync()); c.Equal(PcieAssignmentStep.ConfirmMmio, state.Step, "MMIO 确认边界");
+        bool approve = !p.Id.EndsWith("-2");
+        for (int i = 0; state.RequiresDecision && i < 8; i++) state = await c.CallAsync(() => session.AdvanceAsync(new(state.RequestId!.Value, approve)));
+        c.Equal(approve ? PcieAssignmentStep.Completed : PcieAssignmentStep.Cancelled, state.Step, "分配终态"); int calls = backend.Calls.Count; await c.CallAsync(() => session.AdvanceAsync()); c.Equal(calls, backend.Calls.Count, "终态再次推进保持调用数");
+        if (approve)
         {
-            if (p.Api.Contains("构造")) { var created = c.Call(() => new PcieAssignmentSession(device, [device], PcieAssignmentTarget.ForVirtualMachine(id, "fixture"))); c.Equal(PcieAssignmentStep.Ready, created.State.Step, "分配初始阶段"); return; }
-            var backend = new DeviceWorkflowChecks.PcieBackend { Mmio = MmioCheckResultType.NeedsExpansion };
-            var session = new PcieAssignmentSession(device, [device], id.ToString(), backend.Create());
-            var state = await c.CallAsync(() => session.AdvanceAsync()); c.Equal(PcieAssignmentStep.ConfirmMmio, state.Step, "MMIO 确认边界");
-            bool approve = !p.Id.EndsWith("-2");
-            for (int i = 0; state.RequiresDecision && i < 8; i++) state = await c.CallAsync(() => session.AdvanceAsync(new(state.RequestId!.Value, approve)));
-            c.Equal(approve ? PcieAssignmentStep.Completed : PcieAssignmentStep.Cancelled, state.Step, "分配终态"); int calls = backend.Calls.Count; await c.CallAsync(() => session.AdvanceAsync()); c.Equal(calls, backend.Calls.Count, "终态再次推进保持调用数");
-            if (approve)
-            {
-                device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "HDC", Assignment = PcieAssignmentTarget.Host, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" }; backend = new() { Disks = [new(3, "fixture-disk", false, false, false)] }; session = new(device, [device], id.ToString(), backend.Create());
-                state = await c.CallAsync(() => session.AdvanceAsync()); c.Equal(PcieAssignmentStep.ConfirmOfflineDisks, state.Step, "关联磁盘确认"); state = await c.CallAsync(() => session.AdvanceAsync(new(state.RequestId!.Value, true))); c.Equal(PcieAssignmentStep.Completed, state.Step, "磁盘分配完成"); c.Require(backend.Calls.IndexOf("disk:3:True") < backend.Calls.IndexOf("execute:fixture"), "先脱机后分配");
-            }
-            return;
-        }
-        var setting = new VmPcieDeviceSetting { WmiInstanceId = "fixture", GuestModeAvailable = true }; var writes = new List<string>();
-        var stateNow = new VmPcieSettings { SystemSettingsAvailable = true, Devices = [setting] };
-        var backendChange = new VmPcieChangeBackend(_ => Task.FromResult(ApiResponse<VmPcieSettings>.Ok(stateNow)), (_, enabled, topology) => { writes.Add("system"); return Task.FromResult(ApiResponse.Ok()); }, (_, _, mode) => { writes.Add("device"); return Task.FromResult(ApiResponse.Ok()); });
-        foreach (var kind in Enum.GetValues<VmPcieChangeKind>())
-        {
-            if (p.Api.Contains("构造")) { var initial = c.Call(() => new VmPcieChangeSession(kind, id, false, 1, setting, VmPcieGuestMode.Emulated)); c.Require(initial.RequiresConfirmation && !initial.EmulationEnabled, "永久模拟确认要求：" + kind); continue; }
-            writes.Clear(); var session = new VmPcieChangeSession(kind, id, false, 1, setting, VmPcieGuestMode.Emulated, backendChange);
-            if (p.Id.EndsWith("-2")) stateNow.Devices.Clear();
-            var result = await c.CallAsync(() => session.ApplyAsync(true));
-            if (p.Id.EndsWith("-2") && kind == VmPcieChangeKind.DeviceMode) { c.Equal(ApiErrorKind.Conflict, result.Response.ErrorKind, "设备在确认后移除"); c.Equal(0, writes.Count, "归属变化时保持原配置"); }
-            else { c.Require(result.Success, result.Error); c.Sequence(kind == VmPcieChangeKind.DeviceMode ? new[] { "system", "device" } : new[] { "system" }, writes, "修改顺序"); }
-            int count = writes.Count; await c.CallAsync(() => session.ApplyAsync(true)); c.Equal(count, writes.Count, "同一对象仅执行一次");
+            device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "HDC", Assignment = PcieAssignmentTarget.Host, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" }; backend = new() { Disks = [new(3, "fixture-disk", false, false, false)] }; session = new(device, [device], id.ToString(), backend.Create());
+            state = await c.CallAsync(() => session.AdvanceAsync()); c.Equal(PcieAssignmentStep.ConfirmOfflineDisks, state.Step, "关联磁盘确认"); state = await c.CallAsync(() => session.AdvanceAsync(new(state.RequestId!.Value, true))); c.Equal(PcieAssignmentStep.Completed, state.Step, "磁盘分配完成"); c.Require(backend.Calls.IndexOf("disk:3:True") < backend.Calls.IndexOf("execute:fixture"), "先脱机后分配");
         }
     }
     private static async Task RejectAsync(ApiCaseContext c, Func<Task> action, string label)

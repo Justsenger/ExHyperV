@@ -18,7 +18,6 @@ internal static partial class ResourceProbes
         new("rdp-console", "执行条件", "控制台托管组件", "发布包包含 HvRDP", "真实控制台连接"),
         new("console-audio", "执行条件", "控制台音频能力", "Core 提供音频通道", "音频数据发送"),
         new("capture-api", "执行条件", "独立抓包接口", "系统提供 Core 使用的 Packet Monitor 公开接口", "ARP 实际报文捕获"),
-        new("nvme-hardware", "真实设备", "NVMe 磁盘", "存在 NVMe 总线磁盘", "原生 NVMe 开关与重启"),
         new("reboot-resume", "执行条件", "重启续跑", "管理员账户、计划任务服务与本机持久结果目录", "宿主重启测试")
     ];
 
@@ -61,10 +60,6 @@ internal static partial class ResourceProbes
                 return InspectConsoleAudio();
             case "capture-api":
                 return PacketCaptureAvailability.Inspect();
-            case "nvme-hardware":
-                if (Environment.OSVersion.Version.Build < 26100) return Missing("原生 NVMe 开关要求 Build 26100 及以上。");
-                var nvme = await WindowsTestCommand.RunAsync("@(Get-Disk|Where-Object BusType -eq 'NVMe').Count|ConvertTo-Json", timeoutSeconds: 15, mayMutate: false);
-                return nvme.GetInt32() > 0 ? Ready($"{nvme.GetInt32()} 个 NVMe 磁盘") : Missing("宿主当前缺少 NVMe 总线磁盘。");
             case "reboot-resume":
                 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") return Missing("当前 Actions 作业会随宿主重启中断，请从本机页面执行重启项，持久续跑会保存完整结果。Actions 跨重启汇报需外部调度端接管。");
                 using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())

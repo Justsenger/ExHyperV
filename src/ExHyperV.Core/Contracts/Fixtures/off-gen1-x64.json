@@ -118,12 +118,6 @@
         "numLockEnabled": true,
         "numLockAvailable": true
       },
-      "pcie": {
-        "emulationAvailable": false,
-        "emulationEnabled": false,
-        "topologyAvailable": false,
-        "deviceAvailable": false
-      },
       "security": {
         "available": false,
         "secureBootEnabled": false,
@@ -242,7 +236,7 @@
         "state": "PoweredOff",
         "generation": 1,
         "configurationVersion": "9.0",
-        "vmRevision": "becc4a78e50ee7b6",
+        "vmRevision": "334ee7570d250d07",
         "fields": {
           "Boot.BootOrder": {
             "available": true,
@@ -417,18 +411,6 @@
             "reason": null,
             "requiredState": null,
             "isHardUnsupported": false
-          },
-          "Memory.CxlEnabled": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.2",
-              "9.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.2 及以上（当前 9.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
           },
           "Memory.DynMemOperationAlignment": {
             "available": false,
@@ -766,33 +748,6 @@
             "reasonCode": "UnsupportedVmVersion",
             "reasonArgs": [],
             "reason": "当前虚拟机版本不支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.EmulationEnabled": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "RequiresGeneration2",
-            "reasonArgs": [],
-            "reason": "仅第 2 代虚拟机支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.GuestMode": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "RequiresGeneration2",
-            "reasonArgs": [],
-            "reason": "仅第 2 代虚拟机支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.Topology": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "RequiresGeneration2",
-            "reasonArgs": [],
-            "reason": "仅第 2 代虚拟机支持",
             "requiredState": null,
             "isHardUnsupported": true
           },

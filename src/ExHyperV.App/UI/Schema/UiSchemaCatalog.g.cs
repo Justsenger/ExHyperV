@@ -67,7 +67,7 @@ internal sealed record UiSchemaBespokeCanvas(
 internal static class UiSchemaCatalog
 {
     internal const int SchemaVersion = 1;
-    internal const string SourceSha256 = "f8ee444982924e6e53ba572b730fe48e31b17885dc241bf4a126d623687df8dc";
+    internal const string SourceSha256 = "2fd2535e52b092af1bcb54a1c6cfd2c275a253abcd4f61d318336d02788110c4";
     internal const int ConsoleTitlebarSlotCount = 10;
     internal const int ConsoleTitlebarButtonCount = 12;
     internal const int ConsoleCapsuleDefaultVisibleCount = 5;
@@ -127,14 +127,14 @@ internal static class UiSchemaCatalog
         new("npu", "npu", "overview", "Dash_Sub_Npu", null, false),
         new("storage", "storage", "overview", "Host_Overview_Sub_Storage", null, false),
         new("network", "net", "overview", "Host_Overview_Sub_Network", "Network", false),
-        new("general", "general", "settings", "Host_Set_Sub_General", "Settings", false),
+        new("general", "general", "settings", "Host_Set_Sub_General", "Sliders", false),
         new("scheduler", "scheduler", "settings", "Host_Set_Sub_Scheduler", null, false),
         new("advanced", "compat", "settings", "Host_Set_Sub_Advanced", null, false),
     };
 
     internal static readonly UiSchemaNavItem[] SettingsSubNav = new UiSchemaNavItem[]
     {
-        new("general", "general", null, "Settings_General", null, false),
+        new("general", "general", null, "Settings_General", "Sliders", false),
         new("extensions", "extensions", null, "Settings_Extensions", null, false),
         new("about", "about", null, "Settings_About", "Info", false),
     };
@@ -324,7 +324,6 @@ internal static class UiSchemaCatalog
             new("backingType", "BackingType", "data-mem-pill-id", "Memory.BackingType", "VmMemoryFields.BackingType", UiControlKind.SegmentedPill, "Mem_BackingType_Title", "Mem_BackingType_Desc", "VmMemoryService.SetVmMemorySettingsAsync", null, 2, false),
             new("backingPageSize", "BackingPageSize", "data-mem-pill-id", "Memory.BackingPageSize", "VmMemoryFields.BackingPageSize", UiControlKind.SegmentedPill, "Mem_BackingPageSize_Title", "Mem_BackingPageSize_Desc", "VmMemoryService.SetVmMemorySettingsAsync", null, 2, false),
             new("enableGpaPinning", "EnableGpaPinning", "data-mem-field-id", "Memory.EnableGpaPinning", "VmMemoryFields.EnableGpaPinning", UiControlKind.Toggle, "Mem_GpaPinning_Title", "Mem_GpaPinning_Desc", "VmMemoryService.SetVmMemorySettingsAsync", null, 2, false),
-            new("cxlEnabled", "CxlEnabled", "data-mem-field-id", "Memory.CxlEnabled", "VmMemoryFields.CxlEnabled", UiControlKind.Toggle, "Mem_Cxl_Title", "Mem_Cxl_Desc", "VmMemoryService.SetVmMemorySettingsAsync", null, 2, false),
             new("lowMmioSize", "LowSizeMiB", "data-mem-slider", "Mmio.Settings", "VmMmioFields.LowSizeMiB", UiControlKind.EnergySlider, "Mem_LowMmio_Title", "Mem_LowMmio_Desc", "VmMmioService.UpdateMmioSpaceAsync", null, 1, false),
             new("highMmioSize", "HighSizeMiB", "data-mem-slider", "Mmio.Settings", "VmMmioFields.HighSizeMiB", UiControlKind.EnergySlider, "Mem_HighMmio_Title", "Mem_HighMmio_Desc", "VmMmioService.UpdateMmioSpaceAsync", null, 1, false),
             new("highMmioBase", "HighBaseMiB", "data-mem-slider", "Mmio.Settings", "VmMmioFields.HighBaseMiB", UiControlKind.EnergySlider, "Mem_HighBase_Title", "Mem_HighBase_Desc", "VmMmioService.UpdateMmioSpaceAsync", null, 1, false),
@@ -353,7 +352,7 @@ internal static class UiSchemaCatalog
         new("vm-console-stream", "Dash_Sub_Console", "ConsoleWindow", "components/VmConsoleView.astro", new string[] { "ExHyperV.Services.VmPowerOperationSession" }),
         new("checkpoints-tree", "Dash_Tab_Checkpoints", "VmCheckpointSettingsView", "scripts/ui-design-host.js", System.Array.Empty<string>()),
         new("gpu-deployment-wizard", "Dash_Sub_Gpu", "VmGpuSettingsView", "scripts/devices/gpu.js", new string[] { "ExHyperV.Services.GpuDeploymentSession" }),
-        new("pcie-assignment-wizard", "Dash_Sub_Pcie", "VmPcieSettingsView", "scripts/devices/pcie.js", new string[] { "ExHyperV.Services.PcieAssignmentSession", "ExHyperV.Services.VmPcieChangeSession" }),
+        new("pcie-assignment-wizard", "Dash_Sub_Pcie", "VmPcieSettingsView", "scripts/devices/pcie.js", new string[] { "ExHyperV.Services.PcieAssignmentSession" }),
     };
 
     internal static UiSchemaSectionDescriptor? GetSection(string id)

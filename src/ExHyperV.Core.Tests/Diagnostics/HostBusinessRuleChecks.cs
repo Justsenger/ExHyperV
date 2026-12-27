@@ -30,20 +30,6 @@ internal static class HostBusinessRuleChecks
             "Host rules: HAGS registry state treats DWORD 2 as enabled and missing or other values as disabled");
         check(HostGpuService.ChangeHardwareGpuScheduling(() => throw new UnauthorizedAccessException("denied"), 26100) is { Success: false, ErrorKind: ApiErrorKind.AccessDenied },
             "Host rules: HAGS registry write denial maps to AccessDenied");
-        check(!HostNvmeService.IsNativeNvmeSupported(26099)
-            && HostNvmeService.IsNativeNvmeSupported(26100),
-            "Host rules: native NVMe availability retains the original build boundary");
-        bool nvmeRejected = false;
-        try { HostNvmeService.EnsureNativeNvmeSupported(26099); }
-        catch (PlatformNotSupportedException) { nvmeRejected = true; }
-        check(nvmeRejected, "Host rules: unsupported native NVMe requests fail before registry access");
-        HostNvmeService.EnsureNativeNvmeSupported(26100);
-        check(HostProductTypeService.CanApplySwitch(null)
-            && !HostProductTypeService.CanApplySwitch(new("", false, []))
-            && !HostProductTypeService.CanApplySwitch(new("ServerNT", true, ["recovery"]))
-            && !HostProductTypeService.CanApplySwitch(new("WinNT", true, ["recovery"])),
-            "Host rules: both known and unknown pending replacements prevent another switch");
-
         var originalCulture = SR.Culture;
         try
         {

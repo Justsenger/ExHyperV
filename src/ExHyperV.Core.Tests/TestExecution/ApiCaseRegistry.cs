@@ -11,7 +11,6 @@ internal static partial class ApiCaseRegistry
         ? value : throw new ArgumentException("此检查点的执行代码尚待接入。", nameof(id));
     internal static IReadOnlyCollection<ApiCaseDefinition> All => Cases.Value.Values.ToArray();
     internal static bool NeedsAzureBackup(string api) => api is "VmCreateService.CreateVirtualMachineAsync()" or "VmProcessorService.SetVmProcessorAsync()"
-        or "VmPcieService.SetSystemSettingsAsync()" or "VmPcieService.SetDeviceModeAsync()"
         || api.StartsWith("VmPowerService.ExecuteControlActionAsync(", StringComparison.Ordinal);
 
     private static IReadOnlyDictionary<string, ApiCaseDefinition> Build()

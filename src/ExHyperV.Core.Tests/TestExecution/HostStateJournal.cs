@@ -71,24 +71,6 @@ internal sealed class HostStateJournal : IAsyncDisposable
             """, disk);
         Add(new("disk", disk.UniqueId, "", original));
     }
-    private const string MountManagerKey = @"SYSTEM\CurrentControlSet\Services\mountmgr";
-    internal static bool ReadAutoMount()
-    {
-        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(MountManagerKey)
-            ?? throw new IOException("无法读取 Mount Manager 注册表项。");
-        return key.GetValue("NoAutoMount") switch
-        {
-            null or 0 => true,
-            1 => false,
-            _ => throw new InvalidDataException("NoAutoMount 的值不是 0 或 1。")
-        };
-    }
-    internal void AutoMount()
-    {
-        bool enabled = ReadAutoMount();
-        Registry(MountManagerKey, "NoAutoMount");
-        Add(new("automount", "", "", JsonSerializer.SerializeToElement(enabled)));
-    }
     internal static async Task RecoverAsync(string directory)
     {
         string path = Path.Combine(directory, "host-state.json"); if (!System.IO.File.Exists(path)) return;
@@ -140,11 +122,6 @@ internal sealed class HostStateJournal : IAsyncDisposable
                         """, e.Value); break;
                 case "power":
                     await WindowsTestCommand.RunAsync("powercfg /setactive $a.id|Out-Null; if($LASTEXITCODE){throw '电源计划恢复失败'}; $v=powercfg /getactivescheme; if(($v -join ' ') -notmatch [regex]::Escape($a.id)){throw '电源计划恢复核验失败'}; $true|ConvertTo-Json", new { id = e.Value.GetString() }); break;
-                case "automount":
-                    bool enabled = e.Value.GetBoolean();
-                    await WindowsTestCommand.RunAsync("$verb=if($a.enabled){'enable'}else{'disable'}; $out=('automount '+$verb)|diskpart; if($LASTEXITCODE){throw ($out -join ' ')}; $true|ConvertTo-Json", new { enabled });
-                    if (ReadAutoMount() != enabled) throw new IOException("自动挂载恢复核验失败。");
-                    break;
                 default: throw new InvalidDataException("未知恢复记录：" + e.Kind);
             }
             journal.Entries.RemoveAt(journal.Entries.Count - 1); Write(path, journal);

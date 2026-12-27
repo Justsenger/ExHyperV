@@ -1509,17 +1509,6 @@
       ],
       "group": "devices"
     },
-    "ExHyperV.Models.VmPcieGuestMode": {
-      "title": "PCIe 来宾访问模式",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "PCIe"
-      ],
-      "group": "devices"
-    },
     "ExHyperV.Models.VmPcieSettings": {
       "title": "PCIe 设置",
       "role": "contract",
@@ -2235,17 +2224,6 @@
       ],
       "group": "host"
     },
-    "ExHyperV.Services.HostNvmeService": {
-      "title": "原生 NVMe 设置",
-      "role": "entry",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "存储"
-      ],
-      "group": "host"
-    },
     "ExHyperV.Services.HostOpenHclService": {
       "title": "OpenHCL 设置",
       "role": "entry",
@@ -2312,17 +2290,6 @@
       ],
       "group": "host"
     },
-    "ExHyperV.Services.HostProductTypePendingSwitch": {
-      "title": "待重启的产品类型切换",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "系统产品类型"
-      ],
-      "group": "host"
-    },
     "ExHyperV.Services.HostProductTypeService": {
       "title": "宿主产品类型管理",
       "role": "entry",
@@ -2334,30 +2301,8 @@
       ],
       "group": "host"
     },
-    "ExHyperV.Services.HostProductTypeSwitchResult": {
-      "title": "产品类型切换结果",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "系统产品类型"
-      ],
-      "group": "host"
-    },
     "ExHyperV.Services.HostIovState": {
       "title": "宿主机 IOV 配置状态",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "系统产品类型"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostProductTypeSwitchState": {
-      "title": "产品类型切换状态",
       "role": "contract",
       "path": [
         "管理层面",
@@ -2408,17 +2353,6 @@
         "宿主",
         "查询",
         "基本信息"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostVolumeAutoMountService": {
-      "title": "宿主卷自动挂载设置",
-      "role": "entry",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "存储"
       ],
       "group": "host"
     },
@@ -3714,39 +3648,6 @@
         "管理层面",
         "工具",
         "磁盘分区解析"
-      ],
-      "group": "devices"
-    },
-    "ExHyperV.Services.VmPcieChangeKind": {
-      "title": "PCIe 修改类型",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "PCIe"
-      ],
-      "group": "devices"
-    },
-    "ExHyperV.Services.VmPcieChangeResult": {
-      "title": "PCIe 修改结果",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "PCIe"
-      ],
-      "group": "devices"
-    },
-    "ExHyperV.Services.VmPcieChangeSession": {
-      "title": "PCIe 配置流程",
-      "role": "entry",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "修改",
-        "PCIe"
       ],
       "group": "devices"
     },
@@ -5723,19 +5624,6 @@
       "group": "host",
       "readOnly": false
     },
-    "C:ExHyperV.Services.HostProductTypePendingSwitch": {
-      "title": "创建待重启的产品类型切换对象",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
     "C:ExHyperV.Services.HostSystemInfoService.HostMemoryNodeUsage": {
       "title": "创建宿主 NUMA 节点内存对象",
       "paths": [
@@ -6202,19 +6090,6 @@
           "虚拟机",
           "修改",
           "GPU"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "C:ExHyperV.Services.VmPcieChangeResult": {
-      "title": "创建PCIe 修改结果对象",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
         ]
       ],
       "group": "devices",
@@ -8613,32 +8488,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "F:ExHyperV.Models.VmPcieGuestMode.Emulated": {
-      "title": "Emulated",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.VmPcieGuestMode.Paravirtualized": {
-      "title": "Paravirtualized",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "F:ExHyperV.Models.VmPowerAction.Restart": {
       "title": "Restart",
       "paths": [
@@ -10347,58 +10196,6 @@
     },
     "F:ExHyperV.Services.HostIovState.Unsupported": {
       "title": "系统不支持",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostProductTypeSwitchState.AlreadyPending": {
-      "title": "AlreadyPending",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostProductTypeSwitchState.CleanupRequired": {
-      "title": "CleanupRequired",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostProductTypeSwitchState.Failed": {
-      "title": "Failed",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostProductTypeSwitchState.SubmittedAwaitingRestart": {
-      "title": "SubmittedAwaitingRestart",
       "paths": [
         [
           "管理层面",
@@ -12477,19 +12274,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "F:ExHyperV.Services.VmMemoryFields.CxlEnabled": {
-      "title": "CXL 开关",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询",
-          "内存"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": true
-    },
     "F:ExHyperV.Services.VmMemoryFields.DemandMiB": {
       "title": "内存需求",
       "paths": [
@@ -13465,45 +13249,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "F:ExHyperV.Services.VmPcieChangeKind.DeviceMode": {
-      "title": "DeviceMode",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.VmPcieChangeKind.EnableEmulation": {
-      "title": "EnableEmulation",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.VmPcieChangeKind.Topology": {
-      "title": "Topology",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "F:ExHyperV.Services.VmPcieDeviceFields.ClassType": {
       "title": "PCIe 设备类别",
       "paths": [
@@ -13519,19 +13264,6 @@
     },
     "F:ExHyperV.Services.VmPcieDeviceFields.DeviceInstanceId": {
       "title": "PCIe 设备身份",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "F:ExHyperV.Services.VmPcieDeviceFields.GuestMode": {
-      "title": "PCIe 来宾模式",
       "paths": [
         [
           "管理层面",
@@ -13584,32 +13316,6 @@
     },
     "F:ExHyperV.Services.VmPcieFields.BootPciExpress": {
       "title": "PCIe 启动支持",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "F:ExHyperV.Services.VmPcieFields.EmulationEnabled": {
-      "title": "PCIe 模拟开关",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "F:ExHyperV.Services.VmPcieFields.Topology": {
-      "title": "PCIe 拓扑",
       "paths": [
         [
           "管理层面",
@@ -16081,17 +15787,6 @@
       "group": "core",
       "readOnly": false
     },
-    "F:ExHyperV.Tools.CoreErrorCode.VmmsCrashedCxlRecovered": {
-      "title": "VmmsCrashedCxlRecovered",
-      "paths": [
-        [
-          "管理层面",
-          "共用类型"
-        ]
-      ],
-      "group": "core",
-      "readOnly": false
-    },
     "F:ExHyperV.Tools.CoreErrorCode.VmmsCrashedRecovered": {
       "title": "VmmsCrashedRecovered",
       "paths": [
@@ -17649,45 +17344,6 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled": {
-      "title": "读取原生 NVMe 状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostNvmeService.IsNativeNvmeSupported(System.Nullable{System.Int32})": {
-      "title": "检查原生 NVMe 版本条件",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostNvmeService.SetNativeNvmeEnabled(System.Boolean)": {
-      "title": "设置原生 NVMe 状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "修改",
-          "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
     "M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled": {
       "title": "读取固件文件加载策略",
       "paths": [
@@ -17805,32 +17461,6 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostProductTypeService.ApplySwitch(System.Boolean)": {
-      "title": "切换系统产品类型",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "修改",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "M:ExHyperV.Services.HostProductTypeService.CanApplySwitch(ExHyperV.Services.HostProductTypePendingSwitch)": {
-      "title": "检查产品类型切换条件",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "修改",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
     "M:ExHyperV.Services.HostProductTypeService.GetIovState": {
       "title": "读取 IOV 配置状态",
       "paths": [
@@ -17844,34 +17474,8 @@
       "group": "host",
       "readOnly": true
     },
-    "M:ExHyperV.Services.HostProductTypeService.GetPendingSwitch": {
-      "title": "待处理切换",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
     "M:ExHyperV.Services.HostProductTypeService.IsGenuineServerSystem": {
       "title": "是否为原生服务器系统",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostProductTypeService.IsServerSwitchApplicable": {
-      "title": "是否适用产品类型切换",
       "paths": [
         [
           "管理层面",
@@ -17986,32 +17590,6 @@
       ],
       "group": "host",
       "readOnly": true
-    },
-    "M:ExHyperV.Services.HostVolumeAutoMountService.GetState": {
-      "title": "读取卷自动挂载状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostVolumeAutoMountService.SetEnabledAsync(System.Boolean)": {
-      "title": "设置卷自动挂载",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "修改",
-          "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
     },
     "M:ExHyperV.Services.HyperVCpuMonitorService.#ctor": {
       "title": "创建宿主虚拟处理器监控对象",
@@ -20269,32 +19847,6 @@
       "group": "vm",
       "readOnly": false
     },
-    "M:ExHyperV.Services.VmPcieChangeSession.#ctor(ExHyperV.Services.VmPcieChangeKind,System.Guid,System.Boolean,System.UInt16,ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmPcieGuestMode)": {
-      "title": "创建PCIe 配置流程对象",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "M:ExHyperV.Services.VmPcieChangeSession.ApplyAsync(System.Boolean)": {
-      "title": "执行 PCIe 修改流程",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "M:ExHyperV.Services.VmPcieService.GetSettingsAsync(System.Guid)": {
       "title": "读取 PCIe 设置",
       "paths": [
@@ -20310,32 +19862,6 @@
     },
     "M:ExHyperV.Services.VmPcieService.SetBootPciExpressAsync(System.Guid,System.Boolean)": {
       "title": "设置引导 PCI Express",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "M:ExHyperV.Services.VmPcieService.SetDeviceModeAsync(System.Guid,ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmPcieGuestMode)": {
-      "title": "设置 PCIe 设备来宾模式",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "M:ExHyperV.Services.VmPcieService.SetSystemSettingsAsync(System.Guid,System.Boolean,System.UInt16)": {
-      "title": "设置 PCIe 模拟与拓扑",
       "paths": [
         [
           "管理层面",
@@ -26823,20 +26349,6 @@
       "readOnly": false,
       "helpSource": "F:ExHyperV.Services.VmMemoryFields.Buffer"
     },
-    "P:ExHyperV.Models.VmMemorySettings.CxlEnabled": {
-      "title": "CXL 开关",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "内存"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false,
-      "helpSource": "F:ExHyperV.Services.VmMemoryFields.CxlEnabled"
-    },
     "P:ExHyperV.Models.VmMemorySettings.DynMemOperationAlignment": {
       "title": "动态内存操作对齐",
       "paths": [
@@ -27753,19 +27265,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "P:ExHyperV.Models.VmPcieDeviceSetting.AppliedGuestMode": {
-      "title": "已应用的来宾模式",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "P:ExHyperV.Models.VmPcieDeviceSetting.ClassType": {
       "title": "设备类别",
       "paths": [
@@ -27781,32 +27280,6 @@
     },
     "P:ExHyperV.Models.VmPcieDeviceSetting.DeviceInstanceId": {
       "title": "PCIe 设备身份",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmPcieDeviceSetting.GuestMode": {
-      "title": "PCIe 来宾模式",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmPcieDeviceSetting.GuestModeAvailable": {
-      "title": "来宾模式配置支持",
       "paths": [
         [
           "管理层面",
@@ -27898,45 +27371,6 @@
     },
     "P:ExHyperV.Models.VmPcieSettings.Devices": {
       "title": "设备列表",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmPcieSettings.EmulationEnabled": {
-      "title": "PCIe 模拟开关",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmPcieSettings.SystemSettingsAvailable": {
-      "title": "PCIe 系统配置支持",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmPcieSettings.Topology": {
-      "title": "PCIe 拓扑",
       "paths": [
         [
           "管理层面",
@@ -31489,149 +30923,6 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostProductTypePendingSwitch.IsConfirmed": {
-      "title": "确认状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypePendingSwitch.RecoveryPaths": {
-      "title": "恢复材料路径",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypePendingSwitch.TargetType": {
-      "title": "目标产品类型",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.MountedHiveKey": {
-      "title": "未卸载的注册表配置单元",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.RecoveryPaths": {
-      "title": "恢复材料路径",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.ReplacementSubmitted": {
-      "title": "替换提交状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.RequiresRestart": {
-      "title": "需要重启",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.Response": {
-      "title": "操作响应",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.State": {
-      "title": "状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.Success": {
-      "title": "成功状态",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostProductTypeSwitchResult.TargetType": {
-      "title": "目标产品类型",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "系统产品类型"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
     "P:ExHyperV.Services.HostSystemInfoService.SystemInfo.Caption": {
       "title": "操作系统名称",
       "paths": [
@@ -34802,84 +34093,6 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Services.VmPcieChangeResult.Cancelled": {
-      "title": "取消状态",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Services.VmPcieChangeResult.Error": {
-      "title": "错误",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Services.VmPcieChangeResult.Response": {
-      "title": "操作响应",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Services.VmPcieChangeResult.Success": {
-      "title": "成功状态",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Services.VmPcieChangeSession.EmulationEnabled": {
-      "title": "PCIe 模拟开关",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
-    "P:ExHyperV.Services.VmPcieChangeSession.RequiresConfirmation": {
-      "title": "需要确认",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": false
-    },
     "P:ExHyperV.Services.VmPowerOperationSession.Action": {
       "title": "电源动作",
       "paths": [
@@ -37616,19 +36829,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "M:ExHyperV.Services.VmPcieService.GetDeviceModeModificationCondition(ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmState,System.Int32)": {
-      "title": "评估设备模式修改条件",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
     "M:ExHyperV.Services.VmPcieService.GetModificationCondition(ExHyperV.Models.VmPcieSettings,System.String,ExHyperV.Models.VmState,System.Int32)": {
       "title": "评估 PCIe 配置修改条件",
       "paths": [
@@ -38163,54 +37363,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieDeviceAvailable": {
-      "title": "PCIe 设备模式可用",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieEmulationAvailable": {
-      "title": "PCIe 模拟可用",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieEmulationEnabled": {
-      "title": "PCIe 模拟已启用",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": true
-    },
-    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieTopologyAvailable": {
-      "title": "PCIe 拓扑可用",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "查询"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": true
-    },
     "P:ExHyperV.Models.VmWorkspaceConditionInput.ProcessorSettings": {
       "title": "处理器配置",
       "paths": [
@@ -38694,30 +37846,6 @@
       "related": "HostDiskService.SetDefaultVirtualHardDiskPathAsync"
     },
     {
-      "owner": "HostVolumeAutoMountService",
-      "member": "GetState",
-      "area": "查询",
-      "category": "存储",
-      "label": "卷自动挂载",
-      "related": "HostVolumeAutoMountService.SetEnabledAsync"
-    },
-    {
-      "owner": "HostNvmeService",
-      "member": "IsNativeNvmeEnabled",
-      "area": "查询",
-      "category": "存储",
-      "label": "原生 NVMe",
-      "related": "HostNvmeService.SetNativeNvmeEnabled"
-    },
-    {
-      "owner": "HostNvmeService",
-      "member": "SetNativeNvmeEnabled",
-      "area": "修改",
-      "category": "存储",
-      "label": "原生 NVMe",
-      "related": "HostNvmeService.IsNativeNvmeEnabled"
-    },
-    {
       "owner": "HostDiskService",
       "member": "SetDiskOfflineStatusAsync",
       "area": "修改",
@@ -38773,14 +37901,6 @@
       "category": "存储",
       "label": "默认虚拟磁盘目录",
       "related": "HyperVHostSettings.DefaultVirtualHardDiskPath"
-    },
-    {
-      "owner": "HostVolumeAutoMountService",
-      "member": "SetEnabledAsync",
-      "area": "修改",
-      "category": "存储",
-      "label": "卷自动挂载",
-      "related": "HostVolumeAutoMountService.GetState"
     },
     {
       "owner": "HyperVSwitchService",
@@ -39192,24 +38312,10 @@
     },
     {
       "owner": "HostProductTypeService",
-      "member": "IsServerSwitchApplicable",
-      "area": "查询",
-      "category": "系统产品类型",
-      "label": "是否适用产品类型切换"
-    },
-    {
-      "owner": "HostProductTypeService",
       "member": "ReadEditionId",
       "area": "查询",
       "category": "系统产品类型",
       "label": "读取系统版本标识"
-    },
-    {
-      "owner": "HostProductTypeService",
-      "member": "GetPendingSwitch",
-      "area": "查询",
-      "category": "系统产品类型",
-      "label": "待处理切换"
     },
     {
       "owner": "HostProductTypeService",
@@ -39224,13 +38330,6 @@
       "area": "查询",
       "category": "系统产品类型",
       "label": "读取 IOV 配置状态"
-    },
-    {
-      "owner": "HostProductTypeService",
-      "member": "ApplySwitch",
-      "area": "修改",
-      "category": "系统产品类型",
-      "label": "切换系统产品类型"
     },
     {
       "owner": "HostDeviceTelemetryService",
@@ -39389,13 +38488,6 @@
       "label": "释放捕获资源"
     },
     {
-      "owner": "HostNvmeService",
-      "member": "IsNativeNvmeSupported",
-      "area": "查询",
-      "category": "存储",
-      "label": "原生 NVMe 开关的版本条件"
-    },
-    {
       "owner": "SwitchUpstreamAdapter",
       "member": "ToString",
       "area": "查询",
@@ -39415,13 +38507,6 @@
       "area": "查询",
       "category": "分组",
       "label": "从视图收集虚拟机成员"
-    },
-    {
-      "owner": "HostProductTypeService",
-      "member": "CanApplySwitch",
-      "area": "修改",
-      "category": "系统产品类型",
-      "label": "校验切换准备状态"
     },
     {
       "owner": "HyperVCpuMonitorService",

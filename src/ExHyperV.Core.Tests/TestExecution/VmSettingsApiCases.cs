@@ -34,8 +34,7 @@ internal static class VmSettingsApiCases
         [18] = new("SgxSize", "SgxSize", 4d, X64: true),
         [19] = new("SgxLaunchControlMode", "SgxLaunchControlMode", 1u, X64: true),
         [20] = new("SgxLaunchControlDefault", "SgxLaunchControlDefault", new string('0', 64), X64: true),
-        [21] = new("EnableGpaPinning", "EnableGpaPinning", true),
-        [22] = new("CxlEnabled", "CxlEnabled", true)
+        [21] = new("EnableGpaPinning", "EnableGpaPinning", true)
     };
     private static readonly Dictionary<int, Field> Processor = new()
     {
@@ -171,8 +170,6 @@ internal static class VmSettingsApiCases
         var field = n == 23 ? Memory[4] : Memory[n];
         if (field.X64 && RuntimeInformation.OSArchitecture != Architecture.X64)
             throw new ApiCheckSkippedException(field.Model + " 需要 x64 SGX 平台，当前为 ARM64。");
-        if (n == 22 && RuntimeInformation.OSArchitecture == Architecture.Arm64 && Environment.OSVersion.Version.Build == 29671)
-            throw new ApiCheckSkippedException("ARM64 Build 29671 的 CXL 写入已有 VMMS 崩溃记录，此组合隔离，等待问题修复后解除。");
         if (n is >= 9 and <= 12)
         {
             Success(c, await VmMemoryService.SetVmMemorySettingsAsync(vm.Id, new() { BackingType = 1 }, false, [nameof(VmMemorySettings.BackingType)]));

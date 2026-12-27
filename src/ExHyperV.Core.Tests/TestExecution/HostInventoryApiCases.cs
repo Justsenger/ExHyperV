@@ -12,7 +12,7 @@ internal static partial class HostInventoryApiCases
     internal static bool Supports(CatalogTest p) => p.Api is "HostSystemInfoService.GetSystemInfoAsync()" or "HostSystemInfoService.GetProcessorDisplayNameAsync()" or "HostSystemInfoService.GetMemoryDisplaySpecAsync()" or "HostGpuService.GetHostGpusAsync()"
         or "HyperVSwitchService.GetBridgeableAdaptersAsync()" or "HyperVSwitchService.GetNetworkInfoAsync()" or "HyperVSwitchService.GetFullSwitchNetworkStateAsync()"
         or "HostPcieService.GetPCIeInfoAsync()" or "HostPcieService.GetControllerDisksAsync()" or "HyperVSchedulerService.GetSchedulerType()"
-        or "HyperVSchedulerService.GetConfiguredSchedulerType()" or "HostProductTypeService.GetPendingSwitch()" or "HostProductTypeService.CanApplySwitch()"
+        or "HyperVSchedulerService.GetConfiguredSchedulerType()"
         or "HyperVHostService.GetHyperVDiagnosticsAsync()" || p.Id == "T-eb7d67479cd7d470-1";
 
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
@@ -81,21 +81,6 @@ internal static partial class HostInventoryApiCases
                 .Select(m => (ReadUInt(m["SMBIOSMemoryType"]), ReadUInt(m["MemoryType"]), ReadUInt(m["ConfiguredClockSpeed"]), ReadUInt(m["Speed"])))
                 .ToArray());
             c.Equal(expected, result, "内存池规格摘要与系统 SMBIOS 基准一致");
-            return;
-        }
-        if (p.Api == "HostProductTypeService.CanApplySwitch()")
-        {
-            c.Require(c.Call(() => HostProductTypeService.CanApplySwitch(null)), "无挂起记录允许提交");
-            foreach (bool confirmed in new[] { false, true })
-            { var record = new HostProductTypePendingSwitch("ServerNT", confirmed, ["recovery-material"]); c.Require(!c.Call(() => HostProductTypeService.CanApplySwitch(record)), "有挂起线索时保留恢复材料"); c.Equal("recovery-material", record.RecoveryPaths.Single(), "输入保持原样"); }
-            return;
-        }
-        if (p.Api == "HostProductTypeService.GetPendingSwitch()")
-        {
-            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\ExHyperV\PendingSystemTypeSwitch");
-            var result = c.Call(HostProductTypeService.GetPendingSwitch); c.Require(result.Success, result.Error);
-            if (key is null && result.IsEmpty) c.Require(true, "原始挂起标记与 API 均为空");
-            else { c.Require(result.HasData, "保留系统的挂起记录"); c.Require(result.Data!.RecoveryPaths.Count > 0, "返回恢复材料路径"); foreach (string path in result.Data!.RecoveryPaths) c.Require(Path.IsPathFullyQualified(path), "恢复路径为绝对路径"); }
             return;
         }
         if (p.Api.Contains("Scheduler"))

@@ -9,7 +9,7 @@ namespace ExHyperV.Core.Tests.TestExecution;
 internal static class PcieApiCases
 {
     private sealed record Journal(string InstanceId, string Path, Guid VmId);
-    internal static bool Supports(CatalogTest p) => p.Api is "HostPcieService.ExecutePCIeOperationAsync()" or "VmPcieService.SetDeviceModeAsync()";
+    internal static bool Supports(CatalogTest p) => p.Api is "HostPcieService.ExecutePCIeOperationAsync()";
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
         var policy = HostGpuService.GetAssignmentRestrictionsRelaxed();
@@ -36,28 +36,9 @@ internal static class PcieApiCases
             }
             var moved = await c.CallAsync(() => HostPcieService.ExecutePCIeOperationAsync(PcieAssignmentTarget.ForVirtualMachine(vm.Id), device.Assignment, device.InstanceId, device.Path)); Require(c, moved);
             var native = await WindowsTestCommand.RunAsync("@{paths=@(Get-VM -Id $a.id|Get-VMAssignableDevice|ForEach-Object LocationPath)}|ConvertTo-Json", new { id = vm.Id }); c.Require(native.GetProperty("paths").EnumerateArray().Any(v => string.Equals(v.GetString(), device.Path, StringComparison.OrdinalIgnoreCase)), "系统直通列表包含准确位置路径");
-            if (p.Api.StartsWith("VmPcieService."))
-            {
-                var settings = await VmPcieService.GetSettingsAsync(vm.Id); c.Require(settings.HasData, settings.Error);
-                var target = settings.Data!.Devices.Single(v => v.Path.Equals(device.Path, StringComparison.OrdinalIgnoreCase));
-                if (!target.GuestModeAvailable) throw new ApiCheckSkippedException("当前设备配置缺少 GuestPciExpressMode 属性。");
-                if (p.Id.EndsWith("-3", StringComparison.Ordinal))
-                {
-                    await RestoreAsync(c.DirectoryPath); var old = await c.CallAsync(() => VmPcieService.SetDeviceModeAsync(vm.Id, target, target.GuestMode)); c.Equal(ApiErrorKind.Conflict, old.ErrorKind, "移除后的设备快照拒绝修改"); return;
-                }
-                foreach (var mode in Enum.GetValues<VmPcieGuestMode>())
-                {
-                    Require(c, await c.CallAsync(() => VmPcieService.SetDeviceModeAsync(vm.Id, target, mode)));
-                    var row = SystemBaseline.Query("SELECT InstanceID,GuestPciExpressMode FROM Msvm_PciExpressSettingData").Single(v => Equals(v["InstanceID"], target.WmiInstanceId)); c.Equal((byte)mode, Convert.ToByte(row["GuestPciExpressMode"]), "系统设备模式读回");
-                    if (p.Id.EndsWith("-2", StringComparison.Ordinal)) Require(c, await c.CallAsync(() => VmPcieService.SetDeviceModeAsync(vm.Id, target, mode)));
-                }
-            }
-            else
-            {
-                var current = (await HostPcieService.GetPCIeInfoAsync()).Data!.Devices.Single(v => v.InstanceId.Equals(device.InstanceId, StringComparison.OrdinalIgnoreCase));
-                Require(c, await c.CallAsync(() => HostPcieService.ExecutePCIeOperationAsync(PcieAssignmentTarget.Host, current.Assignment, device.InstanceId, device.Path)));
-                var returned = (await HostPcieService.GetPCIeInfoAsync()).Data!.Devices.Single(v => v.InstanceId.Equals(device.InstanceId, StringComparison.OrdinalIgnoreCase)); c.Equal(PcieAssignmentKind.Host, returned.Assignment.Kind, "设备归还宿主");
-            }
+            var current = (await HostPcieService.GetPCIeInfoAsync()).Data!.Devices.Single(v => v.InstanceId.Equals(device.InstanceId, StringComparison.OrdinalIgnoreCase));
+            Require(c, await c.CallAsync(() => HostPcieService.ExecutePCIeOperationAsync(PcieAssignmentTarget.Host, current.Assignment, device.InstanceId, device.Path)));
+            var returned = (await HostPcieService.GetPCIeInfoAsync()).Data!.Devices.Single(v => v.InstanceId.Equals(device.InstanceId, StringComparison.OrdinalIgnoreCase)); c.Equal(PcieAssignmentKind.Host, returned.Assignment.Kind, "设备归还宿主");
         }
         finally
         {

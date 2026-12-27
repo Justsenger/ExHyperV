@@ -1210,7 +1210,7 @@
     "id": "T-055719303c3f0bca-1",
     "api": "VmPcieService.GetSettingsAsync()",
     "group": "管理层面 / 虚拟机 / 查询 / PCIe",
-    "name": "读取并核对：PCIe 仿真、拓扑与引导配置",
+    "name": "读取并核对 PCIe 引导配置与直通设备列表",
     "expected": "逐字段与独立读取系统 WMI的同一对象记录相等，身份按稳定 ID 对齐",
     "requirements": [
       "hyperv",
@@ -1222,7 +1222,7 @@
       "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
     ],
     "order": 11,
-    "operation": "读取虚拟机 PCIe 模拟、拓扑和设备虚拟机模式等设置"
+    "operation": "读取虚拟机 PCIe 启动配置及已分配的直通设备"
   },
   {
     "id": "T-serial-get-1",
@@ -3476,24 +3476,6 @@
     "operation": "修改虚拟机内存设置"
   },
   {
-    "id": "T-3d0663ec3231e3a0-22",
-    "api": "VmMemoryService.SetVmMemorySettingsAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / 内存",
-    "name": "内存扩展互连开关：写入与读回",
-    "expected": "独立 WMI 读取 内存扩展互连开关 与请求及单位转换相等，关联字段只发生已定义的联动，其余字段保持。平台缺少该属性时单独跳过此项",
-    "requirements": [
-      "hyperv",
-      "vm",
-      "vmstate"
-    ],
-    "recovery": [
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 11,
-    "operation": "修改虚拟机内存设置"
-  },
-  {
     "id": "T-3d0663ec3231e3a0-23",
     "api": "VmMemoryService.SetVmMemorySettingsAsync()",
     "group": "管理层面 / 虚拟机 / 修改 / 内存",
@@ -4514,20 +4496,6 @@
     "operation": "为指定设备及目标创建分配流程"
   },
   {
-    "id": "C-a44af85fe9b183dc-1",
-    "api": "VmPcieChangeSession.构造()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "以固定目标和每个支持的模式建立对象",
-    "expected": "初始目标、步骤和模式正确，仅构造阶段保持实际资源原状态",
-    "requirements": [
-      "inputs",
-      "lifecycle"
-    ],
-    "recovery": [],
-    "order": 0,
-    "operation": "建立一次 PCIe 修改请求"
-  },
-  {
     "id": "contract.pcie-target",
     "api": "PcieAssignmentTarget.ForVirtualMachine()",
     "group": "管理层面 / 虚拟机 / 修改 / PCIe",
@@ -4618,102 +4586,6 @@
     "operation": "在引导配置中设置指定虚拟机是否启用 PCI Express"
   },
   {
-    "id": "T-c93a3d080a9d2122-1",
-    "api": "VmPcieService.SetSystemSettingsAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "修改PCIe 仿真与拓扑配置",
-    "expected": "独立读取系统配置，目标字段等于请求值，其他字段保留原值",
-    "requirements": [
-      "hyperv",
-      "vm",
-      "vmstate",
-      "hostwrite"
-    ],
-    "recovery": [
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 17,
-    "operation": "修改虚拟机的 PCIe 模拟与拓扑"
-  },
-  {
-    "id": "T-c93a3d080a9d2122-2",
-    "api": "VmPcieService.SetSystemSettingsAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "对相同值再次调用",
-    "expected": "成功或明确的已达目标结果，对象数量、关联关系保持稳定",
-    "requirements": [
-      "hyperv",
-      "vm",
-      "vmstate",
-      "hostwrite"
-    ],
-    "recovery": [
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 17,
-    "operation": "修改虚拟机的 PCIe 模拟与拓扑"
-  },
-  {
-    "id": "T-c93a3d080a9d2122-3",
-    "api": "VmPcieService.SetSystemSettingsAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "目标在调用前已删除",
-    "expected": "返回该入口声明的失败结果，其他测试对象保持原值",
-    "requirements": [
-      "hyperv",
-      "vm",
-      "vmstate",
-      "hostwrite"
-    ],
-    "recovery": [
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 17,
-    "operation": "修改虚拟机的 PCIe 模拟与拓扑"
-  },
-  {
-    "id": "T-933f93b6744283d6-1",
-    "api": "VmPcieChangeSession.ApplyAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "每种变更类型分别应用",
-    "expected": "目标字段与请求一致，电源处理和临时宿主开关均按约定收尾",
-    "requirements": [
-      "inputs",
-      "lifecycle"
-    ],
-    "recovery": [
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 19,
-    "operation": "在需要时取得永久开启 PCIe 模拟的确认"
-  },
-  {
-    "id": "T-933f93b6744283d6-2",
-    "api": "VmPcieChangeSession.ApplyAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "状态在确认后发生变化",
-    "expected": "重新核验目标状态，错误原因和残留状态可读",
-    "requirements": [
-      "inputs",
-      "lifecycle"
-    ],
-    "recovery": [
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 19,
-    "operation": "在需要时取得永久开启 PCIe 模拟的确认"
-  },
-  {
     "id": "T-4efe33bfe8d2f033-1",
     "api": "PcieAssignmentSession.AdvanceAsync()",
     "group": "管理层面 / 虚拟机 / 修改 / PCIe",
@@ -4750,66 +4622,6 @@
     "operation": "推进到下一次需要确认或结束的位置"
   },
   {
-    "id": "T-6cf7ae79b14a5590-1",
-    "api": "VmPcieService.SetDeviceModeAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "修改已分配 PCIe 设备的模式",
-    "expected": "独立读取系统配置，目标字段等于请求值，其他字段保留原值",
-    "requirements": [
-      "vm",
-      "pcie",
-      "hostwrite",
-      "config"
-    ],
-    "recovery": [
-      "先核验 Server 或已有策略开关，再核验第一步保存的设备身份，同一设备串行，归还原归属并恢复宿主驱动状态。",
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 20,
-    "operation": "按设备实例标识修改 PCIe 设备的虚拟机模式"
-  },
-  {
-    "id": "T-6cf7ae79b14a5590-2",
-    "api": "VmPcieService.SetDeviceModeAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "对相同值再次调用",
-    "expected": "成功或明确的已达目标结果，对象数量、关联关系保持稳定",
-    "requirements": [
-      "vm",
-      "pcie",
-      "hostwrite",
-      "config"
-    ],
-    "recovery": [
-      "先核验 Server 或已有策略开关，再核验第一步保存的设备身份，同一设备串行，归还原归属并恢复宿主驱动状态。",
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 20,
-    "operation": "按设备实例标识修改 PCIe 设备的虚拟机模式"
-  },
-  {
-    "id": "T-6cf7ae79b14a5590-3",
-    "api": "VmPcieService.SetDeviceModeAsync()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "目标在调用前已删除",
-    "expected": "返回该入口声明的失败结果，其他测试对象保持原值",
-    "requirements": [
-      "vm",
-      "pcie",
-      "hostwrite",
-      "config"
-    ],
-    "recovery": [
-      "先核验 Server 或已有策略开关，再核验第一步保存的设备身份，同一设备串行，归还原归属并恢复宿主驱动状态。",
-      "写入使用测试程序创建的虚拟机，同一虚拟机串行，完成后清理自有配置与磁盘。查询可复用稳定采样。",
-      "操作限定于测试自有虚拟机，模板作为复制来源，结束后清理本轮副本。"
-    ],
-    "order": 20,
-    "operation": "按设备实例标识修改 PCIe 设备的虚拟机模式"
-  },
-  {
     "id": "api.condition.VmPcieService.GetModificationCondition",
     "api": "VmPcieService.GetModificationCondition()",
     "group": "管理层面 / 虚拟机 / 修改 / PCIe",
@@ -4819,17 +4631,6 @@
     "recovery": [],
     "order": 10003,
     "operation": "验证 VmPcieService.GetModificationCondition"
-  },
-  {
-    "id": "api.condition.VmPcieService.GetDeviceModeModificationCondition",
-    "api": "VmPcieService.GetDeviceModeModificationCondition()",
-    "group": "管理层面 / 虚拟机 / 修改 / PCIe",
-    "name": "配置状态、宿主能力与提交条件一致",
-    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
-    "requirements": [],
-    "recovery": [],
-    "order": 10004,
-    "operation": "验证 VmPcieService.GetDeviceModeModificationCondition"
   },
   {
     "id": "T-serial-norm-1",
@@ -7342,17 +7143,6 @@
     "operation": "读取宿主是否允许跨 NUMA 节点分配"
   },
   {
-    "id": "T-2d5d02a14a51e2e8-1",
-    "api": "HostNvmeService.IsNativeNvmeSupported()",
-    "group": "管理层面 / 宿主 / 查询 / 存储",
-    "name": "分别传入 26099、26100、26101",
-    "expected": "依次 false、true、true，省略参数时与当前构建号规则一致",
-    "requirements": [],
-    "recovery": [],
-    "order": 0,
-    "operation": "按应用的 Windows 构建号规则判断是否提供原生 NVMe 开关"
-  },
-  {
     "id": "T-5a5ea3d7d36f9c7c-1",
     "api": "HostDiskService.GetHostDisksAsync()",
     "group": "管理层面 / 宿主 / 查询 / 存储",
@@ -7378,32 +7168,6 @@
     "recovery": [],
     "order": 1,
     "operation": "读取具有 PnP 设备身份的宿主光驱"
-  },
-  {
-    "id": "T-6e13cb9b828103f1-1",
-    "api": "HostVolumeAutoMountService.GetState()",
-    "group": "管理层面 / 宿主 / 查询 / 存储",
-    "name": "读取并核对：自动挂载状态",
-    "expected": "逐字段与Windows 挂载管理器的同一对象记录相等，身份按稳定 ID 对齐",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 1,
-    "operation": "读取宿主自动挂载策略"
-  },
-  {
-    "id": "T-fbe1257344400750-1",
-    "api": "HostNvmeService.IsNativeNvmeEnabled()",
-    "group": "管理层面 / 宿主 / 查询 / 存储",
-    "name": "读取并核对：原生 NVMe 覆盖值",
-    "expected": "逐字段与对应注册表项的同一对象记录相等，身份按稳定 ID 对齐",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 1,
-    "operation": "读取原生 NVMe 注册表覆盖是否设置为启用"
   },
   {
     "id": "api.disk-reference",
@@ -7991,24 +7755,11 @@
     "operation": "读取 IOV 配置状态"
   },
   {
-    "id": "T-17525ac50774dfcf-1",
-    "api": "HostProductTypeService.GetPendingSwitch()",
-    "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
-    "name": "读取并核对：当前类型或待重启类型",
-    "expected": "无挂起记录返回成功空结果，已有记录保留目标类型、确认状态、恢复路径，读取错误按失败结果记录",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 1,
-    "operation": "读取待生效的系统类型切换"
-  },
-  {
     "id": "T-dc41fee6c57a4513-1",
     "api": "HostProductTypeService.IsServerSystem()",
     "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
-    "name": "读取并核对：当前类型或待重启类型",
-    "expected": "逐字段与系统产品类型 与该功能的挂起标记/备份文件状态的同一对象记录相等，身份按稳定 ID 对齐",
+    "name": "读取并核对当前系统产品类型",
+    "expected": "与注册表 ProductOptions 下的 ProductType 对照，非 WinNT 类型返回 true",
     "requirements": [
       "windows"
     ],
@@ -8041,19 +7792,6 @@
     "recovery": [],
     "order": 1,
     "operation": "依据真实 EditionID 判断宿主是否为原生 Windows Server"
-  },
-  {
-    "id": "api.host-product-type-IsServerSwitchApplicable",
-    "api": "HostProductTypeService.IsServerSwitchApplicable()",
-    "group": "管理层面 / 宿主 / 查询 / 系统产品类型",
-    "name": "判断当前 SKU 是否适用系统服务器标识切换",
-    "expected": "对衍生客户端版返回 true，对原生 Server（不含 ServerRdsh）、家庭版、标准专业版和标准企业版返回 false",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 1,
-    "operation": "依据真实 EditionID 判断当前宿主 SKU 是否适用系统服务器标识切换"
   },
   {
     "id": "api.cpu-group-SetCpuCapAsync",
@@ -8142,22 +7880,6 @@
     ],
     "order": 10,
     "operation": "提交宿主跨 NUMA 节点分配策略"
-  },
-  {
-    "id": "T-f2bf468124100c28-1",
-    "api": "HostVolumeAutoMountService.SetEnabledAsync()",
-    "group": "管理层面 / 宿主 / 修改 / 存储",
-    "name": "true/false 分别设置",
-    "expected": "挂载管理器回读与请求一致，结束恢复原状态",
-    "requirements": [
-      "windows",
-      "hostwrite"
-    ],
-    "recovery": [
-      "宿主设置逐项串行：保存原值，写入核验，立即恢复，原先缺席的设置恢复为缺席。"
-    ],
-    "order": 7,
-    "operation": "通过 mountvol 修改宿主全局自动挂载策略并读取配置复核"
   },
   {
     "id": "T-bc56d67e87e3d040-1",
@@ -8374,48 +8096,6 @@
       "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。"
     ],
     "order": 30
-  },
-  {
-    "id": "T-f0921f5a2cfcd113-1",
-    "api": "HostNvmeService.SetNativeNvmeEnabled()",
-    "group": "管理层面 / 宿主 / 修改 / 存储",
-    "name": "传入 false，关闭原生 NVMe 开关并重启核验",
-    "expected": "重启前后独立读取覆盖值并核验开关，记录实际 NVMe 驱动，最后恢复原始配置及开机状态，驱动选择由 Windows 决定。",
-    "requirements": [
-      "windows",
-      "hostwrite",
-      "hyperv",
-      "files",
-      "reboot",
-      "nvme"
-    ],
-    "recovery": [
-      "独占宿主：保存进度，正常关闭其他活动虚拟机，关闭失败跳过重启项。验证后恢复宿主原配置，再恢复其他虚拟机原运行或暂停状态。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。"
-    ],
-    "order": 66,
-    "operation": "修改原生 NVMe 开关"
-  },
-  {
-    "id": "T-16cd2ad445f82f43-1",
-    "api": "HostNvmeService.SetNativeNvmeEnabled()",
-    "group": "管理层面 / 宿主 / 修改 / 存储",
-    "name": "传入 true，启用原生 NVMe 开关并重启核验",
-    "expected": "重启前后独立读取覆盖值并核验开关，记录实际 NVMe 驱动，最后恢复原始配置及开机状态，驱动选择由 Windows 决定。",
-    "requirements": [
-      "windows",
-      "hostwrite",
-      "hyperv",
-      "files",
-      "reboot",
-      "nvme"
-    ],
-    "recovery": [
-      "独占宿主：保存进度，正常关闭其他活动虚拟机，关闭失败跳过重启项。验证后恢复宿主原配置，再恢复其他虚拟机原运行或暂停状态。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。"
-    ],
-    "order": 66,
-    "operation": "修改原生 NVMe 开关"
   },
   {
     "id": "T-465d254b659b5e30-1",
@@ -8981,17 +8661,6 @@
     "operation": "写入或删除主机从文件加载固件的策略"
   },
   {
-    "id": "T-999cc6726d116d5e-1",
-    "api": "HostProductTypeService.CanApplySwitch()",
-    "group": "管理层面 / 宿主 / 修改 / 系统产品类型",
-    "name": "缺少挂起记录、已确认记录及未确认记录",
-    "expected": "只有缺少记录时允许新切换，其余记录保留目标类型、确认状态和恢复路径",
-    "requirements": [],
-    "recovery": [],
-    "order": 0,
-    "operation": "根据挂起目标判断本轮是否允许再次提交产品类型切换"
-  },
-  {
     "id": "T-c065a732f10162ce-1",
     "api": "HostProductTypeService.SetIovEnabled()",
     "group": "管理层面 / 宿主 / 修改 / 系统产品类型",
@@ -9006,48 +8675,6 @@
     ],
     "order": 1,
     "operation": "设置 IOV 启动配置"
-  },
-  {
-    "id": "T-b6b86ecb2adae1f9-1",
-    "api": "HostProductTypeService.ApplySwitch()",
-    "group": "管理层面 / 宿主 / 修改 / 系统产品类型",
-    "name": "WinNT→ServerNT 与反向切换",
-    "expected": "State、Response、恢复路径和清理信息分别对应真实结果，重启后核验目标类型，最终恢复原状态",
-    "requirements": [
-      "windows",
-      "hostwrite",
-      "hyperv",
-      "files",
-      "reboot"
-    ],
-    "recovery": [
-      "独占宿主：保存进度，正常关闭其他活动虚拟机，关闭失败跳过重启项。验证后恢复宿主原配置，再恢复其他虚拟机原运行或暂停状态。",
-      "文件写入使用测试副本，保存结果后清理本轮文件、挂载和句柄。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。"
-    ],
-    "order": 69,
-    "operation": "切换客户端与服务器类型"
-  },
-  {
-    "id": "T-b6b86ecb2adae1f9-2",
-    "api": "HostProductTypeService.ApplySwitch()",
-    "group": "管理层面 / 宿主 / 修改 / 系统产品类型",
-    "name": "已有挂起替换时重复请求",
-    "expected": "已有挂起替换返回对应挂起状态和恢复路径，原记录继续保留",
-    "requirements": [
-      "windows",
-      "hostwrite",
-      "hyperv",
-      "files",
-      "reboot"
-    ],
-    "recovery": [
-      "独占宿主：保存进度，正常关闭其他活动虚拟机，关闭失败跳过重启项。验证后恢复宿主原配置，再恢复其他虚拟机原运行或暂停状态。",
-      "文件写入使用测试副本，保存结果后清理本轮文件、挂载和句柄。",
-      "保存原始值及原始缺席状态，核验后恢复，恢复失败记录遗留项并停止后续宿主修改。"
-    ],
-    "order": 69,
-    "operation": "切换客户端与服务器类型"
   },
   {
     "id": "C-8fc14d4f5fac567e-1",

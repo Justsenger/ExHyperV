@@ -290,7 +290,7 @@
         "group": "settings",
         "zhTitle": "常规",
         "titleResxKey": "Host_Set_Sub_General",
-        "glyphKey": "Settings",
+        "glyphKey": "Sliders",
         "wowOnly": false
       },
       {
@@ -318,7 +318,7 @@
         "routeKey": "general",
         "zhTitle": "常规",
         "titleResxKey": "Settings_General",
-        "glyphKey": null,
+        "glyphKey": "Sliders",
         "wowOnly": false
       },
       {
@@ -1349,22 +1349,6 @@
           "gen2Only": false
         },
         {
-          "id": "cxlEnabled",
-          "wowSettingKey": "CxlEnabled",
-          "wowDataAttr": "data-mem-field-id",
-          "conditionKey": "Memory.CxlEnabled",
-          "queryField": "VmMemoryFields.CxlEnabled",
-          "controlKind": "Toggle",
-          "titleResxKey": "Mem_Cxl_Title",
-          "zhTitle": "CXL 内存扩展",
-          "helpResxKey": "Mem_Cxl_Desc",
-          "zhHelp": "实验性设置，需要宿主机具备对应的 CXL 硬件支持",
-          "writeApi": "VmMemoryService.SetVmMemorySettingsAsync",
-          "glyphKey": null,
-          "span": 2,
-          "gen2Only": false
-        },
-        {
           "id": "lowMmioSize",
           "wowSettingKey": "LowSizeMiB",
           "wowDataAttr": "data-mem-slider",
@@ -1474,10 +1458,9 @@
       "winUiView": "VmPcieSettingsView",
       "wowModule": "scripts/devices/pcie.js",
       "coreSessions": [
-        "ExHyperV.Services.PcieAssignmentSession",
-        "ExHyperV.Services.VmPcieChangeSession"
+        "ExHyperV.Services.PcieAssignmentSession"
       ],
-      "reason": "Multi-step DDA PCIe device dismount, assignment, and staged change workflow"
+      "reason": "Multi-step DDA PCIe device dismount and assignment workflow"
     }
   ]
 }

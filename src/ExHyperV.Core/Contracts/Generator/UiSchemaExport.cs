@@ -95,8 +95,7 @@ internal static partial class ApiDocument
     [
         "ExHyperV.Services.VmPowerOperationSession",
         "ExHyperV.Services.GpuDeploymentSession",
-        "ExHyperV.Services.PcieAssignmentSession",
-        "ExHyperV.Services.VmPcieChangeSession"
+        "ExHyperV.Services.PcieAssignmentSession"
     ];
 
     private static string UiSchemaCatalogPath(string coreRoot) =>

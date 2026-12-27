@@ -28,9 +28,6 @@ internal static class TestPlanner
         {
             var issues = reason is not null ? [new ConditionIssue(reason)] : check.Requirements
                 .SelectMany(key => TestConditions.GetIssues(report, key)).Distinct().ToArray();
-            if (check.Id == "T-3d0663ec3231e3a0-22" && Environment.OSVersion.Version.Build == 29671
-                && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64)
-                issues = [.. issues, new ConditionIssue("已知故障隔离：Build 29671 ARM64 实测启用 CXL 时 vmms.exe 发生访问冲突（0xc0000005）。首轮失败证据已保留，待系统修复后复测。")];
             var implemented = HasExecutor(check.Id);
             var reasons = issues.Select(issue => issue.Detail).Concat(implemented ? [] : new[] { ExecutionGaps.Describe(check) }).ToArray();
             return new TestOption(check.Id, check.Group, check.Name, check.Expected, implemented && reasons.Length == 0,

@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 91330471753f7651bc13f5a1d535bdf6229edb8375cfaff3dfe0a5da3805f00c -->
+<!-- source-sha256: 2cc8f66ff40e474c77e49dbc8f0205f96b538fab11dd1da3b7b5ce888d1a4814 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Beta1216`。
 
@@ -853,19 +853,15 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | --- | --- | --- |
 | [` PcieAssignmentKind `](#api-4ed3f721a2815663) | ` ExHyperV.Models ` | PCIe 设备当前归属或分配目标的种类。 |
 | [` PcieAssignmentTarget `](#api-fe8aa8e3a41ef0fc) | ` ExHyperV.Models ` | PCIe 设备的归属身份，不使用本地化文字或内部字符串标记表示宿主与未分配状态。 |
-| [` VmPcieDeviceSetting `](#api-75dcd2fafb7a6260) | ` ExHyperV.Models ` | 单个已分配 PCIe 设备的身份和来宾模式设置；编辑 GuestMode 后由服务应用，AppliedGuestMode 保存已应用值。 |
-| [` VmPcieGuestMode `](#api-6870c8b5d182ab07) | ` ExHyperV.Models ` | 来宾访问 PCIe 设备的呈现模式。 |
-| [` VmPcieSettings `](#api-0ee78ad274e05163) | ` ExHyperV.Models ` | 虚拟机 PCIe 系统设置及已分配设备的查询结果。 |
+| [` VmPcieDeviceSetting `](#api-75dcd2fafb7a6260) | ` ExHyperV.Models ` | 单个已分配 PCIe 设备的身份和硬件信息。 |
+| [` VmPcieSettings `](#api-0ee78ad274e05163) | ` ExHyperV.Models ` | 虚拟机 PCIe 启动设置及已分配设备的查询结果。 |
 | [` PcieAssignmentDecision `](#api-c531bbc4afdd18f2) | ` ExHyperV.Services ` | 本次 PCIe 确认请求的决定。 |
 | [` PcieAssignmentError `](#api-d16e33c86a21492c) | ` ExHyperV.Services ` | PCIe 分配流程失败所在的阶段；具体细节见状态消息。 |
 | [` PcieAssignmentSession `](#api-0bba6ca7be99b19a) | ` ExHyperV.Services ` | 保存一次 PCIe 分配的检查、确认和执行状态，供界面或其他调用方逐步驱动。 |
 | [` PcieAssignmentState `](#api-56f294436caf98bb) | ` ExHyperV.Services ` | PCIe 分配流程的不可变状态视图。 |
 | [` PcieAssignmentStep `](#api-aeb7200a2284716c) | ` ExHyperV.Services ` | PCIe 分配流程当前执行或确认步骤。 |
-| [` VmPcieChangeKind `](#api-a94b7e1622e15e00) | ` ExHyperV.Services ` | 本次 PCIe 修改的目标类型。 |
-| [` VmPcieChangeResult `](#api-c1479126dc2f9102) | ` ExHyperV.Services ` | PCIe 一次修改的取消标记和底层执行响应。 |
-| [` VmPcieChangeSession `](#api-40f4032888198ce8) | ` ExHyperV.Services ` | 保存一次 PCIe 修改的输入、永久开启模拟确认要求和执行结果。 |
-| [` VmPcieDeviceFields `](#api-c38e41da03e378aa) | ` ExHyperV.Services ` | PCIe的独立可查询字段；可以任意选择其中一项，不要求整组读取或返回。 |
-| [` VmPcieFields `](#api-455d9c1e196c68b4) | ` ExHyperV.Services ` | PCIe的独立可查询字段；可以任意选择其中一项，不要求整组读取或返回。 |
+| [` VmPcieDeviceFields `](#api-c38e41da03e378aa) | ` ExHyperV.Services ` | 已分配 PCIe 设备的可查询字段，可按需选择。 |
+| [` VmPcieFields `](#api-455d9c1e196c68b4) | ` ExHyperV.Services ` | 虚拟机 PCIe 启动配置查询字段。 |
 | [` VmPcieService `](#api-2166a73f1d6e8682) | ` ExHyperV.Services ` | 单台虚拟机的 PCIe 设置。 |
 
 **串口**
@@ -1080,8 +1076,6 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | [` HostDiskMountLease `](#api-f899a0c126136eb7) | ` ExHyperV.Services ` | 一次宿主映像挂载的独占使用期。 |
 | [` HostDiskMountResult `](#api-2dc1cd9f66ce73d2) | ` ExHyperV.Services ` | 映像挂载结果，分别表达挂载状态、磁盘发现和清理责任。 |
 | [` HostDiskService `](#api-e3330b9fc8413dee) | ` ExHyperV.Services ` | 查询宿主物理磁盘、光驱和分区，并执行磁盘挂载、脱机、只读及盘符操作。 |
-| [` HostNvmeService `](#api-d11d60064e518797) | ` ExHyperV.Services ` | 管理主机原生 NVMe 功能的注册表覆盖开关；配置需要管理员权限并在重启后由系统采用。 |
-| [` HostVolumeAutoMountService `](#api-4d32cc978f36178b) | ` ExHyperV.Services ` | 管理 Windows Mount Manager 的宿主全局卷自动挂载策略。 |
 | [` HyperVHostSettings `](#api-4ad42a943b9e96dd) | ` ExHyperV.Services ` | 宿主 Hyper-V 管理服务的配置视图。 |
 
 **网络**
@@ -1195,10 +1189,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` HostIovState `](#api-5b2136bfbdf74d50) | ` ExHyperV.Services ` | 宿主机 IOV 启动配置，不代表硬件支持或本次启动已生效。 |
-| [` HostProductTypePendingSwitch `](#api-5e4d7f06de4c8c7b) | ` ExHyperV.Services ` | 此前产品类型切换的挂起记录。 |
-| [` HostProductTypeService `](#api-b3bf26b1b466b9c0) | ` ExHyperV.Services ` | 读取和实验性修改宿主 Windows 产品类型，通过 SYSTEM hive 替换安排重启后生效。 |
-| [` HostProductTypeSwitchResult `](#api-9f55bd406a2d2ac3) | ` ExHyperV.Services ` | 产品类型切换结果；即使失败也保留恢复材料和未卸载注册表键。 |
-| [` HostProductTypeSwitchState `](#api-2ced745c4ac2dd94) | ` ExHyperV.Services ` | 实验性系统产品类型切换的提交状态。 |
+| [` HostProductTypeService `](#api-b3bf26b1b466b9c0) | ` ExHyperV.Services ` | 读取宿主 Windows 产品类型与版本，管理 IOV 启动配置。 |
 
 ##### 工具
 
@@ -11463,7 +11454,6 @@ Hyper-V 配置版本字符串，未填充时为 0.0。
 | [` public byte? BackingPageSize { get; set; } `](#api-6baa115cb5f9e956) | 统一页面大小编码：0 标准页、1 大页、2 巨页；null 表示未取得值。 |
 | [` public byte? BackingType { get; set; } `](#api-f8495c17b80ce6ea) | 实验性。 |
 | [` public int Buffer { get; set; } `](#api-510742f09596571e) | 动态内存缓冲比例，单位为百分比。 |
-| [` public bool? CxlEnabled { get; set; } `](#api-ee38e75812fb62b8) | 实验性 CXL 开关；已知部分 VMMS 版本在保存时可能崩溃。 |
 | [` public uint? DynMemOperationAlignment { get; set; } `](#api-e43fd6f77436cca0) | 实验性。 |
 | [` public bool DynamicMemoryEnabled { get; set; } `](#api-442a246088b76be7) | 是否启用动态内存。 |
 | [` public bool? EnableColdHint { get; set; } `](#api-ac02c84608badb64) | 实验性。 |
@@ -11559,26 +11549,6 @@ public int Buffer { get; set; }
 ```
 
 动态内存缓冲比例，单位为百分比。
-
-<a id="api-ee38e75812fb62b8"></a>
-
-##### CXL 开关（属性）
-
-```csharp
-public bool? CxlEnabled { get; set; }
-```
-
-实验性 CXL 开关；已知部分 VMMS 版本在保存时可能崩溃。Core 不按研究风险拦截，由调用方提示，详见 VmMemoryFields.CxlEnabled。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 虚拟机内存配置中的 CXL 开关。此入口只修改 CxlEnabled，不枚举、分配或直通具体 CXL 设备。 |
-| 取值与默认 | 取值和联动规则见 `ExHyperV.Services.VmMemoryFields.CxlEnabled`；该处为本字段的完整说明。 |
-| 适用条件 | 已知版本存在 VMMS 崩溃风险。版本范围及关闭限制见 `ExHyperV.Services.VmMemoryFields.CxlEnabled`。 |
-| 缺测与错误 | 读取为 null 表示未取得；写入 null 保留原值。 |
-| 修改对应 | 读写，输入：newSettings.CxlEnabled，提交方式：明确选择字段。将 nameof(VmMemorySettings.CxlEnabled) 加入 changedProperties。具体规范化和必要联动见 `ExHyperV.Services.VmMemoryFields.CxlEnabled`。 |
 
 <a id="api-e43fd6f77436cca0"></a>
 
@@ -12992,7 +12962,7 @@ public Guid? OwnerVmId { get; init; }
 
 ### `VmPcieDeviceSetting` 类
 
-单个已分配 PCIe 设备的身份和来宾模式设置；编辑 GuestMode 后由服务应用，AppliedGuestMode 保存已应用值。
+单个已分配 PCIe 设备的身份和硬件信息。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -13008,11 +12978,8 @@ public Guid? OwnerVmId { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public VmPcieGuestMode AppliedGuestMode { get; set; } `](#api-3ed9a8e0839920b6) | 最后读取或成功应用的来宾模式，用于判断尚未提交的修改。 |
 | [` public string ClassType { get; init; } = string.Empty `](#api-9685fb6ce7798b5d) | 设备 PnP 类别。 |
 | [` public string DeviceInstanceId { get; init; } = string.Empty `](#api-b64207f86e1be5c8) | 宿主 PnP 设备实例 ID。 |
-| [` public VmPcieGuestMode GuestMode { get; set; } `](#api-18b4515c49bf4192) | 本地编辑的来宾设备呈现模式。 |
-| [` public bool GuestModeAvailable { get; init; } `](#api-0b7a094015c92218) | 该设备是否提供来宾模式属性。 |
 | [` public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [] `](#api-a3e9aa97b92aa04a) | 宿主机当前在位观测到的主要非 PCI 硬件子设备，设备卸除或分配后不可观测时为空。 |
 | [` public string Name { get; init; } = string.Empty `](#api-12234bf3a8624c7a) | 设备的显示名称。 |
 | [` public string Path { get; init; } = string.Empty `](#api-a6bf0b5ed3bad1d1) | 宿主 PCIe 设备位置路径。 |
@@ -13021,20 +12988,10 @@ public Guid? OwnerVmId { get; init; }
 #### 详细说明
 
 ```csharp
-public partial class VmPcieDeviceSetting
+public class VmPcieDeviceSetting
 ```
 
 #### 属性说明
-
-<a id="api-3ed9a8e0839920b6"></a>
-
-##### 已应用的来宾模式（属性）
-
-```csharp
-public VmPcieGuestMode AppliedGuestMode { get; set; }
-```
-
-最后读取或成功应用的来宾模式，用于判断尚未提交的修改。
 
 <a id="api-9685fb6ce7798b5d"></a>
 
@@ -13055,26 +13012,6 @@ public string DeviceInstanceId { get; init; } = string.Empty;
 ```
 
 宿主 PnP 设备实例 ID。
-
-<a id="api-18b4515c49bf4192"></a>
-
-##### PCIe 来宾模式（属性）
-
-```csharp
-public VmPcieGuestMode GuestMode { get; set; }
-```
-
-本地编辑的来宾设备呈现模式。
-
-<a id="api-0b7a094015c92218"></a>
-
-##### 来宾模式配置支持（属性）
-
-```csharp
-public bool GuestModeAvailable { get; init; }
-```
-
-该设备是否提供来宾模式属性。
 
 <a id="api-a3e9aa97b92aa04a"></a>
 
@@ -13116,62 +13053,11 @@ public string Vendor { get; init; } = string.Empty;
 
 设备制造商的显示名称。
 
-<a id="api-6870c8b5d182ab07"></a>
-
-### `VmPcieGuestMode` 枚举
-
-来宾访问 PCIe 设备的呈现模式。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 枚举 |
-| 命名空间 | ` ExHyperV.Models ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / PCIe |
-| 源文件 | ` Management/VirtualMachines/Pcie/VmPcieModels.cs ` |
-
-#### 成员概览
-
-**枚举值**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` Emulated = 1 `](#api-85e8bd9c04df3319) | 仿真设备模式。 |
-| [` Paravirtualized = 0 `](#api-4ecd6d1c4afeb6d4) | 半虚拟化设备模式。 |
-
-#### 详细说明
-
-```csharp
-public enum VmPcieGuestMode : byte
-```
-
-#### 枚举值说明
-
-<a id="api-85e8bd9c04df3319"></a>
-
-##### Emulated（枚举值）
-
-```csharp
-Emulated = 1
-```
-
-仿真设备模式。
-
-<a id="api-4ecd6d1c4afeb6d4"></a>
-
-##### Paravirtualized（枚举值）
-
-```csharp
-Paravirtualized = 0
-```
-
-半虚拟化设备模式。
-
 <a id="api-0ee78ad274e05163"></a>
 
 ### `VmPcieSettings` 类
 
-虚拟机 PCIe 系统设置及已分配设备的查询结果。
+虚拟机 PCIe 启动设置及已分配设备的查询结果。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -13190,9 +13076,6 @@ Paravirtualized = 0
 | [` public bool BootPciExpress { get; init; } `](#api-377d2bf1dd588ebe) | 是否配置启用启动阶段 vPCI。 |
 | [` public bool BootPciExpressAvailable { get; init; } `](#api-ab87dfeefd5d90f6) | 宿主是否提供 BootPciExpress 属性。 |
 | [` public List<VmPcieDeviceSetting> Devices { get; init; } = [] `](#api-d8c33143eddedaef) | 已分配 PCIe 设备设置的可变列表。 |
-| [` public bool EmulationEnabled { get; init; } `](#api-d5157522dbacd10f) | 当前是否启用 PCIe 仿真。 |
-| [` public bool SystemSettingsAvailable { get; init; } `](#api-2cdb3f68df1ae598) | 宿主是否提供 PCIe 系统设置对象及 EmulationMode、Topology 属性。 |
-| [` public ushort Topology { get; init; } `](#api-7833067f587a83e6) | Hyper-V 返回的 PCIe 拓扑编码。 |
 
 #### 详细说明
 
@@ -13231,36 +13114,6 @@ public List<VmPcieDeviceSetting> Devices { get; init; } = [];
 ```
 
 已分配 PCIe 设备设置的可变列表。
-
-<a id="api-d5157522dbacd10f"></a>
-
-##### PCIe 模拟开关（属性）
-
-```csharp
-public bool EmulationEnabled { get; init; }
-```
-
-当前是否启用 PCIe 仿真。
-
-<a id="api-2cdb3f68df1ae598"></a>
-
-##### PCIe 系统配置支持（属性）
-
-```csharp
-public bool SystemSettingsAvailable { get; init; }
-```
-
-宿主是否提供 PCIe 系统设置对象及 EmulationMode、Topology 属性。
-
-<a id="api-7833067f587a83e6"></a>
-
-##### PCIe 拓扑（属性）
-
-```csharp
-public ushort Topology { get; init; }
-```
-
-Hyper-V 返回的 PCIe 拓扑编码。
 
 <a id="api-c38f561557cd3ed7"></a>
 
@@ -15565,10 +15418,6 @@ public double? VirtualCapacityGiB { get; }
 | [` public bool NetworkAdapterIsLegacy { get; set; } `](#api-5ef052309772719d) | 当前评估的网络适配器是否为旧版仿真网卡。 |
 | [` public bool NetworkAvailable { get; set; } = true `](#api-6bbb9fdb4b2f0314) | 网络适配器配置是否可用，默认 true。 |
 | [` public bool NumLockAvailable { get; set; } `](#api-a31c953f0fac1972) | 启动 Num Lock 开关属性是否可用。 |
-| [` public bool PcieDeviceAvailable { get; set; } `](#api-8ccde0cca04653a4) | 已分配 PCIe 设备的来宾呈现模式属性是否可用。 |
-| [` public bool PcieEmulationAvailable { get; set; } `](#api-a8ef658337788f59) | PCIe 模拟开关系统属性是否可用。 |
-| [` public bool PcieEmulationEnabled { get; set; } `](#api-2d4084a210bf4b94) | PCIe 模拟当前是否已启用，已启用时不可再关闭。 |
-| [` public bool PcieTopologyAvailable { get; set; } `](#api-86eac28988754016) | PCIe 拓扑系统属性是否可用。 |
 | [` public VmProcessorSettings? ProcessorSettings { get; set; } `](#api-4bb9dbd5511c5559) | 已读取的处理器配置与支持属性集合，为 null 时处理器字段全部标记为不可用。 |
 | [` public bool ResolutionAvailable { get; set; } `](#api-dedc2ed81e84232d) | 虚拟显示分辨率设置属性是否可用。 |
 | [` public bool ResolutionKnown { get; set; } `](#api-2d0224a9e08874b6) | 当前读取到的分辨率策略是否为已知编码（2、3 或 4）。 |
@@ -15895,46 +15744,6 @@ public bool NumLockAvailable { get; set; }
 ```
 
 启动 Num Lock 开关属性是否可用。
-
-<a id="api-8ccde0cca04653a4"></a>
-
-##### PCIe 设备模式可用（属性）
-
-```csharp
-public bool PcieDeviceAvailable { get; set; }
-```
-
-已分配 PCIe 设备的来宾呈现模式属性是否可用。
-
-<a id="api-a8ef658337788f59"></a>
-
-##### PCIe 模拟可用（属性）
-
-```csharp
-public bool PcieEmulationAvailable { get; set; }
-```
-
-PCIe 模拟开关系统属性是否可用。
-
-<a id="api-2d4084a210bf4b94"></a>
-
-##### PCIe 模拟已启用（属性）
-
-```csharp
-public bool PcieEmulationEnabled { get; set; }
-```
-
-PCIe 模拟当前是否已启用，已启用时不可再关闭。
-
-<a id="api-86eac28988754016"></a>
-
-##### PCIe 拓扑可用（属性）
-
-```csharp
-public bool PcieTopologyAvailable { get; set; }
-```
-
-PCIe 拓扑系统属性是否可用。
 
 <a id="api-4bb9dbd5511c5559"></a>
 
@@ -24225,96 +24034,6 @@ public void Reset();
 
 等待正在读取的样本完成，释放本实例的计数器并重新建立采样基线。
 
-<a id="api-d11d60064e518797"></a>
-
-### `HostNvmeService` 类
-
-管理主机原生 NVMe 功能的注册表覆盖开关；配置需要管理员权限并在重启后由系统采用。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 存储 |
-| 源文件 | ` Management/Host/Storage/HostNvmeService.cs ` |
-
-#### 成员概览
-
-**静态方法**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public static ApiResponse<bool> IsNativeNvmeEnabled() `](#api-fbe1257344400750) | 读取原生 NVMe 的启用配置；修改此开关要求 Windows build ≥ 26100。 |
-| [` public static bool IsNativeNvmeSupported(int? buildNumber = null) `](#api-2d5d02a14a51e2e8) | 判断原生 NVMe 开关是否满足 Windows build ≥ 26100 的版本条件。 |
-| [` public static ApiResponse SetNativeNvmeEnabled(bool enabled) `](#api-a688764490341628) | 设置原生 NVMe 开关，供系统重启后采用。 |
-
-#### 详细说明
-
-```csharp
-public static class HostNvmeService
-```
-
-#### 静态方法说明
-
-<a id="api-fbe1257344400750"></a>
-
-##### 读取原生 NVMe 状态（方法）
-
-```csharp
-public static ApiResponse<bool> IsNativeNvmeEnabled();
-```
-
-功能归属：管理层面 / 宿主 / 存储。
-
-读取原生 NVMe 的启用配置；修改此开关要求 Windows build ≥ 26100。
-
-返回：成功时覆盖 DWORD 为 1 返回 true，不存在或其他值返回 false；读取失败返回错误。
-
-调用约定：读取保存的启用配置；修改通过 SetNativeNvmeEnabled 提交，重启后由系统采用。
-
-<a id="api-2d5d02a14a51e2e8"></a>
-
-##### 检查原生 NVMe 版本条件（方法）
-
-```csharp
-public static bool IsNativeNvmeSupported(int? buildNumber = null);
-```
-
-功能归属：管理层面 / 宿主 / 存储。
-
-判断原生 NVMe 开关是否满足 Windows build ≥ 26100 的版本条件。
-
-| 参数 | 说明 |
-| --- | --- |
-| `buildNumber` | 待判断的 Windows 构建号；null 使用当前系统构建号。 |
-
-返回：构建号至少为 26100 时为 true。
-
-调用约定：此结果只检查构建号；驱动实际采用情况由 Windows 决定。
-
-<a id="api-a688764490341628"></a>
-
-##### 设置原生 NVMe 状态（方法）
-
-```csharp
-public static ApiResponse SetNativeNvmeEnabled(bool enabled);
-```
-
-功能归属：管理层面 / 宿主 / 存储。
-
-设置原生 NVMe 开关，供系统重启后采用。
-
-| 参数 | 说明 |
-| --- | --- |
-| `enabled` | true 写入启用配置；false 删除启用配置并恢复系统默认，不强制关闭系统可能默认启用的功能。 |
-
-返回：配置写入结果；修改后需要重启。
-
-调用约定：可用条件为 Windows build ≥ 26100；Core 在访问注册表前执行检查。不满足时抛出 PlatformNotSupportedException；注册表操作失败通过响应返回。配置需重启后由系统采用。
-
-- 异常 `PlatformNotSupportedException`：当前系统构建号不满足应用提供开关的规则。
-
 <a id="api-1c6d8e37aafe2c57"></a>
 
 ### `HostOpenHclService` 类
@@ -24436,7 +24155,7 @@ public static Task<ApiResponse> ExecutePCIeOperationAsync(PcieAssignmentTarget t
 
 返回：步骤执行结果，失败可能发生在部分步骤已完成后；应刷新设备实际归属。
 
-调用约定：分配给 VM 时将宿主关机动作设为 TurnOff；GuestControlledCacheTypes 关闭时，先强制关闭 VM 再启用该设置。已完成的 VM 配置和电源变化会保留。卸除宿主设备时，RequireAcsSupport 与 RequireDeviceMitigations 均为 false。
+调用约定：分配给 VM 时，宿主关机动作为保存（Save）时改为关闭电源（TurnOff），保留已有的关机（ShutDown）配置。GuestControlledCacheTypes 关闭时，先强制关闭 VM 再启用该设置。已完成的 VM 配置和电源变化会保留。卸除宿主设备时，RequireAcsSupport 与 RequireDeviceMitigations 均为 false。
 
 
 
@@ -24654,101 +24373,11 @@ public static async Task<ApiResponse<IReadOnlyList<HostAffinityProcessor>>> GetA
 
 调用约定：保存亲和性时使用返回项的 Index：Classic/Core 为 HCS 逻辑处理器编号，Root 为 Windows 处理器组内编号。
 
-<a id="api-5e4d7f06de4c8c7b"></a>
-
-### `HostProductTypePendingSwitch` record 类
-
-此前产品类型切换的挂起记录。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | record 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 系统产品类型 |
-| 源文件 | ` Management/Host/ProductType/HostProductTypeService.cs ` |
-
-#### 成员概览
-
-**构造函数**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public HostProductTypePendingSwitch(string TargetType, bool IsConfirmed, IReadOnlyList<string> RecoveryPaths) `](#api-84efe4d4e8e2943f) |  |
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public bool IsConfirmed { get; init; } `](#api-d48347487fb9526b) | 是否已取得替换成功后写入的挂起标记。 |
-| [` public IReadOnlyList<string> RecoveryPaths { get; init; } `](#api-2dd228b86f34d6fd) | 已记录或检测到的恢复材料路径。 |
-| [` public string TargetType { get; init; } `](#api-acd0fe85855afae5) | 已知目标 WinNT/ServerNT；未知时为空字符串。 |
-
-#### 详细说明
-
-```csharp
-public sealed record HostProductTypePendingSwitch(string TargetType, bool IsConfirmed, IReadOnlyList<string> RecoveryPaths)
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `TargetType` | 已知目标 WinNT/ServerNT；未知时为空字符串。 |
-| `IsConfirmed` | 是否已取得替换成功后写入的挂起标记。 |
-| `RecoveryPaths` | 已记录或检测到的恢复材料路径。 |
-
-#### 构造函数说明
-
-<a id="api-84efe4d4e8e2943f"></a>
-
-##### 创建待重启的产品类型切换对象（主构造器）
-
-```csharp
-public HostProductTypePendingSwitch(string TargetType, bool IsConfirmed, IReadOnlyList<string> RecoveryPaths);
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `TargetType` | 已知目标 WinNT/ServerNT；未知时为空字符串。 |
-| `IsConfirmed` | 是否已取得替换成功后写入的挂起标记。 |
-| `RecoveryPaths` | 已记录或检测到的恢复材料路径。 |
-
-#### 属性说明
-
-<a id="api-d48347487fb9526b"></a>
-
-##### 确认状态（record 属性）
-
-```csharp
-public bool IsConfirmed { get; init; }
-```
-
-是否已取得替换成功后写入的挂起标记。
-
-<a id="api-2dd228b86f34d6fd"></a>
-
-##### 恢复材料路径（record 属性）
-
-```csharp
-public IReadOnlyList<string> RecoveryPaths { get; init; }
-```
-
-已记录或检测到的恢复材料路径。
-
-<a id="api-acd0fe85855afae5"></a>
-
-##### 目标产品类型（record 属性）
-
-```csharp
-public string TargetType { get; init; }
-```
-
-已知目标 WinNT/ServerNT；未知时为空字符串。
-
 <a id="api-b3bf26b1b466b9c0"></a>
 
 ### `HostProductTypeService` 类
 
-读取和实验性修改宿主 Windows 产品类型，通过 SYSTEM hive 替换安排重启后生效。
+读取宿主 Windows 产品类型与版本，管理 IOV 启动配置。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -24764,12 +24393,8 @@ public string TargetType { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static HostProductTypeSwitchResult ApplySwitch(bool toServer) `](#api-b6b86ecb2adae1f9) | 准备并提交实验性 SYSTEM hive 产品类型替换，不重启宿主。 |
-| [` public static bool CanApplySwitch(HostProductTypePendingSwitch? pending) `](#api-6a0f2cd3f00229e6) | 仅根据已经成功读取的挂起信息判断是否允许尝试提交；执行仍会重新检查并获取跨进程锁。 |
 | [` public static ApiResponse<HostIovState> GetIovState() `](#api-e586a02ba3c1b275) | 读取宿主机 IOV 启动配置，不检查硬件能力。 |
-| [` public static ApiResponse<HostProductTypePendingSwitch> GetPendingSwitch() `](#api-46651c2ef821b281) | 读取此前提交的挂起标记，并检查遗留恢复文件是否仍被占用。 |
 | [` public static bool IsGenuineServerSystem() `](#api-a0f58da8c14de8b6) | 判断宿主是否为原生 Windows Server（排除企业多会话客户端 ServerRdsh）。 |
-| [` public static bool IsServerSwitchApplicable() `](#api-9558e4e3d4ec4935) | 判断当前 SKU 是否适用系统服务器标识切换（WinNT 与 ServerNT 互切）。 |
 | [` public static bool IsServerSystem() `](#api-dc41fee6c57a4513) | 读取宿主是否属于服务器产品类型。 |
 | [` public static string ReadEditionId() `](#api-f560ef53d7f0d9b8) | 读取宿主真实系统版本标识（EditionID），不受 ProductType 切换影响。 |
 | [` public static ApiResponse SetIovEnabled(bool enabled) `](#api-30bcd3a21c45d21d) | 设置宿主机 IOV 启动配置，重启后生效。 |
@@ -24780,47 +24405,7 @@ public string TargetType { get; init; }
 public static partial class HostProductTypeService
 ```
 
-调用约定：此功能为实验性 Windows 产品类型修改，需要管理员及备份、还原特权。每次使用独立工作目录，恢复材料保存在当前用户的 LocalApplicationData/ExHyperV/Recovery 下。挂起替换所用文件需保留到重启完成并核对结果；同一宿主禁止并行提交。
-
 #### 静态方法说明
-
-<a id="api-b6b86ecb2adae1f9"></a>
-
-##### 切换系统产品类型（方法）
-
-```csharp
-public static HostProductTypeSwitchResult ApplySwitch(bool toServer);
-```
-
-功能归属：管理层面 / 宿主 / 系统产品类型。
-
-准备并提交实验性 SYSTEM hive 产品类型替换，不重启宿主。
-
-| 参数 | 说明 |
-| --- | --- |
-| `toServer` | true 请求 ServerNT，false 请求 WinNT。 |
-
-返回：结构化提交状态；失败仍携带恢复路径和已知挂载残留，不删除旧备份。
-
-调用约定：其他进程正在提交时立即失败。已有确认的挂起替换时返回其目标，保留原请求。切换为 ServerNT 时同时禁用关机事件跟踪，切换为 WinNT 时删除该策略覆盖。替换提交、策略写入和挂起标记全部完成才报告成功；部分完成或清理失败时，结果保留已提交状态和恢复材料。
-
-<a id="api-6a0f2cd3f00229e6"></a>
-
-##### 检查产品类型切换条件（方法）
-
-```csharp
-public static bool CanApplySwitch(HostProductTypePendingSwitch? pending);
-```
-
-功能归属：管理层面 / 宿主 / 系统产品类型。
-
-仅根据已经成功读取的挂起信息判断是否允许尝试提交；执行仍会重新检查并获取跨进程锁。
-
-| 参数 | 说明 |
-| --- | --- |
-| `pending` | 成功查询得到的挂起信息；null 表示没有发现挂起线索。 |
-
-返回：不存在挂起线索时为 true；查询失败时不应调用此判断。
 
 <a id="api-e586a02ba3c1b275"></a>
 
@@ -24836,20 +24421,6 @@ public static ApiResponse<HostIovState> GetIovState();
 
 返回：配置来源或平台状态，读取失败时返回错误。
 
-<a id="api-46651c2ef821b281"></a>
-
-##### 待处理切换（方法）
-
-```csharp
-public static ApiResponse<HostProductTypePendingSwitch> GetPendingSwitch();
-```
-
-功能归属：管理层面 / 宿主 / 系统产品类型。
-
-读取此前提交的挂起标记，并检查遗留恢复文件是否仍被占用。
-
-返回：成功空结果表示未发现挂起线索；有数据时需检查 IsConfirmed。读取错误单独返回失败。
-
 <a id="api-a0f58da8c14de8b6"></a>
 
 ##### 是否为原生服务器系统（方法）
@@ -24863,22 +24434,6 @@ public static bool IsGenuineServerSystem();
 判断宿主是否为原生 Windows Server（排除企业多会话客户端 ServerRdsh）。
 
 返回：真实 EditionID 属于原生 Windows Server 时返回 true，否则返回 false。
-
-<a id="api-9558e4e3d4ec4935"></a>
-
-##### 是否适用产品类型切换（方法）
-
-```csharp
-public static bool IsServerSwitchApplicable();
-```
-
-功能归属：管理层面 / 宿主 / 系统产品类型。
-
-判断当前 SKU 是否适用系统服务器标识切换（WinNT 与 ServerNT 互切）。
-
-返回：适用于含 Hyper-V 的衍生客户端版时返回 true；原生 Windows Server（排除 ServerRdsh）、家庭版（Core*）、标准专业版与标准企业版返回 false。
-
-调用约定：判定依据真实 EditionID 而非 ProductType，确保已切换为 ServerNT 的客户端版仍可切回 WinNT。
 
 <a id="api-dc41fee6c57a4513"></a>
 
@@ -24925,250 +24480,6 @@ public static ApiResponse SetIovEnabled(bool enabled);
 | `enabled` | 开启时按平台写入注册表或当前启动项，关闭时删除两处配置。 |
 
 返回：回读校验结果。服务器系统不写入，清理不完整时返回失败。
-
-<a id="api-9f55bd406a2d2ac3"></a>
-
-### `HostProductTypeSwitchResult` 类
-
-产品类型切换结果；即使失败也保留恢复材料和未卸载注册表键。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 系统产品类型 |
-| 源文件 | ` Management/Host/ProductType/HostProductTypeService.cs ` |
-
-#### 成员概览
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public string? MountedHiveKey { get; } `](#api-fcc1530392390b11) | 清理时未能卸载的临时注册表键。 |
-| [` public IReadOnlyList<string> RecoveryPaths { get; } `](#api-2ecd2417589a3f45) | 切换使用的恢复目录、工作注册表文件和备份路径。 |
-| [` public bool ReplacementSubmitted { get; } `](#api-2f3613c080792b7a) | 本次调用是否已成功提交系统注册表替换。 |
-| [` public bool RequiresRestart { get; } `](#api-e52876918ffe7147) | 是否已有等待宿主重启的产品类型替换。 |
-| [` public ApiResponse Response { get; } `](#api-c940dca16f656ccc) | 切换操作的结果及错误信息。 |
-| [` public HostProductTypeSwitchState State { get; } `](#api-5d45638fa89b519d) | 产品类型切换的提交与清理状态。 |
-| [` public bool Success { get; } `](#api-a3c0dadf47882c7e) | 产品类型替换是否完整提交，或已确认此前有待重启的替换。 |
-| [` public string TargetType { get; } `](#api-747a596aac716aa2) | 本次切换的目标产品类型；已有挂起替换时为其目标类型。 |
-
-#### 详细说明
-
-```csharp
-public sealed class HostProductTypeSwitchResult
-```
-
-#### 属性说明
-
-<a id="api-fcc1530392390b11"></a>
-
-##### 未卸载的注册表配置单元（属性）
-
-```csharp
-public string? MountedHiveKey { get; }
-```
-
-清理时未能卸载的临时注册表键。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 清理时未能卸载的临时注册表键。 |
-| 取值与默认 | HKLM 下的键名；无已知残留时为 null。 |
-
-<a id="api-2ecd2417589a3f45"></a>
-
-##### 恢复材料路径（属性）
-
-```csharp
-public IReadOnlyList<string> RecoveryPaths { get; }
-```
-
-切换使用的恢复目录、工作注册表文件和备份路径。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 切换使用的恢复目录、工作注册表文件和备份路径。 |
-| 取值与默认 | 宿主路径列表；在早期失败时，部分路径对应的文件可能尚未创建。 |
-
-<a id="api-2f3613c080792b7a"></a>
-
-##### 替换提交状态（属性）
-
-```csharp
-public bool ReplacementSubmitted { get; }
-```
-
-本次调用是否已成功提交系统注册表替换。后续步骤失败时仍保留提交结果。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 本次调用是否已成功提交系统注册表替换。后续步骤失败时仍保留提交结果。 |
-| 取值与默认 | true：已提交；false：未确认提交成功。 |
-
-<a id="api-e52876918ffe7147"></a>
-
-##### 需要重启（属性）
-
-```csharp
-public bool RequiresRestart { get; }
-```
-
-是否已有等待宿主重启的产品类型替换。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 是否已有等待宿主重启的产品类型替换。 |
-| 取值与默认 | true：本次或此前已提交替换；false：尚未确认提交。 |
-
-<a id="api-c940dca16f656ccc"></a>
-
-##### 操作响应（属性）
-
-```csharp
-public ApiResponse Response { get; }
-```
-
-切换操作的结果及错误信息。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 切换操作的结果及错误信息。 |
-
-<a id="api-5d45638fa89b519d"></a>
-
-##### 状态（属性）
-
-```csharp
-public HostProductTypeSwitchState State { get; }
-```
-
-产品类型切换的提交与清理状态。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 产品类型切换的提交与清理状态。 |
-
-<a id="api-a3c0dadf47882c7e"></a>
-
-##### 成功状态（属性）
-
-```csharp
-public bool Success { get; }
-```
-
-产品类型替换是否完整提交，或已确认此前有待重启的替换。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 产品类型替换是否完整提交，或已确认此前有待重启的替换。 |
-| 取值与默认 | true：完整提交或此前已挂起；false：提交失败或仍有清理事项。 |
-
-<a id="api-747a596aac716aa2"></a>
-
-##### 目标产品类型（属性）
-
-```csharp
-public string TargetType { get; }
-```
-
-本次切换的目标产品类型；已有挂起替换时为其目标类型。
-
-**字段说明**
-
-| 项目 | 说明 |
-| --- | --- |
-| 详细含义 | 本次切换的目标产品类型；已有挂起替换时为其目标类型。 |
-| 取值与默认 | WinNT：工作站；ServerNT：服务器。 |
-
-<a id="api-2ced745c4ac2dd94"></a>
-
-### `HostProductTypeSwitchState` 枚举
-
-实验性系统产品类型切换的提交状态。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 枚举 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 系统产品类型 |
-| 源文件 | ` Management/Host/ProductType/HostProductTypeService.cs ` |
-
-#### 成员概览
-
-**枚举值**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` AlreadyPending = 1 `](#api-f62b7c02ac060179) | 已发现此前成功提交的待重启替换，本次未再次提交。 |
-| [` CleanupRequired = 3 `](#api-fc4079af747ddf03) | 挂载清理或提交后的步骤未完全完成，须保留并核对恢复材料。 |
-| [` Failed = 2 `](#api-410b9ee6d012fc71) | 本次未确认替换提交成功。 |
-| [` SubmittedAwaitingRestart = 0 `](#api-d7ad74074e53f37f) | 本次替换已提交，关联步骤也完成，等待宿主重启。 |
-
-#### 详细说明
-
-```csharp
-public enum HostProductTypeSwitchState
-```
-
-#### 枚举值说明
-
-<a id="api-f62b7c02ac060179"></a>
-
-##### AlreadyPending（枚举值）
-
-```csharp
-AlreadyPending = 1
-```
-
-已发现此前成功提交的待重启替换，本次未再次提交。
-
-<a id="api-fc4079af747ddf03"></a>
-
-##### CleanupRequired（枚举值）
-
-```csharp
-CleanupRequired = 3
-```
-
-挂载清理或提交后的步骤未完全完成，须保留并核对恢复材料。
-
-<a id="api-410b9ee6d012fc71"></a>
-
-##### Failed（枚举值）
-
-```csharp
-Failed = 2
-```
-
-本次未确认替换提交成功。
-
-<a id="api-d7ad74074e53f37f"></a>
-
-##### SubmittedAwaitingRestart（枚举值）
-
-```csharp
-SubmittedAwaitingRestart = 0
-```
-
-本次替换已提交，关联步骤也完成，等待宿主重启。
 
 <a id="api-c97822da1d5f0c88"></a>
 
@@ -25587,71 +24898,6 @@ public long RemotePhysicalPages { get; init; }
 ```
 
 分配在非首选 NUMA 节点上的跨节点物理内存页数。
-
-<a id="api-4d32cc978f36178b"></a>
-
-### `HostVolumeAutoMountService` 类
-
-管理 Windows Mount Manager 的宿主全局卷自动挂载策略。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 存储 |
-| 源文件 | ` Management/Host/Storage/HostVolumeAutoMountService.cs ` |
-
-#### 成员概览
-
-**静态方法**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public static ApiResponse<bool> GetState() `](#api-6e13cb9b828103f1) | 读取宿主是否自动挂载新卷。 |
-| [` public static async Task<ApiResponse> SetEnabledAsync(bool enabled) `](#api-f2bf468124100c28) | 直接设置 Mount Manager 的宿主全局自动挂载策略，并重新查询确认。 |
-
-#### 详细说明
-
-```csharp
-public static class HostVolumeAutoMountService
-```
-
-#### 静态方法说明
-
-<a id="api-6e13cb9b828103f1"></a>
-
-##### 读取卷自动挂载状态（方法）
-
-```csharp
-public static ApiResponse<bool> GetState();
-```
-
-功能归属：管理层面 / 宿主 / 存储。
-
-读取宿主是否自动挂载新卷。
-
-返回：true 已启用，false 已禁用；读取失败返回 Win32 错误。
-
-<a id="api-f2bf468124100c28"></a>
-
-##### 设置卷自动挂载（方法）
-
-```csharp
-public static async Task<ApiResponse> SetEnabledAsync(bool enabled);
-```
-
-功能归属：管理层面 / 宿主 / 存储。
-
-直接设置 Mount Manager 的宿主全局自动挂载策略，并重新查询确认。
-
-| 参数 | 说明 |
-| --- | --- |
-| `enabled` | true 启用新卷自动挂载，false 禁用。 |
-
-返回：成功表示回读值与请求一致；回读失败为 OutcomeUnknown，值不一致为 Conflict。原生失败保留 Win32 错误码。
-
-调用约定：这是宿主全局的持久设置，退出程序后仍生效。Core 的写入和复核按宿主排队。
 
 <a id="api-3df2cf54f9233c21"></a>
 
@@ -26377,7 +25623,7 @@ Hyper-V WMI 管理服务查询结果。
 | [` public static int GetVmmsStatus() `](#api-850ddcb6b6c173ca) | 读取宿主 VMMS 服务的运行状态代码。 |
 | [` public static bool IsHyperVWmiNamespaceAvailable() `](#api-71d57df0e8be1547) | 检测本机 Hyper-V WMI 管理服务是否可连接且存在。 |
 | [` public static bool IsHypervisorPresent() `](#api-12b38ef2a7a8f6a3) | 检测系统是否上报存在监控程序。 |
-| [` public static bool IsIommuEnabled() `](#api-606e6a9775f1bea2) | 检查 Device Guard 的可用安全属性中是否包含 DMA 保护。 |
+| [` public static bool IsIommuEnabled() `](#api-606e6a9775f1bea2) | 检查宿主机硬件 IOMMU 或 SMMU 是否就绪并支持直通所需的地址与中断重映射。 |
 | [` public static bool IsVirtualizationEnabled() `](#api-620a3d50b8f9a3f1) | 检查宿主是否具备已启用的硬件虚拟化扩展。 |
 | [` public static async Task<ApiResponse> SetHyperVEnabledAsync(bool enabled) `](#api-fc59d5a50ad2e8a7) | 启用或停用宿主 Hyper-V。 |
 
@@ -26473,11 +25719,11 @@ public static bool IsIommuEnabled();
 
 功能归属：管理层面 / 宿主 / Hyper-V。
 
-检查 Device Guard 的可用安全属性中是否包含 DMA 保护。
+检查宿主机硬件 IOMMU 或 SMMU 是否就绪并支持直通所需的地址与中断重映射。
 
 返回：检测为可用时为 true；不满足条件或读取异常时为 false。
 
-调用约定：以 Windows Device Guard 上报的 DMA 保护能力判断。
+调用约定：Hyper-V 根分区运行时优先向监控程序（vid.dll）查询 IOMMU 状态，否则回退解析 ACPI 固件表（DMAR、IVRS 或 IORT）。
 
 <a id="api-620a3d50b8f9a3f1"></a>
 
@@ -37118,7 +36364,6 @@ public IReadOnlyList<string> Types { get; init; }
 | [` public static readonly VmQueryField<byte> BackingPageSize `](#api-cdcc4d00ce904585) | 后备页大小：承载虚拟机内存所使用的页面类型：标准页、大页或巨页。 |
 | [` public static readonly VmQueryField<byte> BackingType `](#api-085553727c32ce93) | 内存后备类型：选择承载虚拟机内存的后备方式。 |
 | [` public static readonly VmQueryField<int> Buffer `](#api-9dc238f2ec64a90a) | 内存缓冲比例：动态内存的目标额外缓冲量，占来宾内存需求的百分比。 |
-| [` public static readonly VmQueryField<bool> CxlEnabled `](#api-5719a1b27f82c102) | CXL 开关：实验性配置，已知部分 VMMS 版本在写入时可能崩溃；Core 保留写入入口，由调用方提示风险。 |
 | [` public static readonly VmQueryField<long> DemandMiB `](#api-7d977086209900da) | 内存需求：Hyper-V 计算的虚拟机当前所需内存总量，单位为 MiB。 |
 | [` public static readonly VmQueryField<uint> DynMemOperationAlignment `](#api-5c20e553289c6fc9) | 动态内存操作对齐：动态内存调整所使用的对齐配置；与决定内存后备页面类型的 BackingPageSize 是不同字段。 |
 | [` public static readonly VmQueryField<bool> DynamicMemoryEnabled `](#api-9477a620d59ce7d0) | 动态内存开关：是否启用动态内存。 |
@@ -37240,20 +36485,6 @@ public static readonly VmQueryField<int> Buffer;
 **取值说明：** 例如 20 表示以额外提供来宾需求量的 20% 作为缓冲目标。
 
 **适用条件：** 适用于动态内存。
-
-<a id="api-5719a1b27f82c102"></a>
-
-##### CXL 开关（字段）
-
-```csharp
-public static readonly VmQueryField<bool> CxlEnabled;
-```
-
-虚拟机内存配置中的 CXL 开关。此入口只修改 CxlEnabled，不枚举、分配或直通具体 CXL 设备。
-
-**取值说明：** true：开启；false：关闭。
-
-**适用条件：** 存在缺陷，开启会导致vmms崩溃。
 
 <a id="api-7d977086209900da"></a>
 
@@ -37720,10 +36951,6 @@ public static async Task<ApiResponse> SetVmMemorySettingsAsync(Guid vmId, VmMemo
 
 
 null 保留原值；其他选中字段仍按各自规则联动。全部选择均为 null 时跳过提交。非空请求对应的属性缺失，或宿主页大小接口无法表达该请求时，提交前返回 Unsupported。
-
-
-
-CXL 写入在已知版本上可能导致 VMMS 崩溃，具体版本及限制见 `VmMemoryFields.CxlEnabled`。
 
 示例：
 
@@ -39725,276 +38952,11 @@ public bool Success { get; }
 
 全部扫描和恢复均成功。
 
-<a id="api-a94b7e1622e15e00"></a>
-
-### `VmPcieChangeKind` 枚举
-
-本次 PCIe 修改的目标类型。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 枚举 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / PCIe |
-| 源文件 | ` Management/VirtualMachines/Pcie/VmPcieChangeSession.cs ` |
-
-#### 成员概览
-
-**枚举值**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` DeviceMode = 2 `](#api-efe262d3c1852b4f) | 修改单个 PCIe 设备的来宾模式；按需先启用模拟。 |
-| [` EnableEmulation = 0 `](#api-7bf8e3f9f04e43de) | 永久启用 PCIe 模拟。 |
-| [` Topology = 1 `](#api-c2aecf1ad9fade4a) | 修改 PCIe 拓扑；按需先启用模拟。 |
-
-#### 详细说明
-
-```csharp
-public enum VmPcieChangeKind
-```
-
-#### 枚举值说明
-
-<a id="api-efe262d3c1852b4f"></a>
-
-##### DeviceMode（枚举值）
-
-```csharp
-DeviceMode = 2
-```
-
-修改单个 PCIe 设备的来宾模式；按需先启用模拟。
-
-<a id="api-7bf8e3f9f04e43de"></a>
-
-##### EnableEmulation（枚举值）
-
-```csharp
-EnableEmulation = 0
-```
-
-永久启用 PCIe 模拟。
-
-<a id="api-c2aecf1ad9fade4a"></a>
-
-##### Topology（枚举值）
-
-```csharp
-Topology = 1
-```
-
-修改 PCIe 拓扑；按需先启用模拟。
-
-<a id="api-c1479126dc2f9102"></a>
-
-### `VmPcieChangeResult` record 类
-
-PCIe 一次修改的取消标记和底层执行响应。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | record 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / PCIe |
-| 源文件 | ` Management/VirtualMachines/Pcie/VmPcieChangeSession.cs ` |
-
-#### 成员概览
-
-**构造函数**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public VmPcieChangeResult(bool Cancelled, ApiResponse Response) `](#api-e01088b7761eeee6) |  |
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public bool Cancelled { get; init; } `](#api-f1bc62fd89f47501) | 是否因为用户未确认永久开启模拟而取消。 |
-| [` public string Error { get; } `](#api-797acc8916518e10) | 底层响应的错误文本。 |
-| [` public ApiResponse Response { get; init; } `](#api-30193c6ca252c6e9) | 底层操作的响应；取消状态还需检查 Cancelled。 |
-| [` public bool Success { get; } `](#api-4275dbebfd2cf179) | 未取消且底层响应成功。 |
-
-#### 详细说明
-
-```csharp
-public sealed record VmPcieChangeResult(bool Cancelled, ApiResponse Response)
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `Cancelled` | 是否因为用户未确认永久开启模拟而取消。 |
-| `Response` | 底层操作的响应；取消状态还需检查 Cancelled。 |
-
-#### 构造函数说明
-
-<a id="api-e01088b7761eeee6"></a>
-
-##### 创建PCIe 修改结果对象（主构造器）
-
-```csharp
-public VmPcieChangeResult(bool Cancelled, ApiResponse Response);
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `Cancelled` | 是否因为用户未确认永久开启模拟而取消。 |
-| `Response` | 底层操作的响应；取消状态还需检查 Cancelled。 |
-
-#### 属性说明
-
-<a id="api-f1bc62fd89f47501"></a>
-
-##### 取消状态（record 属性）
-
-```csharp
-public bool Cancelled { get; init; }
-```
-
-是否因为用户未确认永久开启模拟而取消。
-
-<a id="api-797acc8916518e10"></a>
-
-##### 错误（属性）
-
-```csharp
-public string Error { get; }
-```
-
-底层响应的错误文本。
-
-<a id="api-30193c6ca252c6e9"></a>
-
-##### 操作响应（record 属性）
-
-```csharp
-public ApiResponse Response { get; init; }
-```
-
-底层操作的响应；取消状态还需检查 Cancelled。
-
-<a id="api-4275dbebfd2cf179"></a>
-
-##### 成功状态（属性）
-
-```csharp
-public bool Success { get; }
-```
-
-未取消且底层响应成功。
-
-<a id="api-40f4032888198ce8"></a>
-
-### `VmPcieChangeSession` 类
-
-保存一次 PCIe 修改的输入、永久开启模拟确认要求和执行结果。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / PCIe |
-| 源文件 | ` Management/VirtualMachines/Pcie/VmPcieChangeSession.cs ` |
-
-#### 成员概览
-
-**构造函数**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public VmPcieChangeSession(VmPcieChangeKind kind, Guid vmId, bool emulationEnabled, ushort topology, VmPcieDeviceSetting? device = null, VmPcieGuestMode deviceMode = VmPcieGuestMode.Paravirtualized) `](#api-6429d01279dc636a) | 建立一次 PCIe 修改请求，不立即修改主机或虚拟机。 |
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public bool EmulationEnabled { get; } `](#api-a19bd6a5d3c031d7) | 会话已知的模拟启用状态；后续设备修改失败时仍可能为 true。 |
-| [` public bool RequiresConfirmation { get; } `](#api-6676c971d5a8c507) | 本次修改是否需要用户先确认永久启用 PCIe 模拟；执行前重新读取配置时会更新。 |
-
-**方法**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public Task<VmPcieChangeResult> ApplyAsync(bool permanentEmulationConfirmed = false) `](#api-933f93b6744283d6) | 在需要时取得永久开启 PCIe 模拟的确认，然后执行本次请求；同一实例只执行一次。 |
-
-#### 详细说明
-
-```csharp
-public sealed class VmPcieChangeSession
-```
-
-调用约定：首次 ApplyAsync 确定执行任务。重试已取消的操作需创建新请求。
-
-#### 构造函数说明
-
-<a id="api-6429d01279dc636a"></a>
-
-##### 创建PCIe 配置流程对象（构造器）
-
-```csharp
-public VmPcieChangeSession(VmPcieChangeKind kind, Guid vmId, bool emulationEnabled, ushort topology, VmPcieDeviceSetting? device = null, VmPcieGuestMode deviceMode = VmPcieGuestMode.Paravirtualized);
-```
-
-建立一次 PCIe 修改请求，不立即修改主机或虚拟机。
-
-| 参数 | 说明 |
-| --- | --- |
-| `kind` | 本次请求修改模拟开关、拓扑或单个设备模式。 |
-| `vmId` | 目标虚拟机的稳定 GUID。 |
-| `emulationEnabled` | 会话建立时已知的 PCIe 模拟状态。 |
-| `topology` | Hyper-V 原始 PCIe 拓扑编码，由宿主校验。 |
-| `device` | GetSettingsAsync 返回的目标 PCIe 设备；非设备模式修改可省略。 |
-| `deviceMode` | 待设置的 PCIe 设备来宾模式。 |
-
-#### 属性说明
-
-<a id="api-a19bd6a5d3c031d7"></a>
-
-##### PCIe 模拟开关（属性）
-
-```csharp
-public bool EmulationEnabled { get; }
-```
-
-会话已知的模拟启用状态；后续设备修改失败时仍可能为 true。
-
-<a id="api-6676c971d5a8c507"></a>
-
-##### 需要确认（属性）
-
-```csharp
-public bool RequiresConfirmation { get; }
-```
-
-本次修改是否需要用户先确认永久启用 PCIe 模拟；执行前重新读取配置时会更新。
-
-#### 方法说明
-
-<a id="api-933f93b6744283d6"></a>
-
-##### 执行 PCIe 修改流程（方法）
-
-```csharp
-public Task<VmPcieChangeResult> ApplyAsync(bool permanentEmulationConfirmed = false);
-```
-
-在需要时取得永久开启 PCIe 模拟的确认，然后执行本次请求；同一实例只执行一次。
-
-| 参数 | 说明 |
-| --- | --- |
-| `permanentEmulationConfirmed` | 是否已得到永久启用 PCIe 模拟的用户确认；未确认且需要模拟时返回取消。 |
-
-返回：首次执行的结果；后续调用返回同一任务，包括首次拒绝后再次批准的情况。写入前核对最新归属与能力；后续步骤失败不撤销已开启的模拟。
-
 <a id="api-c38e41da03e378aa"></a>
 
 ### `VmPcieDeviceFields` 类
 
-PCIe的独立可查询字段；可以任意选择其中一项，不要求整组读取或返回。
+已分配 PCIe 设备的可查询字段，可按需选择。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -40012,7 +38974,6 @@ PCIe的独立可查询字段；可以任意选择其中一项，不要求整组�
 | --- | --- |
 | [` public static readonly VmQueryField<string> ClassType `](#api-d1980feeba970047) | PCIe 设备类别：已分配 PCIe 设备的类别名称。 |
 | [` public static readonly VmQueryField<string> DeviceInstanceId `](#api-c1d241c2c8284ba3) | PCIe 设备身份：已分配 PCIe 设备的宿主设备标识。 |
-| [` public static readonly VmQueryField<VmPcieGuestMode> GuestMode `](#api-109b9a81b03f00ae) | PCIe 来宾模式：PCIe 设备向来宾呈现的访问模式。 |
 | [` public static readonly VmQueryField<string> Name `](#api-3df811e2c71f1db4) | PCIe 设备名称：已分配 PCIe 设备的显示名称。 |
 | [` public static readonly VmQueryField<string> Path `](#api-9394bc9838a6e022) | PCIe 设备位置：已分配 PCIe 设备所引用的宿主资源路径。 |
 | [` public static readonly VmQueryField<string> Vendor `](#api-5823ef9abf80b5f5) | PCIe 设备厂商：已分配 PCIe 设备的厂商名称。 |
@@ -40044,16 +39005,6 @@ public static readonly VmQueryField<string> DeviceInstanceId;
 ```
 
 已分配 PCIe 设备的宿主设备标识。
-
-<a id="api-109b9a81b03f00ae"></a>
-
-##### PCIe 来宾模式（字段）
-
-```csharp
-public static readonly VmQueryField<VmPcieGuestMode> GuestMode;
-```
-
-PCIe 设备向来宾呈现的访问模式。
 
 <a id="api-3df811e2c71f1db4"></a>
 
@@ -40091,7 +39042,7 @@ public static readonly VmQueryField<string> Vendor;
 
 ### `VmPcieFields` 类
 
-PCIe的独立可查询字段；可以任意选择其中一项，不要求整组读取或返回。
+虚拟机 PCIe 启动配置查询字段。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -40108,8 +39059,6 @@ PCIe的独立可查询字段；可以任意选择其中一项，不要求整组�
 | 成员 | 说明 |
 | --- | --- |
 | [` public static readonly VmQueryField<bool> BootPciExpress `](#api-ec7d7d2e4198a066) | PCIe 启动支持：是否启用通过 PCI Express 设备启动的支持。 |
-| [` public static readonly VmQueryField<bool> EmulationEnabled `](#api-32d8b006b9045266) | PCIe 模拟开关：是否为虚拟机启用 PCIe 仿真。 |
-| [` public static readonly VmQueryField<ushort> Topology `](#api-f73c293c723344f0) | PCIe 拓扑：虚拟机使用的 PCIe 拓扑编码。 |
 
 #### 详细说明
 
@@ -40133,30 +39082,6 @@ public static readonly VmQueryField<bool> BootPciExpress;
 
 **适用条件：** ARM64 固件 26100.4202、28000.1 对小于 4 KiB 的有效 64 位内存 BAR 存在零页计算缺陷；28000.1450 样本已修正。设备启动还受 NVMe 类码、其他 BAR 条件及实际固件版本影响。
 
-<a id="api-32d8b006b9045266"></a>
-
-##### PCIe 模拟开关（字段）
-
-```csharp
-public static readonly VmQueryField<bool> EmulationEnabled;
-```
-
-是否为虚拟机启用 PCIe 仿真。
-
-**取值说明：** `true`：启用 PCIe 仿真；`false`：关闭。
-
-<a id="api-f73c293c723344f0"></a>
-
-##### PCIe 拓扑（字段）
-
-```csharp
-public static readonly VmQueryField<ushort> Topology;
-```
-
-虚拟机使用的 PCIe 拓扑编码。相关机制暂不明确。
-
-**单位与格式：** 原始编码
-
 <a id="api-2166a73f1d6e8682"></a>
 
 ### `VmPcieService` 类
@@ -40177,12 +39102,9 @@ public static readonly VmQueryField<ushort> Topology;
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state, int generation = 2) `](#api-5ffa09db2be82a29) | 评估已分配设备的来宾呈现模式能否修改。 |
-| [` public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state, int generation = 2) `](#api-5d5d70bd6200972d) | 评估 PCIe 呈现配置或启动配置的修改条件。 |
-| [` public static async Task<ApiResponse<VmPcieSettings>> GetSettingsAsync(Guid vmId) `](#api-ffb021f22735ddd7) | 读取虚拟机 PCIe 模拟、拓扑和设备来宾模式等设置。 |
+| [` public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state, int generation = 2) `](#api-5d5d70bd6200972d) | 评估 PCIe 启动配置的修改条件。 |
+| [` public static async Task<ApiResponse<VmPcieSettings>> GetSettingsAsync(Guid vmId) `](#api-ffb021f22735ddd7) | 读取虚拟机 PCIe 启动配置及已分配的直通设备。 |
 | [` public static async Task<ApiResponse> SetBootPciExpressAsync(Guid vmId, bool enabled) `](#api-7cc61c2334f91566) | 在引导配置中设置指定虚拟机是否启用 PCI Express。 |
-| [` public static async Task<ApiResponse> SetDeviceModeAsync(Guid vmId, VmPcieDeviceSetting device, VmPcieGuestMode mode) `](#api-d95525daf82b485c) | 修改指定虚拟机中已查询设备的来宾模式，执行前重新核对设备归属和能力。 |
-| [` public static async Task<ApiResponse> SetSystemSettingsAsync(Guid vmId, bool enableEmulation, ushort topology) `](#api-7cdab0a831f5fe92) | 修改虚拟机的 PCIe 模拟与拓扑；开启模拟可能需要临时修改宿主功能开关。 |
 
 #### 详细说明
 
@@ -40191,26 +39113,6 @@ public static class VmPcieService
 ```
 
 #### 静态方法说明
-
-<a id="api-5ffa09db2be82a29"></a>
-
-##### 评估设备模式修改条件（方法）
-
-```csharp
-public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state, int generation = 2);
-```
-
-功能归属：管理层面 / 虚拟机 / PCIe。
-
-评估已分配设备的来宾呈现模式能否修改。
-
-| 参数 | 说明 |
-| --- | --- |
-| `device` | 查询得到的 PCIe 设备配置。 |
-| `state` | 查询得到的虚拟机电源状态。 |
-| `generation` | 查询得到的虚拟机代数，默认 2。 |
-
-返回：是否允许修改及原因。
 
 <a id="api-5d5d70bd6200972d"></a>
 
@@ -40222,12 +39124,12 @@ public static VmModificationCondition GetModificationCondition(VmPcieSettings se
 
 功能归属：管理层面 / 虚拟机 / PCIe。
 
-评估 PCIe 呈现配置或启动配置的修改条件。
+评估 PCIe 启动配置的修改条件。
 
 | 参数 | 说明 |
 | --- | --- |
 | `settings` | 查询得到的 PCIe 配置。 |
-| `propertyName` | EmulationEnabled、Topology 或 BootPciExpress。 |
+| `propertyName` | BootPciExpress。 |
 | `state` | 查询得到的虚拟机电源状态。 |
 | `generation` | 查询得到的虚拟机代数，默认 2。 |
 
@@ -40243,7 +39145,7 @@ public static async Task<ApiResponse<VmPcieSettings>> GetSettingsAsync(Guid vmId
 
 功能归属：管理层面 / 虚拟机 / PCIe。
 
-读取虚拟机 PCIe 模拟、拓扑和设备来宾模式等设置。
+读取虚拟机 PCIe 启动配置及已分配的直通设备。
 
 | 参数 | 说明 |
 | --- | --- |
@@ -40279,46 +39181,6 @@ ARM64 vmfirmware.dll 10.0.26100.4202、10.0.28000.1 的已核对样本会将非�
 
 
 证据：Hyper-V WMI 研究的 nvme-boot 组件对照；微软固件修复 [3fe19d0](https://github.com/microsoft/mu_msvm/commit/3fe19d067b3eacd5e3991e5e02e476a810c94f6b)。首次修复版本、未采样维护分支和其他架构不据此推定。
-
-<a id="api-d95525daf82b485c"></a>
-
-##### 设置 PCIe 设备来宾模式（方法）
-
-```csharp
-public static async Task<ApiResponse> SetDeviceModeAsync(Guid vmId, VmPcieDeviceSetting device, VmPcieGuestMode mode);
-```
-
-功能归属：管理层面 / 虚拟机 / PCIe。
-
-修改指定虚拟机中已查询设备的来宾模式，执行前重新核对设备归属和能力。
-
-| 参数 | 说明 |
-| --- | --- |
-| `vmId` | 目标虚拟机的稳定 GUID。 |
-| `device` | GetSettingsAsync 返回的设备；不接受自行构造的底层对象标识。 |
-| `mode` | 要配置的来宾设备模式。 |
-
-返回：修改结果；设备已移除、归属不符或不支持此设置时失败。
-
-<a id="api-7cdab0a831f5fe92"></a>
-
-##### 设置 PCIe 模拟与拓扑（方法）
-
-```csharp
-public static async Task<ApiResponse> SetSystemSettingsAsync(Guid vmId, bool enableEmulation, ushort topology);
-```
-
-功能归属：管理层面 / 虚拟机 / PCIe。
-
-修改虚拟机的 PCIe 模拟与拓扑；开启模拟可能需要临时修改宿主功能开关。
-
-| 参数 | 说明 |
-| --- | --- |
-| `vmId` | 目标虚拟机的稳定 GUID。 |
-| `enableEmulation` | true 开启模拟模式；false 保留现有模式。两者均写入 topology。 |
-| `topology` | Hyper-V 原始 PCIe 拓扑编码，由宿主校验。 |
-
-返回：配置结果；模拟开启具有持久副作用，调用者应先完成必要确认。
 
 <a id="api-23a2145335728dda"></a>
 
@@ -49795,7 +48657,6 @@ public static bool IsServiceUnavailable(int code, ApiErrorSource source, Excepti
 | [` StartUnsupportedWithSuspects = 23 `](#api-37f3df65ae780f3c) | 启动虚拟机因宿主机不支持被拒绝，并匹配到具体不兼容或高风险配置项。 |
 | [` Unsupported = 9 `](#api-b5f56afbbefd7bf6) | 当前宿主或对象不支持该操作。 |
 | [` VirtualSwitchNotFound = 26 `](#api-c5250db6db4a4262) | 虚拟机网卡绑定的虚拟交换机已不存在（如 32788 / 0x800705AA）。 |
-| [` VmmsCrashedCxlRecovered = 1 `](#api-3af324fe217853da) | 写入 CXL 时 Hyper-V 服务停止，已自动恢复运行且配置未改变。 |
 | [` VmmsCrashedRecovered = 2 `](#api-165055049e0afbd4) | 写入内存设置时 Hyper-V 服务异常停止，已自动恢复运行且配置未改变。 |
 | [` VmmsCrashedVnumaUnrestored = 3 `](#api-b536adb817689b3a) | 服务已恢复且目标设置未改变，但临时关闭的虚拟 NUMA 未能自动恢复。 |
 | [` VmmsRecoveredOutcomeUnknown = 5 `](#api-95070036f53dd157) | Hyper-V 服务已重启，但配置最终状态尚不确定。 |
@@ -50059,16 +48920,6 @@ VirtualSwitchNotFound = 26
 ```
 
 虚拟机网卡绑定的虚拟交换机已不存在（如 32788 / 0x800705AA）。
-
-<a id="api-3af324fe217853da"></a>
-
-##### VmmsCrashedCxlRecovered（枚举值）
-
-```csharp
-VmmsCrashedCxlRecovered = 1
-```
-
-写入 CXL 时 Hyper-V 服务停止，已自动恢复运行且配置未改变。
 
 <a id="api-165055049e0afbd4"></a>
 

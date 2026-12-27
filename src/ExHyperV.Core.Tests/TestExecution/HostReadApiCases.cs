@@ -12,11 +12,11 @@ internal static partial class HostReadApiCases
 {
     internal static bool Supports(string api) => api is "HyperVHostService.GetVmmsStatus()" or "HyperVHostService.IsHypervisorPresent()"
         or "HyperVHostService.IsHyperVWmiNamespaceAvailable()"
-        or "HostNvmeService.IsNativeNvmeEnabled()" or "HostOpenHclService.IsFirmwareLoadFromFileEnabled()"
+        or "HostOpenHclService.IsFirmwareLoadFromFileEnabled()"
         or "HostGpuService.IsMultiPlaneOverlayEnabled()" or "HostGpuService.IsHardwareGpuSchedulingEnabled()"
         or "HostProductTypeService.GetIovState()" or "HostProductTypeService.SetIovEnabled()"
         or "HostProductTypeService.IsServerSystem()" or "HostProductTypeService.ReadEditionId()"
-        or "HostProductTypeService.IsGenuineServerSystem()" or "HostProductTypeService.IsServerSwitchApplicable()"
+        or "HostProductTypeService.IsGenuineServerSystem()"
         or "HostProcessorPlatformService.GetManufacturersAsync()"
         or "HostDiskService.GetHostOpticalDrivesAsync()" or "HyperVHostService.IsIommuEnabled()"
         or "HyperVHostService.IsVirtualizationEnabled()";
@@ -38,14 +38,6 @@ internal static partial class HostReadApiCases
                     context.Require(result.Success, result.Error);
                     context.Equal(HostIovState.NativeServer, context.Call(HostProductTypeService.GetIovState).Data, "服务器状态保持不变");
                 }
-                break;
-            }
-            case "HostNvmeService.IsNativeNvmeEnabled()":
-            {
-                bool value = ReadRegistry(@"SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides", "1176759950") is int number && number == 1;
-                var response = context.Call(HostNvmeService.IsNativeNvmeEnabled);
-                context.Require(response.HasData, "读取覆盖值成功：" + response.Error);
-                context.Equal(value, response.Data, "NVMe 配置与原始注册表值对照");
                 break;
             }
             case "HostGpuService.IsMultiPlaneOverlayEnabled()":
@@ -90,19 +82,6 @@ internal static partial class HostReadApiCases
                 context.Equal(expected, context.Call(HostProductTypeService.IsGenuineServerSystem), "原生 Windows Server 判定：" + edition);
                 break;
             }
-            case "HostProductTypeService.IsServerSwitchApplicable()":
-            {
-                string edition = (ReadRegistry(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID") as string)?.Trim() ?? string.Empty;
-                bool genuineServer = edition.StartsWith("Server", StringComparison.OrdinalIgnoreCase) && !edition.Equals("ServerRdsh", StringComparison.OrdinalIgnoreCase);
-                bool excluded = string.IsNullOrWhiteSpace(edition) || genuineServer
-                    || edition.StartsWith("Core", StringComparison.OrdinalIgnoreCase)
-                    || edition.Equals("Professional", StringComparison.OrdinalIgnoreCase)
-                    || edition.Equals("ProfessionalN", StringComparison.OrdinalIgnoreCase)
-                    || edition.Equals("Enterprise", StringComparison.OrdinalIgnoreCase)
-                    || edition.Equals("EnterpriseN", StringComparison.OrdinalIgnoreCase);
-                context.Equal(!excluded, context.Call(HostProductTypeService.IsServerSwitchApplicable), "系统服务器标识切换适用性：" + edition);
-                break;
-            }
             case "HostProcessorPlatformService.GetManufacturersAsync()":
             {
                 var baseline = Query("root/cimv2", "SELECT Manufacturer FROM Win32_Processor", row => Convert.ToString(row["Manufacturer"])!.Trim())
@@ -123,9 +102,11 @@ internal static partial class HostReadApiCases
             }
             case "HyperVHostService.IsIommuEnabled()":
             {
-                var values = Query("root/Microsoft/Windows/DeviceGuard", "SELECT AvailableSecurityProperties FROM Win32_DeviceGuard", row =>
-                    ((Array?)row["AvailableSecurityProperties"])?.Cast<object>().Select(Convert.ToUInt32).ToArray() ?? []);
-                context.Equal(values.Any(v => v.Contains(3u)), context.Call(HyperVHostService.IsIommuEnabled), "独立 DeviceGuard 属性代码 3");
+                var status = HyperVHostService.GetIommuStatus();
+                bool enabled = context.Call(HyperVHostService.IsIommuEnabled);
+                context.Equal(status.Available, enabled, "IsIommuEnabled 与结构化 IOMMU 探测一致");
+                context.Equal(status.Available, status.Reason == HostIommuReason.Ready, "可用性与 Ready 诊断原因一致");
+                context.Require(status.Source != HostIommuProbeSource.None, "应通过 VID 或 ACPI 固件表之一完成探测");
                 break;
             }
             case "HyperVHostService.IsVirtualizationEnabled()":

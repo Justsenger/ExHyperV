@@ -152,12 +152,11 @@ internal static class RebootContinuation
             await EnsureWebHostAsync(batch);
             if (batch.Machines is null)
             {
-                var pending = ExHyperV.Services.HostProductTypeService.GetPendingSwitch();
                 var configured = ExHyperV.Services.HyperVSchedulerService.GetConfiguredSchedulerType();
                 var running = ExHyperV.Services.HyperVSchedulerService.GetSchedulerType();
-                if (!pending.Success || pending.HasData || configured != running || configured is not (ExHyperV.Models.HyperVSchedulerType.Classic or ExHyperV.Models.HyperVSchedulerType.Core or ExHyperV.Models.HyperVSchedulerType.Root))
+                if (configured != running || configured is not (ExHyperV.Models.HyperVSchedulerType.Classic or ExHyperV.Models.HyperVSchedulerType.Core or ExHyperV.Models.HyperVSchedulerType.Root))
                 {
-                    batch = Finish(batch, "宿主已有待生效的系统类型／调度器配置，或当前模式无法核验，请先处理原有变更。", ApiTestStatus.Skipped);
+                    batch = Finish(batch, "宿主已有待生效的调度器配置，或当前模式无法核验，请先处理原有变更。", ApiTestStatus.Skipped);
                     Save(statePath, batch); await RemoveTaskAsync(batch); return 0;
                 }
                 var vms = await WindowsTestCommand.RunAsync("@{items=@(Get-VM|Select-Object @{n='id';e={$_.Id.ToString()}},@{n='state';e={$_.State.ToString()}},@{n='automaticStartAction';e={$_.AutomaticStartAction.ToString()}})}|ConvertTo-Json -Depth 4");

@@ -209,11 +209,11 @@ public sealed class ModificationConditionTests
         }
 
         // VM configuration version check matches between GetModificationCondition and ValidateMemoryChange.
-        var cxlCurrent = new VmMemorySettings { Startup = 1024, CxlEnabled = false, SupportedProps = ["CxlEnabled"] };
-        var cxlRequested = cxlCurrent.Clone();
-        cxlRequested.CxlEnabled = true;
-        var verCond = VmMemoryService.GetModificationCondition(cxlCurrent, nameof(cxlCurrent.CxlEnabled), VmState.PoweredOff, "12.0", 2, isIntelHost: true);
-        var verVal = VmMemoryService.ValidateMemoryChange(cxlCurrent, cxlRequested, VmState.PoweredOff, nameof(cxlCurrent.CxlEnabled), host: Intel, vmVersion: "12.0");
+        var pinningCurrent = new VmMemorySettings { Startup = 1024, EnableGpaPinning = false, SupportedProps = ["EnableGpaPinning"] };
+        var pinningRequested = pinningCurrent.Clone();
+        pinningRequested.EnableGpaPinning = true;
+        var verCond = VmMemoryService.GetModificationCondition(pinningCurrent, nameof(pinningCurrent.EnableGpaPinning), VmState.PoweredOff, "12.0", 2, isIntelHost: true);
+        var verVal = VmMemoryService.ValidateMemoryChange(pinningCurrent, pinningRequested, VmState.PoweredOff, nameof(pinningCurrent.EnableGpaPinning), host: Intel, vmVersion: "12.0");
         Assert.IsFalse(verCond.CanModify);
         Assert.AreEqual(ConditionReasonCode.VmConfigVersionTooLow, verCond.ReasonCode);
         Assert.AreEqual(ApiErrorKind.Unsupported, verCond.ErrorKind);
@@ -234,7 +234,7 @@ public sealed class ModificationConditionTests
         }
 
         var missing = new VmMemorySettings { SupportedProps = ["VirtualQuantity"] };
-        Assert.AreEqual(ApiErrorKind.Unsupported, VmMemoryService.GetModificationCondition(missing, nameof(missing.CxlEnabled), VmState.PoweredOff).ErrorKind);
+        Assert.AreEqual(ApiErrorKind.Unsupported, VmMemoryService.GetModificationCondition(missing, nameof(missing.EnableGpaPinning), VmState.PoweredOff).ErrorKind);
         var clone = missing.Clone();
         clone.SupportedProps!.Clear();
         Assert.AreEqual(1, missing.SupportedProps.Count);
@@ -243,15 +243,13 @@ public sealed class ModificationConditionTests
     [TestMethod]
     public void PcieAndCompactionStayDisabledBeforeSubmission()
     {
-        var pcie = new VmPcieSettings { SystemSettingsAvailable = true, BootPciExpressAvailable = true };
-        var device = new VmPcieDeviceSetting { GuestModeAvailable = true };
+        var pcie = new VmPcieSettings { BootPciExpressAvailable = true };
         var disk = new VmStorageAttachment { DriveType = "HardDisk", DiskType = "Virtual", ControllerType = "IDE", PathOrDiskNumber = @"D:\VM\disk.vhdx" };
         var fixedDisk = new VmStorageAttachment { DriveType = "HardDisk", DiskType = "Virtual", VhdType = "Fixed", ControllerType = "SCSI", PathOrDiskNumber = @"D:\VM\fixed.vhdx" };
         foreach (var state in Enum.GetValues<VmState>())
         {
             var conditions = new[] {
-                VmPcieService.GetModificationCondition(pcie, nameof(pcie.Topology), state),
-                VmPcieService.GetDeviceModeModificationCondition(device, state),
+                VmPcieService.GetModificationCondition(pcie, nameof(pcie.BootPciExpress), state),
                 VmStorageService.GetCompactionCondition(disk, state),
                 VmStorageService.GetRemovalCondition(disk, state),
                 VmStorageService.GetMediaModificationCondition(disk, state) };
@@ -260,22 +258,17 @@ public sealed class ModificationConditionTests
                 Assert.AreEqual(state == VmState.PoweredOff, condition.CanModify);
                 if (!condition.CanModify) Assert.AreEqual(VmState.PoweredOff, condition.RequiredState);
             }
-            var gen1Pcie = VmPcieService.GetModificationCondition(pcie, nameof(pcie.Topology), state, generation: 1);
+            var gen1Pcie = VmPcieService.GetModificationCondition(pcie, nameof(pcie.BootPciExpress), state, generation: 1);
             Assert.IsFalse(gen1Pcie.CanModify);
             Assert.AreEqual(ApiErrorKind.Unsupported, gen1Pcie.ErrorKind);
             Assert.AreEqual(ConditionReasonCode.RequiresGeneration2, gen1Pcie.ReasonCode);
-
-            var gen1Dev = VmPcieService.GetDeviceModeModificationCondition(device, state, generation: 1);
-            Assert.IsFalse(gen1Dev.CanModify);
-            Assert.AreEqual(ApiErrorKind.Unsupported, gen1Dev.ErrorKind);
-            Assert.AreEqual(ConditionReasonCode.RequiresGeneration2, gen1Dev.ReasonCode);
 
             var fixedCond = VmStorageService.GetCompactionCondition(fixedDisk, state);
             Assert.IsFalse(fixedCond.CanModify);
             Assert.AreEqual(ApiErrorKind.Unsupported, fixedCond.ErrorKind);
         }
         Assert.AreEqual(ApiErrorKind.InvalidArgument, VmPcieService.GetModificationCondition(pcie, "UnknownProp", VmState.PoweredOff, generation: 1).ErrorKind);
-        Assert.AreEqual(ApiErrorKind.Unsupported, VmPcieService.GetModificationCondition(new(), nameof(pcie.Topology), VmState.PoweredOff).ErrorKind);
+        Assert.AreEqual(ApiErrorKind.Unsupported, VmPcieService.GetModificationCondition(new(), nameof(pcie.BootPciExpress), VmState.PoweredOff).ErrorKind);
         Assert.AreEqual(ApiErrorKind.Unsupported, VmStorageService.GetCompactionCondition(new(), VmState.PoweredOff).ErrorKind);
 
         // PrepareAddSource(..., createIsoDirectory: false) performs no directory creation side effect.

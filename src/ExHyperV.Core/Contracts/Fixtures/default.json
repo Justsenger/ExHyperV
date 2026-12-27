@@ -91,7 +91,6 @@
         "supportedProps": [
           "BackingPageSize",
           "BackingType",
-          "CxlEnabled",
           "DynamicMemoryEnabled",
           "DynMemOperationAlignment",
           "EnableColdHint",
@@ -142,12 +141,6 @@
         "fullScsiAvailable": true,
         "numLockEnabled": false,
         "numLockAvailable": true
-      },
-      "pcie": {
-        "emulationAvailable": true,
-        "emulationEnabled": false,
-        "topologyAvailable": true,
-        "deviceAvailable": false
       },
       "security": {
         "available": true,
@@ -270,7 +263,7 @@
         "state": "Running",
         "generation": 2,
         "configurationVersion": "12.0",
-        "vmRevision": "706174d7b4da2df8",
+        "vmRevision": "66666dc31623bf99",
         "fields": {
           "Boot.BootOrder": {
             "available": true,
@@ -442,18 +435,6 @@
             "reason": "关机后可修改",
             "requiredState": "PoweredOff",
             "isHardUnsupported": false
-          },
-          "Memory.CxlEnabled": {
-            "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.2",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.2 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
           },
           "Memory.DynMemOperationAlignment": {
             "available": true,
@@ -771,33 +752,6 @@
             "reasonArgs": [],
             "reason": null,
             "requiredState": null,
-            "isHardUnsupported": false
-          },
-          "Pcie.EmulationEnabled": {
-            "available": true,
-            "canModify": false,
-            "reasonCode": "PoweredOffRequired",
-            "reasonArgs": [],
-            "reason": "关机后可修改",
-            "requiredState": "PoweredOff",
-            "isHardUnsupported": false
-          },
-          "Pcie.GuestMode": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "UnsupportedVmVersion",
-            "reasonArgs": [],
-            "reason": "当前虚拟机版本不支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.Topology": {
-            "available": true,
-            "canModify": false,
-            "reasonCode": "PoweredOffRequired",
-            "reasonArgs": [],
-            "reason": "关机后可修改",
-            "requiredState": "PoweredOff",
             "isHardUnsupported": false
           },
           "Power.BatteryEnabled": {
@@ -1336,7 +1290,6 @@
         "supportedProps": [
           "BackingPageSize",
           "BackingType",
-          "CxlEnabled",
           "DynamicMemoryEnabled",
           "DynMemOperationAlignment",
           "EnableColdHint",
@@ -1387,12 +1340,6 @@
         "fullScsiAvailable": true,
         "numLockEnabled": true,
         "numLockAvailable": true
-      },
-      "pcie": {
-        "emulationAvailable": true,
-        "emulationEnabled": false,
-        "topologyAvailable": true,
-        "deviceAvailable": false
       },
       "security": {
         "available": true,
@@ -1475,7 +1422,7 @@
         "state": "PoweredOff",
         "generation": 2,
         "configurationVersion": "12.0",
-        "vmRevision": "4dd9b2fbcd156519",
+        "vmRevision": "52263a1aac3c2be2",
         "fields": {
           "Boot.BootOrder": {
             "available": true,
@@ -1647,18 +1594,6 @@
             "reason": null,
             "requiredState": null,
             "isHardUnsupported": false
-          },
-          "Memory.CxlEnabled": {
-            "available": true,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.2",
-              "12.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.2 及以上（当前 12.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
           },
           "Memory.DynMemOperationAlignment": {
             "available": true,
@@ -1970,33 +1905,6 @@
             "isHardUnsupported": false
           },
           "Network.VmqEnabled": {
-            "available": true,
-            "canModify": true,
-            "reasonCode": "None",
-            "reasonArgs": [],
-            "reason": null,
-            "requiredState": null,
-            "isHardUnsupported": false
-          },
-          "Pcie.EmulationEnabled": {
-            "available": true,
-            "canModify": true,
-            "reasonCode": "None",
-            "reasonArgs": [],
-            "reason": null,
-            "requiredState": null,
-            "isHardUnsupported": false
-          },
-          "Pcie.GuestMode": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "UnsupportedVmVersion",
-            "reasonArgs": [],
-            "reason": "当前虚拟机版本不支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.Topology": {
             "available": true,
             "canModify": true,
             "reasonCode": "None",
@@ -2568,12 +2476,6 @@
         "numLockEnabled": false,
         "numLockAvailable": true
       },
-      "pcie": {
-        "emulationAvailable": false,
-        "emulationEnabled": false,
-        "topologyAvailable": false,
-        "deviceAvailable": false
-      },
       "security": {
         "available": false,
         "secureBootEnabled": false,
@@ -2680,7 +2582,7 @@
         "state": "PoweredOff",
         "generation": 1,
         "configurationVersion": "9.0",
-        "vmRevision": "27bd6f4e0490a4b2",
+        "vmRevision": "65a45120dc5fbc2c",
         "fields": {
           "Boot.BootOrder": {
             "available": true,
@@ -2855,18 +2757,6 @@
             "reason": null,
             "requiredState": null,
             "isHardUnsupported": false
-          },
-          "Memory.CxlEnabled": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "VmConfigVersionTooLow",
-            "reasonArgs": [
-              "12.2",
-              "9.0"
-            ],
-            "reason": "需要虚拟机配置版本 12.2 及以上（当前 9.0），关机后可升级",
-            "requiredState": null,
-            "isHardUnsupported": true
           },
           "Memory.DynMemOperationAlignment": {
             "available": false,
@@ -3206,33 +3096,6 @@
             "reason": null,
             "requiredState": null,
             "isHardUnsupported": false
-          },
-          "Pcie.EmulationEnabled": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "RequiresGeneration2",
-            "reasonArgs": [],
-            "reason": "仅第 2 代虚拟机支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.GuestMode": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "RequiresGeneration2",
-            "reasonArgs": [],
-            "reason": "仅第 2 代虚拟机支持",
-            "requiredState": null,
-            "isHardUnsupported": true
-          },
-          "Pcie.Topology": {
-            "available": false,
-            "canModify": false,
-            "reasonCode": "RequiresGeneration2",
-            "reasonArgs": [],
-            "reason": "仅第 2 代虚拟机支持",
-            "requiredState": null,
-            "isHardUnsupported": true
           },
           "Power.BatteryEnabled": {
             "available": false,

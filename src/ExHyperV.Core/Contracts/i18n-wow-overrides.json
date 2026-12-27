@@ -12,7 +12,6 @@
     "下载驱动": "Download driver",
     "不能低于预留 {0}%": "Cannot be lower than reserve ({0}%)",
     "不能高于限制 {0}%": "Cannot exceed limit ({0}%)",
-    "主机原生 NVMe": "Host native NVMe",
     "介质文件正被占用，暂不可修改": "Media file is currently in use and cannot be modified",
     "关机并继续": "Power off and continue",
     "动态磁盘": "Dynamic disk",

@@ -11,8 +11,7 @@ internal static class HostSettingsApiCases
         or "HostGpuService.SetMultiPlaneOverlayEnabled()" or "HostGpuService.SetHardwareGpuSchedulingEnabled()"
         or "HostOpenHclService.SetFirmwareLoadFromFileEnabled()" or "HyperVNumaService.GetNumaSpanningEnabledAsync()" or "HyperVNumaService.SetNumaSpanningEnabledAsync()"
         or "HyperVHostSettingsService.GetAsync()" or "HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync()" or "HostDiskService.SetDefaultVirtualHardDiskPathAsync()"
-        or "HostNetworkService.SetDynamicMacAddressRangeAsync()" or "HostConsoleService.SetEnhancedSessionModeEnabledAsync()"
-        or "HostVolumeAutoMountService.GetState()" or "HostVolumeAutoMountService.SetEnabledAsync()";
+        or "HostNetworkService.SetDynamicMacAddressRangeAsync()" or "HostConsoleService.SetEnhancedSessionModeEnabledAsync()";
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
         await using var restore = new HostStateJournal(c);
@@ -75,14 +74,6 @@ internal static class HostSettingsApiCases
             restore.Registry(key, value);
             foreach (bool enabled in new[] { true, false })
             { var result = c.Call(() => HostOpenHclService.SetFirmwareLoadFromFileEnabled(enabled)); c.Require(result.Success, result.Error); using var opened = Registry.LocalMachine.OpenSubKey(key); c.Require(enabled ? opened?.GetValue(value) is int v && v == 1 : opened?.GetValue(value) is null, "OpenHCL 开关原始值"); }
-            return;
-        }
-        if (p.Api.StartsWith("HostVolumeAutoMountService.", StringComparison.Ordinal))
-        {
-            if (p.Api.Contains("SetEnabled")) restore.AutoMount();
-            foreach (bool enabled in p.Api.Contains("SetEnabled") ? new[] { false, true } : Array.Empty<bool>())
-            { var changed = await c.CallAsync(() => HostVolumeAutoMountService.SetEnabledAsync(enabled)); c.Require(changed.Success, changed.Error); c.Equal(enabled, HostStateJournal.ReadAutoMount(), "Mount Manager 持久值"); }
-            if (p.Api.Contains("GetState")) { var read = c.Call(HostVolumeAutoMountService.GetState); c.Require(read.HasData, read.Error); c.Equal(HostStateJournal.ReadAutoMount(), read.Data, "自动挂载状态"); }
             return;
         }
         var before = SystemBaseline.Query("SELECT * FROM Msvm_VirtualSystemManagementServiceSettingData").Single();

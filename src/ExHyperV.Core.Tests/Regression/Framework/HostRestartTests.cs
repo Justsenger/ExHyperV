@@ -113,7 +113,7 @@ public sealed class HostRestartTests
         await InDirectory(async root =>
         {
             var plan = TestPlanner.Catalog.First(RebootApiCases.Supports);
-            var state = new RebootApiCases.State(plan.Id, phase, "boot", 0, [0], new(true, 1), new(false, 0), "WinNT", 0, []);
+            var state = new RebootApiCases.State(plan.Id, phase, "boot", 0, [0], new(true, 1), new(false, 0), 0, []);
             DurableJson.Write(Path.Combine(root, "reboot-case.json"), state);
             File.WriteAllText(Path.Combine(root, "reboot-owner.json"), "{}");
             var context = new ApiCaseContext(root, CancellationToken.None);

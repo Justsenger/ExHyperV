@@ -118,7 +118,9 @@ internal static class HostCpuThreadMonitorApiCases
     private sealed class StubKernelTrace(Action onDispose) : IKernelThreadTrace
     {
         public bool ProcessTopologyDirty => false;
+        public event Action? VmProcessTopologyChanged { add { } remove { } }
         public void ClearProcessTopologyDirty() { }
+        public void SeedProcesses(IReadOnlyDictionary<int, ProcessSnapshotItem> processes) { }
         public void SeedThreads(IReadOnlyDictionary<int, int> threadToPid) { }
         public EtwHarvestWindow HarvestWindow() => new(0, 10_000_000, 10_000_000, 0, 0,
             new Dictionary<int, long>(), new Dictionary<(int, uint), long>(), new Dictionary<(int, uint), long>(), new Dictionary<uint, uint>());

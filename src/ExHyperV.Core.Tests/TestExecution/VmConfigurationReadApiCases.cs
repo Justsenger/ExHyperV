@@ -19,7 +19,7 @@ internal static class VmConfigurationReadApiCases
             c.Equal(256L, model.Minimum, "256 MiB 下限"); c.Equal(2048L, model.Maximum, "2 GiB 上限");
             c.Equal(25, model.Buffer, "25% 缓冲"); c.Equal(7300u, model.Weight, "优先级系统百分比转权重");
             c.Require(model.DynamicMemoryEnabled, "动态内存已开启");
-            foreach (var name in new[] { "MemoryEncryptionPolicy", "EnableColdHint", "EnableHotHint", "EnableEpf", "EnablePrivateCompressionStore", "MaxMemoryBlocksPerNumaNode", "BackingType", "DynMemOperationAlignment", "MemoryAccessTrackingPolicy", "MemoryAccessTrackingState", "SgxEnabled", "SgxLaunchControlMode", "SgxLaunchControlDefault", "EnableGpaPinning", "CxlEnabled" })
+            foreach (var name in new[] { "MemoryEncryptionPolicy", "EnableColdHint", "EnableHotHint", "EnableEpf", "EnablePrivateCompressionStore", "MaxMemoryBlocksPerNumaNode", "BackingType", "DynMemOperationAlignment", "MemoryAccessTrackingPolicy", "MemoryAccessTrackingState", "SgxEnabled", "SgxLaunchControlMode", "SgxLaunchControlDefault", "EnableGpaPinning" })
                 Compare(c, raw.GetValueOrDefault(name), typeof(VmMemorySettings).GetProperty(name)!.GetValue(model), name);
             Compare(c, raw.GetValueOrDefault("SgxSize") ?? 0UL, model.SgxSize, "SgxSize");
             Compare(c, raw.ContainsKey("BackingPageSize") ? raw["BackingPageSize"] ?? (byte)1 : Equals(raw.GetValueOrDefault("HugePagesEnabled"), true) ? (byte)2 : (byte)1, model.BackingPageSize, "后备页面大小与旧版兼容映射");

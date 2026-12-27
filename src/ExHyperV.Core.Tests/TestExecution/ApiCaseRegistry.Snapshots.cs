@@ -108,7 +108,7 @@ internal static partial class ApiCaseRegistry
     {
         Startup = 2048, Minimum = 512, Maximum = 8192, DynamicMemoryEnabled = true, Buffer = 20, Weight = 5000,
         BackingPageSize = 1, BackingType = 0, SgxEnabled = false, SgxSize = 0, EnableGpaPinning = true,
-        CxlEnabled = false, MaxMemoryBlocksPerNumaNode = 16, SgxLaunchControlDefault = "测试值",
+        MaxMemoryBlocksPerNumaNode = 16, SgxLaunchControlDefault = "测试值",
         DynMemOperationAlignment = 4, MemoryAccessTrackingPolicy = 1, MemoryAccessTrackingState = 2,
         SgxLaunchControlMode = 1, EnableColdHint = true, EnableHotHint = false, EnableEpf = true,
         EnablePrivateCompressionStore = false, MemoryEncryptionPolicy = 1

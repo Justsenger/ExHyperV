@@ -51,7 +51,6 @@ internal static class TestConditions
         ["counters"] = new("系统性能计数器，执行时预热并采样", "platform", "hyperv"),
         ["capture"] = new("独立 ARP 捕获接口与权限", "platform", "identity", "capture-api"),
         ["native"] = new("Windows 内置系统组件", "platform"),
-        ["nvme"] = new("NVMe 磁盘与受支持的宿主版本", "nvme-hardware"),
         ["reboot"] = new("宿主重启、恢复与自动续跑", "reboot-resume"),
         ["capacity"] = new("测试目录与容量信息", "workspace", "memory", "volumes"),
         ["build"] = new("编译环境", "dotnet", "msbuild"),

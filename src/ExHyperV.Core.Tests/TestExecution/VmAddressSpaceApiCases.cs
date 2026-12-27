@@ -9,7 +9,7 @@ namespace ExHyperV.Core.Tests.TestExecution;
 internal static class VmAddressSpaceApiCases
 {
     internal static bool Supports(CatalogTest p) => p.Api is "VmMmioService.ComputeMmioPlan()" or "VmMmioService.CheckMmioSpaceAsync()" or "VmMmioService.ConfigureMmioAsync()" or "VmMmioService.UpdateMmioSpaceAsync()"
-        or "VmPcieService.GetSettingsAsync()" or "VmPcieService.SetBootPciExpressAsync()" or "VmPcieService.SetSystemSettingsAsync()";
+        or "VmPcieService.GetSettingsAsync()" or "VmPcieService.SetBootPciExpressAsync()";
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
         if (p.Api.StartsWith("VmPcieService.")) { await PcieAsync(p, c); return; }
@@ -71,28 +71,23 @@ internal static class VmAddressSpaceApiCases
     private static async Task PcieAsync(CatalogTest p, ApiCaseContext c)
     {
         await using var vm = await TemporaryVm.CreateAsync(c);
-        var settings = SystemBaseline.Settings(vm.Id); string instance = Convert.ToString(settings["InstanceID"])!;
-        var systems = SystemBaseline.Query("SELECT * FROM Msvm_VirtualSystemPciExpressSettingData").Where(v => Convert.ToString(v["InstanceID"])!.StartsWith(instance + "\\", StringComparison.OrdinalIgnoreCase)).ToArray();
-        bool boot = p.Api.Contains("Boot");
+        var settings = SystemBaseline.Settings(vm.Id);
         if (p.Api.Contains("GetSettings"))
         {
             var result = await c.CallAsync(() => VmPcieService.GetSettingsAsync(vm.Id)); c.Require(result.HasData, result.Error);
             c.Equal(settings.ContainsKey("BootPciExpress"), result.Data!.BootPciExpressAvailable, "Boot 属性存在性"); c.Equal(settings.TryGetValue("BootPciExpress", out var v) && Convert.ToBoolean(v), result.Data.BootPciExpress, "Boot 值");
-            c.Equal(systems.Length > 0 && systems[0].ContainsKey("EmulationMode") && systems[0].ContainsKey("Topology"), result.Data.SystemSettingsAvailable, "系统配置能力");
-            if (systems.Length > 0) { c.Equal(Convert.ToUInt16(systems[0]["EmulationMode"]) == 1, result.Data.EmulationEnabled, "模拟模式"); c.Equal(Convert.ToUInt16(systems[0]["Topology"]), result.Data.Topology, "拓扑"); }
             c.Equal(0, result.Data.Devices.Count, "专属空白虚拟机初始 PCIe 设备数"); return;
         }
-        if (boot ? !settings.ContainsKey("BootPciExpress") : systems.Length == 0) throw new ApiCheckSkippedException("当前宿主配置提供程序尚无本项 PCIe 属性。");
+        if (!settings.ContainsKey("BootPciExpress")) throw new ApiCheckSkippedException("当前宿主配置提供程序尚无本项 PCIe 属性。");
         int number = int.Parse(p.Id[(p.Id.LastIndexOf('-') + 1)..]);
         if (number == 3) await vm.DisposeAsync();
         foreach (bool enabled in number == 1 ? new[] { true, false } : new[] { true, true })
         {
-            var result = await c.CallAsync(() => boot ? VmPcieService.SetBootPciExpressAsync(vm.Id, enabled) : VmPcieService.SetSystemSettingsAsync(vm.Id, enabled, enabled ? (ushort)1 : (ushort)0));
+            var result = await c.CallAsync(() => VmPcieService.SetBootPciExpressAsync(vm.Id, enabled));
             c.RequireSettled(result.ErrorKind == ApiErrorKind.OutcomeUnknown, result.Error);
             if (number == 3) { c.Require(!result.Success, "目标删除后返回失败"); continue; }
             c.Require(result.Success, result.Error);
-            if (boot) c.Equal(enabled, Convert.ToBoolean(SystemBaseline.Settings(vm.Id)["BootPciExpress"]), "Boot 原始值");
-            else { var actual = SystemBaseline.Query("SELECT * FROM Msvm_VirtualSystemPciExpressSettingData").Single(v => Convert.ToString(v["InstanceID"])!.StartsWith(instance + "\\", StringComparison.OrdinalIgnoreCase)); c.Equal((ushort)1, Convert.ToUInt16(actual["EmulationMode"]), "永久模拟保持开启"); c.Equal(enabled ? (ushort)1 : (ushort)0, Convert.ToUInt16(actual["Topology"]), "拓扑原始值"); }
+            c.Equal(enabled, Convert.ToBoolean(SystemBaseline.Settings(vm.Id)["BootPciExpress"]), "Boot 原始值");
         }
     }
 }

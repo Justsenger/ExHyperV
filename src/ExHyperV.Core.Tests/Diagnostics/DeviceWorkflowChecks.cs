@@ -4,11 +4,7 @@ using ExHyperV.Tools;
 
 internal static class DeviceWorkflowChecks
 {
-    public static async Task RunAsync(Action<bool, string> check)
-    {
-        await CheckPcieAsync(check);
-        await CheckVmPcieAsync(check);
-    }
+    public static Task RunAsync(Action<bool, string> check) => CheckPcieAsync(check);
 
     private const string TargetId = "11111111-1111-1111-1111-111111111111";
     private const string SourceId = "22222222-2222-2222-2222-222222222222";
@@ -132,60 +128,6 @@ internal static class DeviceWorkflowChecks
         backend = new PcieBackend { EmptyDiskReads = 10 };
         await new PcieAssignmentSession(storage, [storage], HostPcieService.HostKey, backend.Create()).AdvanceAsync();
         check(backend.Calls.Count(c => c == "disks") == 4, "PCIe storage return preserves the four-poll limit");
-    }
-
-    private static async Task CheckVmPcieAsync(Action<bool, string> check)
-    {
-        var calls = new List<string>();
-        var device = new VmPcieDeviceSetting { WmiInstanceId = "device", GuestModeAvailable = true };
-        var backend = new VmPcieChangeBackend(
-            _ => Task.FromResult(ApiResponse<VmPcieSettings>.Ok(new() { SystemSettingsAvailable = true, Devices = [device] })),
-            (_, enabled, topology) => { calls.Add($"system:{enabled}:{topology}"); return Task.FromResult(ApiResponse.Ok()); },
-            (_, _, mode) => { calls.Add("device:" + mode); return Task.FromResult(ApiResponse.Ok()); });
-        VmPcieChangeSession Session(VmPcieChangeKind kind, bool enabled = false, ushort topology = 0,
-            VmPcieGuestMode mode = VmPcieGuestMode.Emulated, VmPcieChangeBackend? custom = null) =>
-            new(kind, Guid.Parse(TargetId), enabled, topology, device, mode, custom ?? backend);
-
-        var session = Session(VmPcieChangeKind.Topology, topology: 1);
-        var result = await session.ApplyAsync(false);
-        check(session.RequiresConfirmation && result.Cancelled && calls.Count == 0,
-            "Host PCIe topology requires permanent-emulation confirmation in Core");
-        await session.ApplyAsync(true);
-        check(calls.Count == 0, "A declined VM PCIe operation cannot be replayed with a later approval");
-        session = Session(VmPcieChangeKind.Topology);
-        result = await session.ApplyAsync();
-        check(!session.RequiresConfirmation && result.Success && calls.SequenceEqual(["system:False:0"]),
-            "Default PCIe topology retains the existing emulation state without a new confirmation");
-        calls.Clear();
-        session = Session(VmPcieChangeKind.DeviceMode);
-        result = await session.ApplyAsync(true);
-        await session.ApplyAsync(true);
-        check(result.Success && session.EmulationEnabled && calls.SequenceEqual(["system:True:0", "device:Emulated"]),
-            "Emulated PCIe device mode enables system emulation first and executes each step once");
-
-        calls.Clear();
-        var failSystem = backend with { SetSystem = (_, _, _) => { calls.Add("system-failed"); return Task.FromResult(ApiResponse.Fail("system error")); } };
-        session = Session(VmPcieChangeKind.DeviceMode, custom: failSystem);
-        result = await session.ApplyAsync(true);
-        check(result.Error == "system error" && !session.EmulationEnabled && calls.SequenceEqual(["system-failed"]),
-            "PCIe system failure returns the first error and prevents the device write");
-
-        calls.Clear();
-        var failDevice = backend with { SetDevice = (_, _, _) => Task.FromResult(ApiResponse.Fail("device error")) };
-        session = Session(VmPcieChangeKind.DeviceMode, custom: failDevice);
-        result = await session.ApplyAsync(true);
-        check(result.Error == "device error" && session.EmulationEnabled && calls.SequenceEqual(["system:True:0"]),
-            "PCIe partial failure retains the successful permanent-emulation change");
-        var throwDevice = backend with { SetDevice = (_, _, _) => Task.FromException<ApiResponse>(new InvalidOperationException("device threw")) };
-        session = Session(VmPcieChangeKind.DeviceMode, custom: throwDevice);
-        try { await session.ApplyAsync(true); } catch (InvalidOperationException) { }
-        check(session.EmulationEnabled, "PCIe device exceptions also preserve the successful first-step state");
-
-        calls.Clear();
-        session = Session(VmPcieChangeKind.DeviceMode, mode: VmPcieGuestMode.Paravirtualized);
-        await session.ApplyAsync();
-        check(!session.RequiresConfirmation && calls.SequenceEqual(["device:Paravirtualized"]),
-            "Paravirtualized PCIe mode does not enable emulation");
     }
 
     internal sealed class PcieBackend
