@@ -27,7 +27,7 @@ internal static class DeviceWorkbench
             Content = identity,
             Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = ThemeHelper.ThemeBrush(scope, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
+            Background = ThemeHelper.ThemeBrush(scope, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"), BorderThickness = new(1),
             Padding = new(16, 12, 16, 12), CornerRadius = new(4), MinHeight = 64
         };

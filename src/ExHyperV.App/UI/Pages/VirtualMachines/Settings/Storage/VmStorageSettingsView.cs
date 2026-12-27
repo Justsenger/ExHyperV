@@ -288,7 +288,6 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
 
     private void RenderList()
     {
-        bool empty = attachments.Count == 0;
         var addBadge = new Border
         {
             Width = 36, Height = 36, CornerRadius = new(4),
@@ -325,7 +324,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Background = ThemeHelper.ThemeBrush(this, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
+            Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
             BorderThickness = new(1),
             CornerRadius = new(4),

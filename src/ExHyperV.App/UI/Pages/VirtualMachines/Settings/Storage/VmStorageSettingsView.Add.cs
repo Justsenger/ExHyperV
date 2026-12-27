@@ -583,7 +583,7 @@ public sealed partial class VmStorageSettingsView
             CornerRadius = new(4),
             BorderThickness = new(1),
             Padding = new(12, 10, 12, 10),
-            Background = ThemeHelper.ThemeBrush(this, selected ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
+            Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, selected ? "VmAccentBrush" : "CardStrokeColorDefaultBrush"),
             Content = host
         };

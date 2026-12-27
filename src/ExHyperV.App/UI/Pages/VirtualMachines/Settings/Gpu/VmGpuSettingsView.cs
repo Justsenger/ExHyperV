@@ -702,7 +702,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Background = ThemeHelper.TryBrush(isEmpty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush", Color.FromArgb(10, 255, 255, 255)),
+            Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),

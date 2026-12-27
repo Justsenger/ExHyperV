@@ -357,7 +357,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Background = ThemeHelper.ThemeBrush(this, isEmpty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
+            Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
             BorderThickness = new(1),
             CornerRadius = new(4),
