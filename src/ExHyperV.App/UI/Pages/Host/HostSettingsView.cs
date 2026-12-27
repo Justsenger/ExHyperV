@@ -445,8 +445,19 @@ internal sealed partial class HostSettingsView : UserControl
         Color headerBg = ThemeHelper.ThemeColor(ActualTheme, "VmHeaderCheckedBrush", accent);
         Color headerFg = ThemeHelper.ThemeColor(ActualTheme, "VmHeaderForegroundBrush", Colors.White);
 
-        Color secondBg = SecondCoreColor(headerBg);
-        Color secondFg = ThemeHelper.ContrastingForeground(secondBg);
+        bool chromaticAccent = !ThemeHelper.IsHighContrast
+            && Application.Current is App { Appearance.Settings.AccentEnabled: true };
+        Color secondSource = chromaticAccent
+            && Application.Current is App { Appearance.Settings: var appearancePrefs }
+            && AppearanceSettings.TryParseColor(appearancePrefs.AccentColor, out var rawAccent)
+            ? rawAccent
+            : headerBg;
+        Color secondBg = SecondCoreColor(secondSource);
+        if (chromaticAccent)
+            secondBg = ThemeHelper.AdaptAccent(secondBg, !light);
+        Color secondFg = chromaticAccent
+            ? ThemeHelper.AccentForeground(secondBg, !light)
+            : ThemeHelper.ContrastingForeground(secondBg);
 
         var guides = new (HyperVSchedulerType Mode, string Title, bool Auto, string Body)[]
         {
