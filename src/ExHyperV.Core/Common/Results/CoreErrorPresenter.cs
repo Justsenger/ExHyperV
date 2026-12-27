@@ -53,6 +53,15 @@ internal static partial class CoreErrorPresenter
     private static readonly Regex DuplicateZhPeriodPattern = new(@"[。.]{0,1}。{2,}|。\.|\.。", RegexOptions.Compiled);
     private static readonly Regex TrailingColonPattern = new(@"[:：][ \t]*(?=[。.]?$)", RegexOptions.Compiled);
 
+    // Release NativeAOT (UseSystemResourceKeys=true) 会把 .NET 运行时异常消息折叠成裸资源键（如 Arg_COMException、IO_SharingViolation_NoFileName）。
+    private static readonly Regex BareRuntimeResourceKeyPattern = new(
+        @"^(?:Arg|Argument|IO|InvalidOperation|NotSupported|UnauthorizedAccess|ObjectDisposed|Format|Overflow|OutOfMemory|Serialization|Security|Cryptography|ExternalException|COMException|Win32)_[A-Za-z0-9_]+$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex TrailingBareRuntimeResourceKeyPattern = new(
+        @"(?<=[:：]\s*)(?:Arg|Argument|IO|InvalidOperation|NotSupported|UnauthorizedAccess|ObjectDisposed|Format|Overflow|OutOfMemory|Serialization|Security|Cryptography|ExternalException|COMException|Win32)_[A-Za-z0-9_]+(?=[。.]?$)",
+        RegexOptions.Compiled);
+
     private static readonly Dictionary<uint, (string Zh, string En)> KnownStatusMessages = new()
     {
         // WBEM (0x80041xxx)
@@ -104,6 +113,7 @@ internal static partial class CoreErrorPresenter
         [0x80070032u] = ("不支持该请求", "The request is not supported"),
         [0x80070057u] = ("参数无效", "The parameter is incorrect"),
         [0x80070070u] = ("磁盘空间不足", "There is not enough space on the disk"),
+        [0x80070426u] = ("相关系统服务尚未启动", "The service has not been started"),
         [0x80070490u] = ("找不到目标元素", "Element not found"),
         [0x800705AAu] = ("系统资源不足", "Insufficient system resources exist to complete the requested service"),
         [0xC0350005u] = ("虚拟机监控程序参数无效或不受支持", "The hypervisor could not perform the operation because an invalid parameter was specified"),
@@ -177,6 +187,29 @@ internal static partial class CoreErrorPresenter
             culture);
     }
 
+    internal static bool IsBareRuntimeResourceKey(string? text) =>
+        !string.IsNullOrWhiteSpace(text) && BareRuntimeResourceKeyPattern.IsMatch(text.Trim());
+
+    /// <summary>在 NativeAOT UseSystemResourceKeys=true 下把裸运行时资源键解析为可读系统/HRESULT 文案。</summary>
+    internal static string ResolveRuntimeMessage(Exception exception, CultureInfo? culture = null)
+    {
+        var uiCulture = culture ?? SR.Culture ?? CultureInfo.CurrentUICulture;
+        bool isZh = IsChineseCulture(uiCulture);
+        string raw = exception.Message;
+        if (!string.IsNullOrWhiteSpace(raw) && !IsBareRuntimeResourceKey(raw))
+            return raw;
+
+        if (exception.HResult != 0)
+        {
+            string? resolved = TryResolveStatusCodeText((uint)exception.HResult, uiCulture, isZh);
+            if (!string.IsNullOrWhiteSpace(resolved))
+                return $"{resolved} (0x{(uint)exception.HResult:X8})";
+            return $"0x{(uint)exception.HResult:X8}";
+        }
+
+        return CleanDisplayText(GetLocalizedFallback(CoreErrorCode.None), uiCulture);
+    }
+
     public static PresentedError PresentDiagnostic(
         CoreErrorCode diagnosticCode,
         IReadOnlyList<string>? args,
@@ -207,10 +240,29 @@ internal static partial class CoreErrorPresenter
                     rawError);
             }
 
+            string? effectiveRaw = rawError;
+            if (!string.IsNullOrWhiteSpace(effectiveRaw))
+            {
+                bool isZh = IsChineseCulture(uiCulture);
+                if (IsBareRuntimeResourceKey(effectiveRaw))
+                {
+                    effectiveRaw = exception != null
+                        ? ResolveRuntimeMessage(exception, uiCulture)
+                        : string.Empty;
+                }
+                else if (TrailingBareRuntimeResourceKeyPattern.IsMatch(effectiveRaw))
+                {
+                    string replacement = exception != null && exception.HResult != 0
+                        ? (TryResolveStatusCodeText((uint)exception.HResult, uiCulture, isZh) ?? $"0x{(uint)exception.HResult:X8}")
+                        : CleanDisplayText(GetLocalizedFallback(effectiveCode), uiCulture);
+                    effectiveRaw = TrailingBareRuntimeResourceKeyPattern.Replace(effectiveRaw, replacement);
+                }
+            }
+
             bool preserveCallerSpecificText = source == ApiErrorSource.None
                 && (exception == null || exception is InvalidOperationException or NotSupportedException or ArgumentException)
-                && !string.IsNullOrWhiteSpace(rawError)
-                && !EmbeddedCodeTokenPattern.IsMatch(rawError)
+                && !string.IsNullOrWhiteSpace(effectiveRaw)
+                && !EmbeddedCodeTokenPattern.IsMatch(effectiveRaw)
                 && effectiveCode is CoreErrorCode.InvalidState
                     or CoreErrorCode.NotFound
                     or CoreErrorCode.AccessDenied
@@ -221,8 +273,8 @@ internal static partial class CoreErrorPresenter
                     or CoreErrorCode.None;
 
             string resolved = preserveCallerSpecificText
-                ? rawError!
-                : CoreErrorMessageResolver.ResolveDiagnostic(effectiveCode, effectiveArgs, exception, rawError);
+                ? effectiveRaw!
+                : CoreErrorMessageResolver.ResolveDiagnostic(effectiveCode, effectiveArgs, exception, effectiveRaw);
             bool usesRawLines = preserveCallerSpecificText
                 || effectiveCode is CoreErrorCode.MethodFailed
                     or CoreErrorCode.InvalidParameter
@@ -251,10 +303,10 @@ internal static partial class CoreErrorPresenter
                 var detailLines = cleanedResolved.Select(l => l.Text).ToList();
 
                 // 若存在不同的清洗后原始说明且不含跨语种 CJK 泄漏，则保留到详情供弹窗查看
-                if (!string.IsNullOrWhiteSpace(rawError)
+                if (!string.IsNullOrWhiteSpace(effectiveRaw)
                     && effectiveCode is not CoreErrorCode.StartFailedUnsupported)
                 {
-                    var cleanedRaw = FormatWmiLines(rawError, uiCulture);
+                    var cleanedRaw = FormatWmiLines(effectiveRaw, uiCulture);
                     foreach (var line in cleanedRaw)
                     {
                         if (ContainsCjkWhenNonChinese(line.Text, uiCulture))

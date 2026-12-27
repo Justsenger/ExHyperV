@@ -103,16 +103,43 @@ internal static partial class ComApi
     public static Task<ApiResponse<bool>> IsMobileHotspotActiveAsync() => Task.Run(() =>
     {
         try { return ApiResponse<bool>.Ok(RunOnSta(MobileHotspotInterop.ReadActive)); }
-        catch (Exception ex) { return ApiResponse<bool>.Fail(ex.Message, ex.HResult, ApiErrorSource.Com, ex); }
+        catch (Exception ex)
+        {
+            string message = CoreErrorPresenter.ResolveRuntimeMessage(ex);
+            return ApiResponse<bool>.Fail(message, ex.HResult, ApiErrorSource.Com, ex);
+        }
     });
 
     private static partial class MobileHotspotInterop
     {
+        private const int HrErrorServiceNotActive = unchecked((int)0x80070426);
+        private const int HrErrorServiceDoesNotExist = unchecked((int)0x80070424);
+        private const int HrErrorModNotFound = unchecked((int)0x8007007E);
+        private const int HrErrorProcNotFound = unchecked((int)0x8007007F);
+        private const int HrClassNotReg = unchecked((int)0x80040154);
+        private const uint ScManagerConnect = 0x0001;
+        private const uint ServiceQueryStatus = 0x0004;
+        private const uint ServiceStopped = 0x00000001;
+        private const int ErrorServiceDoesNotExist = 1060;
+
+        private static bool IsHotspotServiceOrRuntimeUnavailableHr(int hr) => hr is
+            HrErrorServiceNotActive or
+            HrErrorServiceDoesNotExist or
+            HrErrorModNotFound or
+            HrErrorProcNotFound or
+            HrClassNotReg;
+
         // Windows SDK ABI: INetworkInformationStatics / IVectorView<ConnectionProfile> /
         // INetworkOperatorTetheringManagerStatics2 / INetworkOperatorTetheringManager.
         // 使用原生 WinRT ABI，保持现有目标框架；本类不包含 Start/StopTethering 调用。
         public static unsafe bool ReadActive()
         {
+            // 先只读检查 Windows Mobile Hotspot Service (icssvc)：
+            // 1) 若服务未安装（如 Windows Server）或已停止，则移动热点不可能处于开启状态，直接返回 false；
+            // 2) 避免 WinRT 激活 NetworkOperatorTetheringManager 反而按需唤醒 icssvc，随后在无 WlanSvc 的有线宿主上因 0x80070426 失败。
+            if (IsServiceStoppedOrMissing("icssvc"))
+                return false;
+
             Marshal.ThrowExceptionForHR(RoInitialize(0));
             nint information = 0, factory = 0, profiles = 0;
             try
@@ -123,6 +150,7 @@ internal static partial class ComApi
                 uint count = 0;
                 Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(profiles, 7))(profiles, &count));
                 Exception? error = null;
+                bool sawUnavailable = false;
                 for (uint i = 0; i < count; i++)
                 {
                     nint profile = 0, manager = 0;
@@ -137,13 +165,66 @@ internal static partial class ComApi
                         if (state is 1 or 3) return true; // On / InTransition
                         error = new InvalidOperationException("Mobile hotspot state is unknown.");
                     }
+                    catch (COMException ex) when (IsHotspotServiceOrRuntimeUnavailableHr(ex.HResult))
+                    {
+                        sawUnavailable = true;
+                        error = ex;
+                    }
                     catch (Exception ex) { error = ex; }
                     finally { Release(manager); Release(profile); }
                 }
-                // 读取失败不能等同于热点关闭。
+                // 即使 icssvc 已被其他进程按需唤醒并处于空闲运行态，若无线服务（WlanSvc）与蓝牙服务（bthserv）均未运行，
+                // 且 WinRT 明确返回服务/入口不可用或无可用 profile，则宿主机不可能正在广播移动热点。
+                if ((sawUnavailable || count == 0) && CanConfirmHotspotInactiveByServices())
+                    return false;
+                // 其余读取失败或服务状态不明时，绝不把未知当作热点关闭。
                 throw error ?? new InvalidOperationException("No connection profile is available to check mobile hotspot state.");
             }
+            catch (COMException ex) when (IsHotspotServiceOrRuntimeUnavailableHr(ex.HResult) && CanConfirmHotspotInactiveByServices())
+            {
+                return false;
+            }
+            catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException && CanConfirmHotspotInactiveByServices())
+            {
+                return false;
+            }
             finally { Release(profiles); Release(factory); Release(information); RoUninitialize(); }
+        }
+
+        private static bool CanConfirmHotspotInactiveByServices() =>
+            IsServiceStoppedOrMissing("icssvc")
+            || (IsServiceStoppedOrMissing("WlanSvc") && IsServiceStoppedOrMissing("bthserv"));
+
+        private static bool IsServiceStoppedOrMissing(string serviceName)
+        {
+            nint scm = OpenSCManagerW(null, null, ScManagerConnect);
+            if (scm == 0) return false;
+            try
+            {
+                nint service = OpenServiceW(scm, serviceName, ServiceQueryStatus);
+                if (service == 0)
+                    return Marshal.GetLastPInvokeError() == ErrorServiceDoesNotExist;
+                try
+                {
+                    if (!QueryServiceStatus(service, out SERVICE_STATUS status))
+                        return false;
+                    return status.CurrentState == ServiceStopped;
+                }
+                finally { _ = CloseServiceHandle(service); }
+            }
+            finally { _ = CloseServiceHandle(scm); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SERVICE_STATUS
+        {
+            public uint ServiceType;
+            public uint CurrentState;
+            public uint ControlsAccepted;
+            public uint Win32ExitCode;
+            public uint ServiceSpecificExitCode;
+            public uint CheckPoint;
+            public uint WaitHint;
         }
 
         private static unsafe nint Slot(nint instance, int index) => (*(nint**)instance)[index];
@@ -165,6 +246,20 @@ internal static partial class ComApi
         [LibraryImport("combase.dll", StringMarshalling = StringMarshalling.Utf16)] private static partial int WindowsCreateString(string source, int length, out nint value);
         [LibraryImport("combase.dll")] private static partial int WindowsDeleteString(nint value);
         [LibraryImport("combase.dll")] private static partial int RoGetActivationFactory(nint name, ref Guid iid, out nint factory);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [LibraryImport("advapi32.dll", EntryPoint = "OpenSCManagerW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+        private static partial nint OpenSCManagerW(string? machineName, string? databaseName, uint desiredAccess);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [LibraryImport("advapi32.dll", EntryPoint = "OpenServiceW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+        private static partial nint OpenServiceW(nint scmHandle, string serviceName, uint desiredAccess);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [LibraryImport("advapi32.dll", EntryPoint = "QueryServiceStatus", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool QueryServiceStatus(nint serviceHandle, out SERVICE_STATUS serviceStatus);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [LibraryImport("advapi32.dll", EntryPoint = "CloseServiceHandle", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CloseServiceHandle(nint handle);
     }
 
     // Serialize ICS calls on a native STA message pump.

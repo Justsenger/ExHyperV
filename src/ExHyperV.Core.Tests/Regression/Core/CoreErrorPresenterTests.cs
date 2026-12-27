@@ -134,6 +134,34 @@ public sealed class CoreErrorPresenterTests
         }
     }
 
+    [TestMethod]
+    public void Presenter_TranslatesBareNativeAotRuntimeResourceKeysInsteadOfLeakingArgComException()
+    {
+        var en = CultureInfo.GetCultureInfo("en-US");
+        var zh = CultureInfo.GetCultureInfo("zh-CN");
+        var comEx = new System.Runtime.InteropServices.COMException("Arg_COMException", unchecked((int)0x80070426));
+
+        var presentedEn = CoreErrorPresenter.PresentException(comEx, culture: en);
+        Assert.IsFalse(presentedEn.Summary.Contains("Arg_COMException", StringComparison.Ordinal));
+        Assert.IsFalse(presentedEn.Detail.Contains("Arg_COMException", StringComparison.Ordinal));
+        StringAssert.Contains(presentedEn.Detail, "service has not been started");
+
+        var presentedZh = CoreErrorPresenter.PresentException(comEx, culture: zh);
+        Assert.IsFalse(presentedZh.Summary.Contains("Arg_COMException", StringComparison.Ordinal));
+        Assert.IsFalse(presentedZh.Detail.Contains("Arg_COMException", StringComparison.Ordinal));
+        StringAssert.Contains(presentedZh.Detail, "服务尚未启动");
+
+        var runtimeMsgEn = CoreErrorPresenter.ResolveRuntimeMessage(comEx, en);
+        StringAssert.Contains(runtimeMsgEn, "service has not been started");
+        Assert.IsFalse(runtimeMsgEn.Contains("Arg_COMException", StringComparison.Ordinal));
+
+        var wrapped = new InvalidOperationException("Cannot confirm mobile hotspot state: Arg_COMException", comEx);
+        var wrappedEn = CoreErrorPresenter.PresentException(wrapped, culture: en);
+        Assert.IsFalse(wrappedEn.Summary.Contains("Arg_COMException", StringComparison.Ordinal));
+        Assert.IsFalse(wrappedEn.Detail.Contains("Arg_COMException", StringComparison.Ordinal));
+        AssertNoForbiddenPunctuation(wrappedEn.Summary);
+    }
+
     private static void AssertNoForbiddenPunctuation(string text)
     {
         Assert.IsFalse(text.Contains(';'), $"Found ASCII semicolon in: {text}");

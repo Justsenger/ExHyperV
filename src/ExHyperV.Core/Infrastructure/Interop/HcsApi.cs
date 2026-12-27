@@ -143,6 +143,11 @@ internal static class HcsApi
                 return ApiResponse<List<HcsCpuGroupDetail>>.Fail(
                     ex.Message, ex.HResult, ApiErrorSource.Com, ex);
             }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return ApiResponse<List<HcsCpuGroupDetail>>.Fail(
+                    ex.Message, ex.HResult, ApiErrorSource.Hcs, ex, ApiErrorKind.Unsupported);
+            }
             catch (JsonException ex)
             {
                 return ApiResponse<List<HcsCpuGroupDetail>>.Fail(
@@ -179,6 +184,11 @@ internal static class HcsApi
             {
                 return ApiResponse<List<HcsLogicalProcessor>>.Fail(
                     ex.Message, ex.HResult, ApiErrorSource.Com, ex);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return ApiResponse<List<HcsLogicalProcessor>>.Fail(
+                    ex.Message, ex.HResult, ApiErrorSource.Hcs, ex, ApiErrorKind.Unsupported);
             }
             catch (JsonException ex)
             {
@@ -237,6 +247,10 @@ internal static class HcsApi
             {
                 return ApiResponse.Fail(ex.Message, ex.HResult, ApiErrorSource.Com, ex);
             }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return ApiResponse.Fail(ex.Message, ex.HResult, ApiErrorSource.Hcs, ex, ApiErrorKind.Unsupported);
+            }
             catch (Exception ex)
             {
                 return ApiResponse.Fail(ex.Message, -1, ApiErrorSource.None, ex, ApiErrorKind.OutcomeUnknown);
@@ -280,6 +294,10 @@ internal static class HcsApi
             catch (COMException ex)
             {
                 return ApiResponse.Fail(ex.Message, ex.HResult, ApiErrorSource.Com, ex);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return ApiResponse.Fail(ex.Message, ex.HResult, ApiErrorSource.Hcs, ex, ApiErrorKind.Unsupported);
             }
             catch (Exception ex)
             {
@@ -330,6 +348,10 @@ internal static class HcsApi
             catch (COMException ex)
             {
                 return ApiResponse.Fail(ex.Message, ex.HResult, ApiErrorSource.Com, ex);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return ApiResponse.Fail(ex.Message, ex.HResult, ApiErrorSource.Hcs, ex, ApiErrorKind.Unsupported);
             }
             catch (Exception ex)
             {

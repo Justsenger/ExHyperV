@@ -1660,6 +1660,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
             var psi = new ProcessStartInfo(shellExe)
             {
                 Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{harnessPath}\"",
+                WorkingDirectory = Path.GetTempPath(),
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,

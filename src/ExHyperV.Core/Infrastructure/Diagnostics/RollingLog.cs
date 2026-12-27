@@ -241,11 +241,12 @@ internal sealed class RollingLog : IDisposable
             queue = null;
             while (submitting != 0) Monitor.Wait(admission);
         }
-        // All admitted critical writers have enqueued. The last barrier also makes normal shutdown durable.
-        pending.Add(new(null, null, NewCompletion(), HardFlush: true));
+        // All admitted critical writers have enqueued. Flush managed buffers to the OS page cache
+        // without blocking shutdown on synchronous FlushFileBuffers under heavy host disk load.
+        pending.Add(new(null, null, NewCompletion(), HardFlush: false));
         pending.CompleteAdding();
-        worker!.Join();
-        pending.Dispose();
+        bool exited = worker!.Join(1000);
+        if (exited) pending.Dispose();
         worker = null;
         mode = DiagnosticMode.Off;
     }

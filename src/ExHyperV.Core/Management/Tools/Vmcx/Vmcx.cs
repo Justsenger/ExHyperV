@@ -85,13 +85,41 @@ namespace ExHyperV.Vmcx
             return ReadVerified(full);
         }
         internal static VmcxDocument ReadVerified(string path)
-            => ReadVerified(path, static (snapshot, owner) =>
+        {
+            byte[] bytes = ReadConsistentBytes(path, out string hash, out long length, out string identity);
+            return new VmcxDocument(path, hash, length, identity, owner => VmDataStoreReader.ReadEntriesFromBuffer(bytes, owner));
+        }
+
+        private static byte[] ReadConsistentBytes(string path, out string hash, out long length, out string identity)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                using var apartment = new VmcxStore.Apartment();
-                using var native = VmcxStore.Open(snapshot);
-                using var locked = native.BeginWrite();
-                return native.ReadEntries(owner);
-            });
+                if (attempt > 0)
+                    System.Threading.Thread.Sleep(15);
+
+                using var source = VmcxFileIO.OpenSource(path);
+                identity = HostDiskResource.Image(source.SafeFileHandle);
+                length = source.Length;
+                if (length > MaximumLength)
+                    throw new NotSupportedException(SR.Vmcx_FileExceeds256Mib);
+                if (length <= 0)
+                    throw new IOException("VMCX file is empty.");
+
+                string beforeHash = VmcxFileIO.HashFile(source);
+                byte[] buffer = new byte[checked((int)length)];
+                source.Position = 0;
+                source.ReadExactly(buffer);
+                string bufferHash = Convert.ToHexString(SHA256.HashData(buffer));
+                if (bufferHash == beforeHash && VmcxFileIO.HashFile(source) == beforeHash)
+                {
+                    VmcxFileIO.VerifyPathIdentity(path, identity, SR.Vmcx_FileChangedDuringRead);
+                    hash = beforeHash;
+                    return buffer;
+                }
+            }
+
+            throw new IOException(SR.Vmcx_FileChangedDuringRead);
+        }
 
         internal static VmcxDocument ReadVerified(string path, Func<string, Guid, List<VmcxEntry>> readEntries)
         {
@@ -1405,8 +1433,50 @@ namespace ExHyperV.Vmcx.Internal
                 string token = Guid.NewGuid().ToString("N");
                 string path = parent + "/" + node.Key + "[" + selectorKey + "=\"" + token + "\"]";
                 store.DoSetString(path + "/" + anchor, "");
-                foreach (var value in content.Where(e => e.Value is not null && !e.IsSelector))
-                    store.SetValue(path + "/" + value.Key, value.Value!);
+                foreach (var group in content.Where(e => e.Value is not null && !e.IsSelector)
+                    .GroupBy(e => e.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    var items = group.ToArray();
+                    if (items.Length == 1)
+                    {
+                        store.SetValue(path + "/" + items[0].Key, items[0].Value!);
+                        continue;
+                    }
+                    // 同容器下允许存在多个同名值节点（例如网卡开启 VLAN / MAC 欺骗 / 带宽后的多个 Connection/Features/Id）。
+                    // IKeyValueStore.Set* 按路径覆写同一键，需经原生 ReadFromStream(XML) 逐个导入单根元素以无损保留全部兄弟值节点。
+                    foreach (var value in items)
+                    {
+                        string xmlType = value.Value!.Type switch
+                        {
+                            VmcxValueType.Integer => "integer",
+                            VmcxValueType.UnsignedInteger => "uinteger",
+                            VmcxValueType.Double => "real",
+                            VmcxValueType.String => "string",
+                            VmcxValueType.Raw => "bytes",
+                            VmcxValueType.Boolean => "bool",
+                            _ => throw new NotSupportedException(SR.Vmcx_UnknownValueType)
+                        };
+                        string xmlText = value.Value.Type switch
+                        {
+                            VmcxValueType.Boolean => value.Value.GetBoolean() ? "True" : "False",
+                            VmcxValueType.Raw => Convert.ToBase64String(value.Value.GetRaw()),
+                            _ => value.Value.Text
+                        };
+                        using var xml = new MemoryStream();
+                        using (var writer = XmlWriter.Create(xml, new XmlWriterSettings
+                        {
+                            Encoding = Encoding.Unicode,
+                            OmitXmlDeclaration = true
+                        }))
+                        {
+                            writer.WriteStartElement(value.Key);
+                            writer.WriteAttributeString("type", xmlType);
+                            writer.WriteString(xmlText);
+                            writer.WriteEndElement();
+                        }
+                        store.ImportXml(xml.ToArray(), path);
+                    }
+                }
                 foreach (var child in content.Where(e => e.IsContainer)) Write(child, path);
                 store.DoRemove(path + "/" + anchor);
                 if (selector is null)
@@ -1520,7 +1590,7 @@ namespace ExHyperV.Vmcx.Internal
         {
             ReparsePointSafety.EnsureNoReparseAncestors(path);
             // Repeated hashes must read the file again when another handle can write to it.
-            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1);
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1);
         }
 
         internal static FileStream OpenVerifiedSource(VmcxDocument document)
