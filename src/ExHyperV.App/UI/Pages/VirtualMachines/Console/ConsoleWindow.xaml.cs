@@ -64,7 +64,6 @@ public sealed partial class ConsoleWindow : Window
         SetTitleBar(DragSpace);
         ApplyTaskbarIdentity();
         windowed = (OverlappedPresenter)AppWindow.Presenter;
-        AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
         theme = ThemeSettings.CreateForWindowId(AppWindow.Id);
@@ -74,6 +73,7 @@ public sealed partial class ConsoleWindow : Window
         L10n.LanguageChanged += OnLanguage;
         Root.RequestedTheme = Appearance.Settings.Theme;
         SyncNativeTheme();
+        UpdateTitleBarTheme();
         TitleStrip.PointerEntered += (_, _) => HandlePointerLeftSurface();
         Capsule.PointerEntered += (_, _) => HandlePointerLeftSurface();
         var topBarPressed = new PointerEventHandler((_, _) => HandleTopBarPointerPressed());
@@ -668,6 +668,7 @@ public sealed partial class ConsoleWindow : Window
     {
         Root.RequestedTheme = Appearance.Settings.Theme;
         SyncNativeTheme();
+        UpdateTitleBarTheme();
         Render();
     }
 
@@ -678,7 +679,42 @@ public sealed partial class ConsoleWindow : Window
     {
         Appearance.UpdatePalette(Root.ActualTheme, theme.HighContrast);
         SyncNativeTheme();
+        UpdateTitleBarTheme();
         if (!closing) Render();
+    }
+
+    private void UpdateTitleBarTheme()
+    {
+        bool light = Root.ActualTheme == ElementTheme.Light;
+        bool highContrast = theme.HighContrast;
+        var fg = highContrast
+            ? ThemeHelper.ThemeColor(Root.ActualTheme, "TextFillColorPrimaryBrush")
+            : light
+                ? Windows.UI.Color.FromArgb(255, 25, 25, 25)
+                : Microsoft.UI.Colors.White;
+        var disabledFg = highContrast
+            ? ThemeHelper.ThemeColor(Root.ActualTheme, "TextFillColorDisabledBrush")
+            : light
+                ? Windows.UI.Color.FromArgb(92, 0, 0, 0)
+                : Windows.UI.Color.FromArgb(98, 255, 255, 255);
+        AppWindow.TitleBar.ButtonForegroundColor = fg;
+        AppWindow.TitleBar.ButtonHoverForegroundColor = fg;
+        AppWindow.TitleBar.ButtonPressedForegroundColor = fg;
+        byte inactive = light ? (byte)121 : (byte)153;
+        AppWindow.TitleBar.ButtonInactiveForegroundColor = highContrast
+            ? fg
+            : Windows.UI.Color.FromArgb(255, inactive, inactive, inactive);
+        AppWindow.TitleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, light ? (byte)230 : (byte)55, light ? (byte)230 : (byte)55, light ? (byte)230 : (byte)55);
+        AppWindow.TitleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, light ? (byte)215 : (byte)45, light ? (byte)215 : (byte)45, light ? (byte)215 : (byte)45);
+
+        var fgBrush = new SolidColorBrush(fg);
+        var disabledBrush = new SolidColorBrush(disabledFg);
+        TitleStrip.Resources["SubtleButtonForeground"] = fgBrush;
+        TitleStrip.Resources["SubtleButtonForegroundPointerOver"] = fgBrush;
+        TitleStrip.Resources["SubtleButtonForegroundPressed"] = fgBrush;
+        TitleStrip.Resources["SubtleButtonForegroundDisabled"] = disabledBrush;
+        foreach (Button button in new[] { Switcher, Power, PowerDrop, Resolution, Zoom, SessionMode, Audio, Mic, Sas, Fps, Screenshot, Fullscreen })
+            button.Foreground = fgBrush;
     }
 
     private void SyncNativeTheme() => NativeTheme.Sync(

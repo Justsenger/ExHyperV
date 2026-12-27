@@ -23,11 +23,15 @@ public sealed partial class ConsoleWindow
     private static readonly (int Width, int Height)[] Resolutions =
         [(3840, 2160), (2560, 1440), (1920, 1080), (1600, 900), (1280, 720), (1024, 768), (800, 600)];
     private static readonly SolidColorBrush SelectedFill = new(Color.FromArgb(38, 150, 150, 150));
+    private static readonly SolidColorBrush LightSelectedFill = new(Color.FromArgb(22, 0, 0, 0));
     private static readonly SolidColorBrush ReadoutForeground = new(Color.FromArgb(184, 255, 255, 255));
+    private static readonly SolidColorBrush LightReadoutForeground = new(Color.FromArgb(165, 0, 0, 0));
     private static readonly SolidColorBrush DangerRedBrush = new(Color.FromArgb(255, 232, 17, 35));
     private static readonly SolidColorBrush VideoBackdrop = new(Color.FromArgb(255, 13, 13, 13));
     private static readonly SolidColorBrush TitleChromeBackdrop = new(Color.FromArgb(173, 32, 32, 32));
     private static readonly SolidColorBrush TransparentBackdrop = new(Color.FromArgb(0, 0, 0, 0));
+    private SolidColorBrush TitleSelectedFill => Root.ActualTheme == ElementTheme.Light ? LightSelectedFill : SelectedFill;
+    private SolidColorBrush TitleReadoutForeground => Root.ActualTheme == ElementTheme.Light ? LightReadoutForeground : ReadoutForeground;
     private bool SavePrimary => Appearance.Settings.DefaultPowerAction == "Save";
     private VmPowerAction PrimaryPower => powerState != VmState.Running ? VmPowerAction.Start :
         SavePrimary ? VmPowerAction.Save : VmPowerAction.Stop;
@@ -100,7 +104,8 @@ public sealed partial class ConsoleWindow
         Resolution.IsEnabled = CapsuleResolution.IsEnabled = canResize;
         if (!canResize && displayedSize != null)
         {
-            ResolutionLabel.Foreground = CapsuleResolutionLabel.Foreground = ReadoutForeground;
+            ResolutionLabel.Foreground = TitleReadoutForeground;
+            CapsuleResolutionLabel.Foreground = ReadoutForeground;
         }
         else
         {
@@ -138,7 +143,8 @@ public sealed partial class ConsoleWindow
         bool micLive = micReady && capture!.IsEnabled;
         Mic.IsEnabled = CapsuleMic.IsEnabled = micReady;
         MicIcon.Glyph = CapsuleMicIcon.Glyph = micLive ? "\uE720" : "\uF781";
-        Mic.Background = CapsuleMic.Background = micLive ? SelectedFill : null;
+        Mic.Background = micLive ? TitleSelectedFill : null;
+        CapsuleMic.Background = micLive ? SelectedFill : null;
         string micTip = L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
             : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
         Tip(Mic, micTip);
@@ -163,7 +169,7 @@ public sealed partial class ConsoleWindow
         bool showingState = !connecting && !connected;
         Viewport.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         Overlay.Background = showingState ? TransparentBackdrop : VideoBackdrop;
-        TitleStrip.Background = showingState && Root.ActualTheme == ElementTheme.Dark ? TransparentBackdrop : TitleChromeBackdrop;
+        TitleStrip.Background = showingState || Root.ActualTheme == ElementTheme.Light ? TransparentBackdrop : TitleChromeBackdrop;
         StateCard.Visibility = ShowWhen(showingState);
         bool isResumeState = view == View.Stopped && powerState is VmState.Saved or VmState.Suspended;
         StateIcon.Opacity = view == View.Disabled ? 0.45 : 1.0;
@@ -304,7 +310,7 @@ public sealed partial class ConsoleWindow
 
     private void UpdateFpsOverlay(bool connected)
     {
-        Fps.Background = fpsVisible && connected ? SelectedFill : null;
+        Fps.Background = fpsVisible && connected ? TitleSelectedFill : null;
         FpsBadge.Visibility = ShowWhen(!closing && fpsVisible && connected);
         FpsText.Text = !fpsVisible
             ? ""
