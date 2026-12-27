@@ -65,6 +65,11 @@ internal sealed partial record AppearanceSettings
     public bool AutoCheckUpdate { get; init; } = true;
     public string DefaultPowerAction { get; init; } = "Shutdown";
     public int? ConsoleFullscreenBarMask { get; init; }
+    public bool ConsoleFullscreenBarPinned { get; init; } = true;
+    /// <summary>-1 is the left edge, 0 the center and 1 the right edge.</summary>
+    public double ConsoleFullscreenBarPosition { get; init; }
+    /// <summary>Opacity in percent while the pointer is not over the bar.</summary>
+    public int ConsoleFullscreenBarOpacity { get; init; } = 100;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, VmConsolePreference>? VmConsolePreferences { get; init; }
