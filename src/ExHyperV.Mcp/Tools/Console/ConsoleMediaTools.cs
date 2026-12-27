@@ -82,7 +82,7 @@ public sealed class ConsoleMediaTools
         string? raw = fmt == "html" ? current.Html : current.Text;
         int totalLength = raw?.Length ?? 0;
         bool truncated = raw is not null && raw.Length > maxLength;
-        string? output = truncated ? raw![..maxLength] : raw;
+        string? output = truncated ? TruncateClipboard(raw!, maxLength) : raw;
 
         return ToolReply.Result(new
         {
@@ -100,6 +100,12 @@ public sealed class ConsoleMediaTools
             updated = updated || current.UpdateCount > baseline
         });
     });
+
+    private static string TruncateClipboard(string value, int limit)
+    {
+        if (char.IsHighSurrogate(value[limit - 1])) limit--;
+        return value[..limit];
+    }
 
     [McpServerTool(Name = "console_clipboard_set", Title = "Write VM Clipboard Text", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Write plain text (and optional HTML Format payload) into the VM clipboard under RdpEnhanced without modifying the host system clipboard.")]

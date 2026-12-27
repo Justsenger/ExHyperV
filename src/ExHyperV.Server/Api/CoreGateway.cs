@@ -79,6 +79,11 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         var operation = execution.Start(current => execution.InvokeAsync(request.ApiId, request.Arguments, request.TargetObjectId,
             request.TypeArguments, request.MethodArguments, current), request.RetainResult || member is ConstructorInfo, request.ApiId, transient: !request.Background);
         if (request.Background) return Results.Accepted($"/api/v1/operations/{operation.Id}", new { operationId = operation.Id });
+        return await CompleteCallAsync(operation, abort);
+    }
+
+    internal async Task<IResult> CompleteCallAsync(ApiOperation operation, CancellationToken abort)
+    {
         using var registration = abort.Register(() => execution.CancelIfRunning(operation.Id));
         OperationResult result;
         try { result = await operation.Task; }
@@ -86,7 +91,13 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         {
             if (operation.FinalState != "RequiresVerification") execution.ReleaseCompleted(operation);
         }
-        return ServerJson.JsonResult(new CallOperationReply(
+        bool retained = operation.Transient && operation.RetainResult;
+        if (retained && abort.IsCancellationRequested)
+        {
+            await execution.DiscardResultAsync(operation);
+            abort.ThrowIfCancellationRequested();
+        }
+        var reply = ServerJson.JsonResult(new CallOperationReply(
                 operation.Id,
                 result.Success,
                 result.Result,
@@ -99,6 +110,28 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
                 result.ErrorSource),
             statusCode: result.ErrorKind switch { "InvalidArgument" => 400, "AccessDenied" => 403, "NotFound" => 404,
                 "InvalidState" or "Conflict" => 409, _ => 200 });
+        return retained ? new RetainedReply(reply, execution, operation, abort) : reply;
+    }
+
+    private sealed class RetainedReply(IResult reply, ApiExecution execution, ApiOperation operation, CancellationToken abort) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext context)
+        {
+            try
+            {
+                abort.ThrowIfCancellationRequested();
+                context.RequestAborted.ThrowIfCancellationRequested();
+                await reply.ExecuteAsync(context);
+                // JSON writers can complete normally after a client disconnect.
+                abort.ThrowIfCancellationRequested();
+                context.RequestAborted.ThrowIfCancellationRequested();
+            }
+            catch
+            {
+                await execution.DiscardResultAsync(operation);
+                throw;
+            }
+        }
     }
 
     internal async Task<object> Access(AccessRequest request, bool write, CancellationToken cancellation)

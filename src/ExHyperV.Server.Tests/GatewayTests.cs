@@ -19,6 +19,110 @@ public sealed class GatewayTests
     [TestCleanup] public void Cleanup() => TestStorage.Delete(directory);
 
     [TestMethod]
+    public async Task CancelledSynchronousCallDisposesOnlyItsUndeliveredResults()
+    {
+        await using var host = await SocketHost.Start();
+        var objects = host.App.Services.GetRequiredService<ApiObjects>();
+        var execution = host.App.Services.GetRequiredService<ApiExecution>();
+        var gateway = host.App.Services.GetRequiredService<CoreGateway>();
+        var existing = new RuntimeTests.Resource();
+        Guid original = objects.Add(existing);
+        using var abort = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fresh = new RuntimeTests.Resource();
+        var operation = execution.Start(async _ =>
+        {
+            started.SetResult();
+            await finish.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            return new { existing, fresh, bytes = new byte[65537] };
+        }, retainResult: true, transient: true);
+        var delivery = gateway.CompleteCallAsync(operation, abort.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        abort.Cancel();
+        finish.SetResult();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => delivery);
+        Assert.AreEqual(1, fresh.DisposeCount);
+        Assert.AreEqual(0, existing.DisposeCount);
+        Assert.AreEqual(1, objects.Count);
+        Assert.AreSame(existing, objects.Get(original));
+        Assert.Throws<ArgumentException>(() => execution.Get(operation.Id));
+    }
+
+    [TestMethod]
+    public async Task CancelledRetainedCallKeepsVerificationDetailsWithoutObjectHandles()
+    {
+        await using var host = await SocketHost.Start();
+        var objects = host.App.Services.GetRequiredService<ApiObjects>();
+        var execution = host.App.Services.GetRequiredService<ApiExecution>();
+        var gateway = host.App.Services.GetRequiredService<CoreGateway>();
+        using var abort = new CancellationTokenSource();
+        var failure = ExHyperV.Tools.ApiResponse.Fail(ExHyperV.Server.Localization.L.Get("Common_VerifyResourceState"),
+            kind: ExHyperV.Tools.ApiErrorKind.OutcomeUnknown);
+        var operation = execution.Start(_ => Task.FromResult<object?>(failure), retainResult: true, transient: true);
+        var reply = await gateway.CompleteCallAsync(operation, abort.Token);
+        Assert.AreEqual(1, objects.Count);
+        abort.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => reply.ExecuteAsync(new DefaultHttpContext()));
+        Assert.AreEqual(0, objects.Count);
+        var status = JsonSerializer.SerializeToElement(execution.Status(operation.Id, 1));
+        Assert.AreEqual("RequiresVerification", status.GetProperty("state").GetString());
+        var receipt = status.GetProperty("result");
+        Assert.AreEqual("OutcomeUnknown", receipt.GetProperty("ErrorKind").GetString());
+        var details = receipt.GetProperty("Result");
+        Assert.IsFalse(details.TryGetProperty("$handle", out _));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(details.GetProperty("Error").GetString()));
+    }
+
+    [TestMethod]
+    public async Task CancelledReplyKeepsAnIdentityAlsoReturnedByABackgroundOperation()
+    {
+        await using var host = await SocketHost.Start();
+        var objects = host.App.Services.GetRequiredService<ApiObjects>();
+        var execution = host.App.Services.GetRequiredService<ApiExecution>();
+        var gateway = host.App.Services.GetRequiredService<CoreGateway>();
+        using var abort = new CancellationTokenSource();
+        var shared = new RuntimeTests.Resource();
+        var sync = execution.Start(_ => Task.FromResult<object?>(shared), retainResult: true, transient: true);
+        var reply = await gateway.CompleteCallAsync(sync, abort.Token);
+        var background = execution.Start(_ => Task.FromResult<object?>(shared), retainResult: true);
+        var result = await background.Task;
+        Guid handle = JsonSerializer.SerializeToElement(result.Result).GetProperty("$handle").GetGuid();
+        abort.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => reply.ExecuteAsync(new DefaultHttpContext()));
+        Assert.AreSame(shared, objects.Get(handle));
+        Assert.AreEqual(0, shared.DisposeCount);
+        await objects.ReleaseAsync(handle);
+        Assert.AreEqual(1, shared.DisposeCount);
+    }
+
+    [TestMethod]
+    public async Task RetainedResultBelongsToClientOnlyAfterResponseWrite()
+    {
+        await using var host = await SocketHost.Start();
+        var objects = host.App.Services.GetRequiredService<ApiObjects>();
+        var gateway = host.App.Services.GetRequiredService<CoreGateway>();
+        var request = new CallRequest("M:ExHyperV.Services.VmQueryService.#ctor", null, default, RetainResult: true);
+        using var abort = new CancellationTokenSource();
+        var reply = await gateway.Call(request, abort.Token);
+        Assert.AreEqual(1, objects.Count);
+        abort.Cancel();
+        var context = new DefaultHttpContext { RequestServices = host.App.Services, RequestAborted = abort.Token };
+        await Assert.ThrowsAsync<OperationCanceledException>(() => reply.ExecuteAsync(context));
+        Assert.AreEqual(0, objects.Count);
+
+        using var delivered = new CancellationTokenSource();
+        using var body = new MemoryStream();
+        context.RequestAborted = delivered.Token;
+        context.Response.Body = body;
+        await (await gateway.Call(request, delivered.Token)).ExecuteAsync(context);
+        delivered.Cancel();
+        Guid handle = JsonSerializer.Deserialize<JsonElement>(body.ToArray()).GetProperty("result").GetProperty("$handle").GetGuid();
+        Assert.IsInstanceOfType<VmQueryService>(objects.Get(handle));
+        await objects.ReleaseAsync(handle);
+    }
+
+    [TestMethod]
     public async Task SynchronousCallsReleaseSlotsAndPreserveBackgroundResult()
     {
         await using var host = await SocketHost.Start(args: ["--toolsets", "console"]);

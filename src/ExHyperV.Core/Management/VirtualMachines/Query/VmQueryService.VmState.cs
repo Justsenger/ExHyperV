@@ -16,8 +16,15 @@ namespace ExHyperV.Services
             var result = await WmiApi.QueryFirstAsync(
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
-            return result.IsEmpty
-                ? ApiResponse<VmState>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
+            return RequireVmResult(vmId, result);
+        }
+
+        internal static ApiResponse<T> RequireVmResult<T>(Guid vmId, ApiResponse<T> result)
+        {
+            if (!result.IsEmpty) return result;
+            string id = vmId.ToString("D");
+            return ApiResponse<T>.Fail(string.Format(SR.Error_Net_VmNotFound, id), kind: ApiErrorKind.NotFound)
+                .WithDiagnostic(CoreErrorCode.NotFound, id);
         }
 
         /// <summary>按稳定身份检查虚拟机是否处于完全关机状态。</summary>
@@ -40,8 +47,7 @@ namespace ExHyperV.Services
             var result = await WmiApi.QueryFirstAsync(
                 $"SELECT ConfigurationDataRoot FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => obj.Required<string>("ConfigurationDataRoot"), WmiScope.HyperV);
-            return result.IsEmpty
-                ? ApiResponse<string>.Fail(SR.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
+            return RequireVmResult(vmId, result);
         }
 
         internal async Task<string> GetVmStateAsync(string vmName)

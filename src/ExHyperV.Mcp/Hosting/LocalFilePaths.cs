@@ -20,20 +20,26 @@ internal static partial class LocalFilePaths
         return Path.GetFullPath(path);
     }
 
-    internal static string ValidateIsoSource(string path, IReadOnlyList<string>? roots)
+    internal static string ValidateIsoSource(string path, IReadOnlyList<string>? roots) =>
+        ValidateSource(path, roots, "Iso_PathNotAllowed");
+
+    internal static string ValidateVhdSource(string path, IReadOnlyList<string>? roots) =>
+        ValidateSource(path, roots, "Vhd_PathNotAllowed");
+
+    private static string ValidateSource(string path, IReadOnlyList<string>? roots, string deniedKey)
     {
-        string full = NormalizeIsoSource(path, roots);
+        string full = NormalizeSource(path, roots, deniedKey);
         // Inspect ancestors before the leaf so checking attributes never follows a rejected junction.
-        CheckComponents(full);
+        CheckComponents(full, deniedKey);
         return full;
     }
 
-    private static string NormalizeIsoSource(string path, IReadOnlyList<string>? roots)
+    private static string NormalizeSource(string path, IReadOnlyList<string>? roots, string deniedKey)
     {
         string full = Normalize(path);
-        CheckRawTrailingDotOrSpace(path);
+        CheckRawTrailingDotOrSpace(path, deniedKey);
         if (roots is { Count: > 0 } && !roots.Any(root => IsWithinRoot(full, Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)))
-            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+            throw new UnauthorizedAccessException(L.Format(deniedKey, path));
         return full;
     }
 
@@ -44,20 +50,26 @@ internal static partial class LocalFilePaths
             || full.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + '\\', comparison);
     }
 
-    internal static IsoSource OpenIsoSource(string path, IReadOnlyList<string>? roots, bool destinationDirectory = false)
+    internal static IsoSource OpenIsoSource(string path, IReadOnlyList<string>? roots, bool destinationDirectory = false) =>
+        OpenSource(path, roots, "Iso_PathNotAllowed", destinationDirectory);
+
+    internal static IsoSource OpenVhdDirectory(string path, IReadOnlyList<string>? roots) =>
+        OpenSource(path, roots, "Vhd_PathNotAllowed", destinationDirectory: false);
+
+    private static IsoSource OpenSource(string path, IReadOnlyList<string>? roots, string deniedKey, bool destinationDirectory)
     {
-        string full = Path.TrimEndingDirectorySeparator(NormalizeIsoSource(path, roots));
-        var source = OpenIsoPath(full, destinationDirectory);
+        string full = Path.TrimEndingDirectorySeparator(NormalizeSource(path, roots, deniedKey));
+        var source = OpenIsoPath(full, deniedKey, destinationDirectory);
         try
         {
             if (destinationDirectory && !source.IsDirectory) throw new DirectoryNotFoundException();
             if (roots is null || roots.Count == 0) return source;
             foreach (string root in roots.Select(Path.GetFullPath).Where(root => IsWithinRoot(full, root, StringComparison.OrdinalIgnoreCase)))
             {
-                using var allowed = OpenIsoPath(Path.TrimEndingDirectorySeparator(Normalize(root)));
+                using var allowed = OpenIsoPath(Path.TrimEndingDirectorySeparator(Normalize(root)), deniedKey);
                 if (IsWithinRoot(source.Path, allowed.Path, StringComparison.Ordinal)) return source;
             }
-            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+            throw new UnauthorizedAccessException(L.Format(deniedKey, path));
         }
         catch
         {
@@ -66,7 +78,7 @@ internal static partial class LocalFilePaths
         }
     }
 
-    private static IsoSource OpenIsoPath(string full, bool destinationDirectory = false)
+    private static IsoSource OpenIsoPath(string full, string deniedKey, bool destinationDirectory = false)
     {
         var components = new Stack<string>();
         for (string? component = full; component is not null; component = Path.GetDirectoryName(component))
@@ -77,7 +89,7 @@ internal static partial class LocalFilePaths
         {
             foreach (string component in components)
                 parent = IsoSource.Open(component, parent, ownParent: true, skipReparsePoint: false,
-                    allowWrites: destinationDirectory && component == full)!;
+                    allowWrites: destinationDirectory && component == full, deniedKey: deniedKey)!;
             return parent!;
         }
         catch
@@ -107,7 +119,8 @@ internal static partial class LocalFilePaths
         internal string Path { get; }
         internal bool IsDirectory { get; }
 
-        internal static IsoSource? Open(string path, IsoSource? parent, bool ownParent, bool skipReparsePoint, bool allowWrites = false)
+        internal static IsoSource? Open(string path, IsoSource? parent, bool ownParent, bool skipReparsePoint,
+            bool allowWrites = false, string deniedKey = "Iso_PathNotAllowed")
         {
             // Keep directory handles open without delete sharing to block renames during traversal.
             SafeFileHandle? handle = CreateFileW(@"\\?\" + path, GenericRead, allowWrites ? FileShare.ReadWrite : FileShare.Read,
@@ -126,7 +139,7 @@ internal static partial class LocalFilePaths
                 if (((FileAttributes)info.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
                     if (skipReparsePoint) return null;
-                    throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+                    throw new UnauthorizedAccessException(L.Format(deniedKey, path));
                 }
 
                 var buffer = new char[512];
@@ -142,7 +155,7 @@ internal static partial class LocalFilePaths
                 string final = new(buffer, 0, (int)length);
                 if (!final.Equals(@"\\?\" + path, StringComparison.OrdinalIgnoreCase)
                     || parent is not null && !string.Equals(System.IO.Path.GetDirectoryName(final[4..]), parent.Path, StringComparison.Ordinal))
-                    throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+                    throw new UnauthorizedAccessException(L.Format(deniedKey, path));
 
                 var source = new IsoSource(handle, final[4..], ((FileAttributes)info.Attributes & FileAttributes.Directory) != 0, ownParent ? parent : null);
                 handle = null; // Ownership transferred to source.
@@ -191,7 +204,7 @@ internal static partial class LocalFilePaths
         private static partial uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] path, uint length, uint flags);
     }
 
-    private static void CheckRawTrailingDotOrSpace(string rawPath)
+    private static void CheckRawTrailingDotOrSpace(string rawPath, string deniedKey = "Iso_PathNotAllowed")
     {
         // Path.GetFullPath silently trims trailing dots/spaces on the final segment on Windows,
         // so inspect the caller-supplied segments before normalization hides them.
@@ -199,7 +212,7 @@ internal static partial class LocalFilePaths
         {
             if (segment is "." or "..") continue;
             if (segment.EndsWith('.') || segment.EndsWith(' '))
-                throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", rawPath));
+                throw new UnauthorizedAccessException(L.Format(deniedKey, rawPath));
         }
     }
 
@@ -441,7 +454,7 @@ internal static partial class LocalFilePaths
         || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.GrantHostAccessAsync)
             && paramName == "metadataPath");
 
-    private static void CheckComponents(string path)
+    private static void CheckComponents(string path, string deniedKey)
     {
         int rootLength = Path.GetPathRoot(path)!.Length;
 
@@ -451,7 +464,7 @@ internal static partial class LocalFilePaths
             int end = path.IndexOf(Path.DirectorySeparatorChar, start);
             string component = end < 0 ? path : path[..end];
             if (component.EndsWith('.') || component.EndsWith(' '))
-                throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", component));
+                throw new UnauthorizedAccessException(L.Format(deniedKey, component));
             if (end < 0) break;
             start = end + 1;
         }
@@ -464,7 +477,7 @@ internal static partial class LocalFilePaths
             try
             {
                 if ((File.GetAttributes(component) & FileAttributes.ReparsePoint) != 0)
-                    throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", component));
+                    throw new UnauthorizedAccessException(L.Format(deniedKey, component));
             }
             catch (FileNotFoundException) { return; }
             catch (DirectoryNotFoundException) { return; }

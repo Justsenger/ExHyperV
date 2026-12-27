@@ -798,6 +798,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Iso_PathNotAllowed" xml:space="preserve">
     <value>宿主机路径 {0} 不在允许投递的目录白名单内，请将文件放入允许目录或通过 --allowed-iso-paths 配置。</value>
   </data>
+  <data name="Vhd_PathNotAllowed" xml:space="preserve">
+    <value>宿主机路径 {0} 不在允许的虚拟磁盘目录内，请将磁盘移入允许目录或通过 --allowed-vhd-paths 配置。</value>
+  </data>
   <data name="Iso_EmptyPaths" xml:space="preserve">
     <value>请至少提供一个宿主机文件或目录路径。</value>
   </data>
@@ -3116,6 +3119,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Guest_Failed" xml:space="preserve">
     <value>Windows 虚拟机操作失败，请检查连接和指定账户</value>
+  </data>
+  <data name="Guest_VmNotRunning" xml:space="preserve">
+    <value>目标虚拟机当前{0}，请先开机或恢复运行，等待来宾系统就绪后再试。</value>
   </data>
   <data name="Guest_Desktop" xml:space="preserve">
     <value>没有与指定账户匹配的 Windows 交互会话</value>

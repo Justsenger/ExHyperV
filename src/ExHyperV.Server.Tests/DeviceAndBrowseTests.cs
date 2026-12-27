@@ -454,6 +454,25 @@ public sealed class DeviceAndBrowseTests
     }
 
     [TestMethod]
+    public async Task HostBrowseDistinguishesMissingAndOversizedPathComponents()
+    {
+        await using var host = await SocketHost.Start(args: ["--toolsets", "host"], root: Root);
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+        string drive = Path.GetPathRoot(AppContext.BaseDirectory)!;
+        string prefix = Guid.NewGuid().ToString("N");
+        foreach (int length in new[] { 255, 256, 300 })
+        {
+            string path = Path.Combine(drive, prefix.PadRight(length, 'a'));
+            if (length == 300) path = Path.Combine(path, "leaf");
+            using var response = await host.Http.GetAsync($"host/fs?path={Uri.EscapeDataString(path)}");
+            Assert.AreEqual(length == 255 ? HttpStatusCode.NotFound : HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.AreEqual("application/json", response.Content.Headers.ContentType?.MediaType);
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsFalse(string.IsNullOrWhiteSpace(error.GetProperty("error").GetString()));
+        }
+    }
+
+    [TestMethod]
     public async Task HostBrowseSortsSmallFoldersAndLimitsScansBeforeFiltering()
     {
         string path = TestStorage.CreatePath();

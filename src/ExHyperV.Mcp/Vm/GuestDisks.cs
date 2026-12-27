@@ -13,12 +13,16 @@ public sealed record DiskOwnership(string Path, string Identity, string Parent, 
 internal sealed partial class GuestDisks(McpLaunchOptions launch, InvocationJournal journal, VmScopeGuard scope)
 {
     private readonly SemaphoreSlim changes = new(1, 1);
+    private readonly Action requireInspectionAccess = ToolReply.RequireAdministrator;
+
+    internal GuestDisks(McpLaunchOptions launch, InvocationJournal journal, VmScopeGuard scope, Action requireInspectionAccess)
+        : this(launch, journal, scope) => this.requireInspectionAccess = requireInspectionAccess;
 
     internal static string AuthorizedPath(string path, IReadOnlyList<string>? roots)
     {
         if (roots is not { Count: > 0 } || !string.Equals(Path.GetExtension(path), ".vhdx", StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException(L.Get("Scope_VhdRoots"));
-        return LocalFilePaths.ValidateIsoSource(path, roots);
+        return LocalFilePaths.ValidateVhdSource(path, roots);
     }
 
     internal string PathForWrite(string path) => AuthorizedPath(path, launch.AllowedVhdPaths);
@@ -34,8 +38,8 @@ internal sealed partial class GuestDisks(McpLaunchOptions launch, InvocationJour
     internal async Task<CallToolResult> CreateAsync(string childPath, string parentPath, CancellationToken token)
     {
         string child = PathForWrite(childPath);
-        string parent = LocalFilePaths.ValidateIsoSource(parentPath, null);
-        using var directory = LocalFilePaths.OpenIsoSource(Path.GetDirectoryName(child)!, launch.AllowedVhdPaths);
+        string parent = LocalFilePaths.ValidateVhdSource(parentPath, null);
+        using var directory = LocalFilePaths.OpenVhdDirectory(Path.GetDirectoryName(child)!, launch.AllowedVhdPaths);
         using var pin = HostDiskResource.PinImage(parent);
         string identity = HostDiskResource.Image(pin);
         var created = await VmStorageService.CreateDifferencingDiskAsync(child, parent, token);
@@ -65,8 +69,8 @@ internal sealed partial class GuestDisks(McpLaunchOptions launch, InvocationJour
 
     internal async Task<CallToolResult> InspectAsync(string path, CancellationToken token)
     {
-        ToolReply.RequireAdministrator();
-        path = LocalFilePaths.ValidateIsoSource(path, launch.AllowedVhdPaths);
+        requireInspectionAccess();
+        path = LocalFilePaths.ValidateVhdSource(path, launch.AllowedVhdPaths);
         var chain = await VmStorageService.InspectDifferencingChainAsync(path).WaitAsync(token);
         var users = new HashSet<Guid>();
         bool referenced = false;
@@ -99,7 +103,7 @@ internal sealed partial class GuestDisks(McpLaunchOptions launch, InvocationJour
             folders.Push(root);
             while (folders.TryPop(out string? folder))
             {
-                LocalFilePaths.ValidateIsoSource(folder, [root]);
+                LocalFilePaths.ValidateVhdSource(folder, [root]);
                 foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos())
                 {
                     token.ThrowIfCancellationRequested();
@@ -154,7 +158,7 @@ internal sealed partial class GuestDisks(McpLaunchOptions launch, InvocationJour
     internal async Task<CallToolResult> DeleteAsync(string path, CancellationToken token)
     {
         path = PathForWrite(path);
-        using var folder = LocalFilePaths.OpenIsoSource(Path.GetDirectoryName(path)!, launch.AllowedVhdPaths);
+        using var folder = LocalFilePaths.OpenVhdDirectory(Path.GetDirectoryName(path)!, launch.AllowedVhdPaths);
         string identity = HostDiskResource.Image(path);
         await DemandUnusedLeafAsync(path, token);
         // Check and delete through the same exclusive handle, without following a replaced link.

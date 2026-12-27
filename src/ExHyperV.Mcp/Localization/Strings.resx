@@ -798,6 +798,9 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   <data name="Iso_PathNotAllowed" xml:space="preserve">
     <value>Host path {0} is outside the allowed ISO source roots, place files in an allowed directory or configure --allowed-iso-paths.</value>
   </data>
+  <data name="Vhd_PathNotAllowed" xml:space="preserve">
+    <value>Host path {0} is outside the allowed virtual disk directories. Move the disk to an allowed directory or configure --allowed-vhd-paths.</value>
+  </data>
   <data name="Iso_EmptyPaths" xml:space="preserve">
     <value>Provide at least one host file or directory path.</value>
   </data>
@@ -3116,6 +3119,9 @@ Bare startup defaults to --access read. --profile selects full (all tools), comp
   </data>
   <data name="Guest_Failed" xml:space="preserve">
     <value>Windows guest operation failed. Check availability and the selected account.</value>
+  </data>
+  <data name="Guest_VmNotRunning" xml:space="preserve">
+    <value>The target VM is currently {0}. Start or resume it and wait for the guest to be ready before retrying.</value>
   </data>
   <data name="Guest_Desktop" xml:space="preserve">
     <value>No matching interactive Windows session is available.</value>

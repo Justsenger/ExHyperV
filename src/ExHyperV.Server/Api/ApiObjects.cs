@@ -19,6 +19,7 @@ internal sealed class ApiObjects
         public object Value { get; } = value;
         public bool Owned { get; set; } = owned;
         public long Sequence { get; } = sequence;
+        public Guid? ResultOwner;
         public int Uses;
         public bool Releasing;
         public FrameScope? FrameScope;
@@ -30,6 +31,7 @@ internal sealed class ApiObjects
     private readonly object gate = new();
     private readonly Dictionary<Guid, Entry> entries = [];
     private readonly Dictionary<object, Guid> identities = new(ReferenceEqualityComparer.Instance);
+    private readonly AsyncLocal<Guid?> packingResult = new();
     private long sequence;
     private bool stopping;
     private int reservedSlots;
@@ -183,6 +185,16 @@ internal sealed class ApiObjects
         }
     }
 
+    // Pack may register nested resources and ref/out values. Only attribute new identities
+    // to this call, never other requests sharing the same session.
+    internal T TrackResult<T>(Guid operationId, Func<T> pack)
+    {
+        Guid? previous = packingResult.Value;
+        packingResult.Value = operationId;
+        try { return pack(); }
+        finally { packingResult.Value = previous; }
+    }
+
     public Guid Add(object value, bool owned = true, Guid? parent = null)
     {
         lock (gate)
@@ -190,11 +202,12 @@ internal sealed class ApiObjects
             if (identities.TryGetValue(value, out var existing))
             {
                 // Borrowing an existing object never transfers ownership to the caller.
+                if (entries[existing].ResultOwner != packingResult.Value) entries[existing].ResultOwner = null;
                 if (parent.HasValue && parent != existing) entries[existing].Parents.Add(parent.Value);
                 return existing;
             }
             Guid id = value is GpuDeploymentSession gpu ? gpu.GetStatus().SessionId : Guid.NewGuid();
-            var entry = new Entry(value, owned, ++sequence);
+            var entry = new Entry(value, owned, ++sequence) { ResultOwner = packingResult.Value };
             if (parent.HasValue) entry.Parents.Add(parent.Value);
             entries.Add(id, entry);
             identities.Add(value, id);
@@ -228,6 +241,7 @@ internal sealed class ApiObjects
     {
         _ = Get(id);
         if (!held.Add(id)) return;
+        entries[id].ResultOwner = null;
         entries[id].Uses++;
         foreach (Guid parent in entries[id].Parents) AcquireTree(parent, held);
     }
@@ -270,11 +284,14 @@ internal sealed class ApiObjects
         { handle = pair.Key, type = ApiCatalog.TypeName(pair.Value.Value.GetType()), owned = pair.Value.Owned, activeCalls = pair.Value.Uses }).ToArray();
     }
 
-    public async Task<object> ReleaseAsync(Guid id)
+    public async Task<object> ReleaseAsync(Guid id, Guid? undeliveredResult = null)
     {
         Entry entry;
         lock (gate)
         {
+            if (undeliveredResult.HasValue && (!entries.TryGetValue(id, out var candidate)
+                || candidate.ResultOwner != undeliveredResult || candidate.Releasing))
+                return new { success = false, handle = id };
             _ = Get(id);
             entry = entries[id];
             if (entry.Uses != 0) throw new InvalidOperationException(L.Get("Objects_ActiveCalls"));
@@ -320,8 +337,9 @@ internal sealed class ApiObjects
         foreach (var entry in entries.Values) entry.Parents.Remove(parent);
     }
 
-    internal Guid[] ReverseOrder()
+    internal Guid[] ReverseOrder(Guid? resultOwner = null)
     {
-        lock (gate) return entries.OrderByDescending(pair => pair.Value.Sequence).Select(pair => pair.Key).ToArray();
+        lock (gate) return entries.Where(pair => !resultOwner.HasValue || pair.Value.ResultOwner == resultOwner)
+            .OrderByDescending(pair => pair.Value.Sequence).Select(pair => pair.Key).ToArray();
     }
 }

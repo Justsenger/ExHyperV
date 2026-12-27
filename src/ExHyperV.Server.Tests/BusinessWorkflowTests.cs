@@ -5,6 +5,8 @@ using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Models;
 using ExHyperV.Server.Api;
+using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ExHyperV.Server.Tests;
@@ -43,6 +45,8 @@ public sealed partial class BusinessWorkflowTests
         }
 
         public static byte[] Bytes(byte[] data) => data;
+        public static ApiResponse<VmState> MissingVmState(Guid vmId) =>
+            VmQueryService.RequireVmResult(vmId, ApiResponse<VmState>.Empty());
         public static MemoryStream Stream(byte[] data) => new(data) { Position = 7 };
         public static bool IsExactInteger(object value) => value is long and 9007199254740993L;
         public static int Total(Dictionary<byte, int[]> batches) => batches.Values.Sum(batch => batch.Sum());
@@ -116,6 +120,59 @@ public sealed partial class BusinessWorkflowTests
     }
 
     [TestMethod]
+    public async Task MissingVmStateForwardsTheIdInBothLanguages()
+    {
+        await using var host = await SocketHost.Start(configure: UseSimulatedMethods);
+        Guid vmId = Guid.NewGuid();
+        var summaries = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string language in new[] { "en", "zh-CN" })
+        {
+            var reply = await Post(host.Http, $"core/call?lang={language}", new
+            {
+                apiId = Method(nameof(Workflow.MissingVmState)), arguments = new { vmId }
+            }, HttpStatusCode.NotFound);
+            Assert.AreEqual("NotFound", reply.GetProperty("errorKind").GetString());
+            Assert.AreEqual(vmId, reply.GetProperty("diagnosticArgs")[0].GetGuid());
+            Assert.AreEqual(vmId, reply.GetProperty("result").GetProperty("DiagnosticArgs")[0].GetGuid());
+            string summary = reply.GetProperty("error").GetString()!;
+            StringAssert.Contains(summary, vmId.ToString("D"));
+            Assert.AreEqual(summary, reply.GetProperty("result").GetProperty("Error").GetString());
+            summaries.Add(summary);
+            StringAssert.Contains(reply.GetProperty("errorDetail").GetString()!, vmId.ToString("D"));
+            Assert.IsFalse(reply.GetRawText().Contains("{0}", StringComparison.Ordinal));
+        }
+        Assert.HasCount(2, summaries);
+    }
+
+    private static async Task AssertJsonErrorAsync(HttpResponseMessage response, HttpStatusCode status)
+    {
+        using (response)
+        {
+            Assert.AreEqual(status, response.StatusCode);
+            Assert.AreEqual("application/json", response.Content.Headers.ContentType?.MediaType);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsFalse(string.IsNullOrWhiteSpace(body.GetProperty("error").GetString()));
+        }
+    }
+
+    [TestMethod]
+    public async Task FrameworkBindingAndRoutingErrorsUseTheJsonErrorContract()
+    {
+        await using var host = await SocketHost.Start();
+        await AssertJsonErrorAsync(await host.Http.GetAsync("core/catalog?limit=abc"), HttpStatusCode.BadRequest);
+        await AssertJsonErrorAsync(await host.Http.GetAsync("core/describe"), HttpStatusCode.BadRequest);
+        await AssertJsonErrorAsync(await host.Http.GetAsync("missing-route"), HttpStatusCode.NotFound);
+        using var login = new ByteArrayContent(new byte[4097]);
+        login.Headers.ContentType = new("application/json");
+        await AssertJsonErrorAsync(await host.Http.PostAsync("auth/login", login), HttpStatusCode.RequestEntityTooLarge);
+        foreach (string json in new[] { "{\"apiId\":", "{\"apiId\":42}" })
+        {
+            using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            await AssertJsonErrorAsync(await host.Http.PostAsync("core/call", content), HttpStatusCode.BadRequest);
+        }
+    }
+
+    [TestMethod]
     public async Task BodyLimitAndInvalidArgumentShapesReturnClientErrors()
     {
         await using var host = await SocketHost.Start(configure: UseSimulatedMethods);
@@ -127,13 +184,18 @@ public sealed partial class BusinessWorkflowTests
         buffer.AsSpan(body.Length).Fill((byte)' ');
         async Task<HttpResponseMessage> Send(int length)
         {
-            using var content = new ByteArrayContent(buffer, 0, length);
-            content.Headers.ContentType = new("application/json");
-            return await host.Http.PostAsync("core/call", content);
+            using var request = new HttpRequestMessage(HttpMethod.Post, "core/call")
+            {
+                Content = new ByteArrayContent(buffer, 0, length)
+            };
+            request.Content.Headers.ContentType = new("application/json");
+            // The size guard can issue 413 from Content-Length alone. Wait for its decision
+            // before uploading so a closed socket cannot race the JSON error response.
+            request.Headers.ExpectContinue = true;
+            return await host.Http.SendAsync(request);
         }
         Assert.AreEqual(9, (await TransportTests.Json(await Send(buffer.Length - 1))).GetProperty("result").GetInt32());
-        using var oversized = await Send(buffer.Length);
-        Assert.AreEqual(HttpStatusCode.RequestEntityTooLarge, oversized.StatusCode);
+        await AssertJsonErrorAsync(await Send(buffer.Length), HttpStatusCode.RequestEntityTooLarge);
         foreach (object batches in new object[] { 42, new Dictionary<string, object> { ["1"] = false }, new Dictionary<string, int[]> { ["256"] = [] } })
         {
             var error = await Call(host.Http, Method(nameof(Workflow.Total)), new { batches }, HttpStatusCode.BadRequest);

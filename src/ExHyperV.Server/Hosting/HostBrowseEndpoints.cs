@@ -91,14 +91,16 @@ internal static class HostBrowseEndpoints
             };
         }
 
-        string normalized = LocalFilePaths.Normalize(path.Trim(), resolver);
-        string parentPath = Directory.GetParent(normalized)?.FullName ?? string.Empty;
+        string? normalized = null;
+        string parentPath;
         var entries = new List<object>();
         bool truncated = false;
         var enumOpts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
 
         try
         {
+            normalized = LocalFilePaths.Normalize(path.Trim(), resolver);
+            parentPath = Directory.GetParent(normalized)?.FullName ?? string.Empty;
             using var handle = resolver.OpenDirectory(normalized);
             var info = new DirectoryInfo(resolver.RequireLocal(handle, normalized));
             var candidates = new List<FileSystemInfo>();
@@ -136,13 +138,17 @@ internal static class HostBrowseEndpoints
                 });
             }
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException) when (normalized != null)
         {
             throw new UnauthorizedAccessException(L.Format("Browse_DirAccessDenied", normalized));
         }
         catch (DirectoryNotFoundException)
         {
             throw new KeyNotFoundException(L.Format("Browse_DirNotFound", normalized));
+        }
+        catch (Exception error) when (error is PathTooLongException || unchecked((uint)error.HResult) is 0x800700CE or 0x8007007B)
+        {
+            throw new ArgumentException(L.Format("Console_InvalidParam", nameof(path)), error);
         }
         catch (IOException error)
         {

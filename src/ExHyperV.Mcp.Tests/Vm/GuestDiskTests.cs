@@ -1,11 +1,61 @@
+using System.Globalization;
+using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Tests.Fakes;
+using ExHyperV.Mcp.Tools;
 using ExHyperV.Mcp.Vm;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ExHyperV.Mcp.Tests.Vm;
 
 [TestClass]
 public sealed class GuestDiskTests
 {
+    [TestMethod]
+    [DataRow("en-US")]
+    [DataRow("zh-CN")]
+    public async Task InspectAndAttachReportTheVhdRootOptionOnly(string culture)
+    {
+        string root = TestStorage.CreatePath();
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            string allowed = Path.Combine(root, "Allowed");
+            string path = Path.Combine(root, "AllowedOther", "a.vhdx");
+            var launch = McpLaunchOptions.Parse(["--allowed-vhd-paths", allowed]);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            using var journal = new InvocationJournal(Path.Combine(root, "requests"));
+            var scope = new VmScopeGuard(null);
+            var disks = new GuestDisks(launch, journal, scope, static () => { });
+            var catalog = new ApiCatalog();
+            var objects = new ApiObjects();
+            var execution = new ApiExecution(catalog, objects, new ApiCodec(catalog, objects), NullLogger<ApiExecution>.Instance);
+            var tools = new GuestDiskTools(disks, scope, execution);
+            try
+            {
+                var reply = ToolReply.Normalize(await tools.Inspect(path));
+                Assert.IsTrue(reply.IsError == true);
+                var error = reply.StructuredContent!.Value.GetProperty("error");
+                Assert.AreEqual("AccessDenied", error.GetProperty("kind").GetString());
+                var attach = Assert.Throws<UnauthorizedAccessException>(() => disks.PathForWrite(path));
+                foreach (string message in new[] { error.GetProperty("message").GetString()!, error.GetProperty("detail").GetString()!, attach.Message })
+                {
+                    StringAssert.Contains(message, "--allowed-vhd-paths");
+                    Assert.IsFalse(message.Contains("--allowed-iso-paths", StringComparison.Ordinal));
+                }
+                var iso = Assert.Throws<UnauthorizedAccessException>(() => LocalFilePaths.ValidateIsoSource(path, [allowed]));
+                StringAssert.Contains(iso.Message, "--allowed-iso-paths");
+                Assert.IsFalse(iso.Message.Contains("--allowed-vhd-paths", StringComparison.Ordinal));
+            }
+            finally { await execution.StopAsync(CancellationToken.None); }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+            TestStorage.Delete(root);
+        }
+    }
+
     [TestMethod]
     public void RegisteredCheckpointOutsideRootsCanReferenceManagedAncestor()
     {

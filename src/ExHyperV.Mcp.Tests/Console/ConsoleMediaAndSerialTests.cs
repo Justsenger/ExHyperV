@@ -16,6 +16,38 @@ namespace ExHyperV.Mcp.Tests.Console;
 public sealed class ConsoleMediaAndSerialTests
 {
     [TestMethod]
+    [DataRow("text", "🚀")]
+    [DataRow("text", "𠀀")]
+    [DataRow("html", "🚀")]
+    [DataRow("html", "𠀀")]
+    public async Task ClipboardLimitsPreserveSurrogatePairs(string format, string symbol)
+    {
+        var connection = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: true)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(640, 480, 1); }
+        };
+        var suite = new ConsoleToolSuite(new ConsoleSessions(new ApiObjects(), (_, _) => connection));
+        var connected = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(),
+            backend: ConsoleService.RdpEnhancedBackendId, includeScreenshot: false));
+        Guid id = connected.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+        try
+        {
+            string prefix = new(symbol == "🚀" ? 'A' : '中', 255);
+            string value = prefix + symbol + "B";
+            connection.EmitClipboardRich(format == "text" ? value : "A", format == "html" ? value : "B", SyntheticConsoleFixtures.CreateTinyDib());
+            foreach (int limit in new[] { 256, 257, 258 })
+            {
+                var reply = ToolReply.Normalize(await suite.Media.ClipboardGet(id, format: format, maxLength: limit));
+                var data = reply.StructuredContent!.Value.GetProperty("data");
+                Assert.AreEqual(258, data.GetProperty("totalLength").GetInt32());
+                Assert.AreEqual(limit < 258, data.GetProperty("truncated").GetBoolean());
+                Assert.AreEqual(limit == 256 ? prefix : value[..limit], data.GetProperty(format).GetString());
+            }
+        }
+        finally { await suite.Session.Disconnect(id); }
+    }
+
+    [TestMethod]
     public async Task ClipboardAndBidirectionalAudioWorkInEnhanced()
     {
         var objects = new ApiObjects();

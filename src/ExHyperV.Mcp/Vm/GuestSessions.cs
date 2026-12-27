@@ -3,13 +3,17 @@ using System.Text;
 using System.Text.Json;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Mcp.Tools;
+using ExHyperV.Models;
+using ExHyperV.Services;
+using ExHyperV.Tools;
 using ModelContextProtocol.Protocol;
 
 namespace ExHyperV.Mcp.Vm;
 
 internal sealed record GuestTarget(Guid VmId, string CredentialRef, Guid? ViaVmId = null, string ViaCredentialRef = "admin");
 
-internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
+internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope, VmQueryService query)
 {
     private static readonly SemaphoreSlim Sessions = new(16, 16);
     internal static ProcessStartInfo StartInfo()
@@ -39,6 +43,12 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
         Func<Process, CancellationToken, Task>? transfer = null)
     {
         await DemandAsync(target, token);
+        return await InvokeAuthorizedAsync(target, worker, payload, token, transfer);
+    }
+
+    private async Task<JsonElement> InvokeAuthorizedAsync(GuestTarget target, string worker, object payload,
+        CancellationToken token, Func<Process, CancellationToken, Task>? transfer = null)
+    {
         await Sessions.WaitAsync(token);
         try
         {
@@ -87,8 +97,45 @@ internal sealed class GuestSessions(GuestCredentials store, VmScopeGuard scope)
 
     internal async Task<CallToolResult> ExecuteAsync(GuestTarget target, object payload, string format, CancellationToken token)
     {
+        await DemandAsync(target, token);
+        return await ExecuteCheckedAsync(target, query.GetVmStateAsync,
+            () => InvokeAuthorizedAsync(target, GuestCommands.Execute, payload, token), format, token);
+    }
+
+    internal static async Task<CallToolResult> ExecuteCheckedAsync(GuestTarget target,
+        Func<Guid, Task<ApiResponse<VmState>>> readState, Func<Task<JsonElement>> invoke, string format, CancellationToken token)
+    {
+        async Task<CallToolResult?> PowerFailureAsync()
+        {
+            token.ThrowIfCancellationRequested();
+            // A nested target belongs to the intermediate host, not this host's VM inventory.
+            if (target.ViaVmId.HasValue) return null;
+            ApiResponse<VmState> state;
+            try { state = await readState(target.VmId).WaitAsync(token); }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                CoreDiagnostics.Report("McpGuestStateProbeFailed", TraceEventType.Verbose, error: error);
+                return null;
+            }
+            if (!state.HasData || state.Data is not (VmState.PoweredOff or VmState.Saved or VmState.Suspended
+                or VmState.FastSaved or VmState.Hibernated)) return null;
+            return ToolReply.Result(new
+            {
+                vmId = target.VmId, powerState = state.Data,
+                errorKind = nameof(ApiErrorKind.InvalidState),
+                error = L.Format("Guest_VmNotRunning", VmTools.FormatVmState(state.Data))
+            }, failed: true);
+        }
+
+        if (await PowerFailureAsync() is { } unavailable) return unavailable;
         var watch = Stopwatch.StartNew();
-        var reply = await InvokeAsync(target, GuestCommands.Execute, payload, token);
+        JsonElement reply;
+        try { reply = await invoke(); }
+        catch (InvalidOperationException)
+        {
+            if (await PowerFailureAsync() is { } stopped) return stopped;
+            throw;
+        }
         if (reply.TryGetProperty("noSession", out _))
             return ToolReply.Result(new { errorKind = "NoInteractiveSession", error = L.Get("Guest_Desktop") }, true);
         object stdout = reply.GetProperty("stdout").GetString() ?? "";

@@ -111,7 +111,17 @@ internal static class HttpAccess
                 var size = context.Features.GetRequiredFeature<IHttpMaxRequestBodySizeFeature>();
                 size.MaxRequestBodySize = Math.Min(size.MaxRequestBodySize ?? limit, limit);
             }
+            if (request.HasJsonContentType() && context.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize is long maximum
+                && request.ContentLength > maximum)
+            {
+                await Error(context, 413, L.Get("Socket_MessageTooLarge"));
+                return;
+            }
             await next(context);
+            // Minimal API binding can set a status without throwing or writing a body.
+            var response = context.Response;
+            if (!response.HasStarted && response.StatusCode is >= 400 and < 500 && response.ContentLength is null or 0)
+                await Error(context, response.StatusCode, ClientError(request, response.StatusCode));
         }
         catch (LoginLimitedException)
         {
@@ -126,13 +136,23 @@ internal static class HttpAccess
             int status = error switch { BadHttpRequestException bad => bad.StatusCode, UnauthorizedAccessException => 403,
                 ArgumentException or System.Text.Json.JsonException or FormatException or OverflowException or System.Reflection.TargetException => 400,
                 KeyNotFoundException => 404, InvalidOperationException => 409, _ => 500 };
-            await Error(context, status, status == 500 ? L.Get("Http_InternalError") : DisplayText.Clean(error.Message));
+            string message = status == 500 ? L.Get("Http_InternalError") : DisplayText.Clean(error.Message);
+            await Error(context, status, string.IsNullOrWhiteSpace(message) ? ClientError(request, status) : message);
         }
     }
+
+    private static string ClientError(HttpRequest request, int status) => status switch
+    {
+        400 when request.HasJsonContentType() => L.Get("Browse_InvalidBody"),
+        400 => ExHyperV.Properties.SR.Err_InvalidParameter,
+        413 => L.Get("Socket_MessageTooLarge"),
+        _ => L.Get("OpenApi_Resp_DefaultError")
+    };
 
     private static Task Error(HttpContext context, int status, string message)
     {
         context.Response.StatusCode = status;
+        context.Response.ContentLength = null;
         return context.Response.WriteAsJsonAsync(new ErrorReply(message), ServerWebJsonContext.Default.ErrorReply, cancellationToken: context.RequestAborted);
     }
 }

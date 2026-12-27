@@ -26,6 +26,8 @@ internal sealed class ApiOperation
     public bool Transient { get; init; }
     public bool RetainResult { get; init; }
     public Task<OperationResult> Task { get; set; } = null!;
+    internal OperationResult? VerificationReceipt { get; set; }
+    internal volatile bool ResultDiscarded;
     internal ConcurrentDictionary<Guid, ApiCallback> Decisions { get; } = new();
 }
 
@@ -145,10 +147,21 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             var byRef = result as ByRefResult;
             object? value = byRef == null ? result : byRef.Value;
             object? prepared = OperationResult.PrepareCoreValue(value);
-            response = OperationResult.FromCore(value, codec.Pack(prepared, retain: operation.RetainResult));
-            if (byRef != null)
-                response = response with { Result = new { result = response.Result,
-                    refArguments = byRef.Arguments.ToDictionary(pair => pair.Key, pair => codec.Pack(pair.Value)) } };
+            OperationResult Pack(bool snapshot)
+            {
+                object? Encode(object? item, bool retain = false) => snapshot
+                    ? codec.Snapshot(item, depth: 8) : codec.Pack(item, retain: retain);
+                var packed = OperationResult.FromCore(value, Encode(prepared, operation.RetainResult));
+                return byRef == null ? packed : packed with { Result = new { result = packed.Result,
+                    refArguments = byRef.Arguments.ToDictionary(pair => pair.Key, pair => Encode(pair.Value)) } };
+            }
+            bool track = operation.Transient && operation.RetainResult;
+            response = track ? objects.TrackResult(operation.Id, () => Pack(false)) : Pack(false);
+            if (track && response.ErrorKind == "OutcomeUnknown")
+            {
+                // Reconciliation must still work after an aborted reply releases its handles.
+                operation.VerificationReceipt = Pack(true);
+            }
         }
         catch (Exception error)
         {
@@ -368,7 +381,8 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
                 : !operation.Started ? "Queued" : operation.Decisions.IsEmpty ? "Running" : "AwaitingInput",
             createdAt = operation.CreatedAt, completedAt = operation.Task.IsCompleted ? operation.CompletedAt : null,
             cancellationRequested = operation.Cancellation.IsCancellationRequested,
-            result = operation.Task.IsCompletedSuccessfully ? operation.Task.Result : null,
+            result = operation.ResultDiscarded ? operation.VerificationReceipt
+                : operation.Task.IsCompletedSuccessfully ? operation.Task.Result : null,
             events = operation.Feed.Read(eventLimit, scope),
             pendingCallbacks = operation.Decisions.Select(pair => new { requestId = pair.Key, pair.Value.Name, pair.Value.Arguments, returnType = ApiCatalog.TypeName(pair.Value.ReturnType) }).ToArray()
         };
@@ -397,6 +411,16 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         var operation = Get(id);
         if (!operation.Task.IsCompleted) throw new InvalidOperationException(L.Get("Exec_WaitOperationComplete"));
         ReleaseCompleted(operation);
+    }
+
+    internal async Task DiscardResultAsync(ApiOperation operation)
+    {
+        operation.ResultDiscarded = true;
+        foreach (Guid id in objects.ReverseOrder(operation.Id))
+        {
+            try { await objects.ReleaseAsync(id, operation.Id); }
+            catch (Exception error) { logger.LogError(error, "{Message}", L.Format("Exec_LogObjectReleaseFailed", id)); }
+        }
     }
 
     internal void ReleaseCompleted(ApiOperation operation)

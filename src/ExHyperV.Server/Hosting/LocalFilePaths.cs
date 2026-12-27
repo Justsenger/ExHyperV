@@ -19,6 +19,13 @@ internal static class LocalFilePaths
         string fullPath = Path.GetFullPath(path);
         if (!LocalPathResolver.IsLocal(resolver.GetDriveType(Path.GetPathRoot(fullPath)!)))
             throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
+        var relative = fullPath.AsSpan(3);
+        foreach (var part in relative.Split(Path.DirectorySeparatorChar))
+        {
+            int length = relative[part].Length;
+            if (length > 255)
+                throw new ArgumentException(L.Format("Console_InvalidParam", $"{nameof(path)} ({length} > 255)"));
+        }
         // A missing output can still be under a redirected directory. Never skip a dangling link.
         string existing = fullPath;
         while (true)
