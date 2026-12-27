@@ -675,7 +675,8 @@ internal sealed record GpuIntelNpuRuntimeSpec(
     string DisplayClassSubKeyName,
     string PrimaryPackageName,
     string LevelZeroDriverPath,
-    PeBinaryArchitecture BinaryArchitecture);
+    PeBinaryArchitecture BinaryArchitecture,
+    string? PartitionChannelGuid = null);
 
 internal sealed record GpuWindowsHostSnapshot(
     IReadOnlyList<GpuFilePromotionRule> RegistryFileRules,
@@ -732,7 +733,9 @@ internal sealed record GpuWindowsMergedPlan(
     GpuNvidiaDrsSpec? NvidiaDrsSpec,
     IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null,
     IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null,
-    IReadOnlyList<GpuIntelNpuRuntimeSpec>? IntelNpuRuntimeSpecs = null)
+    IReadOnlyList<GpuIntelNpuRuntimeSpec>? IntelNpuRuntimeSpecs = null,
+    bool MultipleDisplayAdapters = false,
+    bool MultipleComputeAdapters = false)
 {
     internal IReadOnlyList<GpuIntelNpuRuntimeSpec> IntelNpuRuntimeSpecsOrEmpty =>
         IntelNpuRuntimeSpecs ?? Array.Empty<GpuIntelNpuRuntimeSpec>();

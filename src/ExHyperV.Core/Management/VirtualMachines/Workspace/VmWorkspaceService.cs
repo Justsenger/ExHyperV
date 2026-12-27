@@ -52,10 +52,6 @@ internal static class VmWorkspaceFieldKeys
     internal const string ProcessorAffinity = "Processor.Affinity";
     internal const string StorageMedia = "Storage.Media";
 
-    internal const string PcieEmulationEnabled = "Pcie.EmulationEnabled";
-    internal const string PcieTopology = "Pcie.Topology";
-    internal const string PcieGuestMode = "Pcie.GuestMode";
-
     internal const string NetworkAddSynthetic = "Network.AddSynthetic";
     internal const string NetworkAddLegacy = "Network.AddLegacy";
     internal const string NetworkStaticMac = "Network.StaticMac";
@@ -143,7 +139,6 @@ public static class VmWorkspaceService
         (nameof(VmMemorySettings.SgxLaunchControlMode), "SgxLaunchControlMode"),
         (nameof(VmMemorySettings.SgxLaunchControlDefault), "SgxLaunchControlDefault"),
         (nameof(VmMemorySettings.EnableGpaPinning), "EnableGpaPinning"),
-        (nameof(VmMemorySettings.CxlEnabled), "CxlEnabled"),
     ];
 
     private static readonly VmQueryField[] BaseSnapshotQueryFields =
@@ -160,8 +155,6 @@ public static class VmWorkspaceService
         VmDisplayFields.Width,
         VmDisplayFields.Height,
         VmPcieFields.BootPciExpress,
-        VmPcieFields.EmulationEnabled,
-        VmPcieFields.Topology,
         VmStorageGlobalFields.AllowFullScsiCommandSet,
         VmBootGlobalFields.NumLock,
         VmCheckpointGlobalFields.Enabled,
@@ -319,32 +312,6 @@ public static class VmWorkspaceService
                 VmStorageService.GetMediaModificationCondition(RepresentativeVirtualDisk, input.State),
                 available: input.StorageAvailable),
 
-            // PCIe
-            [VmWorkspaceFieldKeys.PcieEmulationEnabled] = VmFieldConditionSnapshot.FromCondition(
-                VmPcieService.GetModificationCondition(
-                    new VmPcieSettings
-                    {
-                        SystemSettingsAvailable = input.PcieEmulationAvailable,
-                        EmulationEnabled = input.PcieEmulationEnabled,
-                    },
-                    nameof(VmPcieSettings.EmulationEnabled),
-                    input.State,
-                    input.Generation),
-                available: input.PcieEmulationAvailable),
-            [VmWorkspaceFieldKeys.PcieTopology] = VmFieldConditionSnapshot.FromCondition(
-                VmPcieService.GetModificationCondition(
-                    new VmPcieSettings { SystemSettingsAvailable = input.PcieTopologyAvailable },
-                    nameof(VmPcieSettings.Topology),
-                    input.State,
-                    input.Generation),
-                available: input.PcieTopologyAvailable),
-            [VmWorkspaceFieldKeys.PcieGuestMode] = VmFieldConditionSnapshot.FromCondition(
-                VmPcieService.GetDeviceModeModificationCondition(
-                    new VmPcieDeviceSetting { GuestModeAvailable = input.PcieDeviceAvailable },
-                    input.State,
-                    input.Generation),
-                available: input.PcieDeviceAvailable),
-
             // Network
             [VmWorkspaceFieldKeys.NetworkAddSynthetic] = VmFieldConditionSnapshot.FromCondition(
                 VmNetworkService.GetAddAdapterModificationCondition(input.Generation, isLegacy: false, hasStaticMac: false, input.State),
@@ -493,7 +460,6 @@ public static class VmWorkspaceService
 
         var basicConsole = row?.Get(VmConsoleFields.BasicEnabled);
         var resolutionType = row?.Get(VmDisplayFields.ResolutionType);
-        var pcieEmulation = row?.Get(VmPcieFields.EmulationEnabled);
         var fullScsi = row?.Get(VmStorageGlobalFields.AllowFullScsiCommandSet);
 
         var input = new VmWorkspaceConditionInput
@@ -520,10 +486,6 @@ public static class VmWorkspaceService
             EnhancedAudioInputAvailable = row?.Get(VmConsoleFields.EnhancedAudioInput).HasValue == true,
 
             BootPciExpressAvailable = row?.Get(VmPcieFields.BootPciExpress).HasValue == true,
-            PcieEmulationAvailable = pcieEmulation?.HasValue == true,
-            PcieEmulationEnabled = pcieEmulation?.HasValue == true && pcieEmulation.Value,
-            PcieTopologyAvailable = row?.Get(VmPcieFields.Topology).HasValue == true,
-            PcieDeviceAvailable = false,
 
             FullScsiAvailable = fullScsi?.HasValue == true,
             FullScsiEnabled = fullScsi?.HasValue == true && fullScsi.Value,
@@ -772,10 +734,6 @@ public static class VmWorkspaceService
         AppendBool(sb, input.SerialAvailable);
         AppendBool(sb, input.NetworkAvailable);
         AppendBool(sb, input.NetworkAdapterIsLegacy);
-        AppendBool(sb, input.PcieEmulationAvailable);
-        AppendBool(sb, input.PcieEmulationEnabled);
-        AppendBool(sb, input.PcieTopologyAvailable);
-        AppendBool(sb, input.PcieDeviceAvailable);
         AppendBool(sb, input.MmioAvailable);
         AppendBool(sb, input.GpuAvailable);
         sb.Append('|');
@@ -833,7 +791,6 @@ public static class VmWorkspaceService
         sb.Append(mem.Buffer.ToString(CultureInfo.InvariantCulture)).Append(',');
         sb.Append(mem.Weight.ToString(CultureInfo.InvariantCulture)).Append(',');
         AppendNullableBool(sb, mem.SgxEnabled);
-        AppendNullableBool(sb, mem.CxlEnabled);
         AppendNullableBool(sb, mem.EnableGpaPinning);
         sb.Append(',');
         sb.Append(mem.BackingPageSize?.ToString(CultureInfo.InvariantCulture) ?? "?");
@@ -905,10 +862,7 @@ public static class VmWorkspaceService
             ["VmNetworkFields.TrunkAllowedVlanIds"] = VmWorkspaceFieldKeys.NetworkVlan,
             ["VmNetworkFields.VlanMode"] = VmWorkspaceFieldKeys.NetworkVlan,
             ["VmNetworkFields.VmqEnabled"] = VmWorkspaceFieldKeys.NetworkVmqEnabled,
-            ["VmPcieDeviceFields.GuestMode"] = VmWorkspaceFieldKeys.PcieGuestMode,
             ["VmPcieFields.BootPciExpress"] = VmWorkspaceFieldKeys.CompatBootPciExpress,
-            ["VmPcieFields.EmulationEnabled"] = VmWorkspaceFieldKeys.PcieEmulationEnabled,
-            ["VmPcieFields.Topology"] = VmWorkspaceFieldKeys.PcieTopology,
             ["VmPowerBatteryFields.BatteryEnabled"] = VmWorkspaceFieldKeys.PowerBatteryEnabled,
             ["VmPowerBatteryFields.EnableHibernation"] = VmWorkspaceFieldKeys.PowerEnableHibernation,
             ["VmPowerBatteryFields.TurnOffOnGuestRestart"] = VmWorkspaceFieldKeys.PowerTurnOffOnGuestRestart,

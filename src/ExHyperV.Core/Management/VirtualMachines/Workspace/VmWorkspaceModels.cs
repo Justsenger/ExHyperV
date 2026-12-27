@@ -198,18 +198,6 @@ public sealed class VmWorkspaceConditionInput
     /// <summary>当前评估的网络适配器是否为旧版仿真网卡。</summary>
     public bool NetworkAdapterIsLegacy { get; set; }
 
-    /// <summary>PCIe 模拟开关系统属性是否可用。</summary>
-    public bool PcieEmulationAvailable { get; set; }
-
-    /// <summary>PCIe 模拟当前是否已启用，已启用时不可再关闭。</summary>
-    public bool PcieEmulationEnabled { get; set; }
-
-    /// <summary>PCIe 拓扑系统属性是否可用。</summary>
-    public bool PcieTopologyAvailable { get; set; }
-
-    /// <summary>已分配 PCIe 设备的来宾呈现模式属性是否可用。</summary>
-    public bool PcieDeviceAvailable { get; set; }
-
     /// <summary>MMIO 内存映射空间配置是否可用，默认 true。</summary>
     public bool MmioAvailable { get; set; } = true;
 

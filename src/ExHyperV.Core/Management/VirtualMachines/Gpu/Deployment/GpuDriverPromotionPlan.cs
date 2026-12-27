@@ -63,7 +63,8 @@ internal sealed record GpuNvidiaServiceSpec(
 internal sealed record GpuIntelRuntimeSpec(
     string DisplayClassSubKeyName,
     IReadOnlyList<GpuRegistryValueSpec> RuntimeValues,
-    string? LevelZeroDriverPath);
+    string? LevelZeroDriverPath,
+    string? PartitionChannelGuid = null);
 
 internal static class GpuDriverPromotionBuilder
 {

@@ -416,8 +416,6 @@ public sealed class WriteBoundaryTests
         AssertLockInMethod(networkPath, "public static async Task<ApiResponse> SetMacAddressAsync(", "VmSettingsWriteLock.RunAsync");
 
         string pciePath = Path.Combine(coreRoot, "Management", "VirtualMachines", "Pcie", "VmPcieService.cs");
-        AssertLockInMethod(pciePath, "public static async Task<ApiResponse> SetSystemSettingsAsync(", "VmSettingsWriteLock.RunAsync");
-        AssertLockInMethod(pciePath, "public static async Task<ApiResponse> SetDeviceModeAsync(", "VmSettingsWriteLock.RunAsync");
         AssertLockInMethod(pciePath, "public static async Task<ApiResponse> SetBootPciExpressAsync(", "VmSettingsWriteLock.RunAsync");
 
         string cpPath = Path.Combine(coreRoot, "Management", "VirtualMachines", "Checkpoints", "VmCheckpointService.cs");

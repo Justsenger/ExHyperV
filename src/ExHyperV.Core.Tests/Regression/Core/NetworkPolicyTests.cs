@@ -33,6 +33,29 @@ public sealed class NetworkPolicyTests
             SettingsSelection<VmNetworkAdapter>.Capture(target, fields));
 
     [TestMethod]
+    public void AccessRejectsZeroEvenWhenOnlyChangingTheId()
+        => Assert.Throws<ArgumentException>(() => Writes(new() { AccessVlanId = 0 },
+            new() { ["OperationMode"] = 1u, ["AccessVlanId"] = (ushort)10 }, nameof(VmNetworkAdapter.AccessVlanId)));
+
+    [TestMethod]
+    [DataRow(PvlanMode.Isolated, 101, 101)]
+    [DataRow(PvlanMode.Community, 101, 101)]
+    [DataRow(PvlanMode.Isolated, 101, 0)]
+    [DataRow(PvlanMode.Community, 101, 0)]
+    [DataRow(PvlanMode.Isolated, 0, 101)]
+    [DataRow(PvlanMode.Community, 4095, 101)]
+    public void PrivateVlanRequiresDistinctNonzeroIds(PvlanMode role, int primary, int secondary)
+    {
+        var adapter = new VmNetworkAdapter
+        {
+            VlanMode = VlanOperationMode.Private, PvlanMode = role,
+            PvlanPrimaryId = primary, PvlanSecondaryId = secondary
+        };
+        Assert.Throws<ArgumentException>(() => Writes(adapter, VlanFeature(), nameof(adapter.VlanMode),
+            nameof(adapter.PvlanMode), nameof(adapter.PvlanPrimaryId), nameof(adapter.PvlanSecondaryId)));
+    }
+
+    [TestMethod]
     public void TurningVlanOffClearsAllIncompatibleFieldsAndRoundTrips()
     {
         var target = new VmNetworkAdapter { VlanMode = VlanOperationMode.Off };

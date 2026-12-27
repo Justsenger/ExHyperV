@@ -120,6 +120,29 @@ public sealed class DiskSettingsReaderTests
         }
     }
 
+    [TestMethod]
+    public void BinaryMetadataRequiresReplayedVhdxLog()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.vhdx");
+        try
+        {
+            WriteMinimalVhdx(path, 1L << 30, false, false, null, null);
+            var data = File.ReadAllBytes(path);
+            Array.Resize(ref data, 3 << 20);
+            var header = data.AsSpan(131072, 4096);
+            BinaryPrimitives.WriteUInt64LittleEndian(header[72..], 2 << 20);
+            foreach (var log in new[] { Guid.NewGuid(), Guid.Empty })
+            {
+                log.TryWriteBytes(header[48..]);
+                header.Slice(4, 4).Clear();
+                BinaryPrimitives.WriteUInt32LittleEndian(header[4..], ComputeCrc32c(header));
+                File.WriteAllBytes(path, data);
+                Assert.AreEqual(log == Guid.Empty, VirtualDiskLinkage.TryReadBinaryMetadata(path, out _));
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
     internal static void WriteMinimalVhdx(string path, long virtualSize, bool hasParent, bool isFixed,
         string? relativeParent, string? absoluteParent, Guid? dataWriteGuid = null, Guid? parentLinkage = null)
     {

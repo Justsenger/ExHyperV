@@ -149,6 +149,27 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         propertiesPath = string.Empty;
         slot = string.Empty;
 
+        if (!TryResolveVpciInstance(mountedSystemRoot, mountKeyName, cs, channelGuid,
+                "VEN_1414&DEV_008E", onWarning, out string pciPath))
+            return false;
+
+        return TryValidateVrdInstanceAndProperties(
+            mountedSystemRoot,
+            mountKeyName,
+            cs,
+            pciPath,
+            onWarning,
+            out instancePath,
+            out classPath,
+            out propertiesPath,
+            out slot);
+    }
+
+    private static bool TryResolveVpciInstance(RegistryKey mountedSystemRoot, string mountKeyName,
+        string cs, Guid channelGuid, string device, Action<string>? onWarning, out string pciPath)
+    {
+        pciPath = string.Empty;
+        if (channelGuid == Guid.Empty) return false;
         string vmbusBusPath = $@"{cs}\Enum\VMBUS\{VmbusVpciBusGuid}";
         using RegistryKey? vmbusBusKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, vmbusBusPath, writable: false);
         if (vmbusBusKey == null)
@@ -184,7 +205,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
 
         uint expectedSerial = BitConverter.ToUInt32(channelGuid.ToByteArray(), 0);
         var matchedPciPaths = new List<string>();
-        foreach (string devName in pciRoot.GetSubKeyNames().Where(n => n.StartsWith("VEN_1414&DEV_008E", StringComparison.OrdinalIgnoreCase)))
+        foreach (string devName in pciRoot.GetSubKeyNames().Where(n => n.Equals(device, StringComparison.OrdinalIgnoreCase) ||
+                     n.StartsWith(device + "&", StringComparison.OrdinalIgnoreCase)))
         {
             using RegistryKey? devKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, $@"{cs}\Enum\PCI\{devName}", writable: false);
             if (devKey == null) continue;
@@ -221,16 +243,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             return false;
         }
 
-        return TryValidateVrdInstanceAndProperties(
-            mountedSystemRoot,
-            mountKeyName,
-            cs,
-            matchedPciPaths[0],
-            onWarning,
-            out instancePath,
-            out classPath,
-            out propertiesPath,
-            out slot);
+        pciPath = matchedPciPaths[0];
+        return true;
     }
 
     private static bool TryResolveUniqueChannelLessVgpuTarget(

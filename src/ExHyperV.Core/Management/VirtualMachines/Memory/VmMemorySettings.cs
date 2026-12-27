@@ -163,18 +163,6 @@ namespace ExHyperV.Models
         /// </fielddoc>
         public bool? EnableGpaPinning { get => _enableGpaPinning; set => _enableGpaPinning = value; }
         private bool? _enableGpaPinning;          // GPA 固定
-        /// <summary>实验性 CXL 开关；已知部分 VMMS 版本在保存时可能崩溃。Core 不按研究风险拦截，由调用方提示，详见 VmMemoryFields.CxlEnabled。</summary>
-        /// <fielddoc>
-        /// <meaning>虚拟机内存配置中的 CXL 开关。此入口只修改 CxlEnabled，不枚举、分配或直通具体 CXL 设备。</meaning>
-        /// <values>取值和联动规则见 <see cref="ExHyperV.Services.VmMemoryFields.CxlEnabled"/>；该处为本字段的完整说明。</values>
-        /// <source>VmMemoryService.GetVmMemorySettingsAsync 读取 Msvm_MemorySettingData.CxlEnabled。</source>
-        /// <applicability>已知版本存在 VMMS 崩溃风险。版本范围及关闭限制见 <see cref="ExHyperV.Services.VmMemoryFields.CxlEnabled"/>。</applicability>
-        /// <absence>读取为 null 表示未取得；写入 null 保留原值。</absence>
-        /// <references><see cref="ExHyperV.Services.VmMemoryFields.CxlEnabled"/>；<see cref="M:ExHyperV.Services.VmMemoryService.SetVmMemorySettingsAsync(System.Guid,ExHyperV.Models.VmMemorySettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/>。</references>
-        /// <modification kind="supported" input="newSettings.CxlEnabled" submission="明确选择字段">将 nameof(VmMemorySettings.CxlEnabled) 加入 changedProperties。具体规范化和必要联动见 <see cref="ExHyperV.Services.VmMemoryFields.CxlEnabled"/>。</modification>
-        /// </fielddoc>
-        public bool? CxlEnabled { get => _cxlEnabled; set => _cxlEnabled = value; }
-        private bool? _cxlEnabled;                // CXL 支持
         /// <summary>实验性。控制内存配置中的冷提示开关。</summary>
         /// <fielddoc>
         /// <meaning>控制内存配置中的冷提示开关。</meaning>
@@ -286,7 +274,6 @@ namespace ExHyperV.Models
             _sgxSize = _sgxSize,
             _sgxLaunchControlMode = _sgxLaunchControlMode,
             _enableGpaPinning = _enableGpaPinning,
-            _cxlEnabled = _cxlEnabled,
             _enableColdHint = _enableColdHint,
             _enableHotHint = _enableHotHint,
             _enableEpf = _enableEpf,
@@ -322,7 +309,6 @@ namespace ExHyperV.Models
             SgxSize = other.SgxSize;
             SgxLaunchControlMode = other.SgxLaunchControlMode;
             EnableGpaPinning = other.EnableGpaPinning;
-            CxlEnabled = other.CxlEnabled;
             EnableColdHint = other.EnableColdHint;
             EnableHotHint = other.EnableHotHint;
             EnableEpf = other.EnableEpf;

@@ -15,12 +15,12 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         int? guestBuildNumber = null,
         IReadOnlySet<string>? retiredHostPackages = null)
     {
-        // Win10（Build < 22000）的旧版 MFTEnumEx 不会按 CLSID 对 DisplayClass 与 SOFTWARE\Classes 去重，
+        // Win10（19041 起才有自动镜像，E12 §2）的旧版 MFTEnumEx 不会按 CLSID 对 DisplayClass 与 SOFTWARE\Classes 去重，
         // 若宿主 DisplayClass\MediaFoundation\Transforms\Categories 已声明同分类索引，开机时 dxgkrnl!CopyRegistryKeys
         // 会自动将其镜像至客体 DisplayClass，此时仅保留 SOFTWARE\Classes 下的 CLSID 与 Transforms 元数据（供 CoCreateInstance/MFTGetInfo），
         // 跳过（并清理升级残留的）重复 Categories 索引键，Win11（>= 22000）及 Build 未知路径保持零改动。
         bool skipAdapterClassDuplicateCategories =
-            guestBuildNumber.HasValue &&
+            guestBuildNumber.HasValue && guestBuildNumber.Value >= 19041 &&
             guestBuildNumber.Value < Win11MinWindowsBuild;
 
         // 1. Media Foundation Hardware MFTs (physical Classes vs Classes\Wow6432Node — NEVER Wow6432Node\Classes!).

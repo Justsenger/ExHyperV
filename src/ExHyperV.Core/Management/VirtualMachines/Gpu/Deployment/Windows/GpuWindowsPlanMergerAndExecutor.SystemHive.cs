@@ -144,12 +144,12 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 }
 
                 if (gpuDriverPaths.Length > 0)
-                    WriteLevelZeroDisplayPaths(mountedSystemRoot, mountKeyName, classRoot, plan.IntelRuntimeSpecs, gpuDriverPaths[0]);
+                    WriteLevelZeroPaths(mountedSystemRoot, mountKeyName, cs, classRoot, plan, compute: false, onWarning);
                 else if (hasRetiredHostPackages)
                     PruneRetiredLevelZeroClassPaths(mountedSystemRoot, mountKeyName, classRoot, IsLevelZeroDisplayTarget, retiredHostPackages!, includeStagedPath: false);
 
                 if (npuDriverPaths.Length > 0)
-                    WriteLevelZeroComputePaths(mountedSystemRoot, mountKeyName, computeClassRoot, intelNpuSpecs, npuDriverPaths[0]);
+                    WriteLevelZeroPaths(mountedSystemRoot, mountKeyName, cs, computeClassRoot, plan, compute: true, onWarning);
                 else if (hasRetiredHostPackages)
                     PruneRetiredLevelZeroClassPaths(mountedSystemRoot, mountKeyName, computeClassRoot, IsLevelZeroComputeTarget, retiredHostPackages!, includeStagedPath: true);
 
@@ -187,6 +187,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                     {
                         foreach (GpuRegistryValueSpec val in intelSpec.RuntimeValues)
                         {
+                            // Level Zero discovery belongs exclusively to the guest channel binding above.
+                            if (val.Name.Equals("LevelZeroDriverPath", StringComparison.OrdinalIgnoreCase) ||
+                                val.Name.Equals("LevelZeroStagedDriverPath", StringComparison.OrdinalIgnoreCase)) continue;
                             if (skipSyntheticDisplayUmd && IsIntelUserModeDriverEntryValueName(val.Name))
                                 continue;
                             runtimeKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());

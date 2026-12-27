@@ -303,18 +303,18 @@ namespace ExHyperV.Services
                     $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                     obj => (
                         LowMmioMb: Convert.ToUInt64(obj["LowMmioGapSize"] ?? 0),
+                        HighBaseMb: obj.TryGet<ulong>("HighMmioGapBase"),
                         HighMmioMb: Convert.ToUInt64(obj["HighMmioGapSize"] ?? 0),
                         Cache: Convert.ToBoolean(obj["GuestControlledCacheTypes"] ?? false),
-                        Generation: (obj["VirtualSystemSubType"]?.ToString() ?? string.Empty) == "Microsoft:Hyper-V:SubType:1" ? 1 : 2,
-                        ConfigVersion: Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null,
-                        IsIsolated: (obj.TryGet<bool>("GuestStateIsolationEnabled") ?? false)
-                            || (obj.TryGet<ushort>("GuestStateIsolationType") is > 0)));
+                        Layout: VmMmioService.ReadLayout(obj)));
 
                 if (!r.HasData) return ApiResponse<bool>.Fail(r.Success ? SR.Gpu_VmConfigNotFound : r.Error, r.Code, r.ErrorSource, r.Exception, r.Success ? ApiErrorKind.NotFound : r.ErrorKind);
 
-                var plan = await VmMmioService.ResolveEffectiveMmioPlanAsync(vmId, r.Data.Generation, r.Data.ConfigVersion, r.Data.IsIsolated);
-                ulong targetMb = plan?.HighSizeMiB ?? VmMmioService.DefaultHighSizeMiB;
-                return ApiResponse<bool>.Ok(VmMmioService.IsGpuMmioReady(r.Data.Cache, r.Data.LowMmioMb, r.Data.HighMmioMb, targetMb));
+                if (r.Data.HighBaseMb is not ulong start)
+                    return ApiResponse<bool>.Fail(SR.Mmio_PropertyUnsupported, kind: ApiErrorKind.Unsupported);
+                var plan = await VmMmioService.ResolveEffectiveMmioPlanAsync(vmId, r.Data.Layout);
+                return ApiResponse<bool>.Ok(VmMmioService.FitsHighMmio(start, r.Data.HighMmioMb, plan.CeilingMiB) &&
+                    VmMmioService.IsGpuMmioReady(r.Data.Cache, r.Data.LowMmioMb, r.Data.HighMmioMb, plan.HighSizeMiB));
             }
             catch (Exception ex) { return ApiResponse<bool>.Fail(ex.Message, exception: ex); }
         }

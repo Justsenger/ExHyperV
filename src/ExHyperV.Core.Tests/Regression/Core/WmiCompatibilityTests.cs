@@ -10,6 +10,25 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("OperationQuery")]
 public sealed class WmiCompatibilityTests
 {
+    [TestMethod]
+    public void PerfControlLegacyPresenceUsesDetailOnlyWhenSchedulerQueryIsUnavailable()
+    {
+        static HypervisorDetail? Forbidden() => throw new AssertFailedException();
+        foreach (var role in Enum.GetValues<HypervisorPartitionRole>())
+        {
+            bool present = VmPerfControlSupportInfo.ResolvePresence(19045, false, false,
+                () => new(role, 0, 0, System.Runtime.InteropServices.Architecture.X64));
+            Assert.AreEqual(role != HypervisorPartitionRole.NoHypervisor, present);
+        }
+        Assert.IsFalse(VmPerfControlSupportInfo.ResolvePresence(19041, false, false, () => null));
+        Assert.IsFalse(VmPerfControlSupportInfo.ResolvePresence(19045, true, false, Forbidden));
+        Assert.IsTrue(VmPerfControlSupportInfo.ResolvePresence(20348, true, true, Forbidden));
+        Assert.IsFalse(VmPerfControlSupportInfo.ResolvePresence(20348, false, false, Forbidden));
+        Assert.IsTrue(new VmPerfControlSupportInfo(20348, true, 1, null).SupportsCap);
+        Assert.IsFalse(new VmPerfControlSupportInfo(20348, true, 1, false).SupportsCap);
+        Assert.IsFalse(new VmPerfControlSupportInfo(19045, true, 0, null).SupportsCap);
+    }
+
     private static readonly VmProcessorService.HostCapabilities Host = new(true, false, true);
 
     [TestMethod]
@@ -200,7 +219,6 @@ public sealed class WmiCompatibilityTests
     [DataRow("EnablePerfmonArchPmu", false, "9.3", "10.0")]
     [DataRow("PhysicalAddressWidth", false, "11.0", "11.1")]
     [DataRow("LpiMode", false, "12.0", "12.1")]
-    [DataRow("CxlEnabled", true, "12.1", "12.2")]
     [DataRow("DynMemOperationAlignment", true, "11.2", "12.0")]
     [DataRow("EnableGpaPinning", true, "12.4", "12.5")]
     public void VersionThresholds_MatchWriteBranches(string name, bool memory, string below, string minimum)
@@ -208,16 +226,6 @@ public sealed class WmiCompatibilityTests
         Assert.IsFalse(VmFeatureDiagnostics.EvaluateVmVersionRequirement(name, memory, below).CanModify);
         Assert.IsTrue(VmFeatureDiagnostics.EvaluateVmVersionRequirement(name, memory, minimum).CanModify);
     }
-
-    [TestMethod]
-    [DataRow(0, 0, 28000, true)]
-    [DataRow(1, 0, 29531, false)]
-    [DataRow(1, 1, 28000, true)]
-    [DataRow(2, 1, 29531, false)]
-    [DataRow(2, 1, 29683, true)]
-    [DataRow(3, 1, 29683, false)]
-    public void Pcie_ValidatesEffectiveEmulationAndTopology(int topology, int mode, int build, bool expected)
-        => Assert.AreEqual(expected, VmPcieService.ValidateTopology((ushort)topology, (ushort)mode, build).Success);
 
     [TestMethod]
     public void Mmio_MissingColumnPreventsSubmissionAndZeroIsExplicit()

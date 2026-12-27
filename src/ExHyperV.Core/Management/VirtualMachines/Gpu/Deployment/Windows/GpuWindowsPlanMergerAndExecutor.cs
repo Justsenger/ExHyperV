@@ -66,7 +66,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         GpuNvidiaDrsSpec? mergedDrs = orderedPlans.Select(p => p.NvidiaDrsSpec).FirstOrDefault(d => d != null);
 
         // Compute and display slots may have the same number in different device classes.
-        var intelNpuSpecs = orderedPlans.Select(plan => plan.IntelNpuRuntimeSpec).OfType<GpuIntelNpuRuntimeSpec>()
+        var intelNpuSpecs = orderedPlans.Select(plan => plan.IntelNpuRuntimeSpec is { } spec
+                ? spec with { PartitionChannelGuid = spec.PartitionChannelGuid ?? plan.PackagePlan.PartitionChannelGuid }
+                : null).OfType<GpuIntelNpuRuntimeSpec>()
             .Where(spec => PeArchitectureInspector.MatchesRegistryView(spec.BinaryArchitecture,
                 guestCapabilities.NativeArchitecture, GpuRegistryView.Native64))
             .OrderBy(spec => spec.DisplayClassSubKeyName, StringComparer.OrdinalIgnoreCase)
@@ -117,6 +119,10 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
 
             if (plan.IntelRuntimeSpec == null) continue;
             GpuIntelRuntimeSpec spec = plan.IntelRuntimeSpec;
+            string? channel = spec.PartitionChannelGuid ?? plan.PackagePlan.PartitionChannelGuid;
+            if (channel == null && plan.VgpuMetadataSpecs is [ { Vendor: GpuDriverVendor.Intel } metadata ])
+                channel = metadata.PartitionChannelGuid;
+            spec = spec with { PartitionChannelGuid = channel };
             if (intelBySubKey.TryGetValue(spec.DisplayClassSubKeyName, out var prevIntel))
             {
                 string prevSummary = string.Join("|", prevIntel.RuntimeValues.OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Select(FormatRegistryValuePayload));
@@ -279,7 +285,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 .GroupBy(x => $"{x.PartitionChannelGuid ?? string.Empty}|{x.HostInstanceId ?? string.Empty}|{x.Vendor}|{x.PrimaryPackageName}|{x.DriverVersion}", StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.First())
                 .ToArray(),
-            IntelNpuRuntimeSpecs: intelNpuSpecs);
+            IntelNpuRuntimeSpecs: intelNpuSpecs,
+            MultipleDisplayAdapters: orderedPlans.Count(p => !p.PackagePlan.IsComputeAccelerator) > 1,
+            MultipleComputeAdapters: orderedPlans.Count(p => p.PackagePlan.IsComputeAccelerator) > 1);
     }
 
     private static readonly HashSet<string> ProtectedGuestRedistributableNames = new(StringComparer.OrdinalIgnoreCase)

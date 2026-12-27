@@ -1135,7 +1135,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void IntelRuntime_RegistersAllDriversAcrossControlSetsWithoutHyperVVideo()
+    public void IntelRuntime_RegistersEnvironmentButSkipsAmbiguousRenderSlotsAcrossControlSets()
     {
         const string store = @"C:\Windows\System32\HostDriverStore\FileRepository";
         const string primaryPackage = store + @"\current";
@@ -1187,9 +1187,9 @@ public sealed partial class WindowsGpuPvCustomizationTests
                 using var indirect = adapters.OpenSubKey("0001")!;
                 Assert.AreEqual(primaryPackage, indirect.GetValue("DriverStorePathForComputeRuntime"));
                 using var render = adapters.OpenSubKey("0002")!;
-                Assert.AreEqual(secondary, render.GetValue("LevelZeroDriverPath"));
+                Assert.IsNull(render.GetValue("LevelZeroDriverPath"));
                 using var additionalRender = adapters.OpenSubKey("0003")!;
-                Assert.AreEqual(primary, additionalRender.GetValue("LevelZeroDriverPath"));
+                Assert.IsNull(additionalRender.GetValue("LevelZeroDriverPath"));
                 Assert.IsNull(adapters.OpenSubKey("0000"));
             }
         }
@@ -1927,7 +1927,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
 
                     using var verify0000 = sysRoot.OpenSubKey($@"ControlSet001\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\0000")!;
                     Assert.AreEqual($@"C:\Windows\System32\HostDriverStore\FileRepository\{intelPkgName}", verify0000.GetValue("IntelGfxDrvInstallPath"));
-                    Assert.AreEqual($@"C:\Windows\System32\HostDriverStore\FileRepository\{intelPkgName}\ze_intel_gpu64.dll", verify0000.GetValue("LevelZeroDriverPath"));
+                    Assert.IsNull(verify0000.GetValue("LevelZeroDriverPath"), "Mixed vendors without a channel cannot claim Hyper-V Video.");
                     using var verifyNv = sysRoot.OpenSubKey(@"ControlSet001\Services\nvlddmkm")!;
                     Assert.AreEqual(3, verifyNv.GetValue("Start"));
                 }
@@ -2697,6 +2697,53 @@ public sealed partial class WindowsGpuPvCustomizationTests
             CoreDiagnostics.Reported -= events.Add;
             Directory.Delete(repo, recursive: true);
         }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void LevelZeroBindsOnlyTheGuestChannelAndNeverBroadcasts(bool compute)
+    {
+        string scratch = $@"Software\ExHyperV-LevelZero-{Guid.NewGuid():N}";
+        try
+        {
+            using var root = Registry.CurrentUser.CreateSubKey(scratch);
+            string mount = SafeOfflineRegistry.QueryKernelKeyName(root.Handle, scratch);
+            string prefix = compute ? ComputeClass : DisplayClass;
+            string classId = compute ? GpuDriverPackageResolver.ComputeAcceleratorClassGuid : GpuDriverPackageResolver.DisplayClassGuid;
+            string device = compute ? "VEN_1414&DEV_008A" : "VEN_1414&DEV_008E";
+            Guid channel = Guid.NewGuid();
+            void AddAdapter(string slot, string parent, Guid guid)
+            {
+                using var bus = root.CreateSubKey($@"ControlSet001\Enum\VMBUS\{{44c4f61d-4444-4400-9d52-802e27ede19f}}\{guid:B}");
+                bus.SetValue("ParentIdPrefix", parent);
+                using var pci = root.CreateSubKey($@"ControlSet001\Enum\PCI\{device}\{parent}&0");
+                pci.SetValue("Driver", $@"{classId}\{slot}");
+                using var target = root.CreateSubKey($@"{prefix}\{slot}");
+                target.SetValue("InfPath", compute ? "vca.inf" : "vrd.inf");
+                target.SetValue("MatchingDeviceId", @"PCI\" + device);
+                target.SetValue("LevelZeroDriverPath", "original");
+            }
+            AddAdapter("0001", "foreign", Guid.NewGuid());
+            AddAdapter("0002", "intel", channel);
+            const string path = DriverStore + @"\intel\driver.dll";
+            GpuWindowsMergedPlan Plan(string? id) => compute
+                ? EmptyMergedPlan() with { IntelNpuRuntimeSpecs = [new("0001", "intel", path, PeBinaryArchitecture.X64, id)] }
+                : EmptyMergedPlan() with { IntelRuntimeSpecs = [new("0001",
+                    [new("LevelZeroDriverPath", nameof(RegistryValueKind.String), StringValue: path)], path, id)] };
+            using var intel = root.OpenSubKey(prefix + @"\0002")!;
+            using var other = root.OpenSubKey(prefix + @"\0001")!;
+            foreach (string? id in new[] { null, Guid.NewGuid().ToString(), channel.ToString() })
+            {
+                GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, mount, Plan(id));
+                bool matched = id == channel.ToString();
+                Assert.AreEqual(matched ? path : "original", intel.GetValue("LevelZeroDriverPath"));
+                Assert.AreEqual(matched && compute ? path : null, intel.GetValue("LevelZeroStagedDriverPath"));
+                Assert.AreEqual("original", other.GetValue("LevelZeroDriverPath"));
+                Assert.IsNull(other.GetValue("LevelZeroStagedDriverPath"));
+            }
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(scratch, false); }
     }
 
     [TestMethod]
@@ -4602,7 +4649,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
 
                 using var tsAfter = softUser.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!;
                 Assert.AreEqual(1, tsAfter.GetValue("bEnumerateHWBeforeSW"));
-                Assert.AreEqual(1, tsAfter.GetValue("AVC444ModePreferred"));
+                Assert.IsNull(tsAfter.GetValue("AVC444ModePreferred"), "SW fallback must clear AVC444ModePreferred so non-HW sessions can enter Profile 2 sharp text mode.");
                 Assert.AreEqual(2, tsAfter.GetValue("ImageQuality"));
                 Assert.IsNull(tsAfter.GetValue("AVCHardwareEncodePreferred"));
                 using var h264After = softUser.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!;
@@ -5085,7 +5132,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void Win10MftDeduplication_SkipsAndCleansAdapterClassCategoriesOnlyBelowWin11()
+    public void Win10MftDeduplication_OnlyRemovesAdapterCategoriesFrom19041Through21999()
     {
         string tempRoot = CreateTempDirectory();
         string scratch = $@"Software\ExHyperV-Win10MftDedup-{Guid.NewGuid():N}";
@@ -5213,8 +5260,15 @@ public sealed partial class WindowsGpuPvCustomizationTests
                     Assert.IsNotNull(win10Soft.OpenSubKey($@"Classes\MediaFoundation\Transforms\Categories\{videoEncoderCat}\{swOnlyBare}"));
                 }
 
-                // 4) Win11 (Build 22000 & 26300) and unknown build (null): zero behavior change — Categories written as before.
-                foreach ((string subName, int? build) in new (string, int?)[] { ("Win11_22000", 22000), ("Win11_26300", 26300), ("UnknownBuild", null) })
+                using (var soft = root.CreateSubKey("Win10_19045"))
+                {
+                    GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(soft, kernelBase + @"\Win10_19045", merged,
+                        ngxFilesVerifiedInGuest: false, drsDirectoryPreparedInGuest: false, guestBuildNumber: 19045);
+                    Assert.IsNull(soft.OpenSubKey($@"Classes\MediaFoundation\Transforms\Categories\{videoEncoderCat}\{encBare}"));
+                }
+
+                // Older guests lack automatic mirroring. Win11 and unknown builds also keep the software index.
+                foreach ((string subName, int? build) in new (string, int?)[] { ("Win10_18362", 18362), ("Win10_18363", 18363), ("Win11_22000", 22000), ("Win11_26300", 26300), ("UnknownBuild", null) })
                 {
                     using var softHive = root.CreateSubKey(subName, writable: true)!;
                     GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(
@@ -6079,7 +6133,11 @@ public sealed partial class WindowsGpuPvCustomizationTests
                 Assert.IsTrue(GpuWindowsHostCollector.CanDxgkrnlMirrorAdapterMediaFoundation(fits),
                     "Exactly 42 values in Classes and 1 value in MediaFoundation\\Transforms fits dxgkrnl VmBusGetRegistryKeys.");
 
-                // Adding the 43rd value in Classes triggers STATUS_BUFFER_OVERFLOW (0x80000005), aborting MediaFoundation copy too.
+                using (fits.CreateSubKey(@"Classes\EmptyLeaf")) { }
+                Assert.IsFalse(GpuWindowsHostCollector.CanDxgkrnlMirrorAdapterMediaFoundation(fits));
+                fits.DeleteSubKey(@"Classes\EmptyLeaf");
+
+                // A 43rd value may be silently truncated.
                 using (var cls = fits.OpenSubKey(@"Classes\CLSID", writable: true)!)
                     cls.SetValue("v42_overflow", "boom", RegistryValueKind.String);
 

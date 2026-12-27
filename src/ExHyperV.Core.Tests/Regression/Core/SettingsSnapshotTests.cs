@@ -16,7 +16,7 @@ public sealed class SettingsSnapshotTests
         var snapshot = VmMemoryService.MapMemorySnapshot(new VmMemorySettings { Weight = 5000 }, raw);
         Assert.AreEqual(VmQueryValueState.Available, snapshot.States[nameof(VmMemorySettings.Startup)]);
         Assert.AreEqual(VmQueryValueState.Unavailable, snapshot.States[nameof(VmMemorySettings.Weight)]);
-        Assert.AreEqual(VmQueryValueState.Unsupported, snapshot.States[nameof(VmMemorySettings.CxlEnabled)]);
+        Assert.AreEqual(VmQueryValueState.Unsupported, snapshot.States[nameof(VmMemorySettings.EnableGpaPinning)]);
         Assert.AreEqual(VmQueryValueState.Available, snapshot.States[nameof(VmMemorySettings.BackingPageSize)]);
         raw["VirtualQuantity"] = null;
         Assert.AreEqual(VmQueryValueState.Available, snapshot.States[nameof(VmMemorySettings.Startup)]);

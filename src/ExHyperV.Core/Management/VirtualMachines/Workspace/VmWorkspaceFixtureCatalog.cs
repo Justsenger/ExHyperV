@@ -90,13 +90,6 @@ internal sealed record VmWorkspaceFixtureCompat(
     bool NumLockEnabled,
     bool NumLockAvailable);
 
-/// <summary>工作区演示夹具中的 PCIe 系统能力视图。</summary>
-internal sealed record VmWorkspaceFixturePcie(
-    bool EmulationAvailable,
-    bool EmulationEnabled,
-    bool TopologyAvailable,
-    bool DeviceAvailable);
-
 /// <summary>工作区演示夹具中的安全与 vTPM 策略视图。</summary>
 internal sealed record VmWorkspaceFixtureSecurity(
     bool Available,
@@ -187,7 +180,6 @@ internal sealed record VmWorkspaceFixtureVm(
     VmWorkspaceFixturePower Power,
     VmWorkspaceFixtureConsole Console,
     VmWorkspaceFixtureCompat Compat,
-    VmWorkspaceFixturePcie Pcie,
     VmWorkspaceFixtureSecurity Security,
     VmWorkspaceFixtureCheckpoints Checkpoints,
     IReadOnlyList<VmWorkspaceFixtureStorageItem> Storage,
@@ -354,7 +346,6 @@ internal static class VmWorkspaceFixtureCatalog
     [
         "BackingPageSize",
         "BackingType",
-        "CxlEnabled",
         "DynamicMemoryEnabled",
         "DynMemOperationAlignment",
         "EnableColdHint",
@@ -377,7 +368,6 @@ internal static class VmWorkspaceFixtureCatalog
     [
         "BackingPageSize",
         "BackingType",
-        "CxlEnabled",
         "DynamicMemoryEnabled",
         "DynMemOperationAlignment",
         "EnableColdHint",
@@ -574,11 +564,6 @@ internal static class VmWorkspaceFixtureCatalog
                 FullScsiAvailable: true,
                 NumLockEnabled: false,
                 NumLockAvailable: true),
-            pcie: new VmWorkspaceFixturePcie(
-                EmulationAvailable: true,
-                EmulationEnabled: false,
-                TopologyAvailable: true,
-                DeviceAvailable: false),
             security: new VmWorkspaceFixtureSecurity(
                 Available: true,
                 SecureBootEnabled: true,
@@ -745,11 +730,6 @@ internal static class VmWorkspaceFixtureCatalog
                 FullScsiAvailable: true,
                 NumLockEnabled: true,
                 NumLockAvailable: true),
-            pcie: new VmWorkspaceFixturePcie(
-                EmulationAvailable: true,
-                EmulationEnabled: false,
-                TopologyAvailable: true,
-                DeviceAvailable: false),
             security: new VmWorkspaceFixtureSecurity(
                 Available: true,
                 SecureBootEnabled: true,
@@ -882,11 +862,6 @@ internal static class VmWorkspaceFixtureCatalog
                 FullScsiAvailable: true,
                 NumLockEnabled: false,
                 NumLockAvailable: true),
-            pcie: new VmWorkspaceFixturePcie(
-                EmulationAvailable: false,
-                EmulationEnabled: false,
-                TopologyAvailable: false,
-                DeviceAvailable: false),
             security: new VmWorkspaceFixtureSecurity(
                 Available: false,
                 SecureBootEnabled: false,
@@ -1061,11 +1036,6 @@ internal static class VmWorkspaceFixtureCatalog
                     FullScsiAvailable: true,
                     NumLockEnabled: false,
                     NumLockAvailable: true),
-                pcie: new VmWorkspaceFixturePcie(
-                    EmulationAvailable: true,
-                    EmulationEnabled: false,
-                    TopologyAvailable: true,
-                    DeviceAvailable: false),
                 security: new VmWorkspaceFixtureSecurity(
                     Available: true,
                     SecureBootEnabled: true,
@@ -1231,11 +1201,6 @@ internal static class VmWorkspaceFixtureCatalog
                 FullScsiAvailable: true,
                 NumLockEnabled: false,
                 NumLockAvailable: true),
-            pcie: new VmWorkspaceFixturePcie(
-                EmulationAvailable: true,
-                EmulationEnabled: false,
-                TopologyAvailable: true,
-                DeviceAvailable: false),
             security: new VmWorkspaceFixtureSecurity(
                 Available: true,
                 SecureBootEnabled: true,
@@ -1413,11 +1378,6 @@ internal static class VmWorkspaceFixtureCatalog
                 FullScsiAvailable: true,
                 NumLockEnabled: true,
                 NumLockAvailable: true),
-            pcie: new VmWorkspaceFixturePcie(
-                EmulationAvailable: false,
-                EmulationEnabled: false,
-                TopologyAvailable: false,
-                DeviceAvailable: false),
             security: new VmWorkspaceFixtureSecurity(
                 Available: false,
                 SecureBootEnabled: false,
@@ -1536,7 +1496,6 @@ internal static class VmWorkspaceFixtureCatalog
         VmWorkspaceFixturePower power,
         VmWorkspaceFixtureConsole console,
         VmWorkspaceFixtureCompat compat,
-        VmWorkspaceFixturePcie pcie,
         VmWorkspaceFixtureSecurity security,
         VmWorkspaceFixtureCheckpoints checkpoints,
         IReadOnlyList<VmWorkspaceFixtureStorageItem> storage,
@@ -1599,10 +1558,6 @@ internal static class VmWorkspaceFixtureCatalog
             FullScsiAvailable = compat.FullScsiAvailable,
             FullScsiEnabled = compat.FullScsiEnabled,
             NumLockAvailable = compat.NumLockAvailable,
-            PcieEmulationAvailable = pcie.EmulationAvailable,
-            PcieEmulationEnabled = pcie.EmulationEnabled,
-            PcieTopologyAvailable = pcie.TopologyAvailable,
-            PcieDeviceAvailable = pcie.DeviceAvailable,
             CheckpointsEnabledAvailable = checkpoints.EnabledAvailable,
             CheckpointsAvailable = checkpoints.Available,
             IdentityAvailable = true,
@@ -1653,7 +1608,6 @@ internal static class VmWorkspaceFixtureCatalog
             Power: power,
             Console: console,
             Compat: compat,
-            Pcie: pcie,
             Security: security,
             Checkpoints: checkpoints,
             Storage: storage,
@@ -1894,13 +1848,6 @@ internal static class VmWorkspaceFixtureCatalog
         writer.WriteBoolean("fullScsiAvailable", vm.Compat.FullScsiAvailable);
         writer.WriteBoolean("numLockEnabled", vm.Compat.NumLockEnabled);
         writer.WriteBoolean("numLockAvailable", vm.Compat.NumLockAvailable);
-        writer.WriteEndObject();
-
-        writer.WriteStartObject("pcie");
-        writer.WriteBoolean("emulationAvailable", vm.Pcie.EmulationAvailable);
-        writer.WriteBoolean("emulationEnabled", vm.Pcie.EmulationEnabled);
-        writer.WriteBoolean("topologyAvailable", vm.Pcie.TopologyAvailable);
-        writer.WriteBoolean("deviceAvailable", vm.Pcie.DeviceAvailable);
         writer.WriteEndObject();
 
         writer.WriteStartObject("security");

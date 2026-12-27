@@ -22,6 +22,27 @@ namespace ExHyperV.Core.Tests;
 public sealed class ArchitectureTests
 {
     [TestMethod]
+    public void HypervisorProbesDoNotGateArm64OnWindowsRevisionOrInferRootFromServices()
+    {
+        // x64 的委托测试无法触发仅针对 ARM64 26100 的提前返回，额外检查两套平台代码。
+        string core = Path.Combine(FindRepositoryRoot(), "src", "ExHyperV.Core");
+        foreach (string file in new[] { "HypervisorAddressWidthInfo.cs", "HypervisorPlatformInfo.cs" })
+        {
+            var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(core, "Infrastructure", "Hardware", file)));
+            var calls = tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>();
+            Assert.IsFalse(calls.Any(call => call.Expression is MemberAccessExpressionSyntax access &&
+                access.Name.Identifier.ValueText == "IsWindowsVersionAtLeast" && call.ArgumentList.Arguments.Count == 4), file);
+        }
+
+        var scheduler = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(core, "Management", "Host", "Scheduler", "HyperVSchedulerService.cs")));
+        Assert.IsFalse(scheduler.GetRoot().DescendantTokens().Any(token =>
+            token.ValueText.Contains("hvhost", StringComparison.OrdinalIgnoreCase)));
+        var platform = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(core, "Infrastructure", "Hardware", "HypervisorPlatformInfo.cs")));
+        Assert.IsFalse(platform.GetRoot().DescendantTokens().Any(token => token.ValueText == "WHvGetCapability" ||
+            token.ValueText.Contains("Win32_ComputerSystem", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [TestMethod]
     public void AllTestClassesHaveValidSuiteCategoryAndMethodPlacement()
     {
         const BindingFlags declaredMethods = BindingFlags.DeclaredOnly | BindingFlags.Instance

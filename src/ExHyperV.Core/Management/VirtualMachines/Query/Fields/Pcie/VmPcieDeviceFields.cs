@@ -1,9 +1,8 @@
-using ExHyperV.Models;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Services;
 
-/// <summary>PCIe的独立可查询字段；可以任意选择其中一项，不要求整组读取或返回。</summary>
+/// <summary>已分配 PCIe 设备的可查询字段，可按需选择。</summary>
 public static class VmPcieDeviceFields
 {
     /// <summary>PCIe 设备身份：已分配 PCIe 设备的宿主设备标识。</summary>
@@ -52,14 +51,5 @@ public static class VmPcieDeviceFields
     /// </fielddoc>
     public static readonly VmQueryField<string> Path = new("PcieDevice.Path", nameof(SR.Query_PcieDevice_Path), "PCIe", VmQueryCollection.PcieDevices, "PcieDevices", "Path");
 
-    /// <summary>PCIe 来宾模式：PCIe 设备向来宾呈现的访问模式。</summary>
-    /// <fielddoc>
-    /// <meaning>PCIe 设备向来宾呈现的访问模式。</meaning>
-    /// <source>PciExpressSettingData 与宿主 PCIe 设备身份清单，读取或派生 GuestMode。</source>
-    /// <references><see cref="VmPcieService"/>。</references>
-    /// <modification kind="supported" input="device、mode" submission="单设备提交">可用模式取决于设备能力和当前归属。<see cref="M:ExHyperV.Services.VmPcieService.SetDeviceModeAsync(System.Guid,ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmPcieGuestMode)"/></modification>
-    /// </fielddoc>
-    public static readonly VmQueryField<VmPcieGuestMode> GuestMode = new("PcieDevice.GuestMode", nameof(SR.Query_PcieDevice_GuestMode), "PCIe", VmQueryCollection.PcieDevices, "PcieDevices", "GuestMode");
-
-    internal static readonly VmQueryField[] Items = [DeviceInstanceId, Name, ClassType, Vendor, Path, GuestMode];
+    internal static readonly VmQueryField[] Items = [DeviceInstanceId, Name, ClassType, Vendor, Path];
 }

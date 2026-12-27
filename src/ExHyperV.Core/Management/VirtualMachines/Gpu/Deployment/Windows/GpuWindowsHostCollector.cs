@@ -528,9 +528,8 @@ internal static class GpuWindowsHostCollector
             {
                 // dxgkrnl!DXGADAPTER::CopyRegistryKeys 按序镜像 "Classes" 与 "MediaFoundation\Transforms"，
                 // 且每个子树受 VmBusGetRegistryKeys 硬编码上限（最多 42 个值、值名 <= 520 B、值数据 <= 2048 B）约束；
-                // 任一步返回 STATUS_BUFFER_OVERFLOW (0x80000005) 或失败即中止，导致 MediaFoundation\Transforms 根本不会
-                // 镜像到客体（如 AMD 驱动 Classes 达 43 个值）。只有确认 dxgkrnl 能完整镜像时才标记 AdapterClassCategory，
-                // 避免 Win10 Build < 22000 的去重逻辑误删 64 位硬件 MFT 分类索引；同时 dxgkrnl 从不镜像 WOW6432Node\MediaFoundation。
+                // 可能静默截断或返回 STATUS_BUFFER_OVERFLOW。只有确认能完整镜像时才标记 AdapterClassCategory，
+                // 避免 Win10 Build 19041..21999 的去重逻辑误删 64 位硬件 MFT 分类索引；同时 dxgkrnl 从不镜像 WOW6432Node\MediaFoundation。
                 bool dxgkrnlMirrorsNativeMfts = CanDxgkrnlMirrorAdapterMediaFoundation(adapterKey);
 
                 var hkr64 = new List<GpuMftRegistrationSpec>();
@@ -580,7 +579,7 @@ internal static class GpuWindowsHostCollector
     /// 判断宿主机 <c>dxgkrnl!DXGADAPTER::CopyRegistryKeys</c> + <c>VmBusGetRegistryKeys</c>
     /// 能否将指定适配器 <c>DisplayClass</c> 下的 <c>Classes</c> 与 <c>MediaFoundation\Transforms</c>
     /// 完整镜像到 GPU-PV 来宾。任一子树缺失或触发固定槽位上限（超过 42 个值、名/路径超过 520 字节或数据超过 2048 字节）
-    /// 都会导致 <c>STATUS_BUFFER_OVERFLOW</c> 并中止后续 <c>MediaFoundation\Transforms</c> 镜像。
+    /// 均无法保证完整镜像。两棵子树分别计数，每个空叶子也占一条记录（E07 §2）。
     /// </summary>
     internal static bool CanDxgkrnlMirrorAdapterMediaFoundation(RegistryKey adapterKey) =>
         SubtreeFitsDxgkrnlVmBusBudget(adapterKey, "Classes") &&
@@ -605,17 +604,21 @@ internal static class GpuWindowsHostCollector
                     if ((relativePath.Length + 1) * 2 > DxgkrnlVmBusMaxKeyOrNameBytes)
                         return false;
 
-                    foreach (string valueName in current.GetValueNames())
+                    string[] values = current.GetValueNames();
+                    string[] children = current.GetSubKeyNames();
+                    int records = values.Length == 0 && children.Length == 0 ? 1 : values.Length;
+                    if (records > DxgkrnlVmBusMaxMirroredRegistryValues - totalValues)
+                        return false;
+                    totalValues += records;
+                    foreach (string valueName in values)
                     {
-                        if (++totalValues > DxgkrnlVmBusMaxMirroredRegistryValues)
-                            return false;
                         if (valueName.Length * 2 > DxgkrnlVmBusMaxKeyOrNameBytes)
                             return false;
                         if (EstimateRegistryValueDataBytes(current, valueName) > DxgkrnlVmBusMaxValueDataBytes)
                             return false;
                     }
 
-                    foreach (string childName in current.GetSubKeyNames())
+                    foreach (string childName in children)
                     {
                         RegistryKey? child = current.OpenSubKey(childName, writable: false);
                         if (child == null)
@@ -1384,7 +1387,7 @@ internal static class GpuWindowsHostCollector
             file.PackageName.Equals(package, StringComparison.OrdinalIgnoreCase) &&
             file.Architecture is not (PeBinaryArchitecture.Unknown or PeBinaryArchitecture.Arm32) &&
             !PeArchitectureInspector.IsX86Compatible(file.Architecture)
-                ? new(slot, package, file.GuestRuntimePath, file.Architecture)
+                ? new(slot, package, file.GuestRuntimePath, file.Architecture, packagePlan.PartitionChannelGuid)
                 : null;
 
         GpuIntelNpuRuntimeSpec? ResolvePath(string? raw) =>
@@ -1516,7 +1519,7 @@ internal static class GpuWindowsHostCollector
         string? levelZero = runtimeValues
             .FirstOrDefault(item => item.Name.Equals("LevelZeroDriverPath", StringComparison.OrdinalIgnoreCase))
             ?.StringValue;
-        return new GpuIntelRuntimeSpec(packagePlan.DisplayClassSubKeyName, runtimeValues, levelZero);
+        return new GpuIntelRuntimeSpec(packagePlan.DisplayClassSubKeyName, runtimeValues, levelZero, packagePlan.PartitionChannelGuid);
     }
 
     private static bool TryVerifyIntelRuntimeValue(

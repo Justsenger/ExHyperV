@@ -174,74 +174,83 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         }
     }
 
-    private static void WriteLevelZeroComputePaths(
-        RegistryKey mountedSystemRoot,
-        string mountKeyName,
-        string computeClassRoot,
-        IReadOnlyList<GpuIntelNpuRuntimeSpec> specs,
-        string primaryPath) =>
-        WriteLevelZeroPaths(mountedSystemRoot, mountKeyName, computeClassRoot, primaryPath, IsLevelZeroComputeTarget,
-            slot => specs.FirstOrDefault(spec =>
-                slot.Equals(spec.DisplayClassSubKeyName, StringComparison.OrdinalIgnoreCase))?.LevelZeroDriverPath,
-            writeStagedPath: true);
-
-    private static void WriteLevelZeroDisplayPaths(
-        RegistryKey mountedSystemRoot,
-        string mountKeyName,
-        string classRoot,
-        IReadOnlyList<GpuIntelRuntimeSpec> specs,
-        string primaryPath) =>
-        WriteLevelZeroPaths(mountedSystemRoot, mountKeyName, classRoot, primaryPath, IsLevelZeroDisplayTarget,
-            slot => specs.FirstOrDefault(spec =>
-                slot.Equals(spec.DisplayClassSubKeyName, StringComparison.OrdinalIgnoreCase))?.LevelZeroDriverPath,
-            writeStagedPath: false);
-
-    private static void WriteLevelZeroPaths(
-        RegistryKey mountedSystemRoot,
-        string mountKeyName,
-        string classRoot,
-        string primaryPath,
-        Func<string, string, string, string, bool> isTarget,
-        Func<string, string?> pathForSlot,
-        bool writeStagedPath)
+    private static void WriteLevelZeroPaths(RegistryKey root, string mount, string cs, string classRoot,
+        GpuWindowsMergedPlan plan, bool compute, Action<string>? onWarning)
     {
-        using var classKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, classRoot, writable: false);
+        using var classKey = SafeOfflineRegistry.OpenVerifiedSubKey(root, mount, classRoot, writable: false);
         if (classKey == null) return;
 
-        foreach (string subKeyName in classKey.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+        string device = compute ? "VEN_1414&DEV_008A" : "VEN_1414&DEV_008E";
+        string classGuid = compute ? GpuDriverPackageResolver.ComputeAcceleratorClassGuid : GpuDriverPromotionBuilder.DisplayClassGuid;
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string slot in classKey.GetSubKeyNames())
         {
-            if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiDigit))
+            if (slot.Length != 4 || !slot.All(char.IsAsciiDigit)) continue;
+            using var key = SafeOfflineRegistry.OpenVerifiedSubKey(root, mount, $@"{classRoot}\{slot}", writable: false);
+            if (key == null) return; // Incomplete enumeration cannot establish uniqueness.
+            string desc = key.GetValue("DriverDesc") as string ?? "";
+            string provider = key.GetValue("ProviderName") as string ?? "";
+            string inf = key.GetValue("InfPath") as string ?? "";
+            string id = key.GetValue("MatchingDeviceId") as string ?? "";
+            if (HasForeignPciVendor(id) ||
+                GpuDriverPackageResolver.ResolveVendor(null, desc, id, provider) is not (GpuDriverVendor.Unknown or GpuDriverVendor.Intel))
                 continue;
+            if (compute ? IsLevelZeroComputeTarget(desc, provider, inf, id) : IsLevelZeroDisplayTarget(desc, provider, inf, id))
+                candidates.Add(slot);
+        }
 
-            RegistryKey? candidate = null;
+        // Host class numbers do not identify guest slots. A supplied channel must resolve all the way to Driver.
+        var paths = compute
+            ? plan.IntelNpuRuntimeSpecsOrEmpty.Select(s => (Channel: s.PartitionChannelGuid, Path: (string?)s.LevelZeroDriverPath)).ToArray()
+            : plan.IntelRuntimeSpecs.Select(s => (Channel: s.PartitionChannelGuid, Path: s.LevelZeroDriverPath)).ToArray();
+        bool multiple = compute ? plan.MultipleComputeAdapters : plan.MultipleDisplayAdapters;
+        var metadata = plan.VgpuMetadataSpecs ?? [];
+        if (!compute && paths.Length == 1 && paths[0].Channel == null)
+        {
+            var intel = metadata.Where(m => m.Vendor == GpuDriverVendor.Intel).ToArray();
+            if (intel.Length == 1) paths[0].Channel = intel[0].PartitionChannelGuid;
+        }
+
+        var writes = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (channel, path) in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            string slot;
+            if (string.IsNullOrWhiteSpace(channel))
+            {
+                if (multiple || paths.Length != 1 || candidates.Count != 1 ||
+                    (!compute && (metadata.Count > 1 || metadata.Any(m => m.Vendor != GpuDriverVendor.Intel))))
+                    continue;
+                slot = candidates.Single();
+            }
+            else
+            {
+                if (!Guid.TryParse(channel, out Guid guid) ||
+                    !TryResolveVpciInstance(root, mount, cs, guid, device, onWarning, out string pciPath))
+                    continue;
+                using var pci = SafeOfflineRegistry.OpenVerifiedSubKey(root, mount, pciPath, writable: false);
+                if (pci?.GetValue("Driver") is not string driver ||
+                    !driver.StartsWith(classGuid + @"\", StringComparison.OrdinalIgnoreCase)) continue;
+                slot = driver[(classGuid.Length + 1)..];
+                if (!candidates.Contains(slot)) continue;
+            }
+
+            if (!writes.TryAdd(slot, path.Trim())) writes[slot] = null; // Two channels claim one slot.
+        }
+
+        foreach (var (slot, path) in writes)
+        {
+            if (path == null) continue;
             try
             {
-                candidate = SafeOfflineRegistry.OpenVerifiedSubKey(
-                    mountedSystemRoot,
-                    mountKeyName,
-                    $@"{classRoot}\{subKeyName}",
-                    writable: true);
+                using var key = SafeOfflineRegistry.OpenVerifiedSubKey(root, mount, $@"{classRoot}\{slot}", writable: true);
+                if (key == null) continue;
+                if (compute) key.SetValue("LevelZeroStagedDriverPath", path, RegistryValueKind.String);
+                key.SetValue("LevelZeroDriverPath", path, RegistryValueKind.String);
             }
-            catch (UnauthorizedAccessException) { continue; }
-            catch (System.Security.SecurityException) { continue; }
-            catch (System.ComponentModel.Win32Exception) { continue; }
-
-            using (candidate)
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
             {
-                if (candidate == null) continue;
-                string driverDesc = candidate.GetValue("DriverDesc")?.ToString() ?? string.Empty;
-                string providerName = candidate.GetValue("ProviderName")?.ToString() ?? string.Empty;
-                string infPath = candidate.GetValue("InfPath")?.ToString() ?? string.Empty;
-
-                string matchingDeviceId = candidate.GetValue("MatchingDeviceId")?.ToString() ?? string.Empty;
-                if (!isTarget(driverDesc, providerName, infPath, matchingDeviceId) ||
-                    HasForeignPciVendor(matchingDeviceId)) continue;
-
-                string? matchingPath = pathForSlot(subKeyName);
-                string resolvedPath = string.IsNullOrWhiteSpace(matchingPath) ? primaryPath : matchingPath.Trim();
-                if (writeStagedPath)
-                    candidate.SetValue("LevelZeroStagedDriverPath", resolvedPath, RegistryValueKind.String);
-                candidate.SetValue("LevelZeroDriverPath", resolvedPath, RegistryValueKind.String);
+                Tools.CoreDiagnostics.Report("IntelRuntimeSlotWriteFailed", error: ex);
             }
         }
     }

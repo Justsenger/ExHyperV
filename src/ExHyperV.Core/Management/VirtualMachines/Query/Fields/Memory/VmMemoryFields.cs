@@ -173,17 +173,6 @@ public static class VmMemoryFields
     /// </fielddoc>
     public static readonly VmQueryField<bool> EnableGpaPinning = new("Memory.EnableGpaPinning", nameof(SR.Query_Memory_EnableGpaPinning), nameof(SR.QueryCategory_Memory), VmQueryCollection.VirtualMachine, "Memory", "EnableGpaPinning");
 
-    /// <summary>CXL 开关：实验性配置，已知部分 VMMS 版本在写入时可能崩溃；Core 保留写入入口，由调用方提示风险。</summary>
-    /// <fielddoc>
-    /// <meaning>虚拟机内存配置中的 CXL 开关。此入口只修改 CxlEnabled，不枚举、分配或直通具体 CXL 设备。</meaning>
-    /// <values kind="options">true：开启；false：关闭。</values>
-    /// <source>Msvm_MemorySettingData.CxlEnabled；自由查询直接读取该属性。</source>
-    /// <applicability>存在缺陷，开启会导致vmms崩溃。</applicability>
-    /// <references><see cref="M:ExHyperV.Services.VmMemoryService.SetVmMemorySettingsAsync(System.Guid,ExHyperV.Models.VmMemorySettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/>；<see cref="VmMemorySettings.CxlEnabled"/>。</references>
-    /// <modification kind="supported" input="newSettings.CxlEnabled" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmMemoryService.SetVmMemorySettingsAsync(System.Guid,ExHyperV.Models.VmMemorySettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
-    /// </fielddoc>
-    public static readonly VmQueryField<bool> CxlEnabled = new("Memory.CxlEnabled", nameof(SR.Query_Memory_CxlEnabled), nameof(SR.QueryCategory_Memory), VmQueryCollection.VirtualMachine, "Memory", "CxlEnabled");
-
     /// <summary>冷内存提示：控制内存配置中的冷提示开关。（实验性）</summary>
     /// <fielddoc>
     /// <meaning>控制内存配置中的冷提示开关。</meaning>
@@ -356,5 +345,5 @@ public static class VmMemoryFields
     /// </fielddoc>
     public static readonly VmQueryField<bool> SwapFilesInUse = new("Memory.SwapFilesInUse", nameof(SR.Query_Memory_SwapFilesInUse), nameof(SR.QueryCategory_Memory), VmQueryCollection.VirtualMachine, "Summary", "SwapFilesInUse");
 
-    internal static readonly VmQueryField[] Items = [Startup, DynamicMemoryEnabled, Minimum, Maximum, Buffer, Weight, BackingPageSize, BackingType, DynMemOperationAlignment, MemoryAccessTrackingPolicy, MemoryAccessTrackingState, SgxEnabled, SgxSize, SgxLaunchControlMode, EnableGpaPinning, CxlEnabled, EnableColdHint, EnableHotHint, EnableEpf, EnablePrivateCompressionStore, MaxMemoryBlocksPerNumaNode, SgxLaunchControlDefault, MemoryEncryptionPolicy, AssignedMiB, AvailablePercent, AvailableBufferPercent, DemandMiB, PressurePercent, GuestVisibleMiB, GuestAvailableMiB, SmartPagingMiB, SwapFilesInUse];
+    internal static readonly VmQueryField[] Items = [Startup, DynamicMemoryEnabled, Minimum, Maximum, Buffer, Weight, BackingPageSize, BackingType, DynMemOperationAlignment, MemoryAccessTrackingPolicy, MemoryAccessTrackingState, SgxEnabled, SgxSize, SgxLaunchControlMode, EnableGpaPinning, EnableColdHint, EnableHotHint, EnableEpf, EnablePrivateCompressionStore, MaxMemoryBlocksPerNumaNode, SgxLaunchControlDefault, MemoryEncryptionPolicy, AssignedMiB, AvailablePercent, AvailableBufferPercent, DemandMiB, PressurePercent, GuestVisibleMiB, GuestAvailableMiB, SmartPagingMiB, SwapFilesInUse];
 }

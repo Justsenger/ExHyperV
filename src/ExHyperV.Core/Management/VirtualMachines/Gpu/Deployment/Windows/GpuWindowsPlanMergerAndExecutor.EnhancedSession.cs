@@ -202,7 +202,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 ? $"Tier={encodeTier}, HEVC=0, HWEncode=1, FixedQP={HardwareFixedEncodeQp}, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
                 : $"Tier={encodeTier}, HEVC=0, HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)}";
         string summary =
-            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, {encodeDesc} " +
+            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444={(preferHardwareAvcEncode ? 1 : 0)}, {encodeDesc} " +
             $"(HostDisplay={hostHzDesc}, VMvCPU={vcpuDesc}, PrimaryGpu={input.PrimaryDisplayVendor}, HwAvcMft={(input.HasHardwareAvcEncoderMft ? 1 : 0)}, HwHevcMft={(input.HasHardwareHevcEncoderMft ? 1 : 0)}, GuestBuild={buildDesc})";
 
         return new EnhancedSessionPolicyRecommendation(
@@ -211,7 +211,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             LegacyFrameIntervalMs: legacyFrameIntervalMs,
             ImageQuality: imageQuality,
             PreferHardwareAvcEncode: preferHardwareAvcEncode,
-            PreferAvc444: true,
+            PreferAvc444: preferHardwareAvcEncode,
             EnumerateHardwareBeforeSoftware: true,
             Summary: summary,
             GuestBuildKnown: input.GuestBuildNumber.HasValue,

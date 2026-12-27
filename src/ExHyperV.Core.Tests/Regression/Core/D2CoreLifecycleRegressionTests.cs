@@ -144,6 +144,31 @@ public sealed class D2CoreLifecycleRegressionTests
     }
 
     [TestMethod]
+    public async Task RejectedMemoryWriteDoesNotProbeOrRestartVmms()
+    {
+        var selection = SettingsSelection<VmMemorySettings>.Capture(
+            new VmMemorySettings { Startup = 2048 }, [nameof(VmMemorySettings.Startup)]);
+        var rejected = ApiResponse.Fail("Rejected", kind: ApiErrorKind.InvalidArgument);
+        int stateReads = 0;
+        var backend = new VmmsServiceRecovery.Backend
+        {
+            QueryState = () => { stateReads++; return VmmsServiceState.Running; },
+            StartService = () => throw new AssertFailedException(),
+            ClearWmiCache = () => throw new AssertFailedException(),
+            ProbeHyperVWmi = () => throw new AssertFailedException()
+        };
+
+        var result = await VmMemoryService.CompleteMemoryWriteFailureAsync(Guid.NewGuid(),
+            new VmMemorySettings { Startup = 1024 }, selection, rejected, numaDisabled: false,
+            steps: [OperationStepResult.From("Memory", rejected)], recoveryBackend: backend);
+
+        Assert.AreEqual(0, stateReads);
+        Assert.AreEqual(rejected.ErrorKind, result.ErrorKind);
+        Assert.AreEqual(rejected.DiagnosticCode, result.DiagnosticCode);
+        Assert.AreEqual("Memory", result.Steps.Single().Name);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task MemoryTimeoutOnlyRestoresNumaAfterObservedVmmsRestart(bool serviceStopped)
@@ -183,7 +208,9 @@ public sealed class D2CoreLifecycleRegressionTests
         Assert.AreEqual(expectedRecoveryCalls, memoryReads);
         Assert.AreEqual(expectedRecoveryCalls, numaWrites);
         Assert.AreEqual(serviceStopped ? ApiErrorKind.OperationFailed : ApiErrorKind.OutcomeUnknown, result.ErrorKind);
-        if (!serviceStopped)
+        if (serviceStopped)
+            Assert.AreEqual(CoreErrorCode.VmmsCrashedRecovered, result.DiagnosticCode);
+        else
         {
             Assert.AreEqual(CoreErrorCode.OperationTimedOut, result.DiagnosticCode);
             Assert.AreEqual(OperationStepState.OutcomeUnknown, result.Steps.Single().State);

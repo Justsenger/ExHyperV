@@ -171,7 +171,6 @@ public static partial class VmMemoryService
         s.SgxLaunchControlDefault = obj.TryGetString("SgxLaunchControlDefault");
 
         s.EnableGpaPinning = obj.TryGet<bool>("EnableGpaPinning");
-        s.CxlEnabled = obj.TryGet<bool>("CxlEnabled");
 
         return s;
     }
@@ -445,7 +444,6 @@ public static partial class VmMemoryService
     /// <para>未选字段沿用当前值。切换动态内存、后备页、后备类型及 SGX 时按相应规则联动。同一虚拟机的 CPU 与内存修改在 Core 进程之间排队，同一字段以本次请求覆盖。</para>
     /// <para>实验性字段的用途和取值见 <see cref="VmMemoryFields"/>。</para>
     /// <para>null 保留原值；其他选中字段仍按各自规则联动。全部选择均为 null 时跳过提交。非空请求对应的属性缺失，或宿主页大小接口无法表达该请求时，提交前返回 Unsupported。</para>
-    /// <para>CXL 写入在已知版本上可能导致 VMMS 崩溃，具体版本及限制见 <see cref="VmMemoryFields.CxlEnabled"/>。</para>
     /// </remarks>
     /// <example><code>
     /// using System;
@@ -588,16 +586,15 @@ public static partial class VmMemoryService
         Func<Guid, Task<ApiResponse<VmSettingsSnapshot<VmMemorySettings>>>>? readMemory = null,
         Func<Guid, bool, Task<ApiResponse>>? setVirtualNuma = null)
     {
-        bool isCxl = selection.Contains(nameof(VmMemorySettings.CxlEnabled));
         bool serviceInterrupted = failure.DiagnosticCode == CoreErrorCode.VmmsUnavailableOrShuttingDown
             || CoreErrorClassifier.IsServiceUnavailable(failure.Code, failure.ErrorSource, failure.Exception);
         bool outcomeUnknown = failure.ErrorKind == ApiErrorKind.OutcomeUnknown;
-        if (!isCxl && !outcomeUnknown && !serviceInterrupted)
+        if (!outcomeUnknown && !serviceInterrupted)
             return UnrecoveredFailure();
 
         // A job timeout alone can leave the original VMMS job running.
         var recovery = await VmmsServiceRecovery.TryRecoverIfStoppedAsync(
-            recoverWhenAlreadyRunning: !outcomeUnknown || serviceInterrupted, backend: recoveryBackend).ConfigureAwait(false);
+            recoverWhenAlreadyRunning: serviceInterrupted, backend: recoveryBackend).ConfigureAwait(false);
         if (!recovery.Attempted) return UnrecoveredFailure();
 
         steps.Add(OperationStepResult.From("RecoverVmms",
@@ -636,9 +633,7 @@ public static partial class VmMemoryService
                     vnumaRestored = numaOn.Success;
                 }
 
-                string msg = isCxl
-                    ? SR.Memory_EnableCxlFailedServiceRecovered
-                    : SR.Memory_ApplyFailedServiceRecovered;
+                string msg = SR.Memory_ApplyFailedServiceRecovered;
                 if (numaDisabled && !vnumaRestored)
                 {
                     return ApiResponse.Fail(msg + SR.Memory_VirtualNumaRestoreFailedNote,
@@ -647,7 +642,6 @@ public static partial class VmMemoryService
                         .WithSteps(steps);
                 }
 
-                var diagCode = isCxl ? CoreErrorCode.VmmsCrashedCxlRecovered : CoreErrorCode.VmmsCrashedRecovered;
                 // 已核实配置未落盘，将不确定的 Memory 步骤归档为确定失败，避免前端误判锁定页面。
                 for (int i = 0; i < steps.Count; i++)
                 {
@@ -655,11 +649,11 @@ public static partial class VmMemoryService
                     {
                         steps[i] = OperationStepResult.From("Memory",
                             ApiResponse.Fail(msg, failure.Code, failure.ErrorSource, failure.Exception, ApiErrorKind.OperationFailed)
-                                .WithDiagnostic(diagCode));
+                                .WithDiagnostic(CoreErrorCode.VmmsCrashedRecovered));
                     }
                 }
                 return ApiResponse.Fail(msg, failure.Code, failure.ErrorSource, failure.Exception, ApiErrorKind.OperationFailed)
-                    .WithDiagnostic(diagCode)
+                    .WithDiagnostic(CoreErrorCode.VmmsCrashedRecovered)
                     .WithSteps(steps);
             }
         }
@@ -898,9 +892,6 @@ public static partial class VmMemoryService
                 }
                 break;
 
-            case nameof(VmMemorySettings.CxlEnabled):
-                memData.TrySet("CxlEnabled", settings.CxlEnabled);
-                break;
             case nameof(VmMemorySettings.EnableGpaPinning):
                 memData.TrySet("EnableGpaPinning", settings.EnableGpaPinning);
                 break;

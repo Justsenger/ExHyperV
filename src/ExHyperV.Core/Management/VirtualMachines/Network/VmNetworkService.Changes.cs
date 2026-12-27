@@ -136,6 +136,7 @@ public static partial class VmNetworkService
             _ => false
         })) throw new ArgumentException(SR.Network_FieldsInvalidForVlanMode);
         bool Selected(string name) => mode || selection.Contains(name);
+        ushort RequiredId(int id) => id is >= 1 and <= 4094 ? (ushort)id : throw new ArgumentException(SR.Network_VlanIdOutOfRange);
         ushort Id(int id) => id is >= 0 and <= 4094 ? (ushort)id : throw new ArgumentException(SR.Network_VlanIdOutOfRange);
         if (mode) values["OperationMode"] = target.VlanMode == VlanOperationMode.Off ? 1u : (uint)target.VlanMode;
         switch (target.VlanMode)
@@ -143,7 +144,7 @@ public static partial class VmNetworkService
             case VlanOperationMode.Off:
                 break;
             case VlanOperationMode.Access:
-                if (Selected(nameof(VmNetworkAdapter.AccessVlanId))) values["AccessVlanId"] = Id(target.AccessVlanId);
+                if (Selected(nameof(VmNetworkAdapter.AccessVlanId))) values["AccessVlanId"] = RequiredId(target.AccessVlanId);
                 break;
             case VlanOperationMode.Trunk:
                 if (Selected(nameof(VmNetworkAdapter.NativeVlanId))) values["NativeVlanId"] = Id(target.NativeVlanId);
@@ -154,11 +155,13 @@ public static partial class VmNetworkService
                 uint pMode = target.PvlanMode == PvlanMode.None ? 1u : (uint)target.PvlanMode;
                 if (pMode is < 1 or > 3) throw new ArgumentException(SR.Network_PrivateVlanRoleInvalid);
                 if (role) values["PvlanMode"] = pMode;
-                ushort primary = Id(target.PvlanPrimaryId == 0 ? 100 : target.PvlanPrimaryId);
+                ushort primary = RequiredId(target.PvlanPrimaryId);
+                ushort secondaryId = pMode == 3 ? (ushort)0 : RequiredId(target.PvlanSecondaryId);
+                if (primary == secondaryId) throw new ArgumentException(SR.Network_SecondaryVlanIncludesPrimary);
                 if (Selected(nameof(VmNetworkAdapter.PvlanPrimaryId))) values["PrimaryVlanId"] = primary;
                 if (role || selection.Contains(nameof(VmNetworkAdapter.PvlanSecondaryId)) || pMode == 3 && selection.Contains(nameof(VmNetworkAdapter.PvlanPrimaryId)))
                 {
-                    values["SecondaryVlanId"] = pMode == 3 ? (ushort)0 : Id(target.PvlanSecondaryId == 0 ? 101 : target.PvlanSecondaryId);
+                    values["SecondaryVlanId"] = secondaryId;
                     if (pMode != 3) values["SecondaryVlanIdArray"] = null;
                 }
                 if (pMode == 3)

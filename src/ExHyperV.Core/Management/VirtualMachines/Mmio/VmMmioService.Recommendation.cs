@@ -17,8 +17,10 @@ public static partial class VmMmioService
         internal static Task<ApiResponse<MmioCheckResultType>> CheckPcieStaticConfigAsync(Guid vmId)
             => CheckMmioSpaceCoreAsync(vmId, requireGuestControlledCacheTypes: true);
 
-        internal static MmioCheckResultType EvaluateMmioRequirement(ulong highSizeMiB, ulong requiredMiB, bool guestControlledCacheTypes, bool requireGuestControlledCacheTypes)
-            => highSizeMiB < requiredMiB || (requireGuestControlledCacheTypes && !guestControlledCacheTypes)
+        internal static MmioCheckResultType EvaluateMmioRequirement(ulong highBaseMiB, ulong highSizeMiB, MmioPlan plan,
+            bool guestControlledCacheTypes, bool requireGuestControlledCacheTypes)
+            => highSizeMiB < plan.HighSizeMiB || !FitsHighMmio(highBaseMiB, highSizeMiB, plan.CeilingMiB)
+                || (requireGuestControlledCacheTypes && !guestControlledCacheTypes)
                 ? MmioCheckResultType.NeedsExpansion : MmioCheckResultType.Ok;
 
         private static async Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceCoreAsync(Guid vmId, bool requireGuestControlledCacheTypes)
@@ -28,21 +30,20 @@ public static partial class VmMmioService
                 $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => new
                 {
-                    HighSizeMiB = Convert.ToUInt64(obj["HighMmioGapSize"] ?? 0UL),
+                    HighBaseMiB = obj.TryGet<ulong>("HighMmioGapBase"),
+                    HighSizeMiB = obj.TryGet<ulong>("HighMmioGapSize"),
                     GuestControlledCacheTypes = Convert.ToBoolean(obj["GuestControlledCacheTypes"] ?? false),
-                    Generation = (obj["VirtualSystemSubType"]?.ToString() ?? string.Empty) == "Microsoft:Hyper-V:SubType:1" ? 1 : 2,
-                    ConfigVersion = Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null,
-                    IsIsolated = (obj.TryGet<bool>("GuestStateIsolationEnabled") ?? false)
-                        || (obj.TryGet<ushort>("GuestStateIsolationType") is > 0)
+                    Layout = ReadLayout(obj)
                 });
             if (!response.Success) return ApiResponse<MmioCheckResultType>.Fail(response.Error, response.Code,
                 response.ErrorSource, response.Exception, response.ErrorKind);
             if (!response.HasData) return ApiResponse<MmioCheckResultType>.Fail(SR.Mmio_ConfigNotFound, kind: ApiErrorKind.NotFound);
             var settings = response.Data!;
-            var plan = await ResolveEffectiveMmioPlanAsync(vmId, settings.Generation, settings.ConfigVersion, settings.IsIsolated);
-            ulong requiredMiB = plan?.HighSizeMiB ?? DefaultHighSizeMiB;
+            if (settings.HighBaseMiB is not ulong start || settings.HighSizeMiB is not ulong size)
+                return ApiResponse<MmioCheckResultType>.Fail(SR.Mmio_PropertyUnsupported, kind: ApiErrorKind.Unsupported);
+            var plan = await ResolveEffectiveMmioPlanAsync(vmId, settings.Layout);
             return ApiResponse<MmioCheckResultType>.Ok(EvaluateMmioRequirement(
-                settings.HighSizeMiB, requiredMiB, settings.GuestControlledCacheTypes, requireGuestControlledCacheTypes));
+                start, size, plan, settings.GuestControlledCacheTypes, requireGuestControlledCacheTypes));
         }
 
 
