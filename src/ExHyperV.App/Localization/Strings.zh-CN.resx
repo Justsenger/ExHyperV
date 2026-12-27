@@ -4092,6 +4092,9 @@
   <data name="Console_FpsTip" xml:space="preserve"><value>显示或隐藏控制台输出帧率</value></data>
   <data name="Console_FpsReadout" xml:space="preserve"><value>{0} FPS</value></data>
   <data name="Console_FpsIdle" xml:space="preserve"><value>-- FPS</value></data>
+  <data name="Console_FsBarOpacity" xml:space="preserve"><value>未悬停时的不透明度</value></data>
+  <data name="Console_FsBarCenter" xml:space="preserve"><value>移回居中</value></data>
+  <data name="Console_FsBarGrip" xml:space="preserve"><value>拖动可左右移动，双击居中</value></data>
   <data name="Console_FsItem_VmName" xml:space="preserve"><value>虚拟机名称</value></data>
   <data name="Console_FsItem_Power" xml:space="preserve"><value>电源</value></data>
   <data name="Console_FsItem_Resolution" xml:space="preserve"><value>分辨率</value></data>

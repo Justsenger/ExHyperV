@@ -31,7 +31,7 @@ public sealed partial class ConsoleWindow : Window
     private long connectRequestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
     private readonly ThemeSettings theme;
     private readonly OverlappedPresenter windowed;
-    private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
+    private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private Task switchWork = Task.CompletedTask;
     private ConsoleFileDropHost? fileDropHost;
     private bool droppingFiles;
@@ -87,7 +87,7 @@ public sealed partial class ConsoleWindow : Window
         Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnRootPointerMoved), true);
         Surface.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnWheel), true);
         GpuScreen.CompositionScaleChanged += OnGpuScreenScaleChanged;
-        capsuleTimer.Tick += (_, _) => { capsuleTimer.Stop(); Capsule.Visibility = Visibility.Collapsed; };
+        InitializeCapsule();
         autoResizeTimer.Tick += (_, _) => OnAutoResizeTick();
         resizeSettleTimer.Tick += (_, _) => FadeOutResizeFreeze();
         resizeMaxHoldTimer.Tick += (_, _) => FadeOutResizeFreeze();
@@ -885,19 +885,19 @@ public sealed partial class ConsoleWindow : Window
         pinned = !pinned;
         capsuleTimer.Stop();
         if (!pinned) capsuleTimer.Start();
+        _ = Appearance.Set(Appearance.Settings with { ConsoleFullscreenBarPinned = pinned });
         Render();
     }
 
     private void OnRootPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!fullscreen || pinned) return;
-        double y = e.GetCurrentPoint(Root).Position.Y;
-        if (y <= (Capsule.Visibility == Visibility.Visible ? 44 : 8))
-        {
-            capsuleTimer.Stop();
-            Capsule.Visibility = Visibility.Visible;
-        }
-        else if (Capsule.Visibility == Visibility.Visible && !capsuleTimer.IsEnabled) capsuleTimer.Start();
+        if (!fullscreen || pinned || capsuleDragging) return;
+        bool visible = Capsule.Visibility == Visibility.Visible;
+        // Dragging something inside the guest along the top edge must not reveal the bar.
+        if (!visible && (capturedPointer != null || !IsInCapsuleZone(e.GetCurrentPoint(Viewport).Position))) return;
+        Capsule.Visibility = Visibility.Visible;
+        // The timer polls the cursor and hides the bar once it has left the bar area.
+        if (!capsuleTimer.IsEnabled) capsuleTimer.Start();
     }
 
     private void Notify(string text) => Notify(text, InfoBarSeverity.Error);

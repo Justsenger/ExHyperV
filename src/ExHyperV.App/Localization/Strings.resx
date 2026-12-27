@@ -4091,6 +4091,9 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Console_FpsTip" xml:space="preserve"><value>Show or hide console output frame rate</value></data>
   <data name="Console_FpsReadout" xml:space="preserve"><value>{0} FPS</value></data>
   <data name="Console_FpsIdle" xml:space="preserve"><value>-- FPS</value></data>
+  <data name="Console_FsBarOpacity" xml:space="preserve"><value>Opacity when not hovered</value></data>
+  <data name="Console_FsBarCenter" xml:space="preserve"><value>Move to center</value></data>
+  <data name="Console_FsBarGrip" xml:space="preserve"><value>Drag to move, double-click to center</value></data>
   <data name="Console_FsItem_VmName" xml:space="preserve"><value>Virtual machine name</value></data>
   <data name="Console_FsItem_Power" xml:space="preserve"><value>Power</value></data>
   <data name="Console_FsItem_Resolution" xml:space="preserve"><value>Resolution</value></data>

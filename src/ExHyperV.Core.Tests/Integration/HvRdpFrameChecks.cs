@@ -93,9 +93,15 @@ internal static class HvRdpFrameChecks
 
     internal static void SharedTexture()
     {
+        RunPipelineCheck(forceSoftware: false);
+        RunPipelineCheck(forceSoftware: true);
+    }
+
+    private static void RunPipelineCheck(bool forceSoftware)
+    {
         using var compositor = new FrameCompositor();
-        using var pipeline = new GfxSurfacePipeline(compositor, () => { }, _ => { });
-        Assert.IsTrue(pipeline.IsHardwareD3D11);
+        using var pipeline = new GfxSurfacePipeline(compositor, () => { }, _ => { }, forceSoftwareRendering: forceSoftware);
+        if (forceSoftware) Assert.IsFalse(pipeline.IsHardwareD3D11);
         int signals = 0;
         using var subscription = pipeline.SubscribeGpuFrames(() => Interlocked.Increment(ref signals), out var reader);
         Assert.IsTrue(pipeline.ResetGraphics(320, 240, 100));
@@ -105,19 +111,32 @@ internal static class HvRdpFrameChecks
         pipeline.SolidFill(0, 11, 22, 33, [new(0, 0, 320, 240)]);
         pipeline.SurfaceToSurface(0, 0, new(0, 0, 64, 64), [(72, 72)]);
         pipeline.EndFrame(1, 110);
-        Assert.IsTrue(signals > 0);
-        using var texture = reader.TakeLatest();
-        Assert.IsNotNull(texture);
-        Assert.IsFalse(texture.TextureHandle.IsInvalid);
-        Assert.AreEqual(320UL, texture.PackedSlotDims >> 16 & 0xffff);
-        Assert.AreEqual(240UL, texture.PackedSlotDims >> 32 & 0xffff);
-        Assert.IsTrue(pipeline.SyncGpuToCpuIfNeeded(120));
-        using var source = compositor.CaptureLatestFrame();
-        Assert.IsNotNull(source);
-        using var frame = HvRdpTransport.Wrap(source);
-        CollectionAssert.AreEqual(new byte[] { 11, 22, 33, 255 }, frame.Pixels.Slice(80 * frame.Stride + 320, 4).ToArray());
-        Assert.IsTrue(reader.RequestCpu() > texture.Epoch);
-        using var cpu = compositor.ProduceNextFrame();
-        Assert.IsTrue(cpu?.IsFullFrame == true);
+        if (pipeline.IsHardwareD3D11)
+        {
+            Assert.IsTrue(signals > 0);
+            using var texture = reader.TakeLatest();
+            Assert.IsNotNull(texture);
+            Assert.IsFalse(texture.TextureHandle.IsInvalid);
+            Assert.AreEqual(320UL, texture.PackedSlotDims >> 16 & 0xffff);
+            Assert.AreEqual(240UL, texture.PackedSlotDims >> 32 & 0xffff);
+            Assert.IsTrue(pipeline.SyncGpuToCpuIfNeeded(120));
+            using var source = compositor.CaptureLatestFrame();
+            Assert.IsNotNull(source);
+            using var frame = HvRdpTransport.Wrap(source);
+            CollectionAssert.AreEqual(new byte[] { 11, 22, 33, 255 }, frame.Pixels.Slice(80 * frame.Stride + 320, 4).ToArray());
+            Assert.IsTrue(reader.RequestCpu() > texture.Epoch);
+            using var cpu = compositor.ProduceNextFrame();
+            Assert.IsTrue(cpu?.IsFullFrame == true);
+        }
+        else
+        {
+            Assert.AreEqual(0, signals);
+            Assert.IsNull(reader.TakeLatest());
+            using var cpu = compositor.ProduceNextFrame();
+            Assert.IsNotNull(cpu);
+            Assert.IsTrue(cpu.IsFullFrame);
+            using var frame = HvRdpTransport.Wrap(cpu);
+            CollectionAssert.AreEqual(new byte[] { 11, 22, 33, 255 }, frame.Pixels.Slice(80 * frame.Stride + 320, 4).ToArray());
+        }
     }
 }

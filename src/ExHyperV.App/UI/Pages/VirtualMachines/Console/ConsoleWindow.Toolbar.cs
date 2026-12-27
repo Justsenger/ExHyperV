@@ -61,6 +61,7 @@ public sealed partial class ConsoleWindow
         Tip(Fps, L10n.Get("Console_FpsTip"));
         Tip(CapsuleFps, L10n.Get("Console_FpsTip"));
         Tip(Pin, L10n.Get("Console_Pin"));
+        Tip(CapsuleGrip, L10n.Get("Console_FsBarGrip"));
         FpsButtonLabel.Text = CapsuleFpsLabel.Text = L10n.Get("Console_Fps");
         ConnectingText.Text = L10n.Get(ResolveConnectingTextKey());
         SwitchConnectingText.Text = L10n.Get("Console_Connecting");
@@ -924,6 +925,8 @@ public sealed partial class ConsoleWindow
         CapsuleSas.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Sas));
         CapsuleFps.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Fps));
         CapsuleScreenshot.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Screenshot));
+        ApplyCapsulePosition();
+        ApplyCapsuleOpacity();
     }
 
     private void OnCapsuleContextRequested(object sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args)
@@ -964,6 +967,7 @@ public sealed partial class ConsoleWindow
         AddToggle(ConsoleFullscreenBarItems.Sas, "Console_Sas");
         AddToggle(ConsoleFullscreenBarItems.Fps, "Console_Fps");
         AddToggle(ConsoleFullscreenBarItems.Screenshot, "Console_FsItem_Screenshot");
+        AddCapsuleLayoutItems(menu);
 
         if (args.TryGetPosition(Capsule, out var pos))
             ContextMenuHelper.ShowAtPointer(menu, Capsule, pos);

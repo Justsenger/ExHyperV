@@ -5,7 +5,7 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "2fd2535e52b092af1bcb54a1c6cfd2c275a253abcd4f61d318336d02788110c4",
   "tokenGlyphCount": 38,
-  "resxEntryCount": 3932,
+  "resxEntryCount": 3935,
   "overrideEntryCount": 53,
   "coreDictCount": 1380
 });
