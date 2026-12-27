@@ -203,7 +203,6 @@ public sealed partial class VmDashboardView
         }
 
         navigatingSettings = true;
-        PageTabs.IsEnabled = false;
         var vm = current;
         int version = selectionVersion;
         bool accepted = false;
@@ -224,7 +223,6 @@ public sealed partial class VmDashboardView
         finally
         {
             navigatingSettings = false;
-            PageTabs.IsEnabled = true;
             if (!accepted) SelectTab(Math.Max(0, Array.IndexOf(topTabKeys, activeTopKey)));
         }
     }
@@ -292,7 +290,6 @@ public sealed partial class VmDashboardView
         }
 
         navigatingSettings = true;
-        PageTabs.IsEnabled = false;
         var vm = current;
         int version = selectionVersion;
         try
@@ -346,7 +343,6 @@ public sealed partial class VmDashboardView
         finally
         {
             navigatingSettings = false;
-            PageTabs.IsEnabled = true;
         }
     }
 

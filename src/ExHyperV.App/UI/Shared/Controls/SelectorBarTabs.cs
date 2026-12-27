@@ -29,8 +29,10 @@ internal static class SelectorBarTabs
             this.bar = bar;
             bar.SelectionChanged += OnSelectionChanged;
             bar.ActualThemeChanged += OnActualThemeChanged;
+            bar.IsEnabledChanged += OnIsEnabledChanged;
             bar.Loaded += OnLoaded;
             bar.Unloaded += OnUnloaded;
+            bar.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler(OnBarPointerExited), true);
             if (bar.IsLoaded) AttachAppearance();
         }
 
@@ -87,6 +89,12 @@ internal static class SelectorBarTabs
         private void OnActualThemeChanged(FrameworkElement sender, object args) =>
             UpdateSelectionBackground(bar);
 
+        private void OnIsEnabledChanged(object sender, DependencyPropertyChangedEventArgs args) =>
+            bar.DispatcherQueue.TryEnqueue(() => ResetBarItemVisualStates(bar));
+
+        private void OnBarPointerExited(object sender, PointerRoutedEventArgs args) =>
+            ResetBarItemVisualStates(bar);
+
         public void QueueSelectedIntoView()
         {
             if (scroll == null || visibilityQueued) return;
@@ -139,10 +147,49 @@ internal static class SelectorBarTabs
         {
             var item = new SelectorBarItem { Text = title };
             item.Resources["SelectorBarItemPillWidth"] = ExpandedPillWidth;
+            HookItemVisualStateGuards(item);
             bar.Items.Add(item);
         }
         UpdateSelectionBackground(bar);
         bridge.QueueSelectedIntoView();
+    }
+
+    private static void HookItemVisualStateGuards(SelectorBarItem item)
+    {
+        PointerEventHandler resetOnPointerLeave = (sender, _) =>
+        {
+            if (sender is SelectorBarItem tab) ResetItemVisualState(tab);
+        };
+        item.AddHandler(UIElement.PointerExitedEvent, resetOnPointerLeave, true);
+        item.AddHandler(UIElement.PointerCanceledEvent, resetOnPointerLeave, true);
+        item.AddHandler(UIElement.PointerCaptureLostEvent, resetOnPointerLeave, true);
+        item.IsEnabledChanged += (sender, _) =>
+        {
+            if (sender is SelectorBarItem tab) ResetItemVisualState(tab);
+        };
+    }
+
+    private static void ResetBarItemVisualStates(SelectorBar bar)
+    {
+        for (int i = 0; i < bar.Items.Count; i++)
+            ResetItemVisualState(bar.Items[i]);
+    }
+
+    private static void ResetItemVisualState(SelectorBarItem item, bool? isSelectedOverride = null)
+    {
+        if (!item.IsLoaded) return;
+        bool selected = isSelectedOverride ?? item.IsSelected;
+        string combined = selected ? "SelectedNormal" : "UnselectedNormal";
+        if (item.IsEnabled)
+        {
+            VisualStateManager.GoToState(item, "Enabled", false);
+            VisualStateManager.GoToState(item, combined, false);
+        }
+        else
+        {
+            VisualStateManager.GoToState(item, combined, false);
+            VisualStateManager.GoToState(item, "Disabled", false);
+        }
     }
 
     private static void UpdateSelectionBackground(SelectorBar bar)
@@ -152,10 +199,12 @@ internal static class SelectorBarTabs
         for (int i = 0; i < bar.Items.Count; i++)
         {
             var item = bar.Items[i];
+            bool isSelected = i == selected;
             item.Resources["SelectorBarItemPillFill"] = accent;
-            item.Background = i == selected
+            item.Background = isSelected
                 ? ThemeHelper.ThemeBrush(bar, "SelectorBarItemBackgroundSelected")
                 : null;
+            ResetItemVisualState(item, isSelected);
         }
     }
 
