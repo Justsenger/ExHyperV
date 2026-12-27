@@ -1,5 +1,6 @@
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 using Microsoft.UI;
@@ -13,89 +14,144 @@ internal static class ThemeHelper
     private static readonly Windows.UI.ViewManagement.AccessibilitySettings Accessibility = new();
     internal static bool IsHighContrast => Accessibility.HighContrast;
 
-    internal static Brush ThemeBrush(FrameworkElement scope, string key, Color? fallback = null)
+    // Controls built in code keep their brush references across navigation. Give each
+    // scope its own copies so a theme change never modifies the resource dictionaries.
+    private static readonly ConditionalWeakTable<FrameworkElement, BrushSet> Scopes = new();
+    private static readonly BrushSet SettingsBrushes = new();
+
+    private sealed class BrushSet
     {
-        var resources = Application.Current.Resources;
-        if (Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var liveBrush) && liveBrush != null)
-            return key == "VmAccentBrush" ? liveBrush : CloneIfSolid(liveBrush);
-        // AppAppearance updates this brush in place when the user changes the accent.
-        if (key == "VmAccentBrush" && resources.TryGetValue(key, out var accent) && accent is Brush live)
-            return live;
+        private readonly Dictionary<(string Key, Color? Fallback), SolidColorBrush> brushes = [];
+        private ElementTheme theme;
 
-        string theme = ThemeName(scope.ActualTheme);
-        var brush = FindThemedBrush(resources, theme, key);
-        if (brush != null) return CloneIfSolid(brush);
-        Color themedFallback = fallback ?? FallbackColor(key, theme == "Light");
-        if (themedFallback != Colors.Transparent)
-            return new SolidColorBrush(themedFallback);
-        return resources.TryGetValue(key, out var value) && value is Brush direct
-            ? CloneIfSolid(direct)
-            : new SolidColorBrush(Colors.Transparent);
-    }
-
-    private static string ThemeName(ElementTheme theme) =>
-        Accessibility.HighContrast ? "HighContrast" : theme == ElementTheme.Light ? "Light" : "Default";
-
-    private static Brush? FindThemedBrush(ResourceDictionary resources, string theme, string key)
-    {
-        for (int index = resources.MergedDictionaries.Count - 1; index >= 0; index--)
+        internal Brush Get(string key, Color? fallback, ElementTheme? actualTheme = null)
         {
-            var brush = FindThemedBrush(resources.MergedDictionaries[index], theme, key);
-            if (brush != null) return brush;
+            if (actualTheme.HasValue && theme != actualTheme.Value) Refresh(actualTheme.Value);
+            if (LiveBrush(key) is { } live) return live;
+            if (brushes.TryGetValue((key, fallback), out var cached)) return cached;
+            var brush = ResolveBrush(theme, key, fallback);
+            if (brush is not SolidColorBrush solid) return brush;
+            return brushes[(key, fallback)] = new SolidColorBrush(solid.Color) { Opacity = solid.Opacity };
         }
 
-        return ThemeValue(resources, theme, key) switch
+        internal void Refresh(ElementTheme actualTheme)
         {
-            Brush brush => brush,
-            Color color => new SolidColorBrush(color),
-            _ => null
-        };
+            theme = actualTheme;
+            foreach (var (entry, target) in brushes)
+            {
+                if (ResolveBrush(theme, entry.Key, entry.Fallback) is not SolidColorBrush source) continue;
+                target.Color = source.Color;
+                target.Opacity = source.Opacity;
+            }
+        }
+    }
+
+    internal static Brush ThemeBrush(FrameworkElement scope, string key, Color? fallback = null) =>
+        Scopes.GetValue(scope, static element =>
+        {
+            var set = new BrushSet();
+            element.Loaded += (sender, _) => set.Refresh(((FrameworkElement)sender).ActualTheme);
+            element.ActualThemeChanged += (sender, _) => set.Refresh(sender.ActualTheme);
+            return set;
+        }).Get(key, fallback, scope.ActualTheme);
+
+    // Static settings card factories have no element yet. Follow the main window root.
+    internal static void UpdateResourceTheme(ElementTheme theme) => SettingsBrushes.Refresh(theme);
+
+    internal static Brush ResourceBrush(string key) => SettingsBrushes.Get(key, null);
+
+    private static SolidColorBrush? LiveBrush(string key) =>
+        Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var brush)
+            ? brush : null;
+
+    internal static Brush ThemeBrush(ElementTheme theme, string key) =>
+        LiveBrush(key) ?? ResolveBrush(theme, key, null);
+
+    private static Brush ResolveBrush(ElementTheme theme, string key, Color? fallback)
+    {
+        if (theme == ElementTheme.Default && Application.Current is App { Appearance: { } appearance })
+            theme = appearance.Settings.Theme;
+        if (theme == ElementTheme.Default)
+            theme = Application.Current.RequestedTheme == ApplicationTheme.Light ? ElementTheme.Light : ElementTheme.Dark;
+
+        var resources = Application.Current.Resources;
+        bool highContrast = IsHighContrast;
+        string name = highContrast ? "HighContrast" : theme == ElementTheme.Light ? "Light" : "Dark";
+        // WinUI's XamlControlsResources stores ThemeResource-backed brushes whose resolved Color
+        // follows Application.RequestedTheme rather than the inspected ThemeDictionary key.
+        // Prefer explicit app dictionaries and theme-accurate Fluent colors before touching WinUI's table.
+        if (!highContrast)
+        {
+            bool appStaticResourceBaked = theme != ElementTheme.Light && key == "SelectorBarItemBackgroundSelected";
+            if (!appStaticResourceBaked && FindThemedBrush(resources, name, key, skipSystemResources: true) is { } appThemed)
+                return appThemed;
+            if (FallbackColor(key, theme == ElementTheme.Light) is { } color)
+                return new SolidColorBrush(color);
+        }
+        if (FindThemedBrush(resources, name, key, skipSystemResources: false) is { } themed) return themed;
+        return resources.TryGetValue(key, out var value) && value is Brush direct
+            ? direct : new SolidColorBrush(fallback ?? Colors.Transparent);
     }
 
     private static object? ThemeValue(ResourceDictionary resources, string theme, string key) =>
         resources.ThemeDictionaries.TryGetValue(theme, out var entry) && entry is ResourceDictionary dictionary
             && dictionary.TryGetValue(key, out var value) ? value : null;
 
-    // The host, dashboard and feedback controls read the first explicitly themed brush.
-    private static T? FirstMergedBrush<T>(ResourceDictionary resources, string theme, string key) where T : Brush
+    private static Brush? FindThemedBrush(ResourceDictionary resources, string theme, string key, bool skipSystemResources)
     {
-        foreach (var merged in resources.MergedDictionaries)
-            if (ThemeValue(merged, theme, key) is T brush) return brush;
+        if (skipSystemResources && resources is Microsoft.UI.Xaml.Controls.XamlControlsResources)
+            return null;
+        var value = ThemeValue(resources, theme, key);
+        if (value == null && theme == "Dark") value = ThemeValue(resources, "Default", key);
+        if (value is Brush themed) return themed;
+        if (value is Color color) return new SolidColorBrush(color);
+
+        // Later merged dictionaries override earlier ones (Styles.xaml over WinUI).
+        for (int index = resources.MergedDictionaries.Count - 1; index >= 0; index--)
+        {
+            var brush = FindThemedBrush(resources.MergedDictionaries[index], theme, key, skipSystemResources);
+            if (brush != null) return brush;
+        }
         return null;
     }
 
-    // Feedback controls keep the dictionary brush so changes to a live brush propagate.
-    internal static Brush ThemeBrush(ElementTheme theme, string key)
-    {
-        if (Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var liveBrush) && liveBrush != null)
-            return liveBrush;
-        var resources = Application.Current.Resources;
-        string name = ThemeName(theme);
-        return FirstMergedBrush<Brush>(resources, name, key)
-            ?? ThemeValue(resources, name, key) as Brush
-            ?? (resources.TryGetValue(key, out var value) ? value as Brush : null)
-            ?? new SolidColorBrush(FallbackColor(key, name == "Light"));
-    }
-
-    private static Brush CloneIfSolid(Brush brush) =>
-        brush is SolidColorBrush solid ? new SolidColorBrush(solid.Color) { Opacity = solid.Opacity } : brush;
-
-    private static Color FallbackColor(string key, bool light) => key switch
+    private static Color? FallbackColor(string key, bool light) => key switch
     {
         "TextFillColorPrimaryBrush" => light ? Color.FromArgb(228, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255),
         "TextFillColorSecondaryBrush" => light ? Color.FromArgb(158, 0, 0, 0) : Color.FromArgb(197, 255, 255, 255),
         "TextFillColorTertiaryBrush" => light ? Color.FromArgb(114, 0, 0, 0) : Color.FromArgb(135, 255, 255, 255),
         "TextFillColorDisabledBrush" => light ? Color.FromArgb(92, 0, 0, 0) : Color.FromArgb(93, 255, 255, 255),
         "CardBackgroundFillColorDefaultBrush" => light ? Color.FromArgb(179, 255, 255, 255) : Color.FromArgb(13, 255, 255, 255),
-        "CardStrokeColorDefaultBrush" => light ? Color.FromArgb(15, 0, 0, 0) : Color.FromArgb(25, 255, 255, 255),
+        "CardBackgroundFillColorSecondaryBrush" => light ? Color.FromArgb(128, 246, 246, 246) : Color.FromArgb(8, 255, 255, 255),
+        "CardStrokeColorDefaultBrush" => light ? Color.FromArgb(15, 0, 0, 0) : Color.FromArgb(25, 0, 0, 0),
+        "ControlFillColorDefaultBrush" => light ? Color.FromArgb(179, 255, 255, 255) : Color.FromArgb(15, 255, 255, 255),
+        "ControlFillColorSecondaryBrush" => light ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(21, 255, 255, 255),
+        "ControlFillColorTertiaryBrush" => light ? Color.FromArgb(77, 249, 249, 249) : Color.FromArgb(8, 255, 255, 255),
+        "ControlFillColorDisabledBrush" => light ? Color.FromArgb(77, 249, 249, 249) : Color.FromArgb(11, 255, 255, 255),
+        "ControlStrokeColorDefaultBrush" => light ? Color.FromArgb(15, 0, 0, 0) : Color.FromArgb(18, 255, 255, 255),
+        "LayerFillColorDefaultBrush" => light ? Color.FromArgb(128, 255, 255, 255) : Color.FromArgb(76, 58, 58, 58),
+        "LayerOnMicaBaseAltFillColorDefaultBrush" => light ? Color.FromArgb(179, 255, 255, 255) : Color.FromArgb(76, 58, 58, 58),
+        "SolidBackgroundFillColorTertiaryBrush" => light ? Color.FromArgb(255, 249, 249, 249) : Color.FromArgb(255, 40, 40, 40),
+        "SolidBackgroundFillColorQuarternaryBrush" => light ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 44, 44, 44),
+        "InfoBarWarningSeverityBackgroundBrush" => light ? Color.FromArgb(255, 255, 244, 206) : Color.FromArgb(255, 67, 53, 25),
+        "InfoBarErrorSeverityBackgroundBrush" => light ? Color.FromArgb(255, 253, 231, 233) : Color.FromArgb(255, 68, 39, 38),
+        "InfoBarSuccessSeverityBackgroundBrush" => light ? Color.FromArgb(255, 223, 246, 221) : Color.FromArgb(235, 24, 58, 36),
+        "InfoBarInformationalSeverityBackgroundBrush" => light ? Color.FromArgb(128, 246, 246, 246) : Color.FromArgb(8, 255, 255, 255),
         "DividerStrokeColorDefaultBrush" => light ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(22, 255, 255, 255),
         "SubtleFillColorSecondaryBrush" => light ? Color.FromArgb(9, 0, 0, 0) : Color.FromArgb(15, 255, 255, 255),
         "SubtleFillColorTertiaryBrush" => light ? Color.FromArgb(6, 0, 0, 0) : Color.FromArgb(10, 255, 255, 255),
+        "SubtleFillColorTransparentBrush" => Colors.Transparent,
+        "SelectorBarItemBackgroundSelected" => light ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(21, 255, 255, 255),
+        "TextControlBackground" => light ? Color.FromArgb(179, 255, 255, 255) : Color.FromArgb(15, 255, 255, 255),
+        "TextControlBorderBrush" => light ? Color.FromArgb(15, 0, 0, 0) : Color.FromArgb(18, 255, 255, 255),
         "VmKvWellBrush" => light ? Color.FromArgb(6, 0, 0, 0) : Color.FromArgb(9, 255, 255, 255),
         "VmKvWellBorderBrush" => light ? Color.FromArgb(16, 0, 0, 0) : Color.FromArgb(18, 255, 255, 255),
         "VmBadgeBrush" => light ? Color.FromArgb(5, 0, 0, 0) : Color.FromArgb(8, 255, 255, 255),
+        "SystemFillColorAttentionBrush" => light ? Color.FromArgb(255, 0, 95, 184) : Color.FromArgb(255, 96, 205, 255),
         "SystemFillColorCautionBrush" => light ? Color.FromArgb(255, 157, 93, 0) : Color.FromArgb(255, 252, 225, 0),
-        _ => Colors.Transparent
+        "SystemFillColorCriticalBrush" => light ? Color.FromArgb(255, 196, 43, 28) : Color.FromArgb(255, 255, 153, 164),
+        "SystemFillColorSuccessBrush" => light ? Color.FromArgb(255, 15, 123, 15) : Color.FromArgb(255, 108, 203, 95),
+        _ => null
     };
 
     internal static Color MixColor(Color a, Color b, double weightA)
@@ -115,21 +171,11 @@ internal static class ThemeHelper
         return luminance > 0.52 ? Color.FromArgb(255, 16, 16, 16) : Colors.White;
     }
 
-    internal static Color ThemeColor(ElementTheme theme, string key, Color? fallback = null)
-    {
-        if (Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var liveBrush) && liveBrush != null)
-            return liveBrush.Color;
-        var resources = Application.Current.Resources;
-        if (FirstMergedBrush<SolidColorBrush>(resources, ThemeName(theme), key) is { } themed) return themed.Color;
-        return resources.TryGetValue(key, out var value) && value is SolidColorBrush brush
-            ? brush.Color : fallback ?? Colors.Gray;
-    }
+    internal static Color ThemeColor(ElementTheme theme, string key, Color? fallback = null) =>
+        (TryResourceBrush(theme, key, fallback ?? Colors.Gray) as SolidColorBrush)?.Color ?? fallback ?? Colors.Gray;
 
-    internal static Brush TryResourceBrush(ElementTheme theme, string key, Color fallback)
-        => Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush
-            ? brush : new SolidColorBrush(ThemeColor(theme, key, fallback));
-
-    internal static Brush ResourceBrush(string key) => (Brush)Application.Current.Resources[key];
+    internal static Brush TryResourceBrush(ElementTheme theme, string key, Color fallback) =>
+        LiveBrush(key) ?? ResolveBrush(theme, key, fallback);
 
     internal static Color Mix(Color a, Color b, double amount) => Color.FromArgb(255,
         (byte)Math.Round(a.R + (b.R - a.R) * amount), (byte)Math.Round(a.G + (b.G - a.G) * amount),
@@ -162,10 +208,7 @@ internal static class ThemeHelper
             ? new SolidColorBrush(Color.FromArgb(lightAlpha, 0, 0, 0))
             : new SolidColorBrush(Color.FromArgb(darkAlpha, 255, 255, 255));
 
-    internal static Brush TryBrush(string key, Color fallback)
-        => Application.Current.Resources.TryGetValue(key, out object? value) && value is Brush brush
-            ? brush
-            : new SolidColorBrush(fallback);
+    internal static Brush TryBrush(string key, Color fallback) => SettingsBrushes.Get(key, fallback);
 
     internal static Geometry ParseGeometry(string pathData)
     {

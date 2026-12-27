@@ -640,7 +640,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
         else if (action == "Cp_Restore")
         {
-            string body = L10n.Format("Cp_RestoreConfirmBody", node.Name);
+            string body = L10n.Format("Cp_RestoreConfirmBody", SnapshotLabel(node));
             if (!await ConfirmAsync(L10n.Get(action), body, L10n.Get("Cp_MenuApply"))) return;
         }
 
@@ -814,6 +814,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
     }
 
+    private static string SnapshotLabel(CheckpointNode node) => $"{node.Name} ({node.CreatedDate:yyyy-MM-dd HH:mm:ss})";
+
     private void AddNodeCard(CheckpointNode node, Point point)
     {
         bool isSelected = selected?.Id == node.Id;
@@ -915,8 +917,9 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch
         };
-        AutomationProperties.SetName(button, node.Name);
-        if (node.Name.Length > 18) ToolTipService.SetToolTip(button, node.Name);
+        string label = node.NodeType == CheckpointNodeType.Snapshot ? SnapshotLabel(node) : node.Name;
+        AutomationProperties.SetName(button, label);
+        if (node.NodeType == CheckpointNodeType.Snapshot || node.Name.Length > 18) ToolTipService.SetToolTip(button, label);
 
         button.Click += (_, _) =>
         {
@@ -960,7 +963,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
     }
 
-    private static Brush ResolveCardBorderBrush(bool isSelected, bool isCurrent, bool isHistoricalDiskMounted)
+    private Brush ResolveCardBorderBrush(bool isSelected, bool isCurrent, bool isHistoricalDiskMounted)
     {
         if (isHistoricalDiskMounted) return new SolidColorBrush(Colors.Gold);
         if (isCurrent) return Brush("VmAccentBrush");
@@ -1437,5 +1440,5 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         standaloneNotice.Show(summary, severity, fullDetail);
     }
 
-    private static Brush Brush(string key) => ThemeHelper.ResourceBrush(key);
+    private Brush Brush(string key) => ThemeHelper.ThemeBrush(this, key);
 }

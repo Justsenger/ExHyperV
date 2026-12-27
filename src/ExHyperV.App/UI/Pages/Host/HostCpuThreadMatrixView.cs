@@ -80,6 +80,7 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
     private int lastLegendColumns = -1;
     private string lastTopologySignature = string.Empty;
     private string lastLegendSignature = string.Empty;
+    private ElementTheme? renderedTheme;
 
     private string? hoveredConsumerKey;
     private string? selectedConsumerKey;
@@ -123,6 +124,7 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
         root.SizeChanged += (_, _) => ApplyOuterPlacement(force: false);
         stageScroll.SizeChanged += (_, _) => ArrangeSubGridColumns();
         legendScroll.SizeChanged += (_, _) => ArrangeLegendColumns();
+        Loaded += (_, _) => { if (renderedTheme != ActualTheme) RefreshTheme(); };
         ActualThemeChanged += (_, _) => RefreshTheme();
     }
 
@@ -230,6 +232,9 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
 
     private void Render(bool forceTree)
     {
+        // A cached view can receive telemetry before it rejoins the themed visual tree.
+        forceTree |= renderedTheme != ActualTheme;
+        renderedTheme = ActualTheme;
         Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
         Color guestColor = HostUiHelpers.GetGuestConsumerColor(ActualTheme);
         Color otherColor = HostUiHelpers.OtherConsumerColor;
@@ -586,26 +591,33 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
     {
         if (coreType == CpuCoreType.Unknown) return null;
         bool isPerf = coreType == CpuCoreType.Performance;
-        Color badgeColor = isPerf ? Color.FromArgb(255, 0xF5, 0x9E, 0x0B) : Color.FromArgb(255, 0x10, 0xB9, 0x81);
+        Color badgeColor = isPerf ? Color.FromArgb(255, 0xFA, 0xA1, 0x46) : Color.FromArgb(255, 0x6C, 0xCB, 0x5F);
+        double viewBox = isPerf ? 16.0 : 24.0;
+        const double badgeSize = 11.0;
+        var geometry = (Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(
+            typeof(Geometry),
+            isPerf ? PerfBoltGeometry : EffLeafGeometry);
+        double scale = badgeSize / viewBox;
+        geometry.Transform = new ScaleTransform { ScaleX = scale, ScaleY = scale };
         var pathIcon = new PathIcon
         {
-            Width = 11,
-            Height = 11,
+            Width = badgeSize,
+            Height = badgeSize,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Foreground = new SolidColorBrush(badgeColor),
-            Data = (Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(
-                typeof(Geometry),
-                isPerf ? PerfBoltGeometry : EffLeafGeometry)
+            Data = geometry
         };
-        var wrap = new Viewbox
+        var host = new Grid
         {
-            Width = 12,
-            Height = 12,
-            Stretch = Stretch.Uniform,
-            Child = pathIcon,
+            Width = badgeSize,
+            Height = badgeSize,
+            Background = new SolidColorBrush(Colors.Transparent),
             VerticalAlignment = VerticalAlignment.Center
         };
-        ToolTipService.SetToolTip(wrap, L10n.Get(isPerf ? "Host_Cpu_PerfCore" : "Host_Cpu_EffCore"));
-        return wrap;
+        host.Children.Add(pathIcon);
+        ToolTipService.SetToolTip(host, L10n.Get(isPerf ? "Host_Cpu_PerfCore" : "Host_Cpu_EffCore"));
+        return host;
     }
 
     private void ArrangeSubGridColumns()

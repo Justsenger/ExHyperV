@@ -44,7 +44,25 @@ internal static unsafe partial class StartupRegistration
         return root.Element(ns + "Triggers")?.Elements(ns + "LogonTrigger").Any(trigger =>
             (bool?)trigger.Element(ns + "Enabled") != false &&
             (trigger.Element(ns + "UserId")?.Value.Trim() is not { Length: > 0 } id ||
-             string.Equals(id, userSid, StringComparison.OrdinalIgnoreCase))) == true;
+             MatchesUser(id, userSid))) == true;
+    }
+
+    private static bool MatchesUser(string userId, string userSid)
+    {
+        if (string.Equals(userId, userSid, StringComparison.OrdinalIgnoreCase)) return true;
+        if (userId.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase)) return false;
+
+        // Task Scheduler can round-trip the same SID as a qualified account name.
+        try
+        {
+            var sid = (SecurityIdentifier)new NTAccount(userId).Translate(typeof(SecurityIdentifier));
+            return string.Equals(sid.Value, userSid, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (SystemException)
+        {
+            // An invalid or unmapped account must never establish ownership.
+            return false;
+        }
     }
 
     internal static string? Save(bool enabled, Func<string?> saveSettings, string? registeredPath) =>
@@ -207,7 +225,7 @@ internal static unsafe partial class StartupRegistration
             string normalizedCommand = command.Trim('"');
             if (!string.Equals(normalizedCommand, executablePath, StringComparison.OrdinalIgnoreCase)) return false;
             if (!string.Equals(args, LoginArgument, StringComparison.Ordinal)) return false;
-            return string.IsNullOrEmpty(principalSid) || string.Equals(principalSid, userSid, StringComparison.OrdinalIgnoreCase);
+            return string.IsNullOrEmpty(principalSid) || MatchesUser(principalSid, userSid);
         }
         catch (Exception ex)
         {

@@ -83,7 +83,6 @@ public sealed partial class VmStorageSettingsView
         var titleText = new TextBlock
         {
             Text = Clean(message), FontSize = 13,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
             TextWrapping = inlineExtra == null ? TextWrapping.Wrap : TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -102,9 +101,11 @@ public sealed partial class VmStorageSettingsView
         var banner = new Border
         {
             MinHeight = 36, CornerRadius = new(4), BorderThickness = new(1), Padding = new(12, 8, 12, 8),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(this, background),
             Child = action == null ? line : Split(line, action)
         };
+        banner.Background = ThemeHelper.ThemeBrush(banner, background);
+        banner.BorderBrush = ThemeHelper.ThemeBrush(banner, "CardStrokeColorDefaultBrush");
+        titleText.Foreground = ThemeHelper.ThemeBrush(banner, "TextFillColorPrimaryBrush");
         ToolTipService.SetToolTip(banner, string.IsNullOrWhiteSpace(tooltip) ? Clean(message) : Clean(tooltip));
         AutomationProperties.SetLiveSetting(banner, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         return banner;
@@ -371,7 +372,8 @@ public sealed partial class VmStorageSettingsView
         public string? Error;
     }
 
-    private Border SlotCard(SlotDraft slot, string driveType, VmStorageAttachment? original, bool editable, Action changed)
+    private Border SlotCard(SlotDraft slot, string driveType, VmStorageAttachment? original, bool editable, Action changed,
+        Border? addNotice = null)
     {
         var others = original == null ? attachments : attachments.Where(d => d.DeviceToken != original.DeviceToken).ToArray();
         bool active = original == null && IsNotPoweredOff;
@@ -379,7 +381,7 @@ public sealed partial class VmStorageSettingsView
         var number = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var location = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var automatic = new ToggleSwitch { IsOn = slot.Automatic, OnContent = "", OffContent = "", MinWidth = 0 };
-        var notice = new Border();
+        var notice = addNotice ?? new Border();
 
         var grid = new Grid { ColumnSpacing = 12 };
         grid.ColumnDefinitions.Add(new());
@@ -403,10 +405,8 @@ public sealed partial class VmStorageSettingsView
         grid.Children.Add(c1);
         grid.Children.Add(c2);
 
-        var fieldsStack = new StackPanel { Spacing = 8 };
-        fieldsStack.Children.Add(grid);
-        fieldsStack.Children.Add(notice);
-        var fieldsRow = CardRow(fieldsStack);
+        // The add page hosts its warning outside the collapsible slot picker.
+        var fieldsRow = CardRow(addNotice == null ? Stack(grid, notice) : grid);
 
         var summary = new TextBlock
         {

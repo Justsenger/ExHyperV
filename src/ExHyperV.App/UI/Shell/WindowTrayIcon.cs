@@ -16,6 +16,9 @@ internal sealed unsafe partial class WindowTrayIcon : IDisposable
     private readonly uint taskbarCreated;
     private GCHandle handle;
     private IconData data;
+    private bool version4;
+    private bool showingMenu;
+    private long menuBlockedUntil;
 
     internal WindowTrayIcon(nint window, Action restore, Action exit, Action? syncTheme = null)
     {
@@ -47,7 +50,7 @@ internal sealed unsafe partial class WindowTrayIcon : IDisposable
     {
         if (ShellNotifyIcon(0, ref data) == 0) return false;
         data.Version = 4;
-        ShellNotifyIcon(4, ref data);
+        version4 = ShellNotifyIcon(4, ref data) != 0;
         return true;
     }
 
@@ -57,15 +60,16 @@ internal sealed unsafe partial class WindowTrayIcon : IDisposable
         var tray = (WindowTrayIcon)GCHandle.FromIntPtr(reference).Target!;
         try
         {
-            if (message == tray.taskbarCreated && !tray.AddIcon()) tray.restore();
+            if (message == tray.taskbarCreated && !tray.AddIcon()) tray.RequestRestore();
             if (message == CallbackMessage)
             {
                 switch ((uint)lParam & 0xffff)
                 {
                     case 0x400: case 0x401: case 0x202: // NIN_SELECT, NIN_KEYSELECT, legacy left button up
-                        tray.restore();
+                        tray.RequestRestore();
                         break;
-                    case 0x7b: case 0x205: // context menu, legacy right button up
+                    case 0x7b when tray.version4:    // WM_CONTEXTMENU
+                    case 0x205 when !tray.version4: // Legacy WM_RBUTTONUP
                         tray.ShowMenu();
                         break;
                 }
@@ -76,23 +80,37 @@ internal sealed unsafe partial class WindowTrayIcon : IDisposable
         return DefSubclassProc(hwnd, message, wParam, lParam);
     }
 
+    private void RequestRestore()
+    {
+        // Restore is queued on the dispatcher. Ignore trailing callbacks until it removes the icon.
+        menuBlockedUntil = Environment.TickCount64 + 300;
+        restore();
+    }
+
     private void ShowMenu()
     {
-        syncTheme?.Invoke();
-        nint menu = CreatePopupMenu();
-        if (menu == 0) { restore(); return; }
+        if (showingMenu || Environment.TickCount64 < menuBlockedUntil) return;
+        showingMenu = true;
+        nint menu = 0;
         try
         {
+            syncTheme?.Invoke();
+            menu = CreatePopupMenu();
+            if (menu == 0) { RequestRestore(); return; }
             AppendMenu(menu, 0, 1, L10n.Get("Settings_ShowWindow"));
             AppendMenu(menu, 0, 2, L10n.Get("Settings_Exit"));
             GetCursorPos(out var point);
             SetForegroundWindow(window);
             uint command = TrackPopupMenu(menu, 0x100 | 2, point.X, point.Y, 0, window, 0);
             PostMessage(window, 0, 0, 0);
-            if (command == 1) restore();
+            if (command == 1) RequestRestore();
             if (command == 2) exit();
         }
-        finally { DestroyMenu(menu); }
+        finally
+        {
+            if (menu != 0) DestroyMenu(menu);
+            showingMenu = false;
+        }
     }
 
     public void Dispose()

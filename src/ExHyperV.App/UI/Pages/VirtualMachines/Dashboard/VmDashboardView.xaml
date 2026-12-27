@@ -30,7 +30,13 @@
   </Style>
  </UserControl.Resources>
  <Border x:Name="OuterFrame" Background="{ThemeResource VmSurfaceBrush}" BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1" CornerRadius="8">
-  <Grid x:Name="Body" Visibility="Collapsed">
+  <!-- Keep the star row bounded for the inner scrollers, even when the summary wraps. -->
+  <ScrollViewer x:Name="DashboardScroll" IsTabStop="False" ZoomMode="Disabled"
+                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+  <Grid x:Name="Body" Visibility="Collapsed" MinHeight="560"
+        Height="{x:Bind DashboardScroll.ViewportHeight, Mode=OneWay}">
    <Grid.RowDefinitions>
     <RowDefinition Height="Auto"/>
     <RowDefinition Height="Auto"/>
@@ -356,5 +362,6 @@
     </Border>
    </Border>
   </Grid>
+  </ScrollViewer>
  </Border>
 </UserControl>

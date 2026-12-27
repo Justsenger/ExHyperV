@@ -50,11 +50,11 @@ public sealed partial class VmStorageSettingsView
                 Text = string.Join(" → ", visible),
                 FontFamily = new FontFamily("Consolas, Cascadia Mono"),
                 FontSize = 12,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxLines = 1,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            inlineChain.Foreground = ThemeHelper.ThemeBrush(inlineChain, "TextFillColorSecondaryBrush");
         }
 
         string fullChain = chain.Nodes.Count > 0

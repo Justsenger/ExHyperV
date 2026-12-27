@@ -11,6 +11,8 @@ internal static class AppFonts
     internal const string FluentFilledName = "ms-appx:///Assets/Fonts/FluentSystemIcons-Filled.ttf#FluentSystemIcons-Filled";
     internal static readonly bool HasSegoeFluent = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
     internal static string MemoryGlyph => HasSegoeFluent ? "\uEEA0" : "\uE950";
+    internal static string GpuGlyph => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? "\uF211" : "\uE950";
+    internal static string DocsGlyph => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? "\uE736" : "\uE82D";
     internal static string ComputeAcceleratorGlyph => HasSegoeFluent ? "\uEEA1" : "\uE950";
     internal static string HidePreviewGlyph => HasSegoeFluent ? "\uED1A" : "\uE890";
     internal static readonly FontFamily SegoeFluent = new(SegoeFallbackName);

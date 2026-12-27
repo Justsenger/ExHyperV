@@ -148,14 +148,15 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     internal static void ApplyNoticeBadgeStyle(Border targetBadge, FontIcon targetIcon, ElementTheme theme, InfoBarSeverity severity, double size = 18)
     {
         bool light = theme == ElementTheme.Light;
-        var (_, _, glyph, glyphFontSize) = ResolveBannerAppearance(severity);
-        Color accentColor = severity switch
+        var (_, accentKey, glyph, glyphFontSize) = ResolveBannerAppearance(severity);
+        Color fallback = severity switch
         {
             InfoBarSeverity.Warning => light ? Color.FromArgb(0xFF, 0x9D, 0x5D, 0x00) : Color.FromArgb(0xFF, 0xFC, 0xE1, 0x00),
             InfoBarSeverity.Informational => light ? Color.FromArgb(0xFF, 0x00, 0x5F, 0xB8) : Color.FromArgb(0xFF, 0x60, 0xCD, 0xFF),
             InfoBarSeverity.Success => light ? Color.FromArgb(0xFF, 0x0F, 0x7B, 0x0F) : Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F),
             _ => light ? Color.FromArgb(0xFF, 0xC4, 0x2B, 0x1C) : Color.FromArgb(0xFF, 0xFF, 0x99, 0xA4)
         };
+        Color accentColor = ThemeHelper.ThemeColor(theme, accentKey, fallback);
         targetBadge.Width = size;
         targetBadge.Height = size;
         targetBadge.CornerRadius = new CornerRadius(size / 2);
@@ -175,7 +176,11 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     {
         var targetIcon = new FontIcon();
         var targetBadge = new Border { Child = targetIcon };
+        void UpdateBadge(Border badge) =>
+            ApplyNoticeBadgeStyle(badge, (FontIcon)badge.Child, badge.ActualTheme, severity, size);
         ApplyNoticeBadgeStyle(targetBadge, targetIcon, theme, severity, size);
+        targetBadge.Loaded += (sender, _) => UpdateBadge((Border)sender);
+        targetBadge.ActualThemeChanged += (sender, _) => UpdateBadge((Border)sender);
         return targetBadge;
     }
 
@@ -225,6 +230,16 @@ internal sealed partial class WindowNoticePresenter : UserControl
 
     internal static void Install(Window window, Grid root)
     {
+        // The presenter is installed once per root, including separate console windows.
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        void SyncSettingsTheme(FrameworkElement source)
+        {
+            if (Application.Current is App app && app.MainWindowHwnd == hwnd)
+                ThemeHelper.UpdateResourceTheme(source.ActualTheme);
+        }
+        root.Loaded += (sender, _) => SyncSettingsTheme((FrameworkElement)sender);
+        root.ActualThemeChanged += (sender, _) => SyncSettingsTheme(sender);
+
         var presenter = new WindowNoticePresenter(window);
         Hosts.Add(root, presenter);
         Grid.SetRowSpan(presenter, Math.Max(1, root.RowDefinitions.Count));
@@ -378,7 +393,7 @@ internal sealed partial class WindowNoticePresenter : UserControl
             window.AppWindow.Changed -= WindowChanged;
         };
         dismissTimer.Tick += (_, _) => Refresh();
-        Loaded += (_, _) => Refresh();
+        Loaded += (_, _) => { ApplyThemeBrushes(); Refresh(); };
         Unloaded += (_, _) => Refresh();
 
         badge.Child = badgeIcon;
@@ -449,8 +464,7 @@ internal sealed partial class WindowNoticePresenter : UserControl
         string[] detailLines = cleanedDetail.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         string singleLineSummary = summaryLines.Length > 0 ? string.Join(" ", summaryLines) : cleanedSummary;
         explicitOverflow = !string.Equals(singleLineSummary, cleanedDetail, StringComparison.Ordinal)
-            || detailLines.Length > 1
-            || singleLineSummary.Length > 60;
+            || detailLines.Length > 1;
         messageBlock.Text = singleLineSummary;
 
         bool passive = Severity is InfoBarSeverity.Success or InfoBarSeverity.Informational;
@@ -476,7 +490,7 @@ internal sealed partial class WindowNoticePresenter : UserControl
         bool light = ActualTheme == ElementTheme.Light;
         outerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C));
         innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, "ControlStrokeColorDefaultBrush");
-        innerBorder.Background = new SolidColorBrush(ResolveSeverityBackgroundColor(Severity, light));
+        innerBorder.Background = ThemeHelper.ThemeBrush(ActualTheme, FloatingNoticeBanner.ResolveBannerAppearance(Severity).BackgroundKey);
         FloatingNoticeBanner.ApplyNoticeBadgeStyle(badge, badgeIcon, ActualTheme, Severity, size: 16);
         messageBlock.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
         if (closeButton.Content is FontIcon closeIcon)
@@ -486,14 +500,6 @@ internal sealed partial class WindowNoticePresenter : UserControl
         }
         closeButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
     }
-
-    private static Color ResolveSeverityBackgroundColor(InfoBarSeverity severity, bool light) => severity switch
-    {
-        InfoBarSeverity.Warning => light ? Color.FromArgb(0xFF, 0xFF, 0xF4, 0xCE) : Color.FromArgb(0xFF, 0x43, 0x35, 0x19),
-        InfoBarSeverity.Informational => light ? Color.FromArgb(0xFF, 0xF4, 0xF4, 0xF4) : Color.FromArgb(0xFF, 0x27, 0x27, 0x27),
-        InfoBarSeverity.Success => light ? Color.FromArgb(0xFF, 0xDF, 0xF6, 0xDD) : Color.FromArgb(0xFF, 0x39, 0x3D, 0x1B),
-        _ => light ? Color.FromArgb(0xFF, 0xFD, 0xE7, 0xE9) : Color.FromArgb(0xFF, 0x44, 0x27, 0x26)
-    };
 
 #if DEBUG
     internal void OpenDebugDetails(FloatingNoticeBanner source)

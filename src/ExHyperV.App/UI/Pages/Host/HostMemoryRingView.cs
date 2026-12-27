@@ -80,6 +80,7 @@ internal sealed partial class HostMemoryRingView : UserControl
     private string? selectedKey;
     private string lastStructSignature = string.Empty;
     private string lastLegendSignature = string.Empty;
+    private ElementTheme? renderedTheme;
 
     private readonly Dictionary<int, (Border Card, TextBlock Reading, PooledSegmentedBar Bar)> nodeVisuals = new();
     private IReadOnlyList<NumaNodeCardModel> currentCards = [];
@@ -122,6 +123,7 @@ internal sealed partial class HostMemoryRingView : UserControl
             foreach (var node in nodeVisuals.Values) node.Bar.SetHeight(height);
         };
         legendScroll.SizeChanged += (_, _) => ArrangeLegendColumns();
+        Loaded += (_, _) => { if (renderedTheme != ActualTheme) RefreshTheme(); };
         ActualThemeChanged += (_, _) => RefreshTheme();
     }
 
@@ -204,6 +206,9 @@ internal sealed partial class HostMemoryRingView : UserControl
 
     private void Render(bool forceTree)
     {
+        // A cached view can receive telemetry before it rejoins the themed visual tree.
+        forceTree |= renderedTheme != ActualTheme;
+        renderedTheme = ActualTheme;
         Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
         var rawNodes = memoryNodes is { Count: > 0 }
             ? memoryNodes

@@ -85,6 +85,10 @@ public partial class App : Microsoft.UI.Xaml.Application
         SyncWinUiLanguageOverride();
         UnhandledException += (_, args) => AppDiagnostics.Crash("WinUIUnhandledException", args.Exception);
         AppDiagnostics.StartupHeader(settings);
+        if (settings.Theme is ElementTheme.Light or ElementTheme.Dark)
+        {
+            RequestedTheme = settings.Theme == ElementTheme.Light ? ApplicationTheme.Light : ApplicationTheme.Dark;
+        }
 #if DEBUG
         // Detached popups also resolve application resources, outside the window theme.
         if (DebugUiSnapshot.TryParse(Environment.GetCommandLineArgs(), out var capture)

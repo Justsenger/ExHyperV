@@ -25,7 +25,7 @@ internal sealed partial class HostOverviewView : UserControl
         new(HostOverviewSection.Env, "Host_Tab_Env", "HostOverviewNav_Env", "\uE9D5"),
         new(HostOverviewSection.Cpu, "Overview_Cpu", "HostOverviewNav_Cpu", "\uF58E", Rotation: 90),
         new(HostOverviewSection.Memory, "Overview_Memory", "HostOverviewNav_Mem", AppFonts.MemoryGlyph),
-        new(HostOverviewSection.Gpu, "Overview_Gpu", "HostOverviewNav_Gpu", "\uF211"),
+        new(HostOverviewSection.Gpu, "Overview_Gpu", "HostOverviewNav_Gpu", AppFonts.GpuGlyph),
         new(HostOverviewSection.Npu, "Dash_Sub_Npu", "HostOverviewNav_Npu", IsNpuIcon: true),
         new(HostOverviewSection.Storage, "Host_Overview_Sub_Storage", "HostOverviewNav_Storage", "\uEDA2"),
         new(HostOverviewSection.Network, "Host_Overview_Sub_Network", "HostOverviewNav_Net", "\uE839")
@@ -150,6 +150,7 @@ internal sealed partial class HostOverviewView : UserControl
 
     public HostOverviewSection ActiveSection => activeSection;
     public bool RequiresTelemetry => activeSection != HostOverviewSection.Env;
+    internal bool IsNetworkInteractionActive => networkView?.IsInteractionOrMutationActive == true;
 
     public HostInventorySlices RequiredSlices => activeSection switch
     {
@@ -270,7 +271,7 @@ internal sealed partial class HostOverviewView : UserControl
         if (activeSection == HostOverviewSection.Gpu) gpuView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Npu) npuView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Storage) storageView?.UpdateTelemetry(currentInventory, merged);
-        if (activeSection == HostOverviewSection.Network) networkView?.UpdateTelemetry(currentInventory, merged);
+        if (activeSection == HostOverviewSection.Network) networkView?.UpdateLiveSample(merged);
     }
 
     public void RefreshTheme()
@@ -352,6 +353,16 @@ internal sealed partial class HostOverviewView : UserControl
 
             case HostOverviewSection.Network when networkView == null && hasNetwork:
                 networkView = new HostNetworkOverviewView();
+                // An unchanged inventory only updates rates, so recheck the cached diagram on reattach.
+                var diagramTheme = networkView.ActualTheme;
+                networkView.ActualThemeChanged += (sender, _) => diagramTheme = sender.ActualTheme;
+                networkView.Loaded += (sender, _) =>
+                {
+                    var view = (HostNetworkOverviewView)sender;
+                    if (diagramTheme == view.ActualTheme) return;
+                    diagramTheme = view.ActualTheme;
+                    view.RefreshTheme();
+                };
                 if (feedbackHost != null) networkView.BindFeedbackHost(feedbackHost);
                 networkView.InventoryRefreshRequested += async () =>
                 {

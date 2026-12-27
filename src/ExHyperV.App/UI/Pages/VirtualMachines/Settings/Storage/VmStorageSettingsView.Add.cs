@@ -430,7 +430,11 @@ public sealed partial class VmStorageSettingsView
         if (!canAddInState)
             page.Children.Add(Banner(L10n.Get("Storage_AddStateRequired"), InfoBarSeverity.Warning));
         if (!gen2Optical && !gen1NonOffOptical)
-            page.Children.Add(slotCard = SlotCard(d.Slot, d.DriveType, null, CanWrite && canAddInState, Validate));
+        {
+            var slotNotice = new Border();
+            page.Children.Add(slotCard = SlotCard(d.Slot, d.DriveType, null, CanWrite && canAddInState, Validate, slotNotice));
+            page.Children.Add(slotNotice);
+        }
         CheckSource();
     }
 
