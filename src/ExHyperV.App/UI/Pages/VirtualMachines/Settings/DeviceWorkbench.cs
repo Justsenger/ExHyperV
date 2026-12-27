@@ -760,7 +760,7 @@ internal static class DeviceWorkbench
         foreach (var tab in tabs)
         {
             bool active = tab.Active && tab.Enabled;
-            var fg = ThemeHelper.ThemeBrush(scope, active ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
+            var fg = ThemeHelper.ThemeBrush(scope, "TextFillColorPrimaryBrush");
             var button = new Button
             {
                 Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
