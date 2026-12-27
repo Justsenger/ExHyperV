@@ -98,10 +98,12 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     public bool HasGroups => groups.Count > 0;
     public bool IsEmptyHost => VmSidebarSyncRules.ComputeIsEmptyHost(hasLoadedOnce, lastLoadSucceeded, all.Count);
     internal bool HasLoadedOnce => hasLoadedOnce;
+    internal string? ListIssue { get; private set; }
+    internal event Action<VmListItem>? SelectedVmMissing;
     internal event Action<string>? ErrorOccurred;
     public VmListItem? Selected { get => selected; set => SetProperty(ref selected, value); }
     public bool IsFilterEmpty => Filter.Length == 0;
-    public bool IsSearchEmpty => !string.IsNullOrWhiteSpace(Filter) && SidebarEntries.Count == 0;
+    public bool IsSearchEmpty => ListIssue == null && !string.IsNullOrWhiteSpace(Filter) && SidebarEntries.Count == 0;
     public event Action? SearchCleared;
     public string Filter
     {
@@ -203,6 +205,27 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     private Task RefreshAsync(CancellationToken cancellationToken) =>
         ExecuteRefreshAsync(silent: false, cancellationToken);
 
+    private static async Task<string?> ReadHostIssueAsync(CancellationToken token)
+    {
+        try
+        {
+            var status = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync().WaitAsync(token);
+            return VmSidebarSyncRules.HostIssue(status);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return L10n.Get("Host_Env_HvInfo_Unknown");
+        }
+    }
+
+    private void SetListIssue(string message)
+    {
+        lastLoadSucceeded = false;
+        ListIssue = message;
+        OnPropertyChanged(nameof(IsEmptyHost));
+        OnPropertyChanged(nameof(IsSearchEmpty));
+    }
+
     private async Task<bool> ExecuteRefreshAsync(bool silent, CancellationToken cancellationToken)
     {
         if (disposed || cancellationToken.IsCancellationRequested) return false;
@@ -221,7 +244,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
             if (disposed) return false;
 
             // Read only the list's fields. Hardware, disks and performance are loaded by their own pages later.
-            var responseTask = Task.Run(async () =>
+            Task<BackendResult<VmQueryResult>> ReadListAsync() => Task.Run(async () =>
             {
                 var query = sharedQuery ??= AppBackend.Current.Query.CreateScope();
                 try
@@ -241,10 +264,33 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
                     throw;
                 }
             }, cancellationToken);
+            var responseTask = ReadListAsync();
             var groupTask = SafeReadGroupsAsync();
             try
             {
                 await Task.WhenAll(responseTask, groupTask).WaitAsync(cancellationToken);
+                // VMMS may have restarted between the first inventory and diagnostics.
+                // Confirm lost rows once against the now healthy host before evicting anything.
+                for (int attempt = 0; ; attempt++)
+                {
+                    var snapshot = await responseTask;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var ids = snapshot.HasData
+                        ? snapshot.Data.VirtualMachines.Select(row => Guid.Parse(row.Key)).ToHashSet()
+                        : null;
+                    bool missing = ids != null && all.Any(vm => !ids.Contains(vm.Id));
+                    if (ids is { Count: > 0 } && !missing && ListIssue == null) break;
+                    string? issue = await ReadHostIssueAsync(cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (issue != null || !snapshot.HasData)
+                    {
+                        SetListIssue(issue ?? (snapshot.Success ? L10n.Get("VmList_ReadFailed") : CoreMessageResolver.ResolveError(snapshot)));
+                        return false;
+                    }
+                    if (!missing || attempt != 0) break;
+                    responseTask = ReadListAsync();
+                    await responseTask.WaitAsync(cancellationToken);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -252,11 +298,16 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
                 UiEvent.ObserveFault(groupTask, nameof(VirtualMachinesPageViewModel));
                 throw;
             }
+            catch (Exception error)
+            {
+                string? issue = await ReadHostIssueAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                SetListIssue(issue ?? CoreMessageResolver.ResolveException(error));
+                return false;
+            }
             var response = await responseTask;
             var groupSnapshot = await groupTask;
             cancellationToken.ThrowIfCancellationRequested();
-            if (!response.HasData) throw new InvalidOperationException(
-                response.Success ? L10n.Get("VmList_ReadFailed") : CoreMessageResolver.ResolveError(response));
             var previous = all.ToDictionary(vm => vm.Id);
             var updated = new List<VmListItem>();
             int missingFields = 0;
@@ -291,6 +342,9 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
             if (groupSnapshot != null) groups = groupSnapshot.Groups;
             hasLoadedOnce = true;
             lastLoadSucceeded = true;
+            ListIssue = null;
+            if (Selected is { } selectedVm && previous.ContainsKey(selectedVm.Id) && !ContainsVm(selectedVm.Id))
+                SelectedVmMissing?.Invoke(selectedVm);
             foreach (var vm in all) vm.PropertyChanged += OnVmPropertyChanged;
             Cache.Retain(all.Select(vm => vm.Id).ToHashSet());
             if (deferSidebarRebuild)
@@ -299,6 +353,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
                 ApplyFilter();
             OnPropertyChanged(nameof(HasGroups));
             OnPropertyChanged(nameof(IsEmptyHost));
+            OnPropertyChanged(nameof(IsSearchEmpty));
             if (!silent && missingFields > 0) ErrorOccurred?.Invoke(L10n.Format("VmList_MissingFields", missingFields));
             return true;
         }
@@ -308,12 +363,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
         }
         catch (Exception exception)
         {
-            if (!silent)
-            {
-                lastLoadSucceeded = false;
-                OnPropertyChanged(nameof(IsEmptyHost));
-                ErrorOccurred?.Invoke(CoreMessageResolver.ResolveException(exception));
-            }
+            SetListIssue(CoreMessageResolver.ResolveException(exception));
             return false;
         }
         finally

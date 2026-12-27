@@ -30,6 +30,16 @@ internal sealed class NoticeQueue<T> where T : class
     {
         if (items.Exists(i => i.Source == source && i.Priority == priority && i.Text == text && i.Detail == detail))
             return;
+        // Inline validation has no timeout. Keep its place, without dropping detailed failures or other sources.
+        if (priority == NoticePriority.Warning && detail.Length == 0)
+        {
+            int previous = items.FindIndex(i => i.Source == source && i.Priority == priority && i.Detail.Length == 0);
+            if (previous >= 0)
+            {
+                items[previous] = new Item(source, priority, text, detail);
+                return;
+            }
+        }
         int index = items.FindIndex(i => i.Priority < priority);
         if (index < 0) index = items.Count;
         if (index >= Capacity) return;

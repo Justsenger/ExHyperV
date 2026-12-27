@@ -367,8 +367,77 @@ internal static unsafe partial class ConsoleAppShortcutService
     internal static string CreateConsoleDesktopShortcut(Guid vmId, string vmName, string? osIconName)
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        string path = Path.Combine(desktop, BuildDefaultConsoleShortcutName(vmName) + ".lnk");
-        return CreateConsoleShortcut(path, vmId, vmName, osIconName);
+        if (string.IsNullOrEmpty(desktop)) throw new DirectoryNotFoundException();
+        string name = BuildDefaultConsoleShortcutName(vmName);
+        string target = ResolveLaunchExecutablePath() ?? throw new InvalidOperationException();
+        // IPersistFile.Save overwrites its destination. Save separately, then publish without
+        // replacement unless the existing file belongs to this executable and VM.
+        string staged = Path.Combine(desktop, $".{Guid.NewGuid():N}.lnk");
+        using (File.Open(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+        try
+        {
+            CreateConsoleShortcut(staged, vmId, vmName, osIconName, targetExePath: target);
+            for (int index = 1; ; index++)
+            {
+                string suffix = index == 1 ? ".lnk" : $" ({index}).lnk";
+                int length = Math.Min(name.Length, 255 - suffix.Length);
+                if (length > 0 && char.IsHighSurrogate(name[length - 1])) length--;
+                string path = Path.Combine(desktop, name[..length] + suffix);
+                if (Directory.Exists(path)) continue;
+                bool exists = File.Exists(path);
+                if (exists && !IsSameConsoleShortcut(path, target, vmId)) continue;
+                try
+                {
+                    File.Move(staged, path, overwrite: exists);
+                    return path;
+                }
+                catch (IOException) when (!exists && Path.Exists(path))
+                {
+                    // A concurrent writer claimed this name.
+                }
+            }
+        }
+        finally
+        {
+            if (File.Exists(staged)) File.Delete(staged);
+        }
+    }
+
+    private static bool IsSameConsoleShortcut(string path, string targetExe, Guid vmId)
+    {
+        if ((new FileInfo(path).Attributes & (FileAttributes.ReparsePoint | FileAttributes.ReadOnly)) != 0) return false;
+        Guid clsid = ClsidShellLink, iidLink = IidShellLinkW, iidPersist = IidPersistFile;
+        if (CoCreateInstance(ref clsid, 0, ClsCtxInprocServer, ref iidLink, out nint link) < 0 || link == 0)
+            return false;
+        nint persist = 0;
+        try
+        {
+            nint* vtbl = *(nint**)link;
+            if (((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)vtbl[0])(link, &iidPersist, &persist) != 0 || persist == 0)
+                return false;
+            // ObjIdl.h IPersistFile.Load, ComL2Api.h STGM_READ
+            nint* persistVtbl = *(nint**)persist;
+            fixed (char* file = path)
+                if (((delegate* unmanaged[Stdcall]<nint, char*, uint, int>)persistVtbl[5])(persist, file, 0) != 0)
+                    return false;
+
+            // ShObjIdl_core.h IShellLinkW.GetPath (SLGP_RAWPATH) and GetArguments. Never resolve or launch the link.
+            const int capacity = 32768;
+            fixed (char* buffer = new char[capacity + 1])
+            {
+                if (((delegate* unmanaged[Stdcall]<nint, char*, int, nint, uint, int>)vtbl[3])(link, buffer, capacity, 0, 0x4) != 0 ||
+                    !string.Equals(new string(buffer), targetExe, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (((delegate* unmanaged[Stdcall]<nint, char*, int, int>)vtbl[10])(link, buffer, capacity) != 0)
+                    return false;
+                return TryParseConsoleLaunchCommandLine(new string(buffer), out var request) && request.VmId == vmId;
+            }
+        }
+        finally
+        {
+            if (persist != 0) Marshal.Release(persist);
+            Marshal.Release(link);
+        }
     }
 
     internal static Task<string?> PickShortcutSavePathAsync(nint ownerHwnd, string defaultAppName, string filterLabel)

@@ -10,6 +10,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -44,6 +45,8 @@ public sealed partial class VmAddView : UserControl
     private Task loadTask = Task.CompletedTask;
     private CancellationTokenSource? creationCancel;
     private Task createTask = Task.CompletedTask;
+    private UIElement? keyRoot;
+    private bool showingOptionsWarning;
 
     public event Action? Closed;
     public event Func<Guid?, Task>? Created;
@@ -129,18 +132,37 @@ public sealed partial class VmAddView : UserControl
             surface.BorderBrush = BrushFor("VmStrokeBrush");
         });
         Content = surface;
-        var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape, ScopeOwner = this };
-        cancel.Invoked += (_, e) =>
+        PreviewKeyDown += OnWizardKeyDown;
+        Loaded += (_, _) =>
         {
-            RequestCancel();
-            e.Handled = true;
+            keyRoot = XamlRoot.Content;
+            keyRoot.PreviewKeyDown += OnRootKeyDown;
+            ApplyTheme();
+            SyncInstallLivePreview();
         };
-        KeyboardAccelerators.Add(cancel);
-        Loaded += (_, _) => { ApplyTheme(); SyncInstallLivePreview(); };
-        Unloaded += (_, _) => StopInstallLivePreview(clearFrame: false);
+        Unloaded += (_, _) =>
+        {
+            if (keyRoot != null) keyRoot.PreviewKeyDown -= OnRootKeyDown;
+            keyRoot = null;
+            StopInstallLivePreview(clearFrame: false);
+        };
         ActualThemeChanged += (_, _) => ApplyTheme();
         initialized = true;
         ApplyTheme();
+    }
+
+    // Rebuilding the header can briefly move focus to the navigation pane.
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (creating) OnWizardKeyDown(sender, e);
+    }
+
+    private void OnWizardKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Handled || e.Key != Windows.System.VirtualKey.Escape || Visibility != Visibility.Visible ||
+            XamlRoot is not { } root || VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.IsOpen)) return;
+        e.Handled = true;
+        RequestCancel();
     }
 
     private void RequestCancel()
@@ -386,7 +408,15 @@ public sealed partial class VmAddView : UserControl
         if (step is 1 or 2 || step2Back || (step == 3 && creating && (creationCancel != null || snapProgress)))
         {
             bool stopping = creationCancel?.IsCancellationRequested == true;
-            ActionButton(stopping ? "VmState_Stopping" : "Common_Cancel", RequestCancel).IsEnabled = !stopping;
+            var cancelButton = ActionButton(stopping ? "VmState_Stopping" : "Common_Cancel", RequestCancel);
+            cancelButton.IsEnabled = !stopping;
+            if (creating && !stopping && creationCancel != null)
+                cancelButton.Loaded += (_, _) =>
+                {
+                    if (cancelButton.IsLoaded && cancelButton.IsEnabled && creating &&
+                        creationCancel is { IsCancellationRequested: false } && Visibility == Visibility.Visible)
+                        cancelButton.Focus(FocusState.Programmatic);
+                };
         }
         if (step == 1) ActionButton("Wizard_Skip", () => MoveToConfiguration(""), true);
         if (step == 2)
@@ -453,7 +483,11 @@ public sealed partial class VmAddView : UserControl
 
     private void Run(Func<Task> work) => _ = UiEvent.RunAsync(work, Warn);
 
-    private void Warn(string message) => notice.Show(message, InfoBarSeverity.Warning);
+    private void Warn(string message)
+    {
+        showingOptionsWarning = false;
+        notice.Show(message, InfoBarSeverity.Warning);
+    }
     private static string T(string key) => L10n.Get(key);
     private static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     private void ApplyTheme()

@@ -2,6 +2,7 @@ using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Text;
@@ -162,6 +163,7 @@ public sealed partial class VmAddView
         populating = true;
         loadingOptions = true;
         optionsLoaded = false;
+        showingOptionsWarning = false;
         templateEdited = false;
         memoryEdited = false;
         pathEdited = false;
@@ -250,6 +252,11 @@ public sealed partial class VmAddView
         if (options.HasData)
         {
             optionsLoaded = true;
+            if (showingOptionsWarning)
+            {
+                notice.Clear(NoticePriority.Warning);
+                showingOptionsWarning = false;
+            }
             var opts = options.Data;
             if (!pathEdited)
             {
@@ -273,8 +280,11 @@ public sealed partial class VmAddView
             {
                 var diagnostic = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync().WaitAsync(token);
                 if (!token.IsCancellationRequested && request == opening && step == 2)
+                {
                     Warn(string.IsNullOrWhiteSpace(diagnostic.StatusText)
                         ? CoreMessageResolver.ResolveError(options) : diagnostic.StatusText);
+                    showingOptionsWarning = true;
+                }
             }
             return;
         }
@@ -437,6 +447,14 @@ public sealed partial class VmAddView
             progressPercent = 100;
             ready = true;
             creationMessage = "";
+        }
+        catch (BackendOperationException ex) when (template.DiskMode == 1 && !template.CreateDifferencingDisk &&
+            !partialCreation && ex.Result.ErrorKind == BackendErrorKind.Conflict)
+        {
+            // The backend refused writable attachment before provisioning. Keep the user's configuration.
+            step = 2;
+            more = true;
+            Warn(ex.Result.Error);
         }
         catch (Exception ex)
         {

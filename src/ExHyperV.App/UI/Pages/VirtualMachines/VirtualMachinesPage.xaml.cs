@@ -41,6 +41,7 @@ public sealed partial class VirtualMachinesPage : Page
     private bool restoringSelection;
     private bool syncingListSelection;
     private bool refreshingWizard;
+    private bool dashboardPaused;
     private bool stopped;
     private int selectionVersion;
     private VmItemSidebarEntry? pointerDragCandidate;
@@ -76,12 +77,12 @@ public sealed partial class VirtualMachinesPage : Page
     internal void NotifyWindowFocused()
     {
         if (!pageActive || !windowVisible || stopped) return;
-        if (loadedOnce && ViewModel.HasLoadedOnce)
+        if (CanSyncSidebar)
         {
             sidebarSyncTimer.Stop();
             SyncSidebarTimerState();
             StartSilentSidebarSync();
-            if (AddVmView.Visibility != Visibility.Visible)
+            if (!dashboardPaused && AddVmView.Visibility != Visibility.Visible)
                 Dashboard.NotifyWindowFocused();
         }
     }
@@ -90,7 +91,6 @@ public sealed partial class VirtualMachinesPage : Page
     {
         InitializeComponent();
         ProtectedCursor = ContextMenuHelper.CreateArrowCursor();
-        EmptyVmHint.Text = L10n.Get("VmList_EmptyHint");
         NoMatchVmHint.Text = L10n.Get("VmList_NoMatchingVm");
         SearchBox.PlaceholderText = L10n.Get("VmList_SearchPlaceholder");
         SearchBox.Loaded += (_, _) => CenterTextBoxContent(SearchBox, hideDeleteButton: false);
@@ -104,6 +104,14 @@ public sealed partial class VirtualMachinesPage : Page
         Dashboard.SetCache(ViewModel.Cache);
         Dashboard.ImmersiveRequested += SetImmersiveMode;
         Dashboard.VmRemoved += OnDashboardVmRemoved;
+        ViewModel.SelectedVmMissing += vm =>
+        {
+            Dashboard.ClearRemovedVm(vm.Id);
+            if (AddVmView.Visibility == Visibility.Visible && AddVmView.InstallationVm == vm.Id)
+                CloseAddVmView();
+            if (!deletingVmIds.Contains(vm.Id))
+                ShowNotice(L10n.Format("Dash_VmRemoved", vm.Name), InfoBarSeverity.Warning);
+        };
         AddVmView.Closed += CloseAddVmView;
         AddVmView.Created += OnVmCreatedAsync;
         AddVmView.ConsoleRequested += OpenInstallConsoleAsync;
@@ -127,7 +135,7 @@ public sealed partial class VirtualMachinesPage : Page
         sidebarSyncTimer.Tick += (_, _) =>
         {
             if (!pageActive || !windowVisible || stopped) return;
-            if (loadedOnce) StartSilentSidebarSync();
+            StartSilentSidebarSync();
         };
         Loaded += OnLoaded;
         Unloaded += (_, _) =>
@@ -144,13 +152,28 @@ public sealed partial class VirtualMachinesPage : Page
             if (stopped) return;
             if (args.PropertyName == nameof(ViewModel.IsEmptyHost))
             {
+                loadedOnce |= ViewModel.HasLoadedOnce;
+                if (ViewModel.ListIssue != null)
+                {
+                    if (!dashboardPaused) Dashboard.Stop();
+                    dashboardPaused = true;
+                    SyncRightPaneVisibility();
+                    return;
+                }
+                bool resume = dashboardPaused;
+                dashboardPaused = false;
                 SyncRightPaneVisibility();
-                return;
+                if (!resume || !IsLoaded || AddVmView.Visibility == Visibility.Visible || refreshingWizard) return;
+                if (ReferenceEquals(ViewModel.Selected, Dashboard.SelectedVm))
+                {
+                    if (ViewModel.Selected is { } vm) Dashboard.ResumeMonitoring(vm.Id);
+                    return;
+                }
             }
-            if (args.PropertyName != nameof(ViewModel.Selected) || !IsLoaded || restoringSelection) return;
+            else if (args.PropertyName != nameof(ViewModel.Selected) || !IsLoaded || restoringSelection) return;
             SyncListSelectionToViewModel();
             SyncRightPaneVisibility();
-            if (refreshingWizard || AddVmView.Visibility == Visibility.Visible) return;
+            if (dashboardPaused || refreshingWizard || AddVmView.Visibility == Visibility.Visible) return;
             int version = ++selectionVersion;
             if (!await Dashboard.SelectAsync(ViewModel.Selected) && version == selectionVersion && !stopped)
             {
@@ -174,9 +197,10 @@ public sealed partial class VirtualMachinesPage : Page
     private void SyncRightPaneVisibility()
     {
         bool addOpen = AddVmView.Visibility == Visibility.Visible;
-        bool emptyHost = ViewModel.IsEmptyHost;
-        EmptyVmView.Visibility = !addOpen && emptyHost ? Visibility.Visible : Visibility.Collapsed;
-        Dashboard.Visibility = !addOpen && !emptyHost ? Visibility.Visible : Visibility.Collapsed;
+        bool showHint = ViewModel.IsEmptyHost || ViewModel.ListIssue != null;
+        EmptyVmHint.Text = ViewModel.ListIssue ?? L10n.Get("VmList_EmptyHint");
+        EmptyVmView.Visibility = !addOpen && showHint ? Visibility.Visible : Visibility.Collapsed;
+        Dashboard.Visibility = !addOpen && !showHint && !dashboardPaused ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SyncListSelectionToViewModel()
@@ -233,7 +257,8 @@ public sealed partial class VirtualMachinesPage : Page
         AddVmView.Deactivate();
         AddVmView.Visibility = Visibility.Collapsed;
         SyncRightPaneVisibility();
-        if (!stopped && !ViewModel.IsEmptyHost) _ = UiEvent.RunAsync(async () =>
+        if (!stopped && !dashboardPaused && !ViewModel.IsEmptyHost &&
+            (ViewModel.Selected == null || ViewModel.ContainsVm(ViewModel.Selected.Id))) _ = UiEvent.RunAsync(async () =>
         {
             if (!stopped) await Dashboard.SelectAsync(ViewModel.Selected);
         }, ShowNotice);
@@ -444,13 +469,13 @@ public sealed partial class VirtualMachinesPage : Page
                     ? L10n.Get("Dash_Power_Resume")
                     : L10n.Get("Dash_Power_Start"),
             Icon = new FontIcon { Glyph = "\uE7E8" },
-            IsEnabled = actionablePower
+            IsEnabled = actionablePower && !dashboardPaused && !deletingVmIds.Contains(entry.Vm.Id)
         };
         if (!actionablePower)
             ToolTipService.SetToolTip(powerItem, entry.Vm.State);
         powerItem.Click += async (_, _) => await UiEvent.RunAsync(async () =>
         {
-            if (!actionablePower) return;
+            if (!actionablePower || dashboardPaused || deletingVmIds.Contains(entry.Vm.Id)) return;
             if (Dashboard.SelectedVm?.Id != entry.Vm.Id)
             {
                 ViewModel.Selected = entry.Vm;
@@ -526,7 +551,7 @@ public sealed partial class VirtualMachinesPage : Page
         {
             Text = L10n.Get("Cp_MenuDelete"),
             Foreground = deleteBrush,
-            IsEnabled = !deletingVmIds.Contains(entry.Vm.Id),
+            IsEnabled = !dashboardPaused && !deletingVmIds.Contains(entry.Vm.Id),
             Icon = new FontIcon { Glyph = "\uE74D", Foreground = deleteBrush }
         };
         deleteItem.Click += async (_, _) => await UiEvent.RunAsync(() => ShowDeleteVmDialogAsync(entry.Vm), ShowNotice);
@@ -792,57 +817,77 @@ public sealed partial class VirtualMachinesPage : Page
 
     private void OnDashboardVmRemoved(Guid vmId)
     {
-        if (stopped) return;
-        bool initiatedByUser = deletingVmIds.Contains(vmId);
-        // Capture the identity before the dashboard and list drop their references.
-        string? name = Dashboard.SelectedVm?.Id == vmId ? Dashboard.SelectedVm.Name
-            : ViewModel.Items.FirstOrDefault(item => item.Id == vmId)?.Name;
-        bool removed = HandleVmUnregistered(vmId, initiatedByUser);
-        if (!initiatedByUser)
-        {
-            if (removed)
-                ShowNotice(L10n.Format("Dash_VmRemoved", string.IsNullOrWhiteSpace(name) ? vmId.ToString() : name), InfoBarSeverity.Warning);
-            if (!ViewModel.RefreshCommand.IsRunning)
-                _ = UiEvent.RunAsync(async () =>
-                {
-                    await ViewModel.RefreshCommand.ExecuteAsync(null);
-                    SyncListSelectionToViewModel();
-                    SyncRightPaneVisibility();
-                }, ShowNotice);
-        }
+        if (stopped || Dashboard.SelectedVm?.Id != vmId) return;
+        // An empty per-VM sample is only a hint. Keep the selection and drafts until the full list
+        // confirms removal. Hide the dashboard's own fallback notice while checking the host.
+        dashboardPaused = true;
+        Dashboard.Stop();
+        SyncRightPaneVisibility();
+        StartSilentSidebarSync();
     }
 
-    private bool HandleVmUnregistered(Guid vmId, bool initiatedByUser)
+    private void HandleVmUnregistered(Guid vmId)
     {
-        if (stopped) return false;
-        if (initiatedByUser)
-            ViewModel.MarkUnregistered(vmId);
+        if (stopped) return;
+        if (deletingVmIds.Contains(vmId)) ViewModel.MarkUnregistered(vmId);
         if (AddVmView.Visibility == Visibility.Visible && AddVmView.InstallationVm == vmId)
             CloseAddVmView();
         if (Dashboard.SelectedVm?.Id == vmId)
             Dashboard.ClearRemovedVm(vmId);
-        bool removed = ViewModel.RemoveVm(vmId);
+        ViewModel.RemoveVm(vmId);
         SyncListSelectionToViewModel();
         SyncRightPaneVisibility();
-        return removed;
+    }
+
+    private async Task StopForDeletionAsync(IHyperVBackend backend, VmListItem vm, CancellationToken token)
+    {
+        var response = await Task.Run(async () =>
+        {
+            await using var query = backend.Query.CreateScope();
+            return await query.QueryAsync(new VmQueryRequest((VmQueryField[])[VmIdentityFields.State], (Guid[])[vm.Id]), token);
+        }, token).WaitAsync(token);
+        if (!response.HasData) throw new BackendOperationException(response);
+        var row = response.Data.VirtualMachines.FirstOrDefault(r => Guid.TryParse(r.Key, out var id) && id == vm.Id);
+        if (row == null || row.Get(VmIdentityFields.State) is not { HasValue: true } state)
+            throw new InvalidOperationException(L10n.Get("VmList_StateUnavailable"));
+        if (state.Value is VmState.PoweredOff or VmState.Saved) return;
+        if (state.Value is not (VmState.Running or VmState.Suspended))
+            throw new InvalidOperationException(L10n.Get("Err_InvalidState"));
+
+        token.ThrowIfCancellationRequested();
+        var shutdown = await backend.Lifecycle.ExecuteControlActionAsync(vm.Id, VmPowerAction.Stop);
+        ViewModel.Cache.Invalidate(vm.Id);
+        if (!shutdown.Success)
+        {
+            if (!VmPowerFallback.CanEscalate(shutdown)) throw new BackendOperationException(shutdown);
+            token.ThrowIfCancellationRequested();
+            if (XamlRoot == null || !await VmPowerFallback.ConfirmForceTurnOffAsync(
+                    XamlRoot, ActualTheme, vm.Name, CoreMessageResolver.ResolveError(shutdown)))
+                throw new OperationCanceledException();
+            token.ThrowIfCancellationRequested();
+            var turnOff = await backend.Lifecycle.ExecuteControlActionAsync(vm.Id, VmPowerAction.TurnOff);
+            if (!turnOff.Success) throw new BackendOperationException(turnOff);
+        }
     }
 
     private async Task ShowDeleteVmDialogAsync(VmListItem vm)
     {
-        if (deletingVmIds.Contains(vm.Id)) return;
+        if (stopped || dashboardPaused || deletingVmIds.Contains(vm.Id)) return;
+        var backend = AppBackend.Current;
         var deleteDisksCheck = new CheckBox
         {
             Content = L10n.Get("VmList_DeleteFiles")
         };
         var previewPanel = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed };
         var previewList = new StackPanel { Spacing = 4 };
+        var previewScroll = new ScrollViewer { Content = previewList };
         var previewBorder = new Border
         {
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(10, 8, 10, 8),
             MaxHeight = 160,
-            Child = new ScrollViewer { Content = previewList }
+            Child = previewScroll
         };
         if (Application.Current.Resources.TryGetValue("VmStrokeBrush", out var stroke) && stroke is Brush sb)
             previewBorder.BorderBrush = sb;
@@ -866,49 +911,56 @@ public sealed partial class VirtualMachinesPage : Page
             DefaultButton = ContentDialogButton.None
         };
 
-        bool previewLoaded = false;
+        HashSet<string>? confirmedDisks = null, confirmedConfigs = null, confirmedRetained = null;
         using var dialogCts = new CancellationTokenSource();
         CancellationTokenSource? checkCts = null;
-        deleteDisksCheck.Checked += async (_, _) => await UiEvent.RunAsync(async () =>
+        void PreviewError(string message)
         {
-            dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmPurge");
-            previewPanel.Visibility = Visibility.Visible;
-            if (previewLoaded) return;
+            dialog.IsPrimaryButtonEnabled = false;
+            previewList.Children.Clear();
+            previewList.Children.Add(new TextBlock { Text = message, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        }
+
+        async Task<bool> LoadPreviewAsync(bool verify)
+        {
+            dialog.IsPrimaryButtonEnabled = false;
             checkCts?.Cancel();
             checkCts?.Dispose();
             checkCts = CancellationTokenSource.CreateLinkedTokenSource(dialogCts.Token);
             var token = checkCts.Token;
 
-            previewList.Children.Clear();
-            previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_InspectingFiles"), FontSize = 12, Opacity = 0.7 });
-
-            var previewTask = AppBackend.Current.Lifecycle.PreviewPurgeAsync(vm.Id).WaitAsync(token);
-            try
+            if (!verify)
             {
-                await previewTask;
+                previewList.Children.Clear();
+                previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_InspectingFiles"), FontSize = 12, Opacity = 0.7 });
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return;
-            }
-            var preview = await previewTask;
-            if (token.IsCancellationRequested || deleteDisksCheck.IsChecked != true) return;
-
-            previewLoaded = true;
-            previewList.Children.Clear();
+            BackendResult<VmDeleteService.PurgePreview> preview;
+            try { preview = await backend.Lifecycle.PreviewPurgeAsync(vm.Id).WaitAsync(token); }
+            catch (Exception) when (token.IsCancellationRequested) { return false; }
+            if (token.IsCancellationRequested || deleteDisksCheck.IsChecked != true) return false;
             if (!preview.HasData)
             {
-                previewList.Children.Add(new TextBlock { Text = CoreMessageResolver.ResolveError(preview), FontSize = 12, TextWrapping = TextWrapping.Wrap });
-                return;
+                PreviewError(CoreMessageResolver.ResolveError(preview));
+                return false;
             }
-            var paths = preview.Data!.DiskFiles.Concat(preview.Data.ConfigFiles).ToArray();
-            var retained = preview.Data!.RetainedDiskFiles;
-            var depIssues = preview.Data!.DiskDependencyIssues;
-            if (paths.Length == 0 && retained.Count == 0 && depIssues.Count == 0)
+            var data = preview.Data;
+            if (verify && confirmedDisks?.SetEquals(data.DiskFiles) == true &&
+                confirmedConfigs?.SetEquals(data.ConfigFiles) == true &&
+                confirmedRetained?.SetEquals(data.RetainedDiskFiles) == true)
+                return true;
+
+            previewList.Children.Clear();
+            if (verify)
             {
-                previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_NoFiles"), FontSize = 12, Opacity = 0.7 });
-                return;
+                previewList.Children.Add(new TextBlock
+                {
+                    Text = L10n.Get("Err_SettingsChangedDuringEdit"), FontSize = 12, TextWrapping = TextWrapping.Wrap
+                });
+                previewScroll.ChangeView(null, 0, null, true);
             }
+            var paths = data.DiskFiles.Concat(data.ConfigFiles).ToArray();
+            var retained = data.RetainedDiskFiles;
+            var depIssues = data.DiskDependencyIssues;
             if (paths.Length == 0)
             {
                 previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_NoFiles"), FontSize = 12, Opacity = 0.7 });
@@ -964,47 +1016,102 @@ public sealed partial class VirtualMachinesPage : Page
                     TextWrapping = TextWrapping.Wrap
                 });
             }
-        }, ShowNotice);
+            confirmedDisks = data.DiskFiles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            confirmedConfigs = data.ConfigFiles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            confirmedRetained = retained.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (verify && dialog.IsLoaded)
+            {
+                // Don't let a second click from the original double-click approve a changed list.
+                await Task.Delay(500, token);
+            }
+            dialog.IsPrimaryButtonEnabled = paths.Length > 0;
+            return false;
+        }
+
+        deleteDisksCheck.Checked += async (_, _) => await UiEvent.RunAsync(async () =>
+        {
+            dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmPurge");
+            previewPanel.Visibility = Visibility.Visible;
+            await LoadPreviewAsync(verify: false);
+        }, PreviewError);
 
         deleteDisksCheck.Unchecked += (_, _) =>
         {
             checkCts?.Cancel();
+            confirmedDisks = confirmedConfigs = confirmedRetained = null;
+            dialog.IsPrimaryButtonEnabled = true;
             dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmDelete");
             previewPanel.Visibility = Visibility.Collapsed;
         };
 
-        ContentDialogResult dialogResult;
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            if (deleteDisksCheck.IsChecked != true) return;
+            args.Cancel = true;
+            if (!dialog.IsPrimaryButtonEnabled || !deleteDisksCheck.IsEnabled) return;
+            var deferral = args.GetDeferral();
+            deleteDisksCheck.IsEnabled = false;
+            try
+            {
+                await UiEvent.RunAsync(async () => args.Cancel = !await LoadPreviewAsync(verify: true), PreviewError);
+            }
+            finally
+            {
+                deleteDisksCheck.IsEnabled = true;
+                deferral.Complete();
+            }
+        };
+
+        void CancelDialog(object sender, RoutedEventArgs args) => dialogCts.Cancel();
+        Unloaded += CancelDialog;
+        VmDeletionResult result;
+        bool deleting = false;
         try
         {
-            dialogResult = await dialog.ShowAsync();
+            bool purge;
+            while (true)
+            {
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary || dialogCts.IsCancellationRequested || stopped) return;
+                if (!deleting)
+                {
+                    if (!deletingVmIds.Add(vm.Id)) return;
+                    deleting = true;
+                    UpdateSidebarRebuildDeferral();
+                }
+                purge = deleteDisksCheck.IsChecked == true;
+                if (!ReferenceEquals(backend, AppBackend.Current) || dashboardPaused ||
+                    (Dashboard.SelectedVm?.Id == vm.Id && !Dashboard.PowerWork.IsCompleted))
+                    throw new InvalidOperationException(L10n.Get("Err_InvalidState"));
+                await StopForDeletionAsync(backend, vm, dialogCts.Token);
+                dialogCts.Token.ThrowIfCancellationRequested();
+                // State queries, shutdown and force-off confirmation can all outlast the original preview.
+                if (!purge || await LoadPreviewAsync(verify: true)) break;
+                dialogCts.Token.ThrowIfCancellationRequested();
+            }
+            dialogCts.Token.ThrowIfCancellationRequested();
+            if (stopped || dashboardPaused || !ReferenceEquals(backend, AppBackend.Current)) return;
+            if (Dashboard.SelectedVm?.Id == vm.Id && !Dashboard.PowerWork.IsCompleted)
+                throw new InvalidOperationException(L10n.Get("Err_InvalidState"));
+            ListNoticeBanner.Hide();
+            // Hyper-V 完成注销后立即移出左侧列表并切走详情页，不等后续大磁盘删除或配置还原收尾。
+            void OnUnregistered() => DispatcherQueue.TryEnqueue(() => HandleVmUnregistered(vm.Id));
+            result = purge
+                ? await backend.Lifecycle.PurgeVmAsync(vm.Name, vm.Id, OnUnregistered)
+                : await backend.Lifecycle.DeleteVmAsync(vm.Name, vm.Id, OnUnregistered);
+            if (result.RegistrationState == VmRegistrationState.Unregistered)
+                HandleVmUnregistered(vm.Id);
         }
         finally
         {
+            Unloaded -= CancelDialog;
             dialogCts.Cancel();
             checkCts?.Dispose();
-        }
-        if (dialogResult != ContentDialogResult.Primary) return;
-
-        ListNoticeBanner.Hide();
-        bool purge = deleteDisksCheck.IsChecked == true;
-        if (!deletingVmIds.Add(vm.Id)) return;
-        UpdateSidebarRebuildDeferral();
-        VmDeletionResult result;
-        try
-        {
-            // Hyper-V 完成注销后立即移出左侧列表并切走详情页，不等后续大磁盘删除或配置还原收尾。
-            void OnUnregistered() => DispatcherQueue.TryEnqueue(() => HandleVmUnregistered(vm.Id, initiatedByUser: true));
-            result = purge
-                ? await AppBackend.Current.Lifecycle.PurgeVmAsync(vm.Name, vm.Id, OnUnregistered)
-                : await AppBackend.Current.Lifecycle.DeleteVmAsync(vm.Name, vm.Id, OnUnregistered);
-            if (result.RegistrationState == VmRegistrationState.Unregistered)
-                HandleVmUnregistered(vm.Id, initiatedByUser: true);
-        }
-        finally
-        {
-            deletingVmIds.Remove(vm.Id);
-            ViewModel.ClearUnregisteredSuppression(vm.Id);
-            UpdateSidebarRebuildDeferral();
+            if (deleting)
+            {
+                deletingVmIds.Remove(vm.Id);
+                ViewModel.ClearUnregisteredSuppression(vm.Id);
+                UpdateSidebarRebuildDeferral();
+            }
         }
         if (result.Success || result.RegistrationState != VmRegistrationState.Registered)
         {
@@ -1044,9 +1151,11 @@ public sealed partial class VirtualMachinesPage : Page
     private void UpdateSidebarRebuildDeferral() => ViewModel.SetSidebarRebuildDeferred(
         stopped || (activeRenameBox?.Visibility == Visibility.Visible) || pointerDragging || deletingVmIds.Count > 0);
 
+    private bool CanSyncSidebar => loadedOnce || ViewModel.ListIssue != null;
+
     private void SyncSidebarTimerState()
     {
-        bool shouldRun = pageActive && windowVisible && !stopped && loadedOnce;
+        bool shouldRun = pageActive && windowVisible && !stopped && CanSyncSidebar;
         if (!shouldRun)
         {
             sidebarSyncTimer.Stop();
@@ -1058,7 +1167,7 @@ public sealed partial class VirtualMachinesPage : Page
 
     private void StartSilentSidebarSync()
     {
-        if (!pageActive || !windowVisible || stopped || !loadedOnce || ViewModel.RefreshCommand.IsRunning) return;
+        if (!pageActive || !windowVisible || stopped || !CanSyncSidebar || ViewModel.RefreshCommand.IsRunning) return;
         if (silentSyncCts is { IsCancellationRequested: false }) return;
         var cts = new CancellationTokenSource();
         silentSyncCts = cts;
@@ -1111,9 +1220,10 @@ public sealed partial class VirtualMachinesPage : Page
             return;
         }
 #endif
-        if (loadedOnce && ViewModel.HasLoadedOnce && AddVmView.Visibility == Visibility.Visible)
+        if (CanSyncSidebar && (AddVmView.Visibility == Visibility.Visible || dashboardPaused))
         {
-            if (AddVmView.InstallationVm is { } installVm && WindowsInstallCoordinator.Current(installVm) is { } current)
+            if (AddVmView.Visibility == Visibility.Visible && AddVmView.InstallationVm is { } installVm &&
+                WindowsInstallCoordinator.Current(installVm) is { } current)
                 OpenSession(current);
             SyncSidebarTimerState();
             StartSilentSidebarSync();
@@ -1138,8 +1248,9 @@ public sealed partial class VirtualMachinesPage : Page
         await ViewModel.RefreshCommand.ExecuteAsync(null);
         if (stopped) return;
         loadedOnce = ViewModel.HasLoadedOnce;
-        await WindowsInstallCoordinator.RecoverAsync(ViewModel.Items.Select(m => m.Id));
-        if (ViewModel.Selected is { } selected && WindowsInstallCoordinator.Current(selected.Id) is { } recovered &&
+        if (ViewModel.ListIssue == null)
+            await WindowsInstallCoordinator.RecoverAsync(ViewModel.Items.Select(m => m.Id));
+        if (ViewModel.ListIssue == null && ViewModel.Selected is { } selected && WindowsInstallCoordinator.Current(selected.Id) is { } recovered &&
             WindowsInstallCoordinator.Active(recovered.Status)) OpenSession(recovered);
         SyncListSelectionToViewModel();
         SyncRightPaneVisibility();

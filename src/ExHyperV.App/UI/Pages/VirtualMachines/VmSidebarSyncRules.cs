@@ -1,3 +1,6 @@
+using ExHyperV.App.Localization;
+using ExHyperV.Services;
+
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
 internal static class VmSidebarSyncRules
@@ -66,4 +69,20 @@ internal static class VmSidebarSyncRules
 
     public static bool ComputeIsEmptyHost(bool hasLoadedOnce, bool lastLoadSucceeded, int totalVmCount)
         => hasLoadedOnce && lastLoadSucceeded && totalVmCount == 0;
+
+    internal static string? HostIssue(HyperVEnvironmentStatus status)
+    {
+        if (status.IsReady) return null;
+        return L10n.Get(status.FirstIssue switch
+        {
+            { Stage: HyperVCheckStage.Hypervisor, State: HyperVCheckState.NotReady } => "Host_Env_HvInfo_Inactive",
+            { Stage: HyperVCheckStage.Vmms, DiagnosticKind: HyperVDiagnosticKind.NotFound } => "Host_Env_HvInfo_VmmsMissing",
+            { Stage: HyperVCheckStage.Vmms, DiagnosticKind: HyperVDiagnosticKind.NotRunning } => "Host_Env_HvInfo_VmmsStopped",
+            { Stage: HyperVCheckStage.Vmms, DiagnosticKind: HyperVDiagnosticKind.ServiceDisabled } => "Host_Env_HvInfo_VmmsDisabled",
+            { Stage: HyperVCheckStage.Vmms, DiagnosticKind: HyperVDiagnosticKind.ExecutableMissing } => "Host_Env_HvInfo_VmmsExeMissing",
+            { Stage: HyperVCheckStage.Wmi, DiagnosticKind: HyperVDiagnosticKind.InvalidNamespace } => "Host_Env_HvInfo_Inactive",
+            { Stage: HyperVCheckStage.Wmi } => "Host_Env_HvInfo_WmiError",
+            _ => "Host_Env_HvInfo_Unknown"
+        });
+    }
 }

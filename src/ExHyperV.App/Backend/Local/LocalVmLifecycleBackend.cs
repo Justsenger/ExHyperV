@@ -1,3 +1,4 @@
+using ExHyperV.App.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
 
@@ -26,10 +27,49 @@ internal sealed class LocalVmLifecycleBackend : IVmLifecycleBackend
         BackendMapping.MapAsync(() => VmImportService.PreparePreviewsAsync(sourcePath, archiveOptions, placementMode, progress, cancellationToken),
             result => new VmImportPreparation(result.Result.FromCore(), result.Batch is { } batch ? new LocalVmImportBatch(batch) : null));
 
-    public Task<VmCreationResult> CreateVirtualMachineAsync(
+    public async Task<VmCreationResult> CreateVirtualMachineAsync(
         VmCreationParameters p,
-        System.IProgress<VmCreationProgress>? progress, CancellationToken cancellationToken) =>
-        BackendMapping.RunAsync(() => VmCreateService.CreateCancellableAsync(p, progress, cancellationToken));
+        System.IProgress<VmCreationProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (p is { DiskMode: 1, CreateDifferencingDisk: false })
+        {
+            p = p.Copy();
+            try { await CheckWritableDiskAsync(p.VhdPath, cancellationToken).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Only the read-only dependency check has run. Once creation starts, Core owns rollback.
+                return new(false, null, null, VmRegistrationState.Unregistered, [], ExHyperV.Properties.SR.Err_Cancelled)
+                {
+                    RequestedName = p.Name, ErrorKind = ExHyperV.Tools.ApiErrorKind.Cancelled
+                };
+            }
+        }
+        return await BackendMapping.RunAsync(() => VmCreateService.CreateCancellableAsync(p, progress, cancellationToken))
+            .ConfigureAwait(false);
+    }
+
+    private static async Task CheckWritableDiskAsync(string path, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var registered = await BackendMapping.MapAsync(VmDeleteService.ReadRegisteredDiskPathsAsync)
+            .WaitAsync(token).ConfigureAwait(false);
+        if (!registered.HasData) throw new BackendOperationException(registered);
+
+        // Registered disks include checkpoints. Follow every ancestor and compare file identities too.
+        var plan = await VmPurgeDiskProtection.EvaluateAsync(new[] { path }, registered.Data,
+            HostVirtualDiskMetadata.ReadParentPathAsync, VmPurgeDiskProtection.IdentifyFile)
+            .WaitAsync(token).ConfigureAwait(false);
+        if (plan.Shared.Count != 0)
+        {
+            string reason = registered.Data.Contains(path, StringComparer.OrdinalIgnoreCase)
+                ? L10n.Get("Err_FileInUse")
+                : L10n.Get("Storage_ParentBusy") + Environment.NewLine + L10n.Get("Wizard_DiffInfo");
+            throw new BackendOperationException(BackendResult.Fail(reason, kind: BackendErrorKind.Conflict));
+        }
+        if (plan.Deletable.Count != 1)
+            throw new BackendOperationException(BackendResult.Fail(
+                plan.Issues.FirstOrDefault() ?? L10n.Get("Err_FileNotFound"), kind: BackendErrorKind.InvalidState));
+    }
 
     public string? GetCreationError(VmCreationParameters p) =>
         BackendMapping.Run(() => VmCreateService.GetCreationError(p));
@@ -41,13 +81,27 @@ internal sealed class LocalVmLifecycleBackend : IVmLifecycleBackend
         VmCreateService.SupportsGeneration1;
 
     public Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId, System.Action? onUnregistered) =>
-        BackendMapping.RunAsync(() => VmDeleteService.DeleteVmAsync(vmName, vmId, onUnregistered));
+        DeleteStoppedVmAsync(vmName, vmId, onUnregistered, purge: false);
 
     public Task<BackendResult<VmDeleteService.PurgePreview>> PreviewPurgeAsync(Guid vmId) =>
         BackendMapping.MapAsync(() => VmDeleteService.PreviewPurgeAsync(vmId));
 
     public Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId, System.Action? onUnregistered) =>
-        BackendMapping.RunAsync(() => VmDeleteService.PurgeVmAsync(vmName, vmId, onUnregistered));
+        DeleteStoppedVmAsync(vmName, vmId, onUnregistered, purge: true);
+
+    private static async Task<VmDeletionResult> DeleteStoppedVmAsync(string vmName, Guid vmId, Action? onUnregistered, bool purge)
+    {
+        // Core can force a running VM off during deletion. Never delegate that decision to it.
+        await using var query = new VmQueryService();
+        var state = await BackendMapping.MapAsync(() => query.GetVmStateAsync(vmId)).ConfigureAwait(false);
+        if (!state.HasData)
+            return new(false, VmRegistrationState.Unknown, null, [], CoreMessageResolver.ResolveError(state));
+        if (state.Data is not (VmState.PoweredOff or VmState.Saved))
+            return new(false, VmRegistrationState.Registered, null, [], L10n.Get("Err_InvalidState"));
+        return await BackendMapping.RunAsync(() => purge
+            ? VmDeleteService.PurgeVmAsync(vmName, vmId, onUnregistered)
+            : VmDeleteService.DeleteVmAsync(vmName, vmId, onUnregistered)).ConfigureAwait(false);
+    }
 
     public string? GetResolutionError(int resolutionType, int width, int height) =>
         BackendMapping.Run(() => VmDisplaySettingsService.GetResolutionError(resolutionType, width, height));
