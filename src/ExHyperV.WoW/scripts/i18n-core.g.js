@@ -5,9 +5,9 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "2fd2535e52b092af1bcb54a1c6cfd2c275a253abcd4f61d318336d02788110c4",
   "tokenGlyphCount": 38,
-  "resxEntryCount": 3935,
+  "resxEntryCount": 3936,
   "overrideEntryCount": 53,
-  "coreDictCount": 1380
+  "coreDictCount": 1381
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -138,6 +138,8 @@ export const CORE_EN_DICT = Object.freeze({
   "\u4EC5 E \u6838": "E-cores only",
   "\u4EC5 P \u6838": "P-cores only",
   "\u4EC5\u5185\u7F51": "Private",
+  "\u4EC5\u5728\u5206\u914D GPU-PV \u540E\u53EF\u7528": "Available only when GPU-PV is assigned",
+  "\u4EC5\u5728\u5206\u914D GPU-PV \u540E\u751F\u6548\u3002\u6D41\u7545\u5E27\u7387\u66F4\u9AD8\uFF0C\u6E05\u6670\u6587\u5B57\u66F4\u9510\u5229\uFF0C\u4E0B\u6B21\u8FDE\u63A5\u6216\u91CD\u8FDE\u65F6\u751F\u6548": "Applies only when GPU-PV is assigned. Smooth gives higher frame rates, Sharp gives crisper text (takes effect on next connect or reconnect)",
   "\u4EC5\u5BF9\u6302\u8F7D\u5230\u865A\u62DF SCSI \u63A7\u5236\u5668\u7684\u7269\u7406\u76F4\u901A\u78C1\u76D8\u751F\u6548\uFF0C\u5BF9\u666E\u901A VHDX \u865A\u62DF\u78C1\u76D8\u548C PCIe \u8BBE\u5907\u76F4\u901A\u65E0\u6548\u3002\u5173\u95ED\u547D\u4EE4\u8FC7\u6EE4\u540E\uFF0C\u53EF\u4F9B\u865A\u62DF\u673A\u8BFB\u53D6 SMART \u4FE1\u606F\u6216\u4F7F\u7528\u9635\u5217\u7B49\u5B58\u50A8\u7BA1\u7406\u5DE5\u5177\uFF0C\u5E73\u65F6\u5EFA\u8BAE\u4FDD\u6301\u5173\u95ED\u3002": "Applies only to physical pass-through disks attached to a virtual SCSI controller, not VHDX virtual disks or PCIe pass-through. Disabling command filtering allows the guest to read SMART data or use storage management tools. Keep this off unless needed.",
   "\u4EC5\u652F\u6301 Windows": "Windows only",
   "\u4EC5\u652F\u6301 Windows Build 19041 \u53CA\u4EE5\u4E0A\u7CFB\u7EDF": "Requires Windows Build 19041 or later",
@@ -355,7 +357,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u56FE\u50CF\u8BBE\u5907": "Imaging",
   "\u5728 UEFI \u542F\u52A8\u9636\u6BB5\u52A0\u8F7D vPCI \u9A71\u52A8\uFF0C\u5141\u8BB8\u4ECE\u76F4\u901A\u7684 NVMe \u7B49\u53D7\u652F\u6301\u7684 PCIe \u8BBE\u5907\u542F\u52A8": "Load the vPCI driver during UEFI startup to boot from supported PCIe devices, including assigned NVMe drives",
   "\u5728\u65B0\u7A97\u53E3\u6253\u5F00": "Open in a new window",
-  "\u5728\u6D41\u7545\u5EA6\u4E0E\u6587\u5B57\u9510\u5EA6\u4E4B\u95F4\u6743\u8861\uFF0C\u4FEE\u6539\u5C06\u5728\u4E0B\u6B21\u8FDE\u63A5\u6216\u91CD\u8FDE\u589E\u5F3A\u4F1A\u8BDD\u65F6\u751F\u6548": "Balance smoothness and text sharpness (takes effect on next connect or reconnect)",
   "\u5728\u7EBF\u83B7\u53D6": "Download online",
   "\u5747\u5300\u5927\u5230\u5C0F": "Even L → S",
   "\u5747\u5300\u5C0F\u5230\u5927": "Even S → L",

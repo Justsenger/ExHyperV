@@ -536,12 +536,13 @@ public sealed partial class DesktopConsoleTests
         Assert.AreEqual(ConsoleEnhancedQuality.Quality, legacy.GetEnhancedQuality(vmA));
         Assert.AreEqual(ConsoleEnhancedQuality.Quality, legacy.GetEnhancedQuality(Guid.NewGuid()));
 
-        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.FrameRate, hasDisplayGpu: false));
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.FrameRate, hasDisplayGpu: false));
         Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.FrameRate, hasDisplayGpu: true));
         Assert.AreEqual(ConsoleEnhancedQuality.Balanced, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Quality, hasDisplayGpu: false));
         Assert.AreEqual(ConsoleEnhancedQuality.Quality, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Quality, hasDisplayGpu: true));
         Assert.AreEqual(ConsoleEnhancedQuality.Balanced, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Balanced, hasDisplayGpu: false));
         Assert.AreEqual(ConsoleEnhancedQuality.Quality, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Balanced, hasDisplayGpu: true));
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, ConsoleDisplayPolicy.ResolveEnhancedQuality((ConsoleEnhancedQuality)99, hasDisplayGpu: false));
         Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, ConsoleDisplayPolicy.ResolveEnhancedQuality((ConsoleEnhancedQuality)99, hasDisplayGpu: true));
 
         var validOptions = new ConsoleConnectionOptions { VmId = vmA, EnhancedQuality = ConsoleEnhancedQuality.Quality };

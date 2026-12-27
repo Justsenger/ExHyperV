@@ -375,6 +375,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             VmConsoleFields.EnhancedClipboard,
             VmConsoleFields.EnhancedAudioOutput,
             VmConsoleFields.EnhancedAudioInput,
+            VmGpuFields.DeviceKind,
             VmDisplayFields.ResolutionType,
             VmDisplayFields.Width,
             VmDisplayFields.Height
@@ -397,6 +398,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             VmConsoleFields.EnhancedClipboard,
             VmConsoleFields.EnhancedAudioOutput,
             VmConsoleFields.EnhancedAudioInput,
+            VmGpuFields.DeviceKind,
             VmPowerBatteryFields.EnableHibernation,
             VmPowerBatteryFields.TurnOffOnGuestRestart,
             VmPcieFields.BootPciExpress,
@@ -560,12 +562,15 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     ? Visibility.Collapsed
                     : Visibility.Visible;
                 SetSwitch(enhancedClipboard, enhancedClipValue, clipCondition.CanModify && enhancedLockedReason == null, errors, enhancedLockedReason);
+                bool hasDisplayGpu = ConsoleDisplayPolicy.HasDisplayGpuPartition(row);
                 if (cardMeta.TryGetValue(enhancedQualityPill, out var qualityMeta))
                 {
-                    bool qualityEditable = enhancedLockedReason == null;
-                    string? qualityReason = string.IsNullOrWhiteSpace(enhancedLockedReason)
+                    string? qualityLockedReason = enhancedLockedReason
+                        ?? (hasDisplayGpu ? null : L10n.Get("Advanced_EnhancedQualityGpuRequired"));
+                    bool qualityEditable = qualityLockedReason == null;
+                    string? qualityReason = string.IsNullOrWhiteSpace(qualityLockedReason)
                         ? null
-                        : CoreMessageResolver.CleanDisplayText(enhancedLockedReason);
+                        : CoreMessageResolver.CleanDisplayText(qualityLockedReason);
                     ApplyCardState(qualityMeta.Label, qualityMeta.Info, enhancedQualityPill, qualityMeta.Description,
                         available: context.Generation != 1, editable: qualityEditable,
                         context.Generation == 1 ? qualityReason : null,

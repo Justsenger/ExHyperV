@@ -4027,7 +4027,8 @@
   <data name="Advanced_EnhancedClipboard" xml:space="preserve"><value>增强会话剪贴板共享</value></data>
   <data name="Advanced_EnhancedClipboardHelp" xml:space="preserve"><value>允许在增强会话中与虚拟机同步剪贴板内容，修改将在下次连接或重连增强会话时生效</value></data>
   <data name="Advanced_EnhancedQuality" xml:space="preserve"><value>画质偏好</value></data>
-  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>在流畅度与文字锐度之间权衡，修改将在下次连接或重连增强会话时生效</value></data>
+  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>仅在分配 GPU-PV 后生效。流畅帧率更高，清晰文字更锐利，下次连接或重连时生效</value></data>
+  <data name="Advanced_EnhancedQualityGpuRequired" xml:space="preserve"><value>仅在分配 GPU-PV 后可用</value></data>
   <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>流畅</value></data>
   <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>清晰</value></data>
   <data name="Advanced_EnhancedQualityPendingReconnect" xml:space="preserve"><value>已保存，将在下次连接或重连增强会话时生效</value></data>

@@ -208,20 +208,29 @@ export function createVmSettingsConsole({ appCtx }) {
       : '';
 
     const vmEnhancedQuality = appCtx.getVmEnhancedQuality?.(vm) || 'FrameRate';
+    const assignedGpus = (vm?.id && Array.isArray(appCtx.state.gpuAssignmentsByVm?.[vm.id]))
+      ? appCtx.state.gpuAssignmentsByVm[vm.id]
+      : (Array.isArray(vmDetail?.gpus) ? vmDetail.gpus : (Array.isArray(vm?.gpus) ? vm.gpus : []));
+    const hasDisplayGpu = assignedGpus.some((gpu) => String(gpu?.deviceKind || '').toLowerCase() !== 'npu');
+    const qualityLocked = enhancedLocked || !hasDisplayGpu;
+    const qualityReason = enhancedLocked
+      ? enhancedEffectiveReason
+      : (!hasDisplayGpu ? t('仅在分配 GPU-PV 后可用') : '');
+    const qualityTone = enhancedLocked ? enhancedTone : 'action';
     const enhancedBodyHtml = `
       ${enhancedNoticeHtml}
       <div class="isa-grid-2x2">
-        <div class="isa-card uniform-1row span-2${enhancedLocked ? ' is-disabled' : ''}">
+        <div class="isa-card uniform-1row span-2${qualityLocked ? ' is-disabled' : ''}">
           <div class="isa-card-row">
             ${appCtx.renderSettingLabelHtml(
               t('画质偏好'),
-              t('在流畅度与文字锐度之间权衡，修改将在下次连接或重连增强会话时生效'),
-              enhancedEffectiveReason,
-              enhancedTone
+              t('仅在分配 GPU-PV 后生效。流畅帧率更高，清晰文字更锐利，下次连接或重连时生效'),
+              qualityReason,
+              qualityTone
             )}
             <div class="isa-pill-track" id="consoleEnhancedQualitySeg" style="min-width:220px;width:fit-content;max-width:100%;grid-template-columns:repeat(2,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('画质偏好')}">
-              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'FrameRate' ? 'active' : ''}" data-enhanced-quality="FrameRate" ${enhancedLocked ? 'disabled' : ''}>${t('流畅')}</button>
-              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Quality' ? 'active' : ''}" data-enhanced-quality="Quality" ${enhancedLocked ? 'disabled' : ''}>${t('清晰')}</button>
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'FrameRate' ? 'active' : ''}" data-enhanced-quality="FrameRate" ${qualityLocked ? 'disabled' : ''}>${t('流畅')}</button>
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Quality' ? 'active' : ''}" data-enhanced-quality="Quality" ${qualityLocked ? 'disabled' : ''}>${t('清晰')}</button>
             </div>
           </div>
         </div>

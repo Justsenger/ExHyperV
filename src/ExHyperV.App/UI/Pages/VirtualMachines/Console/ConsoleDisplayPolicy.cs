@@ -1,4 +1,5 @@
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.Models;
 using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
@@ -83,9 +84,24 @@ internal static class ConsoleDisplayPolicy
         AppearanceSettings.NormalizeEnhancedQualityPreference(preference);
 
     internal static ConsoleEnhancedQuality ResolveEnhancedQuality(ConsoleEnhancedQuality preference, bool hasDisplayGpu) =>
-        NormalizeEnhancedQualityPreference(preference) == ConsoleEnhancedQuality.Quality
-            ? (hasDisplayGpu ? ConsoleEnhancedQuality.Quality : ConsoleEnhancedQuality.Balanced)
-            : ConsoleEnhancedQuality.FrameRate;
+        !hasDisplayGpu
+            ? ConsoleEnhancedQuality.Balanced
+            : NormalizeEnhancedQualityPreference(preference) == ConsoleEnhancedQuality.Quality
+                ? ConsoleEnhancedQuality.Quality
+                : ConsoleEnhancedQuality.FrameRate;
+
+    internal static bool HasDisplayGpuPartition(VmQueryRow? settings)
+    {
+        if (settings == null) return false;
+        var gpuAssignments = settings.GetCollection(VmQueryCollection.GpuAssignments);
+        if (gpuAssignments.Rows.Count == 0) return false;
+        foreach (var row in gpuAssignments.Rows)
+        {
+            if (row.Get(VmGpuFields.DeviceKind) is not { HasValue: true, Value: GpuDeviceKind.Npu })
+                return true;
+        }
+        return false;
+    }
 
     internal static int HostDisplayScalePercent(double rasterizationScale)
     {

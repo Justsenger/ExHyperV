@@ -4026,7 +4026,8 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Advanced_EnhancedClipboard" xml:space="preserve"><value>Enhanced session clipboard</value></data>
   <data name="Advanced_EnhancedClipboardHelp" xml:space="preserve"><value>Synchronize clipboard content with the VM during enhanced sessions (takes effect on next connect or reconnect)</value></data>
   <data name="Advanced_EnhancedQuality" xml:space="preserve"><value>Image quality</value></data>
-  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>Balance smoothness and text sharpness (takes effect on next connect or reconnect)</value></data>
+  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>Applies only when GPU-PV is assigned. Smooth gives higher frame rates, Sharp gives crisper text (takes effect on next connect or reconnect)</value></data>
+  <data name="Advanced_EnhancedQualityGpuRequired" xml:space="preserve"><value>Available only when GPU-PV is assigned</value></data>
   <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>Smooth</value></data>
   <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>Sharp</value></data>
   <data name="Advanced_EnhancedQualityPendingReconnect" xml:space="preserve"><value>Saved, takes effect on next connect or reconnect</value></data>

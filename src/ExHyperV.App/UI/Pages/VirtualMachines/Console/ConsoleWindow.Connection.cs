@@ -180,17 +180,8 @@ public sealed partial class ConsoleWindow
         };
     }
 
-    private static bool HasDisplayGpuPartition(VmQueryRow settings)
-    {
-        var gpuAssignments = settings.GetCollection(VmQueryCollection.GpuAssignments);
-        if (gpuAssignments.Rows.Count == 0) return false;
-        foreach (var row in gpuAssignments.Rows)
-        {
-            if (row.Get(VmGpuFields.DeviceKind) is not { HasValue: true, Value: GpuDeviceKind.Npu })
-                return true;
-        }
-        return false;
-    }
+    private static bool HasDisplayGpuPartition(VmQueryRow settings) =>
+        ConsoleDisplayPolicy.HasDisplayGpuPartition(settings);
 
     private static ConsoleSessionMode PreferredMode(Guid id)
     {
