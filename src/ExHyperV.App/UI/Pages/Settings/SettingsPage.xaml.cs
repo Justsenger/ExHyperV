@@ -249,6 +249,10 @@ public sealed partial class SettingsPage : Page
             if (PrepareLanguageChange != null) await PrepareLanguageChange();
             Apply(appearance.Settings with { Language = preference });
         }
+        catch (OperationCanceledException)
+        {
+            // 用户在未保存草稿或活动操作确认框中主动取消了语言切换，静默还原下拉框即可。
+        }
         catch (Exception error)
         {
             AppDiagnostics.Failure("Settings", "LanguageChangeFailed", error);

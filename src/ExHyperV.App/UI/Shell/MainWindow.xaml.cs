@@ -106,6 +106,7 @@ public sealed partial class MainWindow : Window
             {
                 if (entry.Value is VirtualMachinesPage vm)
                 {
+                    await vm.PrepareCloseAsync();
                     await vm.StopAsync();
                     vm.ImmersiveRequested -= SetImmersiveMode;
                     pages.Remove(entry.Key);
@@ -118,6 +119,11 @@ public sealed partial class MainWindow : Window
                     pages.Remove(entry.Key);
                 }
             }
+        }
+        catch (OperationCanceledException)
+        {
+            pendingCloseAfterPrepare = false;
+            throw;
         }
         finally
         {
@@ -572,6 +578,7 @@ public sealed partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
+            pendingCloseAfterPrepare = false;
             closeAfterCleanup = false;
             ((App)Application.Current).ResumeSingleInstanceAfterCancelledClose();
             Root.IsHitTestVisible = true;
@@ -581,6 +588,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            pendingCloseAfterPrepare = false;
             closeAfterCleanup = false;
             ((App)Application.Current).ResumeSingleInstanceAfterCancelledClose();
             Root.IsHitTestVisible = true;

@@ -54,12 +54,15 @@ public sealed partial class VmNetworkSettingsView
         if (policy is not { } draft) return;
         BeginPage(16);
         bypassNotice = null;
-        apply = Command(L10n.Get("Common_Apply"), async () => await RunAsync(() => ApplyPolicyAsync(draft)), accent: true, enabled: false);
+        apply = Command(L10n.Get("Common_Apply"), async () => await TryApplyUnsavedDraftAsync(), accent: true, enabled: false);
         var header = PivotHeader(this, ((string, string, bool, Action)[])[
             ("\uE71B", L10n.Get("Dash_Connect"), tab == PolicyTab.Connection, () => SelectTab(PolicyTab.Connection)),
             ("\uE8EC", "VLAN", tab == PolicyTab.Vlan, () => SelectTab(PolicyTab.Vlan)),
             ("\uE71C", L10n.Get("Vtpm_Policy"), tab == PolicyTab.Security, () => SelectTab(PolicyTab.Security))
-        ], BackToList, apply, actionBottomMargin: 2);
+        ], async () => await UiEvent.RunAsync(async () =>
+        {
+            if (await CanReturnToListAsync()) BackToList();
+        }, ShowError), apply, actionBottomMargin: 2);
         header.Padding = new Thickness(0, 0, 0, 1);
         page.Children.Add(header);
         var cards = new StackPanel { Spacing = 8 };
@@ -94,7 +97,7 @@ public sealed partial class VmNetworkSettingsView
     private void UpdatePolicy()
     {
         if (apply == null || policy is not { } draft) return;
-        apply.IsEnabled = CanWrite && (draft.IsDirty || !TryBandwidth(out _) || !TryStorm(out _));
+        apply.IsEnabled = CanWrite && HasUnsavedDraft;
         if (secondaryListNotice != null)
         {
             string? error = draft.HasInvalidVlanId ? "Net_InvalidVlanId" : draft.PrepareVlan();
@@ -487,9 +490,9 @@ public sealed partial class VmNetworkSettingsView
     private Border InlineBanner(string message, InfoBarSeverity severity) =>
         DeviceWorkbench.InlineBanner(this, message, severity);
 
-    private async Task ApplyPolicyAsync(VmNetworkPolicyDraft draft)
+    private async Task<bool> ApplyPolicyAsync(VmNetworkPolicyDraft draft)
     {
-        if (!CanWrite || !ReferenceEquals(policy, draft)) return;
+        if (!CanWrite || !ReferenceEquals(policy, draft)) return false;
         var a = draft.Values;
         void Invalid(PolicyTab section, string message)
         {
@@ -497,25 +500,35 @@ public sealed partial class VmNetworkSettingsView
             ShowError(message);
         }
 
-        string? mac = a.IsStaticMac ? NetworkAddressUtility.NormalizeStaticMac(a.MacAddress) : "";
-        if (draft.MacChanged && (MacLock != null || mac == null))
+        string? mac = a.IsStaticMac ? VmNetworkPolicyDraft.NormalizeUnicastMac(a.MacAddress) : "";
+        if (draft.MacChanged && MacLock is { } reason)
         {
-            Invalid(PolicyTab.Connection, MacLock ?? L10n.Format("Net_EnterStaticMacExample", MacExample));
-            return;
+            Invalid(PolicyTab.Connection, reason);
+            return false;
         }
         if (!TryBandwidth(out ulong bits) || draft.BandwidthChanged && bits > 0 && bits < a.BandwidthReservationBitsPerSecond)
         {
             Invalid(PolicyTab.Connection, L10n.Get("Net_InvalidBandwidth"));
-            return;
+            return false;
         }
-        if (draft.HasInvalidVlanId) { Invalid(PolicyTab.Vlan, L10n.Get("Net_InvalidVlanId")); return; }
+        if (draft.HasInvalidVlanId) { Invalid(PolicyTab.Vlan, L10n.Get("Net_InvalidVlanId")); return false; }
         var vlan = draft.VlanChanges();
-        if (vlan.Count > 0 && draft.PrepareVlan() is string vlanError) { Invalid(PolicyTab.Vlan, L10n.Get(vlanError)); return; }
-        if (!TryStorm(out _)) { Invalid(PolicyTab.Security, L10n.Get("Net_InvalidStormLimit")); return; }
+        if (vlan.Count > 0 && draft.PrepareVlan() is string vlanError) { Invalid(PolicyTab.Vlan, L10n.Get(vlanError)); return false; }
+        if (!TryStorm(out _)) { Invalid(PolicyTab.Security, L10n.Get("Net_InvalidStormLimit")); return false; }
         if (a.SriovEnabled && (!draft.Saved.SriovEnabled || draft.ConnectionChanged) && IovLock(draft) is string iovError)
         {
             Invalid(PolicyTab.Security, iovError);
-            return;
+            return false;
+        }
+        if (a.IsStaticMac && (draft.MacChanged || draft.ConnectionChanged))
+        {
+            if (await StaticMacErrorAsync(mac, draft.SwitchId, draft.Saved.DeviceId) is { } error)
+            {
+                Invalid(PolicyTab.Connection, error);
+                return false;
+            }
+            if (!CanWrite || !ReferenceEquals(policy, draft) || !a.IsStaticMac || mac != VmNetworkPolicyDraft.NormalizeUnicastMac(a.MacAddress))
+                return false;
         }
 
         var steps = new List<(PolicyStepKind Kind, string Label, Func<Task<BackendResult>> Write)>();
@@ -549,6 +562,7 @@ public sealed partial class VmNetworkSettingsView
         }
         string prevBandwidthText = bandwidthText;
         string prevStormText = stormText;
+        if (steps.Count == 0) return false;
         foreach (var (stepKind, label, write) in steps)
         {
             BackendResult result;
@@ -559,7 +573,7 @@ public sealed partial class VmNetworkSettingsView
                 string applied = completed.Count == 0 ? "" : L10n.Format("Net_AppliedStep", string.Join(L10n.Get("Common_ListSeparator"), completed));
                 await FinishWriteAsync("", L10n.Format("Net_StepIncomplete", applied, label, CoreMessageResolver.ResolveError(result)), result.ErrorKind,
                     afterReload: () => RestoreUnappliedPolicyDrafts(draft, prevBandwidthText, prevStormText, succeededKinds, securityPartApplied));
-                return;
+                return false;
             }
             succeededKinds.Add(stepKind);
             completed.Add(label);
@@ -567,7 +581,7 @@ public sealed partial class VmNetworkSettingsView
         string successText = completed.Count is > 0 and <= 2
             ? L10n.Format("Net_SettingsAppliedItems", a.Name, string.Join(L10n.Get("Common_ListSeparator"), completed))
             : L10n.Format("Net_PortPolicyApplied", a.Name);
-        await FinishWriteAsync(successText, null, BackendErrorKind.None);
+        return await FinishWriteAsync(successText, null, BackendErrorKind.None);
     }
 
     private enum PolicyStepKind { Connection, Mac, Vlan, Bandwidth, Security }

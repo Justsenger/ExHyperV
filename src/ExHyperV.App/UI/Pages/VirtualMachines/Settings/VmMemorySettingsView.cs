@@ -64,28 +64,33 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     internal override async Task<bool> TryApplyUnsavedDraftAsync()
     {
-        if (!CanApplyUnsavedDraft) return false;
+        if (!CanApplyUnsavedDraft || !HasUnsavedDraft) return false;
         var dirtyMem = fields.Where(f => f.HasPendingEdit).ToArray();
         if (dirtyMem.Length > 0)
         {
-            await RunAsync(async () =>
-            {
-                if (await ApplyMemoryAsync(dirtyMem))
-                    ShowAppliedToast();
-            });
-            if (fields.Any(f => f.HasPendingEdit)) return false;
+            if (!await RunSubmissionAsync(() => ApplyMemoryAsync(dirtyMem))) return false;
         }
         var dirtyMmio = mmioFields.Where(f => f.HasPendingEdit).ToArray();
         if (dirtyMmio.Length > 0)
         {
-            await RunAsync(async () =>
-            {
-                if (await ApplyMmioAsync(dirtyMmio))
-                    ShowAppliedToast();
-            });
-            if (mmioFields.Any(f => f.HasPendingEdit)) return false;
+            if (!CanApplyUnsavedDraft || !await RunSubmissionAsync(() => ApplyMmioAsync(dirtyMmio))) return false;
         }
-        return !HasUnsavedDraft;
+        ShowAppliedToast();
+        return true;
+    }
+
+    internal override void DiscardUnsavedDraft()
+    {
+        Updating = true;
+        try
+        {
+            foreach (var field in fields.Concat(mmioFields))
+                if (field.HasPendingEdit) field.Revert();
+            confirmAlignment.IsChecked = false;
+        }
+        finally { Updating = false; }
+        UpdateGroupActions();
+        if (!uncertain) ClearOperationFeedback();
     }
 
     protected override bool CanRevalidate => !HasPendingEdits;
@@ -624,7 +629,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         if (Updating || snapshot == null) return;
         var draft = snapshot.Clone();
         foreach (var field in fields)
-            if (field.HasPendingEdit) field.Property.SetValue(draft, field.Read());
+            if (field.HasPendingEdit && field.TryRead(out var value)) field.Property.SetValue(draft, value);
 
         bool dynOn = draft.DynamicMemoryEnabled;
         foreach (string propName in new[] { nameof(VmMemorySettings.Maximum), nameof(VmMemorySettings.Buffer) })
@@ -683,7 +688,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     protected override async Task LoadAsync()
     {
         int version = FormVersion;
-        if (!IsSilentLoading)
+        if (!IsSilentLoading && !HasUnsavedDraft)
         {
             snapshot = null;
             mmioSnapshot = null;
@@ -781,29 +786,19 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         CheckEditBaseline(submitted.All(f => fieldStates.GetValueOrDefault(f.Property.Name) == current.States.GetValueOrDefault(f.Property.Name)
             && SnapshotsEqual(f.Property.GetValue(snapshot), f.Property.GetValue(values))));
 
-        var otherDrafts = fields.Concat(mmioFields).Where(f => f.HasPendingEdit && !submitted.Contains(f))
-            .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
-
         BackendResult? result = null;
         Exception? failure = null;
+        bool anySucceeded = false;
         try
         {
             InvalidateCompute();
             result = await AppBackend.Current.Settings.SetVmMemorySettingsAsync(VmId, proposed, changed);
             if (result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true;
-            if (result.Success || result.Steps.Any(s => s.State == BackendStepState.Succeeded && s.Name != "RecoverVmms")) NotifyChanged();
+            anySucceeded = result.Success || result.Steps.Any(s => s.State == BackendStepState.Succeeded && s.Name != "RecoverVmms");
         }
         catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
         finally { InvalidateCompute(); }
-        try { await LoadAsync(); }
-        catch (Exception ex) { failure ??= ex; }
-
-        RestoreOtherDrafts(otherDrafts);
-        UpdateGroupActions();
-
-        if (result is { Success: false }) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result), failure);
-        if (failure != null) throw uncertain ? new ActionableException(CoreMessageResolver.ResolveException(failure), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync) : failure;
-        return result?.Success ?? false;
+        return await FinishSubmissionAsync(submitted, result, failure, anySucceeded);
     }
 
     private async Task<bool> ApplyMmioAsync(SettingFieldEditor[] submitted)
@@ -823,9 +818,6 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
         var current = (await AppBackend.Current.Settings.GetMmioSettingsAsync(VmId).WaitAsync(CancellationToken)).RequireData();
         CheckEditBaseline(changed.All(f => SnapshotsEqual(f.Property.GetValue(mmioSnapshot), f.Property.GetValue(current))));
-        var otherMemoryDrafts = fields.Where(f => f.HasPendingEdit)
-            .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
-
         BackendResult? result = null;
         Exception? failure = null;
         bool anySucceeded = false;
@@ -843,19 +835,33 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
                 if (!result.Success) break;
                 anySucceeded = true;
             }
-            if (anySucceeded) NotifyChanged();
         }
         catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
         finally { InvalidateCompute(); }
-        try { await LoadAsync(); }
-        catch (Exception ex) { failure ??= ex; }
+        return await FinishSubmissionAsync(submitted, result, failure, anySucceeded);
+    }
 
-        RestoreOtherDrafts(otherMemoryDrafts);
-        UpdateGroupActions();
+    private async Task<bool> FinishSubmissionAsync(SettingFieldEditor[] submitted, BackendResult? result, Exception? failure, bool anySucceeded)
+    {
+        bool saved = result is { Success: true } && failure == null && !uncertain;
+        if (anySucceeded)
+        {
+            NotifyChanged();
+            // Rebase partial writes on the read-back without losing the remaining edits.
+            var drafts = fields.Concat(mmioFields).Where(f => f.HasPendingEdit && (!saved || !submitted.Contains(f)))
+                .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
+            try
+            {
+                await LoadAsync();
+                RestoreOtherDrafts(drafts);
+                UpdateGroupActions();
+            }
+            catch (Exception ex) { failure ??= ex; }
+        }
 
-        if (result is { Success: false }) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result), failure);
+        if (result != null && (!result.Success || uncertain)) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result), failure);
         if (failure != null) throw uncertain ? new ActionableException(CoreMessageResolver.ResolveException(failure), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync) : failure;
-        return result?.Success ?? false;
+        return saved;
     }
 
     private void RestoreOtherDrafts((SettingFieldEditor Field, object? Draft)[] otherDrafts)
@@ -871,7 +877,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         try
         {
             foreach (var (field, draft) in otherDrafts)
-                if (IsPrerequisite(field) && field.IsFieldEnabled && !Equals(field.Read(), draft))
+                if (IsPrerequisite(field) && !Equals(field.CaptureDraft(), draft))
                     field.RestoreDraft(draft);
         }
         finally { Updating = false; }
@@ -882,7 +888,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         try
         {
             foreach (var (field, draft) in otherDrafts)
-                if (!IsPrerequisite(field) && field.IsFieldEnabled && !Equals(field.Read(), draft))
+                if (!IsPrerequisite(field) && !Equals(field.CaptureDraft(), draft))
                     field.RestoreDraft(draft);
         }
         finally { Updating = false; }

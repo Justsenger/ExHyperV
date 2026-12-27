@@ -28,7 +28,7 @@ public sealed partial class VmDashboardView
 
     private SubNavItem[] GetDeviceSubItems() =>
     [
-        new("gpu", L10n.Get("Dash_Sub_Gpu"), "\uF211"),
+        new("gpu", L10n.Get("Dash_Sub_Gpu"), AppFonts.GpuGlyph),
         new("npu", L10n.Get("Dash_Sub_Npu"), IsNpuIcon: true),
         new("storage", L10n.Get("Dash_Sub_Storage"), "\uEDA2"),
         new("network", L10n.Get("Dash_Sub_Network"), "\uE839"),
@@ -430,6 +430,7 @@ public sealed partial class VmDashboardView
         var proxy = new SubViewFeedbackProxy(this);
         if (cache != null) view.SettingsCache = cache.Settings;
         view.VmDisplayName = vm.Name;
+        view.ConfirmLeaveDraftAsync = ConfirmLeaveUnsavedDraftAsync;
         view.BindFeedbackHost(proxy);
 
         void Changed(object? sender, EventArgs args)
@@ -613,6 +614,7 @@ public sealed partial class VmDashboardView
         {
             if (cache != null) settingsView.SettingsCache = cache.Settings;
             settingsView.VmDisplayName = vm.Name;
+            settingsView.ConfirmLeaveDraftAsync = ConfirmLeaveUnsavedDraftAsync;
             settingsView.BindFeedbackHost(this);
         }
         sectionedSettings = view is VmSettingsView grouped && grouped.SectionTitles.Any() ? grouped : null;
@@ -962,28 +964,40 @@ public sealed partial class VmDashboardView
             return sectionedSettings;
         if (activeSubView?.View is { HasUnsavedDraft: true } subView)
             return subView;
-        if (SettingsHost.Content is VmSettingsView hosted && hosted.HasUnsavedDraft)
+        var content = SettingsHost.Content is ScrollViewer scroll ? scroll.Content : SettingsHost.Content;
+        if (content is VmSettingsView hosted && hosted.HasUnsavedDraft)
             return hosted;
         return null;
     }
 
+    private Task<bool>? activeUnsavedPrompt;
+
     internal async Task<bool> ConfirmLeaveUnsavedDraftAsync()
     {
+        if (activeUnsavedPrompt != null) return await activeUnsavedPrompt;
         var dirty = GetActiveUnsavedSettingsView();
-        if (dirty == null || XamlRoot is not { } xamlRoot)
-            return true;
+        if (dirty == null) return true;
+        if (!dirty.CanLeaveDraft || _activeConfirmationDialog != null || (XamlRoot ?? windowRoot) is not { } xamlRoot)
+            return false;
+        activeUnsavedPrompt = PromptUnsavedDraftAsync(dirty, xamlRoot);
+        try { return await activeUnsavedPrompt; }
+        finally { activeUnsavedPrompt = null; }
+    }
 
+    private async Task<bool> PromptUnsavedDraftAsync(VmSettingsView dirty, XamlRoot xamlRoot)
+    {
+        bool canApply = dirty.CanApplyUnsavedDraft;
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
-            RequestedTheme = ActualTheme,
+            RequestedTheme = (xamlRoot.Content as FrameworkElement)?.ActualTheme ?? ActualTheme,
             Title = L10n.Get("Settings_UnsavedTitle"),
             Content = L10n.Get("Settings_UnsavedBody"),
             SecondaryButtonText = L10n.Get("Settings_UnsavedDiscard"),
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = dirty.CanApplyUnsavedDraft ? ContentDialogButton.Primary : ContentDialogButton.Close
+            DefaultButton = canApply ? ContentDialogButton.Primary : ContentDialogButton.Close
         };
-        if (dirty.CanApplyUnsavedDraft)
+        if (canApply)
             dialog.PrimaryButtonText = L10n.Get("Settings_UnsavedApply");
 
         ContentDialogResult choice;
@@ -991,9 +1005,12 @@ public sealed partial class VmDashboardView
         try { choice = await dialog.ShowAsync(); }
         finally { if (ReferenceEquals(_activeConfirmationDialog, dialog)) _activeConfirmationDialog = null; }
 
+        if (!dirty.CanLeaveDraft || !ReferenceEquals(dirty, GetActiveUnsavedSettingsView())) return false;
         if (choice == ContentDialogResult.Primary)
-            return await dirty.TryApplyUnsavedDraftAsync();
-        return choice == ContentDialogResult.Secondary;
+            return await dirty.TryApplyUnsavedDraftAsync() && !dirty.HasUnsavedDraft;
+        if (choice != ContentDialogResult.Secondary) return false;
+        dirty.DiscardUnsavedDraft();
+        return !dirty.HasUnsavedDraft;
     }
 
     public async Task<bool> TryCloseSettingsAsync(bool keepSettingsAreaVisible = false)
@@ -1051,7 +1068,7 @@ public sealed partial class VmDashboardView
         catch (VmRemovedFromHostException)
         {
             if (!stopped && IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
-                NotifyVmRemoved(id);
+                RequestVmRecheck(id);
         }
         catch (Exception exception)
         {

@@ -2,6 +2,7 @@ using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -40,6 +41,40 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
     }
 
     protected override bool CanRevalidate => editing == null;
+    private VmSerialPort? EditedPort => ports.FirstOrDefault(p => p.PortNumber == editing);
+    private bool PipeChanged(VmSerialPort port) =>
+        !string.Equals(AppBackend.Current.Settings.NormalizePipePath(draftPipePath), port.PipePath, StringComparison.OrdinalIgnoreCase);
+    private bool DebugChanged(VmSerialPort port) => port.DebuggerModeAvailable && draftDebuggerMode != port.DebuggerMode;
+    protected override bool HasPendingEdits => HasUnsavedDraft;
+    internal override bool HasUnsavedDraft => EditedPort is { } port && (PipeChanged(port) || DebugChanged(port));
+    internal override bool CanApplyUnsavedDraft => !IsBusy && !IsStopped && powerState == VmState.PoweredOff &&
+        lockReason == null && HasUnsavedDraft && AppBackend.Current.Settings.GetPipePathError(draftPipePath) == null;
+
+    internal override void DiscardUnsavedDraft()
+    {
+        if (EditedPort is { } port) OpenEditor(port);
+        ClearOperationFeedback();
+    }
+
+    internal override Task<bool> TryApplyUnsavedDraftAsync()
+    {
+        if (IsBusy || IsStopped || powerState != VmState.PoweredOff || lockReason != null ||
+            EditedPort is not { } port || !HasUnsavedDraft) return Task.FromResult(false);
+        if (AppBackend.Current.Settings.GetPipePathError(draftPipePath) is { } error)
+        {
+            ShowError(CoreMessageResolver.PresentRaw(error));
+            return Task.FromResult(false);
+        }
+        var path = draftPipePath;
+        bool pipeChanged = PipeChanged(port);
+        bool clearingPipe = string.IsNullOrWhiteSpace(path);
+        bool mode = !clearingPipe && draftDebuggerMode;
+        bool debugChanged = DebugChanged(port) || (clearingPipe && port.DebuggerModeAvailable && port.DebuggerMode);
+        return ApplyAsync(() => pipeChanged && debugChanged
+            ? AppBackend.Current.Settings.SetPortSettingsAsync(VmId, port.PortNumber, path, mode)
+            : pipeChanged ? AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path)
+            : AppBackend.Current.Settings.SetDebuggerModeAsync(VmId, port.PortNumber, mode), closeEditor: true);
+    }
 
     protected override Task LoadAsync() => PresentSettingsAsync(VmSettingsCache.SerialPorts, ApplySnapshot);
 
@@ -198,8 +233,6 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
 
         var apply = new Button { Content = L10n.Get("Common_Apply"), IsEnabled = false, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         StyleHeaderButton(apply);
-        bool PipeChanged() => !string.Equals(AppBackend.Current.Settings.NormalizePipePath(input.Text), port.PipePath, StringComparison.OrdinalIgnoreCase);
-        bool DebugChanged() => port.DebuggerModeAvailable && debug.IsOn != port.DebuggerMode;
 
         panel.Children.Add(SettingCard(
             this,
@@ -231,7 +264,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             bool hasPipe = !string.IsNullOrWhiteSpace(input.Text);
             bool canDebug = canModify && port.DebuggerModeAvailable && (hasPipe || debug.IsOn);
             debug.IsEnabled = canDebug;
-            apply.IsEnabled = canModify && (PipeChanged() || DebugChanged());
+            apply.IsEnabled = canModify && HasUnsavedDraft;
             string? debugReason = !port.DebuggerModeAvailable
                 ? L10n.Get("Serial_DebuggerUnavailable")
                 : !canModify
@@ -262,41 +295,25 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
 
         var back = new Button { Content = L10n.Get("Pcie_Back") };
         StyleHeaderButton(back);
-        back.Click += (_, _) => { editing = null; Render(); };
-
-        async Task SubmitEditorAsync()
+        back.Click += async (_, _) => await UiEvent.RunAsync(async () =>
         {
-            if (!apply.IsEnabled) return;
-            if (AppBackend.Current.Settings.GetPipePathError(input.Text) is { } error)
-            {
-                ShowError(CoreMessageResolver.PresentRaw(error));
-                return;
-            }
-            bool pipeChanged = PipeChanged(), debugChanged = DebugChanged();
-            if (!pipeChanged && !debugChanged) return;
-            var path = input.Text;
-            bool clearingPipe = string.IsNullOrWhiteSpace(path);
-            bool mode = clearingPipe ? false : debug.IsOn;
-            if (clearingPipe && port.DebuggerModeAvailable && port.DebuggerMode)
-                debugChanged = true;
-            await ApplyAsync(() => pipeChanged && debugChanged
-                ? AppBackend.Current.Settings.SetPortSettingsAsync(VmId, port.PortNumber, path, mode)
-                : pipeChanged ? AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path)
-                : AppBackend.Current.Settings.SetDebuggerModeAsync(VmId, port.PortNumber, mode), closeEditor: true);
-        }
+            if (!await CanReturnToListAsync() || editing == null) return;
+            editing = null;
+            Render();
+        }, ShowError);
 
         input.KeyDown += async (_, e) =>
         {
             if (e.Key != Windows.System.VirtualKey.Enter) return;
             e.Handled = true;
-            await SubmitEditorAsync();
+            await TryApplyUnsavedDraftAsync();
         };
-        apply.Click += async (_, _) => await SubmitEditorAsync();
+        apply.Click += async (_, _) => await TryApplyUnsavedDraftAsync();
 
         SetHeaderTrailingAction(Actions(back, apply));
     }
 
-    private Task ApplyAsync(Func<Task<BackendResult>> write, bool closeEditor = false, Action? rollback = null) => RunAsync(async () =>
+    private Task<bool> ApplyAsync(Func<Task<BackendResult>> write, bool closeEditor = false, Action? rollback = null) => RunSubmissionAsync(async () =>
     {
         BackendResult result;
         try { result = await write(); }
@@ -306,15 +323,18 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             throw;
         }
         SettingsCache.Invalidate(VmId, VmSettingsCache.SerialPorts);
-        if (result.Success)
-        {
-            if (closeEditor) editing = null;
-            NotifyChanged();
-        }
+        if (result.Success) NotifyChanged();
         else
         {
             rollback?.Invoke();
+            if (closeEditor) RequireSuccess(result);
         }
         await ReloadAfterWriteAsync(result);
+        if (closeEditor && !IsStopped)
+        {
+            editing = null;
+            Render();
+        }
+        return result.Success;
     });
 }

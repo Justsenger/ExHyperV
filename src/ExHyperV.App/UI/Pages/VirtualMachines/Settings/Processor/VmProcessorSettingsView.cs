@@ -38,27 +38,33 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
 
     internal override bool CanApplyUnsavedDraft =>
         !IsBusy && !IsStopped && snapshot != null && !uncertain
-        && !fields.Any(f => f.Editor.HasPendingEdit && f.Editor.InvalidNumber)
+        && !fields.Any(f => f.Editor.HasPendingEdit && InvalidSubmission(f.Editor))
         && (affinityView == null || !affinityView.HasUnsavedDraft || affinityView.CanApplyUnsavedDraft);
 
     internal override async Task<bool> TryApplyUnsavedDraftAsync()
     {
-        if (!CanApplyUnsavedDraft) return false;
+        if (!CanApplyUnsavedDraft || !HasUnsavedDraft) return false;
         var dirtyFields = fields.Select(f => f.Editor).Where(f => f.HasPendingEdit).ToArray();
         if (dirtyFields.Length > 0)
         {
-            await RunAsync(async () =>
-            {
-                if (await ApplyAsync(dirtyFields))
-                    ShowAppliedToast(L10n.Get("Cpu_Applied"));
-            });
-            if (fields.Any(f => f.Editor.HasPendingEdit)) return false;
+            if (!await RunSubmissionAsync(() => ApplyAsync(dirtyFields))) return false;
+            ShowAppliedToast(L10n.Get("Common_Applied"));
         }
-        if (affinityView is { HasUnsavedDraft: true })
+        return affinityView is not { HasUnsavedDraft: true } || await affinityView.TryApplyUnsavedDraftAsync();
+    }
+
+    internal override void DiscardUnsavedDraft()
+    {
+        Updating = true;
+        try
         {
-            if (!await affinityView.TryApplyUnsavedDraftAsync()) return false;
+            foreach (var (field, _) in fields)
+                if (field.HasPendingEdit) field.Revert();
         }
-        return !HasUnsavedDraft;
+        finally { Updating = false; }
+        affinityView?.DiscardUnsavedDraft();
+        UpdateGroupActions();
+        if (!uncertain) ClearOperationFeedback();
     }
 
     private bool showingAffinity;
@@ -175,8 +181,13 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
 
     private void UpdateGroupActions() => UpdateGroupActions(includePerfmon: true);
 
+    private bool InvalidSubmission(SettingFieldEditor field) =>
+        field.InvalidNumber || (field.Property.Name == nameof(VmProcessorSettings.Count) &&
+            field.HasPendingEdit && field.ReadEnergyInt(0) > hostMaxVirtualCpus);
+
     private void UpdateGroupActions(bool includePerfmon)
     {
+        if (Updating) return;
         if (includePerfmon) UpdateDependentAvailability();
         UpdateEnergyContexts();
         SyncTopologySlidersAndPreview();
@@ -184,7 +195,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         SyncIsaMigrationPill();
         foreach (var group in groupActions)
         {
-            group.Apply.IsEnabled = !IsBusy && snapshot != null && !uncertain && group.Fields.Any(f => f.HasPendingEdit) && !group.Fields.Any(f => f.InvalidNumber);
+            group.Apply.IsEnabled = !IsBusy && snapshot != null && !uncertain && group.Fields.Any(f => f.HasPendingEdit) && !group.Fields.Any(InvalidSubmission);
             group.Revert.IsEnabled = !IsBusy && group.Fields.Any(f => f.HasPendingEdit);
         }
     }
@@ -192,8 +203,16 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
     private void UpdateEnergyContexts()
     {
         int count = ReadVmCoreCount();
-        foreach (var (editor, _) in fields)
+        foreach (var (editor, capability) in fields)
+        {
             editor.UpdateEnergyContext(count, Environment.ProcessorCount);
+            if (capability == VmProcessorCapability.ProcessorCount && editor.IsFieldEnabled)
+            {
+                string? hint = InvalidSubmission(editor) ? CountRangeError() : null;
+                ToolTipService.SetToolTip(editor, hint);
+                if (editor.HeaderValueControl is { } header) ToolTipService.SetToolTip(header, hint);
+            }
+        }
 
         var reservationField = fields.FirstOrDefault(f => f.Editor.Property.Name == nameof(VmProcessorSettings.Reservation)).Editor;
         var limitField = fields.FirstOrDefault(f => f.Editor.Property.Name == nameof(VmProcessorSettings.Limit)).Editor;

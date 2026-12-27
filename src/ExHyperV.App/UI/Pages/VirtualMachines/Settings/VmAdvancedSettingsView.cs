@@ -81,11 +81,13 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
 
     internal override bool HasUnsavedDraft => HasPendingEdits;
     internal override bool CanApplyUnsavedDraft => !IsBusy && !IsStopped && applyResolution.IsEnabled;
-    internal override async Task<bool> TryApplyUnsavedDraftAsync()
+    internal override Task<bool> TryApplyUnsavedDraftAsync() => SubmitResolutionAsync();
+
+    internal override void DiscardUnsavedDraft()
     {
-        if (!CanApplyUnsavedDraft) return false;
-        await SubmitResolutionAsync();
-        return !HasUnsavedDraft;
+        resolution.Text = appliedResolutionText;
+        UpdateResolutionApplyEnabled();
+        ClearOperationFeedback();
     }
 
     protected override bool CanRevalidateOnFocus => !HasPendingEdits;
@@ -397,12 +399,13 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
 
     protected override async Task LoadAsync()
     {
+        int version = FormVersion;
         var contextTask = ReadContextAsync();
         var queryTask = QueryAsync(QueryFieldsForSection());
         await Task.WhenAll(contextTask, queryTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var row = await queryTask;
-        if (IsStopped) return;
+        if (!CanApplyForm(version)) return;
         lastVmState = context.State;
         Updating = true;
         try
@@ -482,6 +485,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
 
                 bool consoleOff = (consoleLockedByShield && shielding.HasValue && shielding.Value)
                     || (consoleValue.HasValue && !consoleValue.Value);
+                bool preserveDraft = HasUnsavedDraft;
                 if (hasResolution)
                 {
                     appliedResolution = new(type.Value, width.Value, height.Value);
@@ -493,15 +497,14 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                         _ => L10n.Format("Advanced_CurrentResolutionPolicy", type.Value, width.Value, height.Value)
                     };
                     resolution.PlaceholderText = L10n.Get("Advanced_ResolutionPlaceholder");
-                    resolution.Text = appliedResolutionText;
                 }
                 else
                 {
                     appliedResolution = null;
                     appliedResolutionText = string.Empty;
-                    resolution.Text = string.Empty;
                     resolution.PlaceholderText = consoleOff ? L10n.Get("Advanced_ConsoleDisabled") : L10n.Get("Advanced_ResolutionPlaceholder");
                 }
+                if (!preserveDraft) resolution.Text = appliedResolutionText;
                 var resCondition = consoleWorkspace.Fields[VmWorkspaceFieldKeys.ConsoleResolution];
                 var resMeta = cardMeta[resolution];
                 bool canEditResolution = knownResolution && resCondition.CanModify;
@@ -637,15 +640,13 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         applyResolution.IsEnabled = resolutionCanEdit &&
             !string.Equals(resolution.Text.Trim(), appliedResolutionText, StringComparison.Ordinal);
 
-    private Task SubmitResolutionAsync() =>
-        string.Equals(resolution.Text.Trim(), appliedResolutionText, StringComparison.Ordinal)
-            ? Task.CompletedTask : RunAsync(ApplyResolutionAsync);
+    private Task<bool> SubmitResolutionAsync() => CanApplyUnsavedDraft && HasUnsavedDraft
+        ? RunSubmissionAsync(ApplyResolutionAsync) : Task.FromResult(false);
 
-    private async Task ApplyResolutionAsync()
+    private async Task<bool> ApplyResolutionAsync()
     {
         var text = resolution.Text.Trim();
-        if (appliedResolution is not { } previous || previous.ResolutionType is not (2 or 3 or 4)) return;
-        if (string.Equals(text, appliedResolutionText, StringComparison.Ordinal)) return;
+        if (appliedResolution is not { } previous || previous.ResolutionType is not (2 or 3 or 4)) return false;
         int type = 4, width = 0, height = 0;
         if (!string.Equals(text, DefaultResolution, StringComparison.OrdinalIgnoreCase))
         {
@@ -656,14 +657,27 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         }
         if (AppBackend.Current.Lifecycle.GetResolutionError(type, width, height) is { } error)
             throw new BackendOperationException(BackendResult.Fail(CoreMessageResolver.CleanDisplayText(error), kind: BackendErrorKind.InvalidArgument));
-        if (type == previous.ResolutionType && (type != 3 || (width & ~1) == previous.Width && (height & ~1) == previous.Height))
+        bool Matches(VmDisplayResolution value) => type == value.ResolutionType &&
+            (type != 3 || (width & ~1) == value.Width && (height & ~1) == value.Height);
+        if (Matches(previous))
         {
             resolution.Text = appliedResolutionText;
             UpdateResolutionApplyEnabled();
-            return;
+            return true;
         }
         var result = await AppBackend.Current.Lifecycle.SetResolutionAsync(VmId, type, width, height);
-        if (result.Success) NotifyChanged();
-        await ReloadAfterWriteAsync(result);
+        RequireSuccess(result);
+        NotifyChanged();
+        await LoadAsync();
+        if (IsStopped) return false;
+        if (appliedResolution is not { } saved || !Matches(saved))
+        {
+            ShowError(L10n.Get("Err_SettingsChangedDuringEdit"));
+            return false;
+        }
+        resolution.Text = appliedResolutionText;
+        UpdateResolutionApplyEnabled();
+        ShowAppliedToast();
+        return true;
     }
 }

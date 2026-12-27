@@ -56,14 +56,21 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
 
     internal bool IsDirtyForSync => HasPendingEdits;
 
-    protected override bool HasPendingEdits => dragPointer != null || HasUnknownOperation(VmId) || revert.IsEnabled;
-    internal override bool HasUnsavedDraft => revert.IsEnabled;
-    internal override bool CanApplyUnsavedDraft => !IsBusy && !IsStopped && save.IsEnabled;
-    internal override async Task<bool> TryApplyUnsavedDraftAsync()
+    protected override bool HasPendingEdits => dragPointer != null || HasUnknownOperation(VmId) || HasUnsavedDraft;
+    internal override bool HasUnsavedDraft => baseline != null &&
+        (!initialSelection.SetEquals(choices.Where(p => p.Choice.Selected).Select(p => p.Index))
+            || initialReselectionRequired && !reselectionRequired);
+    internal override bool CanApplyUnsavedDraft => !IsBusy && !IsStopped && validRead && !reselectionRequired &&
+        !HasUnknownOperation(VmId) && HasUnsavedDraft;
+    internal override Task<bool> TryApplyUnsavedDraftAsync() =>
+        CanApplyUnsavedDraft ? RunSubmissionAsync(SaveAsync) : Task.FromResult(false);
+
+    internal override void DiscardUnsavedDraft()
     {
-        if (!CanApplyUnsavedDraft) return false;
-        await RunAsync(SaveAsync);
-        return !HasUnsavedDraft;
+        foreach (var (index, _, choice) in choices) choice.Selected = initialSelection.Contains(index);
+        reselectionRequired = initialReselectionRequired;
+        UpdateActions();
+        if (!HasUnknownOperation(VmId)) ClearOperationFeedback();
     }
     protected override bool CanRevalidate => !HasPendingEdits;
     protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Affinity);
@@ -127,13 +134,8 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
         clearBtn.Click += (_, _) => ApplyQuickSelection(_ => false);
         perfOnlyBtn.Click += (_, _) => ApplyQuickSelection(t => t == CpuCoreType.Performance);
         effOnlyBtn.Click += (_, _) => ApplyQuickSelection(t => t == CpuCoreType.Efficient);
-        save.Click += async (_, _) => await RunAsync(SaveAsync);
-        revert.Click += (_, _) =>
-        {
-            foreach (var (index, _, choice) in choices) choice.Selected = initialSelection.Contains(index);
-            reselectionRequired = initialReselectionRequired;
-            UpdateActions();
-        };
+        save.Click += async (_, _) => await TryApplyUnsavedDraftAsync();
+        revert.Click += (_, _) => DiscardUnsavedDraft();
     }
 
     private static Button QuickButton(string label) => new()
@@ -202,8 +204,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
         statusText.Text = choices.Count == 0
             ? string.Empty
             : selectedCount == 0 ? L10n.Get("Affinity_FreeSchedule") : L10n.Format("Affinity_BoundCount", selectedCount, choices.Count);
-        bool pending = !initialSelection.SetEquals(choices.Where(p => p.Choice.Selected).Select(p => p.Index))
-            || initialReselectionRequired && !reselectionRequired;
+        bool pending = HasUnsavedDraft;
         save.IsEnabled = editable && !reselectionRequired && pending;
         revert.IsEnabled = editable && pending;
         selectAllBtn.IsEnabled = clearBtn.IsEnabled = perfOnlyBtn.IsEnabled = effOnlyBtn.IsEnabled = editable;
@@ -219,7 +220,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     protected override async Task LoadAsync()
     {
         int version = FormVersion;
-        if (!IsSilentLoading)
+        if (!IsSilentLoading && !HasUnsavedDraft)
         {
             validRead = false;
             UpdateActions();
@@ -305,9 +306,9 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
         for (int i = 0; i < choices.Count; i++) { Grid.SetColumn(choices[i].Choice, i % columns); Grid.SetRow(choices[i].Choice, i / columns); }
     }
 
-    private async Task SaveAsync()
+    private async Task<bool> SaveAsync()
     {
-        if (!validRead || reselectionRequired || HasUnknownOperation(VmId)) return;
+        if (!validRead || reselectionRequired || HasUnknownOperation(VmId)) return false;
         var selected = choices.Where(p => p.Choice.Selected).Select(p => p.Index).ToList();
         var latest = (await AppBackend.Current.Settings.ReadCpuAffinityAsync(VmId).WaitAsync(CancellationToken)).RequireData();
         CheckEditBaseline(MatchesBaseline(latest));
@@ -326,7 +327,10 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
             if (ex is BackendOperationException operation && operation.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
         }
         finally { SettingsCache.Invalidate(VmId, VmSettingsCache.Affinity); }
-        if (!IsStopped)
+        bool saved = result is { Status: CpuAffinityService.SaveStatus.Applied or CpuAffinityService.SaveStatus.Queued, MetadataSaved: true }
+            && string.IsNullOrWhiteSpace(result.Error) && string.IsNullOrWhiteSpace(result.CleanupError)
+            && !HasUnknownOperation(VmId);
+        if (saved && !IsStopped)
         {
             try { await LoadAsync(); }
             catch (OperationCanceledException) when (IsStopped) { }
@@ -351,16 +355,27 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
             if (result.RetainedGroupId is { } retained) details.Add(L10n.Format("Affinity_RetainedGroup", retained));
             if (HasUnknownOperation(VmId)) details.Add(L10n.Get("Err_UncertainLock"));
             if (failure != null) details.Add(L10n.Format("Err_ReloadFailed", CoreMessageResolver.ResolveException(failure)));
-            if (result.Status == CpuAffinityService.SaveStatus.Failed || !result.MetadataSaved || HasUnknownOperation(VmId) || failure != null)
+            if (!saved || failure != null)
             {
                 if (HasUnknownOperation(VmId))
                     ShowError(string.Join(Environment.NewLine, details), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
                 else
                     ShowError(string.Join(Environment.NewLine, details));
             }
-            else ShowAppliedToast();
+            else if (!IsStopped)
+            {
+                ShowAppliedToast();
+                return true;
+            }
         }
-        else if (failure != null) throw failure;
+        else if (failure != null)
+        {
+            if (HasUnknownOperation(VmId))
+                throw new ActionableException(L10n.Format("Err_UncertainAfterFail", CoreMessageResolver.ResolveException(failure)),
+                    L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
+            throw failure;
+        }
+        return false;
     }
 }
 

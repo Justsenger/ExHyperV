@@ -72,8 +72,15 @@ public sealed partial class VmNetworkSettingsView
                 ShowError(CoreMessageResolver.ResolveConditionReason(currentCond));
                 return;
             }
-            string? mac = form.IsStaticMac ? RequireStaticMac(form.MacAddress) : null;
             Guid? targetSwitch = addSwitchId;
+            string? mac = form.IsStaticMac ? VmNetworkPolicyDraft.NormalizeUnicastMac(form.MacAddress) : null;
+            if (form.IsStaticMac && await StaticMacErrorAsync(mac, targetSwitch) is { } macError)
+            {
+                ShowError(macError);
+                return;
+            }
+            if (!CanWrite || !adding || !ReferenceEquals(form, addDraft) || targetSwitch != addSwitchId) return;
+            if (mac != null && (!form.IsStaticMac || MacLock != null || mac != VmNetworkPolicyDraft.NormalizeUnicastMac(form.MacAddress))) return;
             string success = targetSwitch is Guid id ? L10n.Format("Net_AddedConnected", NoticeVmName, switches[id]) : L10n.Format("Net_AddedDisconnected", NoticeVmName);
             NetworkAdapterCreationOutcome result;
             busy.Visibility = Visibility.Visible;
@@ -173,9 +180,49 @@ public sealed partial class VmNetworkSettingsView
         return PortSetting(L10n.Get("Net_VirtualSwitch"), help, combo, effectiveLock);
     }
 
-    private string RequireStaticMac(string text) => NetworkAddressUtility.NormalizeStaticMac(text)
-        ?? throw new ArgumentException(addMacExample == null ? L10n.Get("Net_InvalidStaticMac")
-            : L10n.Format("Net_InvalidStaticMacExample", addMacExample));
+    private async Task<string?> StaticMacErrorAsync(string? mac, Guid? targetSwitch, Guid? editedDevice = null)
+    {
+        if (mac == null)
+            return VmNetworkPolicyDraft.SuggestStaticMac(adapters) is { } example
+                ? L10n.Format("Net_EnterStaticMacExample", example) : L10n.Get("Net_InvalidStaticMac");
+        if (targetSwitch is not Guid switchId) return null;
+
+        var addressLabel = L10n.Format("Common_LabeledValue", L10n.Get("Net_StaticMac"), FormatMac(mac));
+        string InUse(string vmName, string adapterName) => string.Join(Environment.NewLine,
+            addressLabel,
+            L10n.Format("Common_LabeledValue", L10n.Get("Pcie_InUse"),
+                string.Join(L10n.Get("Common_ListSeparator"), vmName, adapterName, switches.GetValueOrDefault(switchId) ?? switchId.ToString())));
+
+        if (VmNetworkPolicyDraft.FindStaticMacOwner(adapters, switchId, mac, editedDevice) is { } owner)
+            return InUse(NoticeVmName, owner.Name);
+
+        // The local card list covers this VM only. Check other ports on the same switch before the first write.
+        var token = CancellationToken;
+        var inventory = await Task.Run(async () =>
+        {
+            await using var query = AppBackend.Current.Query.CreateScope();
+            var request = new VmQueryRequest((VmQueryField[])[VmIdentityFields.Name, VmNetworkFields.DeviceId, VmNetworkFields.Name,
+                VmNetworkFields.IsConnected, VmNetworkFields.SwitchId, VmNetworkFields.IsStaticMac, VmNetworkFields.MacAddress]);
+            return (await query.QueryAsync(request, token)).RequireData();
+        }, token).WaitAsync(token);
+        foreach (var vm in inventory.VirtualMachines)
+        {
+            bool thisVm = Guid.TryParse(vm.Key, out var id) && id == VmId;
+            var ports = vm.GetCollection(VmQueryCollection.NetworkAdapters);
+            if (ports.State != VmQueryValueState.Available) return L10n.Get("Err_NoValidData");
+            foreach (var port in ports.Rows)
+            {
+                if (thisVm && editedDevice.HasValue && port.Get(VmNetworkFields.DeviceId).Value == editedDevice.Value) continue;
+                if (port.Get(VmNetworkFields.IsConnected) is { HasValue: true, Value: true } &&
+                    port.Get(VmNetworkFields.SwitchId) is { HasValue: true } target && target.Value == switchId &&
+                    port.Get(VmNetworkFields.IsStaticMac) is { HasValue: true, Value: true } &&
+                    port.Get(VmNetworkFields.MacAddress) is { HasValue: true, Value: { } address } &&
+                    VmNetworkPolicyDraft.NormalizeUnicastMac(address) == mac)
+                    return InUse(vm.Get(VmIdentityFields.Name).Value ?? vm.Key, port.Get(VmNetworkFields.Name).Value ?? port.Key);
+            }
+        }
+        return null;
+    }
 
     private static void AttachCompactTextBehavior(TextBox box)
     {
@@ -266,7 +313,7 @@ public sealed partial class VmNetworkSettingsView
         };
         input.LostFocus += (_, _) =>
         {
-            if (MacLock == null && NetworkAddressUtility.NormalizeStaticMac(input.Text) is string valid) input.Text = FormatMac(valid);
+            if (MacLock == null && VmNetworkPolicyDraft.NormalizeUnicastMac(input.Text) is string valid) input.Text = FormatMac(valid);
         };
         toggle.Toggled += (_, _) =>
         {

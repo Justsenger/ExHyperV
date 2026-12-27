@@ -37,7 +37,7 @@ public sealed partial class VmProcessorSettingsView
     protected override async Task LoadAsync()
     {
         int version = FormVersion;
-        if (!IsSilentLoading)
+        if (!IsSilentLoading && !HasUnsavedDraft)
         {
             snapshot = null;
             foreach (var field in fields) field.Editor.SetAvailability(false, null);
@@ -154,8 +154,7 @@ public sealed partial class VmProcessorSettingsView
                 || memory.Values.DynamicMemoryEnabled));
         var otherDrafts = fields.Select(f => f.Editor).Where(f => f.HasPendingEdit && !submitted.Contains(f))
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
-        BackendResult? result = null;
-        Exception? failure = null;
+        BackendResult result;
         try
         {
             InvalidateCompute();
@@ -163,31 +162,36 @@ public sealed partial class VmProcessorSettingsView
             if (result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true;
             if (result.Success) NotifyChanged();
         }
-        catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
+        catch (BackendOperationException ex) when (ex.Result.ErrorKind == BackendErrorKind.OutcomeUnknown)
+        {
+            uncertain = true;
+            throw CreateApplyFailure(CoreMessageResolver.ResolveException(ex));
+        }
         finally { InvalidateCompute(); }
-        try { if (!IsStopped) await LoadAsync(); }
-        catch (OperationCanceledException) when (IsStopped) { }
-        catch (Exception ex) { failure ??= ex; }
+        // A rejected write leaves the editors and their original baseline intact.
+        if (!result.Success || uncertain) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result));
+        if (IsStopped) return false;
+        await LoadAsync();
         foreach (var draft in otherDrafts)
-            if (draft.Field.IsFieldEnabled) draft.Field.RestoreDraft(draft.Draft);
+            draft.Field.RestoreDraft(draft.Draft);
         UpdateGroupActions();
-        if (result is { Success: false }) throw CreateApplyFailure(CoreMessageResolver.ResolveError(result), failure);
-        if (failure != null) throw new InvalidOperationException(CoreMessageResolver.ResolveException(failure), failure);
-        return result?.Success ?? false;
+        return true;
     }
 
-    private Exception CreateApplyFailure(string primaryMessage, Exception? reloadFailure)
-    {
-        var message = uncertain ? L10n.Format("Err_UncertainAfterFail", primaryMessage) : primaryMessage;
-        if (reloadFailure != null)
-            message = L10n.Format("SettingsView_ReadbackSuffix", message, CoreMessageResolver.ResolveException(reloadFailure));
-        return new InvalidOperationException(message);
-    }
+    private Exception CreateApplyFailure(string primaryMessage) => uncertain
+        ? new ActionableException(L10n.Format("Err_UncertainAfterFail", primaryMessage), L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync)
+        : new InvalidOperationException(primaryMessage);
 
-    private static void ValidateProcessorSubmission(VmProcessorSettings proposed, IReadOnlyCollection<string> changed)
+    private string CountRangeError() =>
+        L10n.Get("Slider_InvalidInteger") + Environment.NewLine +
+        L10n.Format("Common_LabeledValue", L10n.Get("Cpu_Count_Title"), $"1–{hostMaxVirtualCpus}");
+
+    private void ValidateProcessorSubmission(VmProcessorSettings proposed, IReadOnlyCollection<string> changed)
     {
         if (changed.Contains(nameof(VmProcessorSettings.Count)) && proposed.Count < 1)
             throw new ArgumentException(L10n.Get("Cpu_Val_CountPositive"));
+        if (changed.Contains(nameof(VmProcessorSettings.Count)) && proposed.Count > hostMaxVirtualCpus)
+            throw new ArgumentException(CountRangeError());
         if (changed.Contains(nameof(VmProcessorSettings.Reservation)) && proposed.Reservation > 100000)
             throw new ArgumentException(L10n.Get("Cpu_Val_ResRange"));
         if (changed.Contains(nameof(VmProcessorSettings.Limit)) && proposed.Limit > 100000)

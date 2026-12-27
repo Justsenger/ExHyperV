@@ -1,6 +1,7 @@
 using ExHyperV.App.Backend;
 using System.Diagnostics;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Network;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Pcie;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Processor;
@@ -214,6 +215,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private VmPowerAction? activePowerAction;
     private long powerGeneration;
     private ContentDialog? _activeConfirmationDialog;
+    private XamlRoot? windowRoot;
     private bool IsPowerPending => activePowerVmId == current?.Id && current != null;
 
     private bool CanRunPower(VmPowerAction action) =>
@@ -297,6 +299,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         InitializeGpuCharts();
         Loaded += (_, _) =>
         {
+            // The settings route detaches this page before language changes and exit.
+            windowRoot = XamlRoot;
             CancelGraceStopTimer();
             pageAttached = true;
             AttachAppearanceEvents();
@@ -318,6 +322,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     internal async Task PrepareCloseAsync()
     {
+        ++selectionVersion;
         if (!await ConfirmLeaveUnsavedDraftAsync())
             throw new OperationCanceledException();
         if (stopSettings != null || closingSettings is { IsCompleted: false })
@@ -326,7 +331,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     public void Stop()
     {
-        _activeConfirmationDialog?.Hide();
+        // A background monitoring timeout must not dismiss a draft prompt on the settings route.
+        if (pageAttached || stopped || activeUnsavedPrompt == null) _activeConfirmationDialog?.Hide();
         CancelGraceStopTimer();
         SaveCurrentTelemetryHistory();
         StopDeviceAccess();
@@ -341,6 +347,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     {
         ++powerGeneration;
         ++selectionVersion;
+        if (activePowerVmId is { } prevPowerVmId)
+            ConsoleWindow.NotifyExternalPowerAction(prevPowerVmId, null);
         activePowerVmId = null;
         activePowerAction = null;
         await CloseSettings();
@@ -372,7 +380,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         int sectionIndex = SettingsNavigation.SelectedIndex;
         string deviceSub = activeDeviceSubKey;
         string advSub = activeAdvancedSubKey;
-        if (!await ConfirmLeaveUnsavedDraftAsync()) return false;
+        if (!await ConfirmLeaveUnsavedDraftAsync() || version != selectionVersion) return false;
         if (!await TryCloseSettingsAsync()) return false;
         if (stopped) return false;
         if (version == selectionVersion)
@@ -408,14 +416,17 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         if (current != null) current.PropertyChanged -= OnSelectedVmChanged;
         current = vm;
         if (current != null) current.PropertyChanged += OnSelectedVmChanged;
-        state = null;
+        state = vm?.PowerState;
         stateVerified = false;
         displayedConfiguration = null;
-        PowerMenu.Visibility = Visibility.Collapsed;
-        PowerMenu.IsEnabled = false;
         ClearNetworkAddresses();
         Body.Visibility = vm == null ? Visibility.Collapsed : Visibility.Visible;
-        if (vm == null) return;
+        if (vm == null)
+        {
+            PowerMenu.Visibility = Visibility.Collapsed;
+            PowerMenu.IsEnabled = false;
+            return;
+        }
 
         VmName.Text = vm.Name;
         StateText.Text = vm.State;
@@ -441,7 +452,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         SettingsNoticeSource.Hide();
         OverviewPane.Visibility = Visibility.Visible;
         LoadingBar.Visibility = Visibility.Visible;
-        PowerButton.Visibility = Visibility.Collapsed;
+        PowerButton.Visibility = Visibility.Visible;
+        UpdatePowerAppearance();
 
         charts.Clear();
         CoreCharts.Children.Clear();
@@ -483,8 +495,16 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     private void OnSelectedVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(VmListItem.Name) && current != null)
+        if (current == null) return;
+        if (args.PropertyName == nameof(VmListItem.Name))
             VmName.Text = current.Name;
+        else if (args.PropertyName == nameof(VmListItem.PowerState) && !stateVerified && state != current.PowerState)
+        {
+            state = current.PowerState;
+            StateText.Text = current.State;
+            ShowVmArtwork(current.IsRunning);
+            UpdatePowerAppearance();
+        }
     }
 
     private async Task LoadFirstConfigurationAsync(Guid id, long started, CancellationToken token)
@@ -621,8 +641,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                         nextPoll = await WaitForNextMetricPollAsync(nextPoll, token);
                         continue;
                     }
-                    NotifyVmRemoved(id);
-                    return;
+                    if (await ConfirmVmRemovalAsync(id, token))
+                    {
+                        NotifyVmRemoved(id);
+                        return;
+                    }
+                    consecutiveEmptyVmList = 0;
+                    nextPoll = await WaitForNextMetricPollAsync(nextPoll, token);
+                    continue;
                 }
                 bool retryGpuWarmup = false;
                 if (metrics.HasData && metrics.Data!.VirtualMachines.FirstOrDefault() is { } sample)
@@ -633,6 +659,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     {
                         transientServiceBanner = false;
                         DashboardNoticeBanner.Clear(NoticePriority.Warning);
+                        forceNextConfigRevalidate = true;
                     }
                     ShowIdentity(sample, live: true, queryElapsed: queryElapsed);
                     if (stateVerified && state == VmState.Running)
@@ -683,7 +710,9 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 }
                 else if (!metrics.HasData)
                 {
+                    consecutiveEmptyVmList = 0;
                     bool serviceUnavailable = CoreMessageResolver.IsServiceUnavailable(metrics.Code, metrics.ErrorSource, metrics.Exception);
+                    if (serviceUnavailable) forceNextConfigRevalidate = true;
                     if (serviceUnavailable && Settings.VmSettingsView.HasActiveSettingsWrite)
                     {
                         consecutiveServiceMisses = 0;
@@ -696,7 +725,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     {
                         FreezeUptimeClock();
                         stateVerified = false;
-                        PowerButton.IsEnabled = false;
+                        lastPowerAppearance = null;
+                        PowerButton.IsEnabled = PowerMenu.IsEnabled = false;
                         transientServiceBanner = serviceUnavailable;
                         ShowError(CoreMessageResolver.ResolveError(metrics),
                             serviceUnavailable ? InfoBarSeverity.Warning : InfoBarSeverity.Error);
@@ -711,7 +741,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 }
                 bool shouldCheckConfig = forceNextConfigRevalidate ||
                     Stopwatch.GetElapsedTime(lastConfigCheck) >= ConfigurationRevalidateInterval;
-                if (shouldCheckConfig && pageAttached && windowVisible && !IsPowerPending &&
+                if (shouldCheckConfig && metrics.HasData && pageAttached && windowVisible && !IsPowerPending &&
                     !Settings.VmSettingsView.HasActiveSettingsWrite && detailWork.IsCompleted)
                 {
                     bool fromExplicitTrigger = forceNextConfigRevalidate;
@@ -795,8 +825,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (VmRemovedFromHostException)
         {
-            if (token.IsCancellationRequested) return;
-            NotifyVmRemoved(id);
+            if (!token.IsCancellationRequested) RequestVmRecheck(id);
         }
         catch (Exception ex)
         {
@@ -804,6 +833,64 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             LoadingBar.Visibility = Visibility.Collapsed;
             ShowError(CoreMessageResolver.ResolveException(ex));
         }
+    }
+
+    // Detail queries can race VMMS restarts. Only the live poll may confirm removal.
+    private void RequestVmRecheck(Guid id)
+    {
+        if (stopped || current?.Id != id) return;
+        forceNextConfigRevalidate = true;
+        WakeMetricPoll();
+    }
+
+    private async Task<bool> ConfirmVmRemovalAsync(Guid id, CancellationToken token)
+    {
+        try
+        {
+            var status = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync().WaitAsync(token);
+            if (token.IsCancellationRequested || stopped || current?.Id != id) return false;
+            if (status.Vmms.State == HyperVCheckState.Passed && status.Wmi.State == HyperVCheckState.Passed)
+            {
+                var result = await Task.Run(async () =>
+                {
+                    await using var scope = AppBackend.Current.Query.CreateScope();
+                    return await scope.QueryAsync(new VmQueryRequest(IdentityFields, (Guid[])[id]), token);
+                }, token).WaitAsync(token);
+                if (token.IsCancellationRequested || stopped || current?.Id != id) return false;
+                if (result.HasData)
+                {
+                    if (result.Data!.VirtualMachines.Count != 0)
+                    {
+                        forceNextConfigRevalidate = true;
+                        return false;
+                    }
+                    // VMMS may have stopped between the probe and the independent read.
+                    var verified = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync().WaitAsync(token);
+                    if (verified.IsReady)
+                        return !token.IsCancellationRequested && !stopped && current?.Id == id &&
+                            !Settings.VmSettingsView.HasActiveSettingsWrite;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        catch (Exception ex)
+        {
+            ExHyperV.App.Diagnostics.AppDiagnostics.Failure("Dashboard", "ConfirmVmRemovalFailed", ex);
+        }
+        if (!token.IsCancellationRequested && !stopped && current?.Id == id)
+        {
+            forceNextConfigRevalidate = true;
+            FreezeUptimeClock();
+            stateVerified = false;
+            lastPowerAppearance = null;
+            PowerButton.IsEnabled = PowerMenu.IsEnabled = false;
+            if (!transientServiceBanner)
+            {
+                transientServiceBanner = true;
+                ShowError(L10n.Get("Err_VmmsUnavailable"), InfoBarSeverity.Warning);
+            }
+        }
+        return false;
     }
 
     private void NotifyVmRemoved(Guid id)
@@ -909,6 +996,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             if (result.Data!.VirtualMachines.FirstOrDefault() is not { } row) return;
 
             if (cache?.UpdateDetailsIfUnchanged(id, expectedRev, row) == false) return;
+            LoadingBar.Visibility = Visibility.Collapsed;
             if (displayedConfiguration is { } previous &&
                 (!FieldEqual(previous, row, VmProcessorFields.Count) ||
                  !FieldEqual(previous, row, VmProcessorFields.ExposeVirtualizationExtensions) ||
@@ -1104,6 +1192,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         long generation = ++powerGeneration;
         activePowerVmId = vm.Id;
         activePowerAction = action;
+        ConsoleWindow.NotifyExternalPowerAction(vm.Id, action, originalState);
         ClearDashboardErrorBanner();
         UpdatePowerAppearance();
         bool CurrentOperation() => generation == powerGeneration;
@@ -1121,7 +1210,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             await session.AdvanceAsync();
             while (session.Stage == VmPowerOperationStage.AwaitingConfirmation && session.Confirmation is { } repair)
             {
-                if (!CurrentVmOperation() || XamlRoot == null)
+                if (!CurrentVmOperation() || XamlRoot == null || _activeConfirmationDialog != null)
                 {
                     await session.SubmitDecisionAsync(repair.RequestId, approve: false);
                     break;
@@ -1171,12 +1260,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     }
                 }
                 else if (action == VmPowerAction.Stop && VmPowerFallback.CanEscalate(failure)
-                    && CurrentVmOperation() && XamlRoot != null)
+                    && CurrentVmOperation() && XamlRoot != null && _activeConfirmationDialog == null)
                 {
                     string reason = CoreMessageResolver.ResolveError(failure);
                     if (await VmPowerFallback.ConfirmForceTurnOffAsync(XamlRoot, ActualTheme, vm.Name, reason, dialog => _activeConfirmationDialog = dialog)
                         && CurrentVmOperation())
                     {
+                        activePowerAction = VmPowerAction.TurnOff;
+                        ConsoleWindow.NotifyExternalPowerAction(vm.Id, VmPowerAction.TurnOff, originalState);
                         var turnOff = await Task.Run(() => backend.Lifecycle.ExecuteControlActionAsync(vm.Id, VmPowerAction.TurnOff));
                         cache?.Invalidate(vm.Id);
                         if (!turnOff.Success && CurrentVmOperation())
@@ -1200,6 +1291,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             {
                 activePowerVmId = null;
                 activePowerAction = null;
+                ConsoleWindow.NotifyExternalPowerAction(vm.Id, null);
                 if (state != null) UpdatePowerAppearance();
                 else
                 {

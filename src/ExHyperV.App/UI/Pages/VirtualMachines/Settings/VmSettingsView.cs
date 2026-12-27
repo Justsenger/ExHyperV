@@ -43,6 +43,15 @@ public abstract partial class VmSettingsView : UserControl
     internal virtual bool HasUnsavedDraft => false;
     internal virtual bool CanApplyUnsavedDraft => false;
     internal virtual Task<bool> TryApplyUnsavedDraftAsync() => Task.FromResult(false);
+    internal virtual void DiscardUnsavedDraft() { }
+    internal Func<Task<bool>>? ConfirmLeaveDraftAsync { get; set; }
+
+    protected async Task<bool> CanReturnToListAsync()
+    {
+        if (stopped || IsBusy) return false;
+        if (!HasUnsavedDraft) return true;
+        return ConfirmLeaveDraftAsync is { } confirm && await confirm() && !stopped && !IsBusy && !HasUnsavedDraft;
+    }
     protected virtual TimeSpan? PeriodicRevalidateInterval => CanRevalidate ? TimeSpan.FromSeconds(15) : null;
     private int? silentVersion;
     protected bool IsSilentLoading => silentVersion == operationVersion;
@@ -101,7 +110,7 @@ public abstract partial class VmSettingsView : UserControl
         if (stopped || IsBusy) return;
         if (loaded)
         {
-            if (revisit && (CanRevalidate || powerStateStale))
+            if (revisit && !HasPendingEdits && (CanRevalidate || powerStateStale))
             {
                 bool forceReload = powerStateStale;
                 powerStateStale = false;
@@ -361,6 +370,7 @@ public abstract partial class VmSettingsView : UserControl
     protected bool Updating { get; set; }
     protected bool IsStopped => stopped;
     protected bool IsBusy => operationBusy || nestedBusy;
+    internal bool CanLeaveDraft => !IsBusy && !stopped;
     protected CancellationToken CancellationToken => cancellation.Token;
     protected void SetBody(UIElement element, bool handlesScrolling = false)
     {
@@ -444,12 +454,19 @@ public abstract partial class VmSettingsView : UserControl
         throw new InvalidOperationException(failure);
     }
 
-    protected Task RunAsync(Func<Task> operation)
+    protected Task RunAsync(Func<Task> operation) => RunSubmissionAsync(async () =>
     {
-        if (stopped || IsBusy) return Task.CompletedTask;
+        await operation();
+        return true;
+    });
+
+    protected Task<bool> RunSubmissionAsync(Func<Task<bool>> operation)
+    {
+        if (stopped || IsBusy) return Task.FromResult(false);
         operationVersion++;
-        running = RunOperationAsync(operation);
-        return running;
+        var task = RunOperationAsync(operation);
+        running = task;
+        return task;
     }
 
     protected sealed class ActionableException(string message, string actionLabel, Func<Task> onAction) : Exception(message)
@@ -458,7 +475,7 @@ public abstract partial class VmSettingsView : UserControl
         public Func<Task> OnAction { get; } = onAction;
     }
 
-    private async Task RunOperationAsync(Func<Task> operation)
+    private async Task<bool> RunOperationAsync(Func<Task<bool>> operation)
     {
         Interlocked.Increment(ref activeOperationsCount);
         operationBusy = true;
@@ -469,8 +486,11 @@ public abstract partial class VmSettingsView : UserControl
         standaloneNotice?.Hide();
         feedbackHost?.HideSuccessToast();
         feedbackHost?.ClearSettingsNotice();
-        try { await operation(); }
-        catch (CacheInvalidatedException) { }
+        try { return await operation() && !stopped; }
+        catch (CacheInvalidatedException)
+        {
+            if (!stopped && HasUnsavedDraft) ShowError(L10n.Get("Err_SettingsChangedDuringEdit"));
+        }
         catch (OperationCanceledException) when (stopped)
         {
             // Leaving the page cancels its pending read.
@@ -496,6 +516,7 @@ public abstract partial class VmSettingsView : UserControl
                 Changed?.Invoke(this, EventArgs.Empty);
             }
         }
+        return false;
     }
 
     protected void ShowRecoveryWarning(string text, Func<Task> refresh) =>
@@ -670,7 +691,9 @@ public abstract partial class VmSettingsView : UserControl
         var label = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, ColumnSpacing = 4 };
         label.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         label.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        label.Children.Add(new TextBlock { Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        var caption = new TextBlock { Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        caption.Foreground = ThemeHelper.ThemeBrush(caption, "TextFillColorPrimaryBrush");
+        label.Children.Add(caption);
         info = new SettingInfoButton(title, description);
         var infoBtn = info;
         Grid.SetColumn(infoBtn, 1);
@@ -708,8 +731,9 @@ public abstract partial class VmSettingsView : UserControl
 
     internal static void StyleCardBorder(Grid row, double minHeight, double rowSpacing = 0, Thickness? padding = null)
     {
-        row.Background = Brush("CardBackgroundFillColorDefaultBrush");
-        row.BorderBrush = Brush("CardStrokeColorDefaultBrush");
+        // Element-scoped brushes follow ActualTheme on Loaded and ActualThemeChanged.
+        row.Background = ThemeHelper.ThemeBrush(row, "CardBackgroundFillColorDefaultBrush");
+        row.BorderBrush = ThemeHelper.ThemeBrush(row, "CardStrokeColorDefaultBrush");
         row.BorderThickness = new Thickness(1);
         row.CornerRadius = new CornerRadius(4);
         row.Padding = padding ?? new Thickness(16, 12, 16, 12);
@@ -747,6 +771,13 @@ public abstract partial class VmSettingsView : UserControl
         return row;
     }
 
+    private static Border ThemedCard(Border card)
+    {
+        card.Background = ThemeHelper.ThemeBrush(card, "CardBackgroundFillColorDefaultBrush");
+        card.BorderBrush = ThemeHelper.ThemeBrush(card, "CardStrokeColorDefaultBrush");
+        return card;
+    }
+
     protected static Border FieldCard(string title, IEnumerable<Grid> editors, UIElement? footer = null)
     {
         var content = new StackPanel { Spacing = 8 };
@@ -755,12 +786,11 @@ public abstract partial class VmSettingsView : UserControl
         foreach (var editor in editors) grid.Children.Add(editor);
         content.Children.Add(grid);
         if (footer != null) content.Children.Add(footer);
-        return new Border
+        return ThemedCard(new Border
         {
-            Background = Brush("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = Brush("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4), Padding = new Thickness(16, 16, 16, 16), Margin = new Thickness(0, 0, 0, 16), Child = content
-        };
+        });
     }
 
     protected static Border Card(params UIElement[] rows)
@@ -769,15 +799,18 @@ public abstract partial class VmSettingsView : UserControl
         foreach (var row in rows)
         {
             if (content.Children.Count > 0)
-                content.Children.Add(new Border { Height = 1, Margin = new Thickness(24, 0, 24, 0), Background = Brush("CardStrokeColorDefaultBrush") });
+            {
+                var divider = new Border { Height = 1, Margin = new Thickness(24, 0, 24, 0) };
+                divider.Background = ThemeHelper.ThemeBrush(divider, "CardStrokeColorDefaultBrush");
+                content.Children.Add(divider);
+            }
             content.Children.Add(row);
         }
-        return new Border
+        return ThemedCard(new Border
         {
-            Background = Brush("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = Brush("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 0, 16), Child = content
-        };
+        });
     }
 
     private protected static Border UniformCard(
@@ -799,16 +832,14 @@ public abstract partial class VmSettingsView : UserControl
         if (editor is Control control)
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, title);
 
-        var card = new Border
+        var card = ThemedCard(new Border
         {
-            Background = Brush("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(16, 12, 16, 12),
             MinHeight = 64,
             Child = row
-        };
+        });
         SettingsFieldPanel.SetSpan2(card, span2);
         return card;
     }

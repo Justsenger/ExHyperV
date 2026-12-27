@@ -44,12 +44,22 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         ? null
         : CoreMessageResolver.ResolveConditionReason(AppBackend.Current.Settings.GetMacModificationCondition(power)) ?? L10n.Get("Net_StaticMacRequiresShutdown");
 
-    private Task UnlockAndReloadAsync()
+    private Task UnlockAndReloadAsync() => RunAsync(async () =>
     {
-        UncertainOperations.TryRemove(VmId, out _);
+        var previous = HasUnsavedDraft ? policy : null;
+        string previousBandwidth = bandwidthText, previousStorm = stormText;
+        UncertainOperations.TryRemove(VmId, out var blocked);
         SettingsCache.Invalidate(VmId, VmSettingsCache.NetworkAdapters);
-        return RunAsync(LoadAsync);
-    }
+        try { await LoadAsync(); }
+        catch
+        {
+            if (blocked != null) UncertainOperations.TryAdd(VmId, blocked);
+            UpdatePolicy();
+            throw;
+        }
+        if (previous != null)
+            RestoreUnappliedPolicyDrafts(previous, previousBandwidth, previousStorm, [], securityPartApplied: false);
+    });
 
     protected override void OnPowerStateChanged(VmState resolvedPower, bool isActiveView)
     {
@@ -85,10 +95,24 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         IReadOnlyDictionary<Guid, string> Switches, IReadOnlyDictionary<Guid, uint> Capacities);
 
     protected override bool CanRevalidate => policy == null && !adding;
+    protected override bool HasPendingEdits => HasUnsavedDraft;
+    internal override bool HasUnsavedDraft => policy is { } draft && (draft.IsDirty || !TryBandwidth(out _) || !TryStorm(out _));
+    internal override bool CanApplyUnsavedDraft => !IsBusy && CanWrite && HasUnsavedDraft && apply?.IsEnabled == true;
+    internal override Task<bool> TryApplyUnsavedDraftAsync() =>
+        CanApplyUnsavedDraft && policy is { } draft
+            ? RunSubmissionAsync(() => ApplyPolicyAsync(draft)) : Task.FromResult(false);
+
+    internal override void DiscardUnsavedDraft()
+    {
+        if (policy == null) return;
+        SetPolicySnapshot(policy.Saved);
+        RenderPolicy();
+        if (CanWrite) ClearOperationFeedback();
+    }
 
     protected override async Task LoadAsync()
     {
-        if (PeekPage() == null)
+        if (policy == null && PeekPage() == null)
         {
             loadedSnapshot = false;
             loading = true;
@@ -99,8 +123,9 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         catch (Exception ex) when (!IsStopped && ex is not OperationCanceledException)
         {
             loading = false;
-            RenderList();
-            throw new ActionableException(CoreMessageResolver.ResolveException(ex), L10n.Get("Common_Reload"), () => RunAsync(LoadAsync));
+            if (policy != null) RenderPolicy();
+            else RenderList();
+            throw new ActionableException(CoreMessageResolver.ResolveException(ex), L10n.Get("Common_Reload"), UnlockAndReloadAsync);
         }
     }
 
@@ -138,10 +163,15 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         loadedSnapshot = true;
         ipRead = IpReadState.Pending;
         var current = adapters.FirstOrDefault(a => a.DeviceId == editing);
-        if (current != null && CanWrite)
+        if (current != null)
         {
             SetPolicySnapshot(current);
             RenderPolicy();
+        }
+        else if (HasUnsavedDraft)
+        {
+            loadedSnapshot = false;
+            throw new InvalidOperationException(L10n.Get("Err_SettingsChangedDuringEdit"));
         }
         else
         {
@@ -554,7 +584,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         await FinishWriteAsync(L10n.Format("Net_Removed", adapter.Name), result.Success ? null : CoreMessageResolver.ResolveError(result), result.ErrorKind);
     }
 
-    private async Task FinishWriteAsync(string success, string? error, BackendErrorKind kind, Action? afterReload = null)
+    private async Task<bool> FinishWriteAsync(string success, string? error, BackendErrorKind kind, Action? afterReload = null)
     {
         adding = false;
         if (kind == BackendErrorKind.OutcomeUnknown)
@@ -565,14 +595,18 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         catch (Exception ex)
         {
             string detail = L10n.Format("Net_RefreshFailure", error ?? success, CoreMessageResolver.ResolveException(ex));
-            RenderList();
-            ShowError(detail, L10n.Get("Common_Reload"), () => RunAsync(LoadAsync));
-            return;
+            ShowError(detail, L10n.Get("Common_Reload"), UnlockAndReloadAsync);
+            return false;
         }
         afterReload?.Invoke();
         if (UncertainOperations.TryGetValue(VmId, out var uncertainMessage))
             ShowError(uncertainMessage, L10n.Get("Common_Reload"), UnlockAndReloadAsync);
         else if (error != null) ShowError(error);
-        else if (!IsStopped) ShowAppliedToast(success);
+        else if (!IsStopped)
+        {
+            ShowAppliedToast(success);
+            return true;
+        }
+        return false;
     }
 }

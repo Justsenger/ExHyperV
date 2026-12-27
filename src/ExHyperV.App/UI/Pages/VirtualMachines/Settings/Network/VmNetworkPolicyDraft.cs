@@ -91,7 +91,20 @@ internal sealed class VmNetworkPolicyDraft
     }
 
     internal bool ConnectionChanged => SwitchId != (Saved.IsConnected ? Saved.SwitchId : null);
-    internal string? ReportedDynamicMac => !Saved.IsStaticMac && Saved.HasReportedMac ? Saved.MacAddress : null;
+    internal string? ReportedDynamicMac => !Saved.IsStaticMac && Saved.HasReportedMac &&
+        NormalizeUnicastMac(Saved.MacAddress) != null ? Saved.MacAddress : null;
+
+    internal static string? NormalizeUnicastMac(string text)
+    {
+        string? mac = NetworkAddressUtility.NormalizeStaticMac(text);
+        if (mac == null || mac == "000000000000" || (Convert.ToByte(mac[..2], 16) & 1) != 0) return null;
+        return mac;
+    }
+
+    internal static VmNetworkAdapter? FindStaticMacOwner(IReadOnlyList<VmNetworkAdapter> adapters,
+        Guid switchId, string normalizedMac, Guid? exceptDeviceId) =>
+        adapters.FirstOrDefault(a => a.DeviceId != exceptDeviceId && a.IsConnected && a.SwitchId == switchId &&
+            a.IsStaticMac && NormalizeUnicastMac(a.MacAddress) == normalizedMac);
 
     internal void RestoreMac()
     {
@@ -101,7 +114,7 @@ internal sealed class VmNetworkPolicyDraft
 
     internal static string? SuggestStaticMac(IReadOnlyList<VmNetworkAdapter> adapters)
     {
-        var occupied = adapters.Select(a => NetworkAddressUtility.NormalizeStaticMac(a.MacAddress)).ToHashSet();
+        var occupied = adapters.Select(a => NormalizeUnicastMac(a.MacAddress)).ToHashSet();
         for (int offset = 0; offset < 256; offset++)
         {
             int tail = (0x0E + adapters.Count + offset) & 0xFF;
