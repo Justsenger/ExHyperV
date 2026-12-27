@@ -306,7 +306,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     private static (string Glyph, bool Fluent) DeviceGlyph(string type, string name) => type.Trim().ToUpperInvariant() switch
     {
         "DISPLAY" => ("\uF211", false),
-        "COMPUTEACCELERATOR" => ("\uEEA1", false),
+        "COMPUTEACCELERATOR" => (AppFonts.ComputeAcceleratorGlyph, false),
         "NET" or "NETCLIENT" => ("\uE839", false),
         "MODEM" => ("\uE701", false),
         "BLUETOOTH" => ("\uE702", false),

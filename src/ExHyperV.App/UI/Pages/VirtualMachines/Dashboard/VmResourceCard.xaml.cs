@@ -29,7 +29,7 @@ public sealed partial class VmResourceCard : UserControl
         set
         {
             Icon.Glyph = value;
-            Icon.FontSize = value is "\uF58E" or "\uEEA0" ? 24 : 22;
+            Icon.FontSize = value is "\uF58E" or "\uEEA0" or "\uE950" ? 24 : 22;
             Icon.RenderTransformOrigin = new Windows.Foundation.Point(.5, .5);
             Icon.RenderTransform = new Microsoft.UI.Xaml.Media.RotateTransform { Angle = value == "\uF58E" ? 90 : 0 };
             UnitText.Opacity = value == "\uEDA2" ? .6 : .8;

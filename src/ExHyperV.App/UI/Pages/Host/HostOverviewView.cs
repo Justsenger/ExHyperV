@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
@@ -23,7 +24,7 @@ internal sealed partial class HostOverviewView : UserControl
     [
         new(HostOverviewSection.Env, "Host_Tab_Env", "HostOverviewNav_Env", "\uE9D5"),
         new(HostOverviewSection.Cpu, "Overview_Cpu", "HostOverviewNav_Cpu", "\uF58E", Rotation: 90),
-        new(HostOverviewSection.Memory, "Overview_Memory", "HostOverviewNav_Mem", "\uEEA0"),
+        new(HostOverviewSection.Memory, "Overview_Memory", "HostOverviewNav_Mem", AppFonts.MemoryGlyph),
         new(HostOverviewSection.Gpu, "Overview_Gpu", "HostOverviewNav_Gpu", "\uF211"),
         new(HostOverviewSection.Npu, "Dash_Sub_Npu", "HostOverviewNav_Npu", IsNpuIcon: true),
         new(HostOverviewSection.Storage, "Host_Overview_Sub_Storage", "HostOverviewNav_Storage", "\uEDA2"),
@@ -61,7 +62,7 @@ internal sealed partial class HostOverviewView : UserControl
 
         AutomationProperties.SetAutomationId(subNav, "HostOverviewSubNav");
         subNav.Resources["ListViewItemCornerRadius"] = new CornerRadius(4);
-        subNav.ItemContainerTransitions.Clear();
+        subNav.ItemContainerTransitions = new TransitionCollection();
         foreach (var item in Items)
         {
             var row = new StackPanel

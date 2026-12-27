@@ -28,7 +28,7 @@
      <Grid MinHeight="38" Margin="8,0,12,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <FontIcon x:Name="Icon" FontFamily="Segoe Fluent Icons" FontSize="24" Margin="-5,0,12,0"/>
+       <FontIcon x:Name="Icon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="24" Margin="-5,0,12,0"/>
        <StackPanel VerticalAlignment="Center" Spacing="2"><TextBlock x:Name="Heading" FontSize="16"/><TextBlock x:Name="DescriptionText" FontSize="12" Opacity="0.6"/></StackPanel>
       </StackPanel>
       <StackPanel x:Name="ValuePanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

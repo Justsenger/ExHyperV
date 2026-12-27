@@ -86,7 +86,7 @@
                         <Button x:Name="AboutDocsButton" Height="42" CornerRadius="21" Padding="22,0" BorderThickness="1"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                                <FontIcon x:Name="AboutDocsIcon" FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="15"/>
+                                <FontIcon x:Name="AboutDocsIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE8A7;" FontSize="15"/>
                                 <TextBlock x:Name="AboutDocsLabel" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
@@ -103,14 +103,14 @@
                         <Button x:Name="AboutFeedbackButton" Height="42" CornerRadius="21" Padding="22,0" BorderThickness="1"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                                <FontIcon x:Name="AboutFeedbackIcon" FontFamily="Segoe Fluent Icons" Glyph="&#xE71B;" FontSize="15"/>
+                                <FontIcon x:Name="AboutFeedbackIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE71B;" FontSize="15"/>
                                 <TextBlock x:Name="AboutFeedbackLabel" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="AboutSponsorButton" Height="42" CornerRadius="21" Padding="22,0" BorderThickness="1"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                                <FontIcon x:Name="AboutSponsorIcon" FontFamily="Segoe Fluent Icons" Glyph="&#xEB52;" FontSize="15"/>
+                                <FontIcon x:Name="AboutSponsorIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xEB52;" FontSize="15"/>
                                 <TextBlock x:Name="AboutSponsorLabel" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>

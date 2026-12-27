@@ -153,7 +153,7 @@ public sealed partial class SettingsPage
             row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             row.Children.Add(new FontIcon
             {
-                FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 24,
+                FontFamily = AppFonts.SegoeFluent, FontSize = 24,
                 Glyph = item.Icon switch { "display" => "\uE7F4", "network" => "\uE968", "backup" => "\uE896", _ => "\uE74C" }
             });
             var copy = ModuleCopy(item.Name, item.Version, item.Description);
@@ -166,7 +166,7 @@ public sealed partial class SettingsPage
             get.VerticalAlignment = VerticalAlignment.Center;
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             content.Children.Add(Label(L10n.Get("Extension_Get")));
-            content.Children.Add(new FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 12, Glyph = "\uE8A7" });
+            content.Children.Add(new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 12, Glyph = "\uE8A7" });
             get.Content = content;
             AutomationProperties.SetAutomationId(get, "ext-get-" + item.SlotId);
             AutomationProperties.SetName(get, L10n.Get("Extension_Get") + " " + item.Name);
@@ -205,7 +205,7 @@ public sealed partial class SettingsPage
         head.RowDefinitions.Add(new() { Height = GridLength.Auto });
         stack.Children.Add(head);
         var icon = new Border { Height = 32, Width = 32, VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 24, Glyph = "\uE74C" } };
+            Child = new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 24, Glyph = "\uE74C" } };
         head.Children.Add(icon);
         if (m.IconHash is { } hash) iconTasks.Add(LoadIconAsync(icon, slot, hash, token));
 

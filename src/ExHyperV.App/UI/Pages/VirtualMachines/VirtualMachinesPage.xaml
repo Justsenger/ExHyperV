@@ -20,13 +20,13 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <FontIcon Grid.Column="0" Glyph="&#xE76C;" FontFamily="Segoe Fluent Icons" FontSize="10" Margin="2,0,6,0"
+                <FontIcon Grid.Column="0" Glyph="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Margin="2,0,6,0"
                           VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                           Visibility="{x:Bind IsCollapsed, Mode=OneWay}" />
-                <FontIcon Grid.Column="0" Glyph="&#xE70D;" FontFamily="Segoe Fluent Icons" FontSize="10" Margin="2,0,6,0"
+                <FontIcon Grid.Column="0" Glyph="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Margin="2,0,6,0"
                           VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                           Visibility="{x:Bind IsExpanded, Mode=OneWay}" />
-                <FontIcon Grid.Column="1" Glyph="&#xE8B7;" FontFamily="Segoe Fluent Icons" FontSize="13" Margin="0,0,6,0"
+                <FontIcon Grid.Column="1" Glyph="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0"
                           VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <TextBlock Grid.Column="2" FontSize="12.5" FontWeight="Medium" Text="{x:Bind Name, Mode=OneWay}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -79,7 +79,7 @@
                     <Grid Grid.Column="0">
                         <TextBox x:Name="SearchBox" MinHeight="32" FontSize="14" Padding="10,0,32,0" VerticalContentAlignment="Center"
                             Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <FontIcon Glyph="&#xE721;" FontFamily="Segoe Fluent Icons" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                        <FontIcon Glyph="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             IsHitTestVisible="False" Visibility="{x:Bind ViewModel.IsFilterEmpty, Mode=OneWay}" />
                     </Grid>

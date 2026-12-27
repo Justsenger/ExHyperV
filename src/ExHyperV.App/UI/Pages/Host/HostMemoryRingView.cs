@@ -337,7 +337,7 @@ internal sealed partial class HostMemoryRingView : UserControl
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var iconBox = CreateIconBox(ActualTheme, "\uEEA0");
+            var iconBox = CreateIconBox(ActualTheme, AppFonts.MemoryGlyph);
             Grid.SetColumn(iconBox, 0);
             head.Children.Add(iconBox);
 

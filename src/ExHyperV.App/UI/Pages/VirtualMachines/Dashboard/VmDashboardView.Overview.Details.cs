@@ -43,7 +43,7 @@ public sealed partial class VmDashboardView
         }
         else if (selectedOverviewKey == "mem")
         {
-            OverviewDetailIcon.Glyph = "\uEEA0";
+            OverviewDetailIcon.Glyph = AppFonts.MemoryGlyph;
             OverviewDetailTitle.FontSize = 18;
             OverviewDetailTitle.Text = L10n.Get("Overview_Memory");
             OverviewDetailSubtitle.Text = "";

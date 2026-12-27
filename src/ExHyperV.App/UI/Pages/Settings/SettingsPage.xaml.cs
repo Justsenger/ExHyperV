@@ -130,7 +130,7 @@ public sealed partial class SettingsPage : Page
     private static StackPanel IconLabel(string glyph, string text)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 16, Width = 18 });
+        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 16, Width = 18 });
         panel.Children.Add(new TextBlock { Text = text, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
         return panel;
     }

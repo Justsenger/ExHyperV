@@ -320,7 +320,7 @@ public sealed partial class VmAddView
             liveToggleButton.Visibility = Show(available);
             if (available)
             {
-                liveToggleIcon.Glyph = enabled ? "\uED1A" : "\uE7B3";
+                liveToggleIcon.Glyph = enabled ? AppFonts.HidePreviewGlyph : "\uE7B3";
                 liveToggleLabel.Text = T(enabled ? "Wizard_SimpleIcon" : "Wizard_LivePreview");
                 string tip = T(enabled ? "Wizard_ShowSimpleIconTip" : "Wizard_ShowLivePreviewTip");
                 ToolTipService.SetToolTip(liveToggleButton, tip);
