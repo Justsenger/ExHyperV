@@ -6,7 +6,12 @@ namespace ExHyperV.Services;
 
 internal sealed partial class HvRdpTransport
 {
+    private readonly InboundFileRequestGate inboundFiles = new();
     private volatile uint revision;
+
+    internal static long? TryToFileTime(DateTimeOffset? value) =>
+        value is { } time && time.UtcDateTime >= DateTime.FromFileTimeUtc(0) ? time.ToFileTime() : null;
+
     private uint remoteRevision;
     public bool SupportsStreamingFiles => session.Clipboard?.SupportsStreamingFiles == true;
 
@@ -29,10 +34,14 @@ internal sealed partial class HvRdpTransport
         };
         endpoint.FilesReceived += list =>
         {
-            var entries = list.Entries.Select(e => new ConsoleFileDescriptor(e.RelativePath, e.IsDirectory,
-                e.FileSize, e.LastWriteTimeUtc?.ToFileTime())).ToArray();
-            try { notify(13, ConsoleFileDescriptor.Encode(entries), remoteRevision, list.Epoch); }
-            catch (InvalidDataException) { /* Reject unsafe or inconsistent descriptor trees. */ }
+            try
+            {
+                var entries = list.Entries.Select(e => new ConsoleFileDescriptor(e.RelativePath, e.IsDirectory,
+                    e.FileSize, TryToFileTime(e.LastWriteTimeUtc))).ToArray();
+                notify(13, ConsoleFileDescriptor.Encode(entries), remoteRevision, list.Epoch);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
+            { /* Reject unsafe or inconsistent descriptor trees. */ }
         };
     }
 
@@ -92,19 +101,25 @@ internal sealed partial class HvRdpTransport
 
         revision = nextRevision;
         // Read the pinned selection on a worker, never on the protocol receive loop.
-        var ack = endpoint.AnnounceFilesAsync(entries, (index, size, offset, count, cancel) =>
-            Task.Run<byte[]?>(() => files.Read((uint)index, size ? 1u : 2u, offset, (uint)count), cancel), token);
-        _ = RelayAcknowledgementAsync(ack, nextRevision);
+        Task<bool> ack;
+        try
+        {
+            ack = endpoint.AnnounceFilesAsync(entries, (index, size, offset, count, cancel) =>
+                inboundFiles.ReadAsync(() => files.Read((uint)index, size ? 1u : 2u, offset, (uint)count), cancel), token);
+        }
+        catch (InvalidOperationException ex) { ack = Task.FromException<bool>(ex); }
+        _ = RelayAcknowledgementAsync(ack, nextRevision, notify);
         return true;
     }
 
-    private async Task RelayAcknowledgementAsync(Task<bool> ack, uint version)
+    internal static async Task RelayAcknowledgementAsync(Task<bool> ack, uint version, Action<uint, byte[], uint, uint> notify)
     {
         // The connection installs the pending announcement before releasing its lock.
         await Task.Yield();
         bool accepted;
         try { accepted = await ack.ConfigureAwait(false); }
-        catch (Exception ex) when (ex is OperationCanceledException or HvRdpProtocolException or ArgumentException or IOException)
+        catch (Exception ex) when (ex is OperationCanceledException or HvRdpProtocolException or ArgumentException or IOException
+            or ObjectDisposedException or InvalidOperationException)
         { accepted = false; }
         notify(15, [], version, accepted ? 1u : 0u);
     }

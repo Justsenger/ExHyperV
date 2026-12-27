@@ -28,7 +28,8 @@ internal sealed partial class ConsoleIpcSession
     private ulong maxRevokedLocalEpoch;
     private (ulong Generation, ulong Epoch, bool Accepted)? pendingFileAck;
     private (ulong Generation, ulong Epoch, ulong PasteId)? pendingPaste;
-    private readonly Queue<ExtOutboundItem> extOutboundQueue = [];
+    private readonly InboundFileRequestGate inboundFiles = new();
+    private readonly ExtOutboundBuffer extOutboundQueue = new();
     private TaskCompletionSource? extQueueSpaceWaiter;
 
     // Local (Host -> Guest) state
@@ -76,11 +77,30 @@ internal sealed partial class ConsoleIpcSession
         Clipboard != null &&
         ProviderInfo is { IsReady: true, CanRead: true };
 
-    private sealed record ExtOutboundItem(
+    internal sealed record ExtOutboundItem(
         IpcMessage Type,
         ulong Generation,
         ulong LocalEpochToMatch,
         Action<BinaryWriter> Write);
+
+    // Accessed only under gate. Check whole offers before revoking the previous clipboard.
+    internal sealed class ExtOutboundBuffer
+    {
+        private readonly Queue<ExtOutboundItem> items = [];
+        internal int Count => items.Count;
+        internal bool CanFit(int count) => count >= 0 && count <= ClipMaxOutboundItems - items.Count;
+        internal bool TryEnqueueExtOutboundLocked(ExtOutboundItem item)
+        {
+            if (!CanFit(1)) return false;
+            items.Enqueue(item);
+            return true;
+        }
+
+        internal bool TryDequeue([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ExtOutboundItem? item)
+            => items.TryDequeue(out item);
+
+        internal void Clear() => items.Clear();
+    }
 
     private sealed class GuestRichFormatSlot(uint localId, uint wireId, string? name, int totalBytes)
     {
@@ -358,9 +378,7 @@ internal sealed partial class ConsoleIpcSession
             reqId = ++nextRemoteReqId;
             if (reqId == 0) reqId = ++nextRemoteReqId;
             generation = control.Generation;
-            remoteReads.Add(reqId, new PendingRemoteRead(epoch, index, flags, offset, length, tcs));
-
-            extOutboundQueue.Enqueue(new ExtOutboundItem(
+            if (!extOutboundQueue.TryEnqueueExtOutboundLocked(new ExtOutboundItem(
                 IpcMessage.ClipboardFileRequest,
                 generation,
                 0,
@@ -373,7 +391,8 @@ internal sealed partial class ConsoleIpcSession
                     w.Write(flags);
                     w.Write(offset);
                     w.Write(length);
-                }));
+                }))) throw new IOException("The file clipboard queue is full.");
+            remoteReads.Add(reqId, new PendingRemoteRead(epoch, index, flags, offset, length, tcs));
             EnsureExtWriterLocked();
         }
 
@@ -418,6 +437,9 @@ internal sealed partial class ConsoleIpcSession
         if (clipboard.Formats.Count > 0 && accepted.Count == 0)
             return false;
 
+        int batchCount = 1 + accepted.Sum(x => (x.Data.Length + ClipMaxSliceBytes - 1) / ClipMaxSliceBytes);
+        if (!extOutboundQueue.CanFit(batchCount)) return false;
+
         var oldLocal = localFiles;
         var oldAnnounce = localAnnouncementTcs;
         var oldPaste = pasteInFlight?.Tcs;
@@ -438,7 +460,7 @@ internal sealed partial class ConsoleIpcSession
         PurgeObsoleteExtQueueLocked();
 
         var snapshot = accepted.Select(x => (x.LocalId, x.WireId, x.Name, Bytes: x.Data.ToArray())).ToArray();
-        extOutboundQueue.Enqueue(new ExtOutboundItem(
+        extOutboundQueue.TryEnqueueExtOutboundLocked(new ExtOutboundItem(
             IpcMessage.ClipboardRichAnnounce,
             generation,
             epoch,
@@ -464,7 +486,7 @@ internal sealed partial class ConsoleIpcSession
                 int capturedLen = take;
                 uint wireId = item.WireId;
                 byte[] buf = item.Bytes;
-                extOutboundQueue.Enqueue(new ExtOutboundItem(
+                extOutboundQueue.TryEnqueueExtOutboundLocked(new ExtOutboundItem(
                     IpcMessage.ClipboardRichSlice,
                     generation,
                     epoch,
@@ -730,40 +752,27 @@ internal sealed partial class ConsoleIpcSession
                     (flags == 2u && length is < 0 or > ClipMaxSliceBytes))
                     throw new IpcFailure(IpcFailure.Incompatible);
 
-                ConsoleLocalFiles? pinnedSource = null;
-                uint immediateErr = 0;
                 lock (gate)
                 {
-                    if (!ExtendedFileChannelUsableLocked || generation != control.Generation)
-                        return;
-                    if (epoch != activeLocalEpoch || localFiles == null)
-                        immediateErr = 1u; // Expired
-                    else
-                        pinnedSource = localFiles;
-                }
-
-                if (immediateErr != 0)
-                {
-                    lock (gate)
+                    if (!ExtendedFileChannelUsableLocked || generation != control.Generation) return;
+                    var source = localFiles;
+                    if (epoch != activeLocalEpoch || source == null)
                     {
-                        extOutboundQueue.Enqueue(new ExtOutboundItem(
-                            IpcMessage.ClipboardFileResponse,
-                            generation,
-                            0,
-                            w =>
-                            {
-                                w.Write(generation);
-                                w.Write(epoch);
-                                w.Write(reqId);
-                                w.Write(immediateErr);
-                                w.Write(0);
-                            }));
-                        EnsureExtWriterLocked();
+                        QueueHostFileResponseLocked(generation, epoch, reqId, 1u, []);
+                        return;
                     }
-                    return;
-                }
+                    if (!inboundFiles.TryEnter())
+                    {
+                        QueueHostFileResponseLocked(generation, epoch, reqId, 4u, []);
+                        return;
+                    }
 
-                ThreadPool.QueueUserWorkItem(_ => ReplyToHostFileRequest(pinnedSource!, generation, epoch, reqId, fileIndex, flags, offset, length));
+                    _ = Task.Run(() =>
+                    {
+                        try { ReplyToHostFileRequest(source, generation, epoch, reqId, fileIndex, flags, offset, length); }
+                        finally { inboundFiles.Exit(); }
+                    });
+                }
                 break;
             }
             case IpcMessage.ClipboardFileResponse:
@@ -875,22 +884,30 @@ internal sealed partial class ConsoleIpcSession
                 if (errCode == 0) errCode = 2u; // Revoked/Expired
             }
 
-            byte[] payload = errCode == 0 && data != null ? data : [];
-            extOutboundQueue.Enqueue(new ExtOutboundItem(
-                IpcMessage.ClipboardFileResponse,
-                generation,
-                errCode == 0 ? epoch : 0,
-                w =>
-                {
-                    w.Write(generation);
-                    w.Write(epoch);
-                    w.Write(reqId);
-                    w.Write(errCode);
-                    w.Write(payload.Length);
-                    if (payload.Length > 0) w.Write(payload);
-                }));
-            EnsureExtWriterLocked();
+            QueueHostFileResponseLocked(generation, epoch, reqId, errCode, data ?? []);
         }
+    }
+
+    private void QueueHostFileResponseLocked(ulong generation, ulong epoch, ulong reqId, uint error, byte[] payload)
+    {
+        if (!extOutboundQueue.TryEnqueueExtOutboundLocked(new ExtOutboundItem(
+            IpcMessage.ClipboardFileResponse, generation, error == 0 ? epoch : 0,
+            w =>
+            {
+                w.Write(generation);
+                w.Write(epoch);
+                w.Write(reqId);
+                w.Write(error);
+                w.Write(payload.Length);
+                if (payload.Length > 0) w.Write(payload);
+            })))
+        {
+            // As in Queue(), fail the channel if even a mandatory reply cannot be delivered.
+            CoreDiagnostics.Report("ConsoleIpcClipboardQueueFull", TraceEventType.Warning);
+            pipe?.Dispose();
+            return;
+        }
+        EnsureExtWriterLocked();
     }
 
     private async Task EnqueueExtOutboundAsync(ExtOutboundItem item, CancellationToken token)
@@ -906,9 +923,8 @@ internal sealed partial class ConsoleIpcSession
                      (item.LocalEpochToMatch != activeLocalEpoch || item.LocalEpochToMatch <= maxRevokedLocalEpoch)))
                     throw new OperationCanceledException(token);
 
-                if (extOutboundQueue.Count < ClipMaxOutboundItems)
+                if (extOutboundQueue.TryEnqueueExtOutboundLocked(item))
                 {
-                    extOutboundQueue.Enqueue(item);
                     EnsureExtWriterLocked();
                     return;
                 }
@@ -1034,11 +1050,11 @@ internal sealed partial class ConsoleIpcSession
         int n = extOutboundQueue.Count;
         for (int i = 0; i < n; i++)
         {
-            var item = extOutboundQueue.Dequeue();
+            if (!extOutboundQueue.TryDequeue(out var item)) break;
             if (item.LocalEpochToMatch == 0 ||
                 (item.LocalEpochToMatch == activeLocalEpoch && item.LocalEpochToMatch > maxRevokedLocalEpoch))
             {
-                extOutboundQueue.Enqueue(item);
+                extOutboundQueue.TryEnqueueExtOutboundLocked(item);
             }
         }
         if (extOutboundQueue.Count < ClipMaxOutboundItems && extQueueSpaceWaiter != null)

@@ -512,6 +512,7 @@ internal static class ConsoleConnectionChecks
         check(BinaryPrimitives.ReadUInt16LittleEndian(pointer[0].Bytes.AsSpan(4)) == 10 &&
             BinaryPrimitives.ReadInt16LittleEndian(pointer[1].Bytes.AsSpan(6)) == -120,
             "Console pointer payload preserves the right-button down and negative wheel direction");
+        check(connection.SendKey(30, false, true), "Press the key before testing a rejected release");
         backend.Native.AcceptInput = false;
         int sentBeforeRelease = backend.Native.Sent.Count;
         check(connection.SendKey(30, false, false) && backend.Native.Sent.Count == sentBeforeRelease, "Console accepts a refused release into the bounded retry queue");
@@ -631,6 +632,7 @@ internal static class ConsoleConnectionChecks
         var backend = new FakeBackend();
         await using var connection = new HvRdpConsoleConnection(Options(), true, backend);
         await Start(connection, backend);
+        check(connection.SendKey(30, false, true), "Admit the press before racing its release with disconnect");
         backend.Native.DelaySend = true;
         var sending = Task.Run(() => connection.SendKey(30, false, false));
         await backend.Native.SendEntered.Task.WaitAsync(Timeout);
@@ -895,7 +897,7 @@ internal static class ConsoleConnectionChecks
         public void Stop() { Interlocked.Increment(ref Stops); if (!owner.DelayExit) Exit.Set(); }
         public bool Send(uint kind, ReadOnlySpan<byte> payload)
         {
-            SendEntered.TrySetResult(true);
+            if (DelaySend) SendEntered.TrySetResult(true);
             if (DelaySend && !SendRelease.Wait(Timeout)) throw new TimeoutException("Mock send did not unblock");
             if (Disposals != 0) SendAfterDisposal = true;
             if (!AcceptInput) return false;

@@ -112,7 +112,11 @@ internal sealed class ConsoleIpcChannel : IDisposable
             var reader = new IpcReader(packet.Body);
             if (packet.Type == IpcMessage.Error)
             {
-                using (reader) throw new IpcFailure(reader.ReadUInt32());
+                using (reader)
+                {
+                    if (packet.Body.Length < 4) throw new IpcFailure(IpcFailure.Incompatible);
+                    throw new IpcFailure(reader.ReadUInt32());
+                }
             }
             return reader;
         }
@@ -189,7 +193,7 @@ internal sealed class ConsoleIpcChannel : IDisposable
                     using var hello = new IpcReader(packet.Body);
                     Instance = hello.Id();
                     Features = hello.ReadUInt64();
-                    if (hello.String() != slotId || Instance == Guid.Empty || (offered != 0 && (Features & 1ul) == 0) || (Features & ~offered) != 0)
+                    if (!string.Equals(hello.String(), slotId, StringComparison.OrdinalIgnoreCase) || Instance == Guid.Empty || (offered != 0 && (Features & 1ul) == 0) || (Features & ~offered) != 0)
                         throw new IpcFailure(IpcFailure.Incompatible);
                 }
                 if (!request.Completion.TrySetResult(packet)) throw new IpcFailure(IpcFailure.Incompatible);

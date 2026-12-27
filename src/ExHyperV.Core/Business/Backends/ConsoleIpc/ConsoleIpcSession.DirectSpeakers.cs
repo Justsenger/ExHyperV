@@ -56,31 +56,17 @@ internal sealed partial class ConsoleIpcSession
         {
             byte* head = (byte*)view.DangerousGetHandle();
             WaitHandle[] wake = [stopRead, ready];
-            while (WaitHandle.WaitAny(wake) == 1)
+            bool Deliver(ConsoleAudioPacket packet)
             {
-                long tail = Volatile.Read(ref *(long*)head);
-                if (tail < cursor || tail > long.MaxValue / 2 || tail - cursor > slots ||
-                    Volatile.Read(ref *(long*)(head + 8)) != 0) return;
-                while (cursor < tail)
-                {
-                    long expected = (cursor + 1) * 2;
-                    byte* slot = head + 64 + cursor % slots * stride;
-                    if (Volatile.Read(ref *(long*)slot) != expected) return;
-                    var format = new ConsoleAudioFormat(*(int*)(slot + 8), *(int*)(slot + 12),
-                        (ConsoleAudioSampleFormat)(*(int*)(slot + 16)));
-                    int length = *(int*)(slot + 20);
-                    long ticks = *(long*)(slot + 24);
-                    if (!ConsolePayload.TryGetAudioFrameAlignment(format, out int alignment) ||
-                        ticks < 0 || length <= 0 || length > stride - 32 || length % alignment != 0)
-                        return;
-                    var packet = new ConsoleAudioPacket(format, new ReadOnlySpan<byte>(slot + 32, length), ++cursor, TimeSpan.FromTicks(ticks));
-                    Thread.MemoryBarrier();
-                    if (Volatile.Read(ref *(long*)slot) != expected || Volatile.Read(ref *(long*)(head + 8)) != 0) return;
-                    lock (gate)
-                        if (speakerStop != stopRead || stopping || !control.CanView || SessionGrant.IsCancellationRequested || !outputAvailable) return;
-                    Raise(AudioReceived, packet);
-                }
+                lock (gate)
+                    if (speakerStop != stopRead || stopping || !control.CanView || SessionGrant.IsCancellationRequested || !outputAvailable)
+                        return false;
+                Raise(AudioReceived, packet);
+                return true;
             }
+
+            while (WaitHandle.WaitAny(wake) == 1)
+                if (!ConsumeSpeakerFrames(head, slots, stride, ref cursor, Deliver)) return;
         }
         finally
         {
@@ -92,5 +78,47 @@ internal sealed partial class ConsoleIpcSession
             view.Dispose(); ready.Dispose(); stopRead.Dispose();
             if (ended) Raise(OutputAvailability, false);
         }
+    }
+
+    internal static unsafe bool ConsumeSpeakerFrames(byte* head, int slots, int stride,
+        ref long cursor, Func<ConsoleAudioPacket, bool> deliver)
+    {
+        bool CanRead(long published, long position) =>
+            published >= position && published <= long.MaxValue / 2 && published - position <= slots &&
+            Volatile.Read(ref *(long*)(head + 8)) == 0;
+
+        long tail = Volatile.Read(ref *(long*)head);
+        if (!CanRead(tail, cursor)) return false;
+        while (cursor < tail)
+        {
+            long expected = (cursor + 1) * 2;
+            byte* slot = head + 64 + cursor % slots * stride;
+            ConsoleAudioPacket? packet = null;
+            if (Volatile.Read(ref *(long*)slot) == expected)
+            {
+                var format = new ConsoleAudioFormat(*(int*)(slot + 8), *(int*)(slot + 12),
+                    (ConsoleAudioSampleFormat)(*(int*)(slot + 16)));
+                int length = *(int*)(slot + 20);
+                long ticks = *(long*)(slot + 24);
+                if (ConsolePayload.TryGetAudioFrameAlignment(format, out int alignment) &&
+                    ticks >= 0 && length > 0 && length <= stride - 32 && length % alignment == 0)
+                    packet = new ConsoleAudioPacket(format, new ReadOnlySpan<byte>(slot + 32, length), cursor + 1, TimeSpan.FromTicks(ticks));
+
+                // A malformed header is terminal only when both commit reads agree.
+                Thread.MemoryBarrier();
+                if (Volatile.Read(ref *(long*)slot) == expected)
+                {
+                    if (packet == null || !CanRead(Volatile.Read(ref *(long*)head), cursor)) return false;
+                    cursor++;
+                    if (!deliver(packet)) return false;
+                    continue;
+                }
+            }
+
+            // A torn slot consumes one sequence, without terminating the subscription.
+            if (!CanRead(Volatile.Read(ref *(long*)head), cursor)) return false;
+            cursor++;
+        }
+        return true;
     }
 }

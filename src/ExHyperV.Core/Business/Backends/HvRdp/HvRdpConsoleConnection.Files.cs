@@ -5,6 +5,7 @@ namespace ExHyperV.Services;
 
 internal sealed partial class HvRdpConsoleConnection : IConsoleRemoteFileSource
 {
+    private readonly InboundFileRequestGate inboundFiles = new();
     private ConsoleLocalFiles? localFiles;
     private ConsoleRemoteFiles? remoteFiles;
     private TaskCompletionSource<bool>? announcement;
@@ -118,7 +119,16 @@ internal sealed partial class HvRdpConsoleConnection : IConsoleRemoteFileSource
                 case 12 when data.Length == 28:
                     // At most 32 requests can be outstanding. Disk IO runs outside both transport locks.
                     var source = a == clipboardRevision ? localFiles : null;
-                    _ = Task.Run(() => ReplyToFileRequest(source, a, data));
+                    if (source == null || !inboundFiles.TryEnter())
+                    {
+                        ReplyToFileRequest(null, a, data);
+                        break;
+                    }
+                    _ = Task.Run(() =>
+                    {
+                        try { ReplyToFileRequest(source, a, data); }
+                        finally { inboundFiles.Exit(); }
+                    });
                     break;
                 case 13 when a == clipboardRevision && b == remoteFileEpoch:
                     ConsoleFileDescriptor[] entries;

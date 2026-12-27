@@ -9,6 +9,8 @@ internal delegate bool ConsoleInputSender(uint kind, ReadOnlySpan<byte> payload)
 internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
 {
     internal const int MaxSequenceLength = 128;
+    internal const int MaxHeadRetries = 8;
+    private int headRetries;
     private readonly Queue<Command> pending = new();
     private readonly HashSet<int> pressed = new();
     private ushort pointerX, pointerY;
@@ -55,6 +57,8 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
     private bool Submit(Command command)
     {
         Flush();
+        if (command.IsRelease && !pressed.Contains(command.Identity) &&
+            !pending.Any(item => item.Down && item.Identity == command.Identity)) return false;
         if (pending.Count == 0 && TrySend(command)) return true;
         if (!command.IsRelease) return false;
         // At most one trailing release per key/button, in addition to a sequence
@@ -96,6 +100,7 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
     {
         // Explicit focus loss ends the gesture; discard its not-yet-sent presses.
         pending.Clear();
+        headRetries = 0;
         foreach (int id in pressed.Order())
             pending.Enqueue(id >= 1024 ? new(9, (ushort)(id - 1024), false, false)
                 : relativeButtons.Contains(id) ? new(10, (ushort)(id - 512), false, false)
@@ -106,10 +111,20 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
 
     internal void Flush()
     {
-        while (pending.TryPeek(out var next) && TrySend(next)) pending.Dequeue();
+        while (pending.TryPeek(out var next))
+        {
+            if (!TrySend(next))
+            {
+                if (++headRetries < MaxHeadRetries) return;
+                pressed.Remove(next.Identity);
+                relativeButtons.Remove(next.Identity);
+            }
+            pending.Dequeue();
+            headRetries = 0;
+        }
     }
 
-    internal void Clear() { pending.Clear(); pressed.Clear(); relativeButtons.Clear(); }
+    internal void Clear() { headRetries = 0; pending.Clear(); pressed.Clear(); relativeButtons.Clear(); }
 
     // Preserve the existing eight-byte payload and down bit. Byte five carries extension flags.
     private static void WriteButtonAndWheel(Span<byte> data, Command command)

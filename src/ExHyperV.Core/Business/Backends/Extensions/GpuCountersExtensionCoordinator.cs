@@ -166,8 +166,8 @@ internal sealed class ProcessGpuCountersExtensionTransport : IGpuCountersExtensi
         };
 
         string auth = root.TryGetProperty("authorization", out var aProp) && aProp.ValueKind == JsonValueKind.String
-            ? (aProp.GetString() ?? "granted")
-            : "granted";
+            ? (aProp.GetString() ?? "unknown")
+            : "unknown";
         int guestBuild = root.TryGetProperty("guestBuild", out var bProp) && bProp.ValueKind == JsonValueKind.Number && bProp.TryGetInt32(out int bVal)
             ? bVal
             : 0;
@@ -182,6 +182,12 @@ internal sealed class ProcessGpuCountersExtensionTransport : IGpuCountersExtensi
         string? msg = root.TryGetProperty("message", out var msgProp) && msgProp.ValueKind == JsonValueKind.String
             ? msgProp.GetString()
             : null;
+
+        if (outcome == GpuCountersOutcome.Completed && !string.Equals(auth, "granted", StringComparison.OrdinalIgnoreCase))
+        {
+            return new GpuCountersExecutionResult(GpuCountersOutcome.Unknown, "unknown", guestBuild, guestArch,
+                false, origBackedUp, "EXT-AUTH-MISMATCH", "Extension reported completion without granted authorization.");
+        }
 
         return new GpuCountersExecutionResult(outcome, auth, guestBuild, guestArch, installed, origBackedUp, diag, msg);
     }

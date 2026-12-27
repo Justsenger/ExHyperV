@@ -134,12 +134,13 @@ internal sealed partial class ConsoleIpcSession
         lock (gate)
         {
             if (!CanWrite(ConsoleCapabilities.Clipboard) || !ProviderInfo.IsReady || !ProviderInfo.CanWrite) return false;
-            if (extendedClipboardReady) return SetExtendedClipboardLocked(clipboard);
             if (clipboard.Formats.Any(f => f.Id == 17 || f.Name == "Rich Text Format"))
             {
+                CoreDiagnostics.Report("ConsoleIpcClipboardFormatDropped", TraceEventType.Verbose);
                 clipboard = new(clipboard.Formats.Where(f => f.Id != 17 && f.Name != "Rich Text Format").ToArray());
                 if (clipboard.Formats.Count == 0) return false;
             }
+            if (extendedClipboardReady) return SetExtendedClipboardLocked(clipboard);
             if (clipboard.Formats.Count > 256 || clipboard.Formats.Sum(f => (long)f.Data.Length + 12 + ConsoleIpcWire.Utf8.GetByteCount(f.Name ?? "")) > ConsoleIpcWire.Limit - 64) return false;
             ulong generation = control.Generation;
             return Queue(IpcMessage.SetClipboard, w =>

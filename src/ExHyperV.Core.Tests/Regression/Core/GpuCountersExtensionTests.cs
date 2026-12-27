@@ -11,6 +11,19 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class GpuCountersExtensionTests
 {
+    [TestMethod]
+    [DataRow("")]
+    [DataRow(",\"authorization\":\"denied\"")]
+    [DataRow(",\"authorization\":true")]
+    public void CompletionRequiresExplicitGrantedAuthorization(string field)
+    {
+        using var doc = JsonDocument.Parse($$"""{"protocolVersion":1,"operationId":"op","outcome":"completed","installed":true{{field}}}""");
+        var result = ProcessGpuCountersExtensionTransport.ParseFinalEnvelope(doc.RootElement, "op");
+        Assert.AreEqual(GpuCountersOutcome.Unknown, result.Outcome);
+        Assert.IsFalse(result.Installed);
+        Assert.AreEqual("EXT-AUTH-MISMATCH", result.DiagnosticId);
+    }
+
     private sealed class StubDiscovery(IReadOnlyList<ExtensionSlotRegistration> slots) : ExtensionSlotDiscovery
     {
         internal override IReadOnlyList<ExtensionSlotRegistration> Discover() => slots;

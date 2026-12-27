@@ -227,6 +227,8 @@ the configured fallback policy. Mode 98 excludes per-frame pipe notifications.
 | 44 | InputPointer | input prefix, x:u16, y:u16, button:i32, down:flag, wheel:i16. |
 | 45 | ReleaseAllInputs | input prefix. |
 
+Extended clipboard (Hello bit 14) supports four formats. Text uses CF_UNICODETEXT (13), DIB uses CF_DIB (8), HTML uses the registered name `HTML Format` (slice ID 0x48544D01), and PNG uses `PNG` (slice ID 0x504E4701). Neither this feature nor the base clipboard negotiates CF_DIBV5 (17) or Rich Text Format. Clients omit those entries before sending, report `ConsoleIpcClipboardFormatDropped` locally without clipboard contents, and reject a nonempty offer if filtering leaves no formats.
+
 Input prefix is generation:u64, sequence:u64. Input messages are client notifications. Reject stale generations and non-increasing input sequences, including delayed releases. Release keys held by the old owner at handoff or disconnection. Reject new input during close. Audio format is sampleRate, channelCount, sampleFormat (0 signed little-endian 16-bit PCM, 1 little-endian float32). Limit packets to 1 MiB of complete interleaved sample frames, 1 through 32 channels, rates up to 384000 Hz. Time fields in ticks count 100 ns intervals.
 
 ## Directed resources

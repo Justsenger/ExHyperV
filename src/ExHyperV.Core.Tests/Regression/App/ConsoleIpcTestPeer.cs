@@ -31,6 +31,8 @@ internal sealed partial class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposa
     internal Task SessionClosed => sessionLoop;
     internal int Verified, CpuSwitches;
     internal bool Gpu;
+    internal string HelloSlot { get; init; } = "console";
+    internal int? HelloErrorBytes { get; init; }
     internal bool DirectCpu { get; init; }
     internal ulong DirectFeatures { get; init; }
     internal Func<(bool Accepted, ulong Generation)>? TakeControlHandler { get; set; }
@@ -126,6 +128,11 @@ internal sealed partial class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposa
                 switch (p.Type)
                 {
                     case IpcMessage.Hello:
+                        if (HelloErrorBytes is int length)
+                        {
+                            await Write(stream, ConsoleIpcWire.Encode(IpcMessage.Error, p.Request, p.Session, w => w.Write(new byte[length])));
+                            continue;
+                        }
                         ulong selected = 3;
                         using (var hello = new IpcReader(p.Body))
                         {
@@ -136,7 +143,7 @@ internal sealed partial class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposa
                             if (dedicated && DirectCpu) selected |= offered & ConsoleIpcWire.DirectCpuFrames;
                             if (dedicated) selected |= offered & DirectFeatures;
                         }
-                        reply = w => { w.Write(instance.ToByteArray()); w.Write(selected); w.Text("console"); };
+                        reply = w => { w.Write(instance.ToByteArray()); w.Write(selected); w.Text(HelloSlot); };
                         break;
                     case IpcMessage.InspectSnapshot:
                         await SnapshotReply.WaitAsync(stop.Token);
