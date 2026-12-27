@@ -31,7 +31,7 @@ public sealed partial class ConsoleWindow : Window
     private long connectRequestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
     private readonly ThemeSettings theme;
     private readonly OverlappedPresenter windowed;
-    private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private Task switchWork = Task.CompletedTask;
     private ConsoleFileDropHost? fileDropHost;
     private bool droppingFiles;
@@ -742,6 +742,8 @@ public sealed partial class ConsoleWindow : Window
         CapsuleSep.Background = highContrast
             ? ThemeHelper.ThemeBrush(Root.ActualTheme, "DividerStrokeColorDefaultBrush")
             : new SolidColorBrush(light ? Windows.UI.Color.FromArgb(34, 0, 0, 0) : Windows.UI.Color.FromArgb(46, 255, 255, 255));
+        CapsuleGripIcon.Foreground = fgBrush;
+        CapsuleGripIcon.Opacity = highContrast ? 1.0 : 0.6;
     }
 
     private void SyncNativeTheme() => NativeTheme.Sync(
@@ -875,8 +877,13 @@ public sealed partial class ConsoleWindow : Window
         Diagnostics.AppDiagnostics.Write("Console", "FullscreenChanged", $"value={value} fixed={fixedLabel} manual={manualWindowSize} client={AppWindow.ClientSize.Width}x{AppWindow.ClientSize.Height} viewport={Math.Round(Viewport.ActualWidth * scale)}x{Math.Round(Viewport.ActualHeight * scale)}");
         if (value) Pin.Focus(FocusState.Programmatic);
         else Fullscreen.Focus(FocusState.Programmatic);
-        capsuleTimer.Stop();
-        if (value && !pinned) capsuleTimer.Start();
+        if (!value) ResetCapsuleTransientState();
+        else
+        {
+            capsuleTimer.Stop();
+            capsuleOutsideTicks = 0;
+            if (!pinned) capsuleTimer.Start();
+        }
         Render();
     }
 
@@ -884,17 +891,20 @@ public sealed partial class ConsoleWindow : Window
     {
         pinned = !pinned;
         capsuleTimer.Stop();
-        if (!pinned) capsuleTimer.Start();
+        capsuleOutsideTicks = 0;
+        if (!pinned && fullscreen && capsuleOpenMenus == 0) capsuleTimer.Start();
         _ = Appearance.Set(Appearance.Settings with { ConsoleFullscreenBarPinned = pinned });
         Render();
     }
 
     private void OnRootPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!fullscreen || pinned || capsuleDragging) return;
+        if (!fullscreen || pinned || capsuleDragging || capsuleOpenMenus > 0) return;
         bool visible = Capsule.Visibility == Visibility.Visible;
-        // Dragging something inside the guest along the top edge must not reveal the bar.
-        if (!visible && (capturedPointer != null || !IsInCapsuleZone(e.GetCurrentPoint(Viewport).Position))) return;
+        var pos = e.GetCurrentPoint(Viewport).Position;
+        // Dragging something inside the guest or locking relative mouse must not reveal the bar.
+        if (!visible && (capturedPointer != null || relativeMouseActive || !IsInCapsuleZone(pos))) return;
+        if (!visible || IsInCapsuleZone(pos)) capsuleOutsideTicks = 0;
         Capsule.Visibility = Visibility.Visible;
         // The timer polls the cursor and hides the bar once it has left the bar area.
         if (!capsuleTimer.IsEnabled) capsuleTimer.Start();

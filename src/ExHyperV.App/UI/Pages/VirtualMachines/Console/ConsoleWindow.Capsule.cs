@@ -3,6 +3,7 @@ using ExHyperV.App.UI.Shared.Appearance;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
@@ -20,11 +21,14 @@ public sealed partial class ConsoleWindow
     private const double CapsuleRevealHeight = 2;
     private const double CapsuleKeepMargin = 8;
     private const double CapsuleHeight = 36;
+    private const double CapsuleDragThreshold = 4;
+    private const int CapsuleHideTicks = 2;
     private static readonly int[] CapsuleOpacities = [100, 80, 60, 40, 20];
     private readonly TranslateTransform capsuleShift = new();
     private double capsuleWidth = 180;
     private double capsuleDragOrigin, capsuleDragShift;
-    private bool capsuleHovered, capsuleDragging;
+    private int capsuleOpenMenus, capsuleOutsideTicks;
+    private bool capsuleHovered, capsuleGripPressed, capsuleDragging;
 
     private double CapsuleRange => Math.Max(0, (Viewport.ActualWidth - capsuleWidth) / 2);
 
@@ -40,19 +44,95 @@ public sealed partial class ConsoleWindow
             ApplyCapsulePosition();
         };
         Viewport.SizeChanged += (_, _) => ApplyCapsulePosition();
-        Capsule.PointerEntered += (_, _) => { capsuleHovered = true; ApplyCapsuleOpacity(); };
+        Capsule.PointerEntered += (_, _) => { capsuleHovered = true; capsuleOutsideTicks = 0; ApplyCapsuleOpacity(); };
         Capsule.PointerExited += (_, _) => { capsuleHovered = false; ApplyCapsuleOpacity(); };
         CapsuleGrip.PointerPressed += OnGripPressed;
         CapsuleGrip.PointerMoved += OnGripMoved;
         CapsuleGrip.PointerReleased += (_, e) => { EndCapsuleDrag(); CapsuleGrip.ReleasePointerCapture(e.Pointer); };
         CapsuleGrip.PointerCaptureLost += (_, _) => EndCapsuleDrag();
-        CapsuleGrip.DoubleTapped += (_, e) => { e.Handled = true; SaveCapsulePosition(0); };
+        CapsuleGrip.DoubleTapped += (_, e) =>
+        {
+            e.Handled = true;
+            capsuleGripPressed = false;
+            capsuleDragging = false;
+            SaveCapsulePosition(0);
+            ApplyCapsuleOpacity();
+        };
         capsuleTimer.Tick += (_, _) =>
         {
-            if (KeepCapsuleOpen()) return;
+            if (KeepCapsuleOpen())
+            {
+                capsuleOutsideTicks = 0;
+                return;
+            }
+            if (++capsuleOutsideTicks < CapsuleHideTicks) return;
             capsuleTimer.Stop();
+            capsuleOutsideTicks = 0;
             capsuleHovered = false;
             Capsule.Visibility = Visibility.Collapsed;
+            ApplyCapsuleOpacity();
+        };
+    }
+
+    private void SyncCapsulePin()
+    {
+        bool desired = Appearance.Settings.ConsoleFullscreenBarPinned;
+        if (pinned == desired) return;
+        pinned = desired;
+        capsuleTimer.Stop();
+        capsuleOutsideTicks = 0;
+        if (fullscreen)
+        {
+            if (pinned) Capsule.Visibility = Visibility.Visible;
+            else if (capsuleOpenMenus == 0 && Capsule.Visibility == Visibility.Visible) capsuleTimer.Start();
+        }
+    }
+
+    private void ResetCapsuleTransientState()
+    {
+        capsuleTimer.Stop();
+        capsuleOutsideTicks = 0;
+        capsuleHovered = false;
+        capsuleGripPressed = false;
+        capsuleDragging = false;
+        ApplyCapsuleOpacity();
+    }
+
+    private bool IsCapsuleElement(DependencyObject? element)
+    {
+        for (var current = element; current != null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, Capsule)) return true;
+        }
+        return false;
+    }
+
+    private void TrackCapsuleFlyout(FlyoutBase flyout, FrameworkElement anchor)
+    {
+        if (!IsCapsuleElement(anchor)) return;
+        bool counted = false;
+        flyout.Opened += (_, _) =>
+        {
+            if (counted) return;
+            counted = true;
+            capsuleOpenMenus++;
+            capsuleOutsideTicks = 0;
+            capsuleTimer.Stop();
+            ApplyCapsuleOpacity();
+        };
+        flyout.Closed += (_, _) =>
+        {
+            if (counted)
+            {
+                counted = false;
+                capsuleOpenMenus = Math.Max(0, capsuleOpenMenus - 1);
+            }
+            ApplyCapsuleOpacity();
+            if (fullscreen && !pinned && capsuleOpenMenus == 0 && Capsule.Visibility == Visibility.Visible && !capsuleTimer.IsEnabled)
+            {
+                capsuleOutsideTicks = 0;
+                capsuleTimer.Start();
+            }
         };
     }
 
@@ -67,7 +147,7 @@ public sealed partial class ConsoleWindow
 
     private bool KeepCapsuleOpen()
     {
-        if (capsuleDragging) return true;
+        if (capsuleDragging || capsuleOpenMenus > 0) return true;
         if (Root.XamlRoot is not { } xamlRoot) return false;
         if (VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Any(popup => popup.IsOpen)) return true;
         if (!ConsoleRelativeMouseHost.TryGetCursorScreenPos(out int sx, out int sy) ||
@@ -83,12 +163,14 @@ public sealed partial class ConsoleWindow
         capsuleShift.X = double.IsFinite(position) ? Math.Round(Math.Clamp(position, -1, 1) * CapsuleRange) : 0;
     }
 
-    private void ApplyCapsuleOpacity() => Capsule.Opacity = capsuleHovered || capsuleDragging
+    private void ApplyCapsuleOpacity() => Capsule.Opacity = capsuleHovered || capsuleDragging || capsuleOpenMenus > 0
         ? 1 : Math.Clamp(Appearance.Settings.ConsoleFullscreenBarOpacity, CapsuleOpacities[^1], 100) / 100.0;
 
     private void SaveCapsulePosition(double position)
     {
-        _ = Appearance.Set(Appearance.Settings with { ConsoleFullscreenBarPosition = Math.Round(position, 4) });
+        double normalized = double.IsFinite(position) ? Math.Round(Math.Clamp(position, -1, 1), 4) : 0;
+        if (Appearance.Settings.ConsoleFullscreenBarPosition != normalized)
+            _ = Appearance.Set(Appearance.Settings with { ConsoleFullscreenBarPosition = normalized });
         ApplyCapsulePosition();
     }
 
@@ -96,27 +178,43 @@ public sealed partial class ConsoleWindow
     {
         var point = e.GetCurrentPoint(Viewport);
         if (!point.Properties.IsLeftButtonPressed || !CapsuleGrip.CapturePointer(e.Pointer)) return;
-        capsuleDragging = true;
+        e.Handled = true;
+        capsuleGripPressed = true;
+        capsuleDragging = false;
         capsuleDragOrigin = point.Position.X;
         capsuleDragShift = capsuleShift.X;
     }
 
     private void OnGripMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!capsuleDragging) return;
+        if (!capsuleGripPressed) return;
+        double delta = e.GetCurrentPoint(Viewport).Position.X - capsuleDragOrigin;
+        if (!capsuleDragging)
+        {
+            if (Math.Abs(delta) < CapsuleDragThreshold) return;
+            capsuleDragging = true;
+            capsuleOutsideTicks = 0;
+            ApplyCapsuleOpacity();
+        }
         double range = CapsuleRange;
-        double shift = capsuleDragShift + e.GetCurrentPoint(Viewport).Position.X - capsuleDragOrigin;
-        capsuleShift.X = Math.Round(Math.Clamp(shift, -range, range));
+        capsuleShift.X = Math.Round(Math.Clamp(capsuleDragShift + delta, -range, range));
     }
 
     private void EndCapsuleDrag()
     {
-        if (!capsuleDragging) return;
+        if (!capsuleGripPressed) return;
+        bool wasDragging = capsuleDragging;
+        capsuleGripPressed = false;
         capsuleDragging = false;
         double range = CapsuleRange;
-        if (capsuleShift.X != capsuleDragShift) SaveCapsulePosition(range > 0 ? capsuleShift.X / range : 0);
+        if (wasDragging && capsuleShift.X != capsuleDragShift)
+            SaveCapsulePosition(range > 0 ? capsuleShift.X / range : 0);
         ApplyCapsuleOpacity();
-        if (fullscreen && !pinned && !capsuleTimer.IsEnabled) capsuleTimer.Start();
+        if (fullscreen && !pinned && capsuleOpenMenus == 0 && !capsuleTimer.IsEnabled)
+        {
+            capsuleOutsideTicks = 0;
+            capsuleTimer.Start();
+        }
     }
 
     private void AddCapsuleLayoutItems(MenuFlyout menu)

@@ -477,7 +477,7 @@ public sealed partial class ConsoleWindow
         return panel;
     }
 
-    private static void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options, Action? onClosed = null)
+    private void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options, Action? onClosed = null)
     {
         var presenterStyle = CreateCompactFlyoutPresenterStyle();
         var ownedTips = new List<ToolTip>();
@@ -495,6 +495,7 @@ public sealed partial class ConsoleWindow
             FlyoutPresenterStyle = presenterStyle,
             Content = panel
         };
+        TrackCapsuleFlyout(flyout, anchor);
         flyout.Closing += (_, _) => CloseTips();
         flyout.Closed += (_, _) => { CloseTips(); onClosed?.Invoke(); };
         flyout.ShowAt(anchor);
@@ -925,6 +926,7 @@ public sealed partial class ConsoleWindow
         CapsuleSas.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Sas));
         CapsuleFps.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Fps));
         CapsuleScreenshot.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Screenshot));
+        SyncCapsulePin();
         ApplyCapsulePosition();
         ApplyCapsuleOpacity();
     }
@@ -934,12 +936,7 @@ public sealed partial class ConsoleWindow
         args.Handled = true;
         var current = Appearance.Settings.FullscreenBarItems;
         var menu = ContextMenuHelper.CreateMenu();
-        menu.Opened += (_, _) => capsuleTimer.Stop();
-        menu.Closed += (_, _) =>
-        {
-            if (fullscreen && !pinned && !capsuleTimer.IsEnabled)
-                capsuleTimer.Start();
-        };
+        TrackCapsuleFlyout(menu, Capsule);
 
         void AddToggle(ConsoleFullscreenBarItems flag, string labelKey)
         {
@@ -1286,6 +1283,8 @@ public sealed partial class ConsoleWindow
             ((App)Application.Current).ShowMainWindow();
         };
         list.Children.Add(openMain);
-        flyout.ShowAt(sender as FrameworkElement ?? Switcher);
+        var anchor = sender as FrameworkElement ?? Switcher;
+        TrackCapsuleFlyout(flyout, anchor);
+        flyout.ShowAt(anchor);
     }, Notify);
 }

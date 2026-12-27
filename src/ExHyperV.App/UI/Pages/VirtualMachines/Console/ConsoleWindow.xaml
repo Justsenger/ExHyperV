@@ -150,7 +150,7 @@
                     ContextRequested="OnCapsuleContextRequested">
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <local:CapsuleGripHost x:Name="CapsuleGrip" Width="14" Height="26" Background="Transparent" VerticalAlignment="Center">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE784;" FontSize="12" Foreground="White" Opacity="0.6" IsHitTestVisible="False"/>
+                        <FontIcon x:Name="CapsuleGripIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE784;" FontSize="12" Opacity="0.6" IsHitTestVisible="False"/>
                     </local:CapsuleGripHost>
                     <Button x:Name="Pin" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnPin">
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE718;" FontSize="14"/>
