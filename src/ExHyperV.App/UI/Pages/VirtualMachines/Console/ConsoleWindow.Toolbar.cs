@@ -889,7 +889,7 @@ public sealed partial class ConsoleWindow
             return;
         }
         var options = new List<CompactMenuOption>(6);
-        void Add(VmPowerAction action, string key, string glyph, bool filled = false, bool separatorAfter = false)
+        void Add(VmPowerAction action, string key, string glyph, bool separatorAfter = false)
         {
             options.Add(new CompactMenuOption(
                 Label: L10n.Get(key),
@@ -898,7 +898,7 @@ public sealed partial class ConsoleWindow
                 OnClick: () => RunPower(action),
                 SeparatorAfter: separatorAfter,
                 IconGlyph: glyph,
-                IconFontFamily: filled ? AppFonts.FluentFilled : AppFonts.FluentSystem,
+                IconFontFamily: AppFonts.FluentSystem,
                 IsDanger: action == VmPowerAction.TurnOff));
         }
         if (SavePrimary) Add(VmPowerAction.Stop, "Dash_Power_ShutDown", "\uF60F");
@@ -909,7 +909,7 @@ public sealed partial class ConsoleWindow
             else Add(VmPowerAction.Stop, "Dash_Power_ShutDown", "\uF60F");
         }
         Add(VmPowerAction.Restart, "Dash_Power_Restart", "\uF13E");
-        Add(VmPowerAction.Suspend, "Dash_Power_Pause", "\uF5AC", filled: true, separatorAfter: true);
+        Add(VmPowerAction.Suspend, "Dash_Power_Pause", "\uF5A2", separatorAfter: true);
         Add(VmPowerAction.TurnOff, "Dash_Power_ForceTurnOff", "\uF60F");
         ShowCompactFlyout(sender as FrameworkElement ?? PowerDrop, options);
     }
