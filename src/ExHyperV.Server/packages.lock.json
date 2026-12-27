@@ -13,8 +13,8 @@
       },
       "HvRDP": {
         "type": "Transitive",
-        "resolved": "0.1.0",
-        "contentHash": "QujZhwGSyO58wyFtY3wEtRHZmJFjsVXz6zI0PxGm+FW5XW6qv1JqT6rZLk+4DPFtlg3pUAt8VzqywIW2PDsM3Q=="
+        "resolved": "0.1.1",
+        "contentHash": "NVC2+nXvA9F4nDwfpqp7ZNbUgscf2PbScHTbdULuTqZvD4LbwVviPlA3FltZjvOYjjwVqcYT7vBfmXwtK2s3bQ=="
       },
       "SharpZipLib": {
         "type": "Transitive",
@@ -50,7 +50,7 @@
       "exhyperv.core": {
         "type": "Project",
         "dependencies": {
-          "HvRDP": "[0.1.0, )",
+          "HvRDP": "[0.1.1, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Diagnostics.PerformanceCounter": "[8.0.0, )"
         }
