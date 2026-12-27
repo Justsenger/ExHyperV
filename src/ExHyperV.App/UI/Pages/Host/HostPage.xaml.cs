@@ -76,6 +76,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         }
         else if (pageActive && !stopping)
         {
+            if (TabBodyHost.RequestedTheme != ActualTheme) RefreshChildThemes();
             SyncSliceTimerState();
         }
         EnsureTelemetryState(wakeRunning: visible);
@@ -87,6 +88,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (IsNetworkSnapshotPage) return;
 #endif
         if (!pageActive || !windowVisible || stopping) return;
+        if (TabBodyHost.RequestedTheme != ActualTheme) RefreshChildThemes();
         sliceSyncTimer.Stop();
         SyncSliceTimerState();
         Interlocked.Exchange(ref forceNextVmRefresh, 1);
@@ -97,6 +99,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     internal async Task RunHostOperationAsync(Func<Task> action)
     {
         if (!pageActive || stopping) return;
+        ClearSettingsError();
         var task = action();
         pendingOperations.Add(task);
         try { await task; }
@@ -206,6 +209,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         pageActive = true;
         SyncSliceTimerState();
         AttachAppearance();
+        // Cached pages can miss the appearance event while detached from the window.
+        RefreshChildThemes();
 
         await inventoryTask;
         if (!pageActive || stopping) return;
@@ -831,6 +836,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private void RefreshChildThemes()
     {
+        if (TabBodyHost.RequestedTheme != ActualTheme) TabBodyHost.RequestedTheme = ActualTheme;
         overviewView.RefreshTheme();
         settingsView?.RefreshTheme();
     }
@@ -865,6 +871,13 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     // IDashboardFeedbackHost implementation
     public bool HasSettingsError => deferredNotice?.Severity == InfoBarSeverity.Error ||
         (HostNoticeBanner.IsOpen && HostNoticeBanner.Severity == InfoBarSeverity.Error);
+
+    private void ClearSettingsError()
+    {
+        if (!HasSettingsError) return;
+        if (deferredNotice?.Severity == InfoBarSeverity.Error) deferredNotice = null;
+        HostNoticeBanner.Clear(NoticePriority.Error);
+    }
 
     public void ShowSuccessToast(string? text = null)
     {

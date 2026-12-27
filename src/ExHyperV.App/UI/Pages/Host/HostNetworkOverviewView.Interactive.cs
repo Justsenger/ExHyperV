@@ -151,7 +151,7 @@ internal sealed partial class HostNetworkOverviewView
 
     // Drawer form fields
     private readonly StackPanel nameField = new() { Spacing = 5 };
-    private readonly TextBox nameInput = new() { PlaceholderText = L10n.Get("Host_Net_SwitchNamePlaceholder") };
+    private readonly TextBox nameInput = new() { MaxLength = 100, PlaceholderText = L10n.Get("Host_Net_SwitchNamePlaceholder") };
     private readonly Border segWell = new() { CornerRadius = new CornerRadius(6), Padding = new Thickness(3), BorderThickness = new Thickness(1) };
     private readonly Button segBridgeBtn = CreateSegmentButton(L10n.Get("Host_Sw_Mode_Bridge"));
     private readonly Button segNatBtn = CreateSegmentButton(L10n.Get("Host_Sw_Mode_Nat"));
@@ -227,6 +227,7 @@ internal sealed partial class HostNetworkOverviewView
     // Socket & drag-to-connect state
     private readonly List<SocketNode> sockets = [];
     private bool isWiring;
+    private UIElement? wiringKeyRoot;
     private uint wiringPointerId;
     private SocketNode? wiringSource;
     private SocketNode? wiringSnapTarget;
@@ -408,7 +409,7 @@ internal sealed partial class HostNetworkOverviewView
     private void OpenCreateSwitchDrawer()
     {
         var net = inventory?.Network;
-        if (net == null) return;
+        if (net == null || net.Error != null) return;
 
         drawerIsCreate = true;
         drawerSwitchId = null;
@@ -501,12 +502,15 @@ internal sealed partial class HostNetworkOverviewView
     {
         HyperVSwitchKind.External => SwitchMode.Bridge,
         HyperVSwitchKind.Internal when sw.NatEngine != SwitchNatEngine.None => SwitchMode.NAT,
-        _ => SwitchMode.Isolated
+        HyperVSwitchKind.Private when !sw.AllowManagementOS => SwitchMode.Isolated,
+        _ => SwitchMode.Unknown // Plain Internal has no matching segment. A rename alone must keep its host port.
     };
 
     private void SyncDrawerAfterRebuild(HostNetworkInventory net)
     {
-        if (!IsDrawerOpen || drawerIsCreate || string.IsNullOrEmpty(drawerSwitchId)) return;
+        if (!IsDrawerOpen) return;
+        if (drawerIsCreate) { RefreshDrawerState(); return; }
+        if (string.IsNullOrEmpty(drawerSwitchId)) return;
         var sw = net.Switches.FirstOrDefault(s => SameSwitchId(s.Id, drawerSwitchId));
         if (sw == null || HostUiHelpers.IsHcnSwitch(sw))
         {
@@ -611,15 +615,15 @@ internal sealed partial class HostNetworkOverviewView
             .ToList();
     }
 
-    private void RefreshDrawerState()
+    private bool RefreshDrawerState()
     {
-        if (!IsDrawerOpen || inventory?.Network is not { } net) return;
+        if (!IsDrawerOpen || inventory?.Network is not { } net) return false;
 
         var sw = GetEditingSwitch();
         if (!drawerIsCreate && sw == null)
         {
             CloseDrawer(clearSelection: false);
-            return;
+            return false;
         }
 
         // Header title & symmetric tags
@@ -663,7 +667,7 @@ internal sealed partial class HostNetworkOverviewView
                 });
                 upstreamCombo.SelectedIndex = 0;
                 upstreamCombo.IsEnabled = false;
-                draftUpstreamId = null;
+                if (net.Error == null) draftUpstreamId = null;
             }
             else
             {
@@ -704,23 +708,22 @@ internal sealed partial class HostNetworkOverviewView
         // Delete banner & buttons
         deleteWarnBanner.Visibility = !drawerIsCreate && drawerDeleteArmed ? Visibility.Visible : Visibility.Collapsed;
         drawerDeleteBtn.Visibility = drawerIsCreate ? Visibility.Collapsed : Visibility.Visible;
-        drawerDeleteBtn.IsEnabled = !drawerBusy;
+        drawerDeleteBtn.IsEnabled = !drawerBusy && net.Error == null;
         drawerDeleteBtn.Content = BuildDeleteButtonContent(drawerDeleteArmed);
         ApplyDeleteButtonTheme(drawerDeleteArmed);
 
-        bool hasName = !string.IsNullOrWhiteSpace(nameInput.Text);
-        bool dirty = drawerIsCreate || IsDraftDirty(sw!, keepWinNat);
-        bool canSubmit = !drawerBusy && hasName && string.IsNullOrEmpty(validationError) && (drawerIsCreate || dirty);
+        bool canSubmit = !drawerBusy && validationError == null && (drawerIsCreate || IsDraftDirty(sw!, keepWinNat));
         drawerPrimaryBtn.Content = L10n.Get(drawerIsCreate ? "Host_Net_Create" : "Host_Net_Save");
         drawerPrimaryBtn.IsEnabled = canSubmit;
         ApplyPrimaryButtonTheme(canSubmit);
+        return canSubmit;
     }
 
     private ComboBoxItem BuildNicComboItem(SwitchUpstreamAdapter nic)
     {
         bool light = ActualTheme == ElementTheme.Light;
         Brush primary = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
-        Brush muted = light ? Ink(Color.FromArgb(255, 92, 104, 120)) : ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorSecondaryBrush");
+        Brush muted = light ? Ink(Color.FromArgb(255, 55, 65, 81)) : ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorSecondaryBrush");
 
         var grid = new Grid { ColumnSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -780,9 +783,11 @@ internal sealed partial class HostNetworkOverviewView
 
     private string? ComputeDrawerValidationError(HostNetworkInventory net, SwitchInfo? editing, bool keepWinNat, bool needUpstream)
     {
+        if (net.Error != null) return net.Error;
         string trimmed = nameInput.Text.Trim();
         if (string.IsNullOrEmpty(trimmed))
             return L10n.Get("Host_Switches_NameRequired");
+        if (trimmed.Length > nameInput.MaxLength) return L10n.Get("Err_InvalidParameter");
         if (net.Switches.Any(s =>
             (editing == null || !SameSwitchId(s.Id, editing.Id)) &&
             string.Equals(s.SwitchName, trimmed, StringComparison.OrdinalIgnoreCase)))
@@ -809,13 +814,8 @@ internal sealed partial class HostNetworkOverviewView
 
     private bool IsConfigDirty(SwitchInfo sw, bool keepWinNat)
     {
-        SwitchMode origMode = sw.SwitchKind switch
-        {
-            HyperVSwitchKind.External => SwitchMode.Bridge,
-            HyperVSwitchKind.Internal when sw.NatEngine != SwitchNatEngine.None => SwitchMode.NAT,
-            _ => SwitchMode.Isolated
-        };
-        if (draftMode != origMode) return true;
+        if (draftMode == SwitchMode.Unknown) return false;
+        if (draftMode != ResolveSwitchMode(sw)) return true;
         if (draftMode == SwitchMode.Bridge || (draftMode == SwitchMode.NAT && !keepWinNat))
         {
             Guid? origUp = sw.Upstream?.ConnectionId ?? sw.Uplinks.FirstOrDefault()?.ConnectionId;
@@ -832,9 +832,9 @@ internal sealed partial class HostNetworkOverviewView
 
     private async Task OnDrawerPrimaryClickedAsync()
     {
-        if (drawerBusy || inventory?.Network is not { } net || feedbackHost == null) return;
+        Guid? requestedUpstream = draftUpstreamId;
+        if (drawerBusy || feedbackHost == null || !RefreshDrawerState() || requestedUpstream != draftUpstreamId) return;
         string trimmedName = nameInput.Text.Trim();
-        if (string.IsNullOrEmpty(trimmedName)) return;
 
         var selectedNic = draftUpstreamId is Guid uid
             ? currentUpstreamChoices.FirstOrDefault(a => a.ConnectionId == uid)
@@ -872,7 +872,7 @@ internal sealed partial class HostNetworkOverviewView
                 if (!nameDirty && !configDirty) return;
 
                 bool targetAllowHost = mode == SwitchMode.NAT ||
-                    (mode == SwitchMode.Bridge && sw.SwitchKind != HyperVSwitchKind.External ? true : sw.AllowManagementOS);
+                    (mode == SwitchMode.Bridge && (sw.SwitchKind != HyperVSwitchKind.External || sw.AllowManagementOS));
                 await feedbackHost.RunHostOperationAsync(async () =>
                 {
                     bool renamed = false;
@@ -949,7 +949,7 @@ internal sealed partial class HostNetworkOverviewView
 
     private async Task OnDrawerDeleteClickedAsync()
     {
-        if (drawerBusy || drawerIsCreate || GetEditingSwitch() is not { } sw) return;
+        if (drawerBusy || drawerIsCreate || inventory?.Network?.Error != null || GetEditingSwitch() is not { } sw) return;
         if (!drawerDeleteArmed)
         {
             drawerDeleteArmed = true;
@@ -996,6 +996,7 @@ internal sealed partial class HostNetworkOverviewView
 
     private void UpdateAddButtonVisual()
     {
+        addSwitchBtn.IsEnabled = inventory?.Network is { Error: null };
         bool active = IsDrawerOpen && drawerIsCreate;
         if (active)
         {
@@ -1248,9 +1249,11 @@ internal sealed partial class HostNetworkOverviewView
     private void BeginSocketDrag(SocketNode source, PointerRoutedEventArgs e)
     {
         var pt = e.GetCurrentPoint(stageGrid);
-        if (!pt.Properties.IsLeftButtonPressed || isKnifeCutting || inventory?.Network is not { } net) return;
+        if (!pt.Properties.IsLeftButtonPressed || isWiring || isKnifeCutting || inventory?.Network is not { Error: null } net) return;
 
         isWiring = true;
+        wiringKeyRoot = XamlRoot?.Content;
+        if (wiringKeyRoot != null) wiringKeyRoot.PreviewKeyDown += OnPreviewKeyDown;
         wiringPointerId = pt.PointerId;
         wiringSource = source;
         wiringSnapTarget = null;
@@ -1311,7 +1314,7 @@ internal sealed partial class HostNetworkOverviewView
         liveDragDot.Visibility = Visibility.Visible;
         UpdateLiveDragGeometry(source.Position, StageToCanvas(pt.Position));
 
-        stageGrid.CapturePointer(e.Pointer);
+        if (!stageGrid.CapturePointer(e.Pointer)) CancelActivePointerInteraction();
         e.Handled = true;
     }
 
@@ -1561,16 +1564,11 @@ internal sealed partial class HostNetworkOverviewView
         }
     }
 
-    private void EndSocketDrag(PointerRoutedEventArgs e, bool canceled)
+    private void ResetSocketDrag()
     {
-        var src = wiringSource;
-        var dst = wiringSnapTarget;
-        bool dropHost = wiringSnapHost;
-        var hostEdgePt = wiringSnapHostPoint;
-        Point dropCanvas = StageToCanvas(e.GetCurrentPoint(stageGrid).Position);
-        double dragDist = double.Hypot(dropCanvas.X - wiringStartCanvas.X, dropCanvas.Y - wiringStartCanvas.Y);
-
         isWiring = false;
+        if (wiringKeyRoot != null) wiringKeyRoot.PreviewKeyDown -= OnPreviewKeyDown;
+        wiringKeyRoot = null;
         wiringSource = null;
         wiringSnapTarget = null;
         wiringHostTarget = null;
@@ -1581,9 +1579,21 @@ internal sealed partial class HostNetworkOverviewView
         liveDragDot.Visibility = Visibility.Collapsed;
         hostDropHighlight.Visibility = Visibility.Collapsed;
         hostDropBadge.Visibility = Visibility.Collapsed;
-        stageGrid.ReleasePointerCapture(e.Pointer);
-
         foreach (var node in sockets) ResetSocketVisual(node);
+    }
+
+    private void EndSocketDrag(PointerRoutedEventArgs e, bool canceled)
+    {
+        if (!isWiring || wiringPointerId != e.Pointer.PointerId) return;
+        var src = wiringSource;
+        var dst = wiringSnapTarget;
+        bool dropHost = wiringSnapHost;
+        var hostEdgePt = wiringSnapHostPoint;
+        Point dropCanvas = StageToCanvas(e.GetCurrentPoint(stageGrid).Position);
+        double dragDist = double.Hypot(dropCanvas.X - wiringStartCanvas.X, dropCanvas.Y - wiringStartCanvas.Y);
+
+        ResetSocketDrag();
+        stageGrid.ReleasePointerCapture(e.Pointer);
 
         if (!canceled && src != null)
         {
@@ -1881,18 +1891,7 @@ internal sealed partial class HostNetworkOverviewView
         if (isWiring)
         {
             hadAny = true;
-            isWiring = false;
-            wiringSource = null;
-            wiringSnapTarget = null;
-            wiringHostTarget = null;
-            wiringSnapHost = false;
-            wiringValidTargets.Clear();
-            ghostedWire = null;
-            liveDragWire.Visibility = Visibility.Collapsed;
-            liveDragDot.Visibility = Visibility.Collapsed;
-            hostDropHighlight.Visibility = Visibility.Collapsed;
-            hostDropBadge.Visibility = Visibility.Collapsed;
-            foreach (var node in sockets) ResetSocketVisual(node);
+            ResetSocketDrag();
         }
         if (isKnifeCutting)
         {

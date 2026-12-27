@@ -956,18 +956,14 @@ namespace ExHyperV.Services
             string settingPath = await GetSwitchSettingPathAsync(sw);
             string switchName = sw["ElementName"]?.ToString() ?? string.Empty;
             var actual = await GetPortAllocationsAsync(sw);
+            var unwanted = actual.Where(p => (p.Kind is PortConnectionKind.External or PortConnectionKind.Internal) &&
+                !saved.Ports.Any(savedPort => savedPort.Kind == p.Kind)).ToList();
+            await RemoveSwitchPortsAsync(sw, unwanted);
             foreach (var kind in new[] { PortConnectionKind.External, PortConnectionKind.Internal })
             {
                 var desired = saved.Ports.SingleOrDefault(p => p.Kind == kind);
                 var existing = actual.SingleOrDefault(p => p.Kind == kind);
-                if (existing != null && desired == null)
-                {
-                    if (kind == PortConnectionKind.External)
-                        await RemoveExternalPortsAsync(sw, [existing]);
-                    else
-                        await InvokePortChangeAsync("RemoveResourceSettings", new[] { existing.Path });
-                }
-                else if (existing == null && desired != null)
+                if (existing == null && desired != null)
                 {
                     // 构造干净的新 Msvm_EthernetPortAllocationSettingData，避免复用已删除端口的旧 InstanceID/GUID 触发 0x80070057。
                     string freshXml = CreatePortAllocationXml(sw.Scope, desired.HostResources,
@@ -1137,11 +1133,9 @@ namespace ExHyperV.Services
             // 纯隔离模式无需先创建再删除临时宿主 vEthernet，若当前为 NAT 则先关闭 ICS 再拆端口。
             await DisableIcsIfPresentAsync(switchId);
             var ports = await GetPortAllocationsAsync(switchObj);
-            var externalPorts = ports.Where(p => p.Kind == PortConnectionKind.External).ToList();
-            if (externalPorts.Count > 0)
-                await RemoveExternalPortsAsync(switchObj, externalPorts);
-            if (ports.Any(p => p.Kind == PortConnectionKind.Internal))
-                await RemoveInternalPortsAsync(switchObj, ms);
+            // VMMS requires an uplink and host vNIC sharing MAC/IP settings to be detached together (26086).
+            await RemoveSwitchPortsAsync(switchObj, ports
+                .Where(p => p.Kind is PortConnectionKind.External or PortConnectionKind.Internal).ToList());
 
             var actualPorts = await GetPortAllocationsAsync(switchObj);
             if (actualPorts.Any(p => p.Kind is PortConnectionKind.External or PortConnectionKind.Internal))
@@ -1379,19 +1373,20 @@ namespace ExHyperV.Services
             return AreSwitchBindingsConfirmedDisabled(resp.Data, adapterIds);
         }
 
-        private static async Task RemoveExternalPortsAsync(ManagementObject switchObj, IReadOnlyList<PortAllocation> externalPorts)
+        private static async Task RemoveSwitchPortsAsync(ManagementObject switchObj, IReadOnlyList<PortAllocation> ports)
         {
-            if (externalPorts.Count == 0) return;
+            if (ports.Count == 0) return;
             var removeResult = await WmiApi.InvokeAsync(
                 "SELECT * FROM Msvm_VirtualEthernetSwitchManagementService",
                 "RemoveResourceSettings",
-                p => p["ResourceSettings"] = externalPorts.Select(x => x.Path).ToArray(),
+                p => p["ResourceSettings"] = ports.Select(x => x.Path).ToArray(),
                 WmiScope.HyperV);
             if (removeResult.Success) return;
 
-            if (IsRecoverableExternalUnbindFailure(removeResult))
+            if (IsRecoverableExternalUnbindFailure(removeResult) && ports.Any(p => p.Kind == PortConnectionKind.External))
             {
-                var hostResources = externalPorts.SelectMany(p => p.HostResources)
+                bool removingHost = ports.Any(p => p.Kind == PortConnectionKind.Internal);
+                var hostResources = ports.Where(p => p.Kind == PortConnectionKind.External).SelectMany(p => p.HostResources)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 var adapterIds = new HashSet<Guid>();
                 bool allParsed = hostResources.Count > 0;
@@ -1407,7 +1402,8 @@ namespace ExHyperV.Services
                         try
                         {
                             var currentPorts = await GetPortAllocationsAsync(switchObj);
-                            if (currentPorts.Any(p => p.Kind == PortConnectionKind.External))
+                            if (currentPorts.Any(p => p.Kind == PortConnectionKind.External ||
+                                (removingHost && p.Kind == PortConnectionKind.Internal)))
                                 return (PortRemoved: false, AdapterUnbound: false);
                             portRemoved = true;
                             bool wmiUnbound = await AreExternalPortsUnboundInWmiAsync(hostResources);
@@ -1450,7 +1446,7 @@ namespace ExHyperV.Services
             }
 
             if (externalPorts.Count > 0)
-                await RemoveExternalPortsAsync(switchObj, externalPorts);
+                await RemoveSwitchPortsAsync(switchObj, externalPorts);
 
             if (hostXml != null)
             {

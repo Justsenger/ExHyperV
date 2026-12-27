@@ -50,7 +50,7 @@ internal sealed partial record AppearanceSettings
                 VmConsolePreferences = NormalizeVmConsolePreferences(value.VmConsolePreferences, allowExternal: true)
             };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException or JsonException)
         {
             loadError = exception;
             return new();
@@ -67,14 +67,14 @@ internal sealed partial record AppearanceSettings
             File.Move(temporary, FilePath, overwrite: true);
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return L10n.Format("Settings_AppearanceSaveFailed", exception.Message);
+            return L10n.Format("Settings_AppearanceSaveFailed", CoreMessageResolver.ResolveRuntimeMessage(exception));
         }
         finally
         {
             try { File.Delete(temporary); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
                 // A leftover temporary file can be removed after the next successful save.
             }

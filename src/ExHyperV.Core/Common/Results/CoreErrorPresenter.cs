@@ -54,13 +54,11 @@ internal static partial class CoreErrorPresenter
     private static readonly Regex TrailingColonPattern = new(@"[:：][ \t]*(?=[。.]?$)", RegexOptions.Compiled);
 
     // Release NativeAOT (UseSystemResourceKeys=true) 会把 .NET 运行时异常消息折叠成裸资源键（如 Arg_COMException、IO_SharingViolation_NoFileName）。
-    private static readonly Regex BareRuntimeResourceKeyPattern = new(
-        @"^(?:Arg|Argument|IO|InvalidOperation|NotSupported|UnauthorizedAccess|ObjectDisposed|Format|Overflow|OutOfMemory|Serialization|Security|Cryptography|ExternalException|COMException|Win32)_[A-Za-z0-9_]+$",
-        RegexOptions.Compiled);
-
-    private static readonly Regex TrailingBareRuntimeResourceKeyPattern = new(
-        @"(?<=[:：]\s*)(?:Arg|Argument|IO|InvalidOperation|NotSupported|UnauthorizedAccess|ObjectDisposed|Format|Overflow|OutOfMemory|Serialization|Security|Cryptography|ExternalException|COMException|Win32)_[A-Za-z0-9_]+(?=[。.]?$)",
-        RegexOptions.Compiled);
+    // UseSystemResourceKeys appends format arguments after a comma. Match only the key, keeping the path.
+    [GeneratedRegex(@"(?<=(?:^|[:：。.(（])[ \t]*)" +
+        @"(?:Arg|Argument|IO|InvalidOperation|NotSupported|UnauthorizedAccess|ObjectDisposed|Format|Overflow|OutOfMemory|Serialization|Security|Cryptography|ExternalException|COMException|Win32)_[A-Za-z0-9_]+" +
+        @"(?=[,，:：)）]|[。.]?[ \t]*\r?$)", RegexOptions.Multiline)]
+    private static partial Regex RuntimeResourceKeyPattern();
 
     private static readonly Dictionary<uint, (string Zh, string En)> KnownStatusMessages = new()
     {
@@ -187,25 +185,66 @@ internal static partial class CoreErrorPresenter
             culture);
     }
 
-    internal static bool IsBareRuntimeResourceKey(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && BareRuntimeResourceKeyPattern.IsMatch(text.Trim());
+    private static string? LeadingRuntimeKey(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || !text.Contains('_')) return null;
+        var match = RuntimeResourceKeyPattern().Match(text.TrimStart());
+        return match.Success && match.Index == 0 ? match.Value : null;
+    }
+
+    internal static bool IsBareRuntimeResourceKey(string? text) => LeadingRuntimeKey(text) != null;
+
+    private static bool IsAccessDeniedKey(string key) =>
+        key.StartsWith("UnauthorizedAccess_", StringComparison.Ordinal) ||
+        key.StartsWith("Security_", StringComparison.Ordinal) ||
+        key is "Arg_UnauthorizedAccessException" or "Arg_SecurityException" or "Arg_AccessDenied" ||
+        (key.StartsWith("IO_", StringComparison.Ordinal) && key.Contains("Denied", StringComparison.Ordinal));
+
+    private static string LocalizeRuntimeKeys(string text, CultureInfo culture, Exception? exception = null)
+    {
+        if (!text.Contains('_')) return text;
+        return RuntimeResourceKeyPattern().Replace(text, match =>
+        {
+            string key = match.Value;
+            var cause = exception?.GetBaseException();
+            if (IsAccessDeniedKey(key) || cause is UnauthorizedAccessException or System.Security.SecurityException)
+                return ResolveRuntimeStatus(0x80070005u, culture);
+            if (key.StartsWith("IO_SharingViolation", StringComparison.Ordinal))
+                return ResolveRuntimeStatus(0x80070020u, culture);
+            if (key.StartsWith("IO_FileNotFound", StringComparison.Ordinal))
+                return ResolveRuntimeStatus(0x80070002u, culture);
+            if (key.StartsWith("IO_PathNotFound", StringComparison.Ordinal))
+                return ResolveRuntimeStatus(0x80070003u, culture);
+            if (cause != null && cause.HResult != 0)
+                return ResolveRuntimeStatus(unchecked((uint)cause.HResult), culture, includeCode: true);
+            if (key.StartsWith("Argument_", StringComparison.Ordinal) || key.StartsWith("Arg_Argument", StringComparison.Ordinal))
+                return ResolveRuntimeStatus(0x80070057u, culture);
+            return ResolveRuntimeStatus(0x80004005u, culture);
+        });
+    }
+
+    private static string ResolveRuntimeStatus(uint code, CultureInfo culture, bool includeCode = false)
+    {
+        string? message = TryResolveStatusCodeText(code, culture, IsChineseCulture(culture));
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            var fallback = KnownStatusMessages[0x80041001u];
+            message = IsChineseCulture(culture) ? fallback.Zh : fallback.En;
+        }
+        return includeCode ? $"{message} (0x{code:X8})" : message;
+    }
 
     /// <summary>在 NativeAOT UseSystemResourceKeys=true 下把裸运行时资源键解析为可读系统/HRESULT 文案。</summary>
     internal static string ResolveRuntimeMessage(Exception exception, CultureInfo? culture = null)
     {
         var uiCulture = culture ?? SR.Culture ?? CultureInfo.CurrentUICulture;
-        bool isZh = IsChineseCulture(uiCulture);
         string raw = exception.Message;
-        if (!string.IsNullOrWhiteSpace(raw) && !IsBareRuntimeResourceKey(raw))
-            return raw;
-
+        if ((exception is UnauthorizedAccessException or System.Security.SecurityException) && !IsBareRuntimeResourceKey(raw))
+            return ResolveRuntimeStatus(0x80070005u, uiCulture);
+        if (!string.IsNullOrWhiteSpace(raw))
+            return LocalizeRuntimeKeys(raw, uiCulture, exception);
         if (exception.HResult != 0)
-        {
-            string? resolved = TryResolveStatusCodeText((uint)exception.HResult, uiCulture, isZh);
-            if (!string.IsNullOrWhiteSpace(resolved))
-                return $"{resolved} (0x{(uint)exception.HResult:X8})";
-            return $"0x{(uint)exception.HResult:X8}";
-        }
+            return ResolveRuntimeStatus(unchecked((uint)exception.HResult), uiCulture, includeCode: true);
 
         return CleanDisplayText(GetLocalizedFallback(CoreErrorCode.None), uiCulture);
     }
@@ -243,20 +282,11 @@ internal static partial class CoreErrorPresenter
             string? effectiveRaw = rawError;
             if (!string.IsNullOrWhiteSpace(effectiveRaw))
             {
-                bool isZh = IsChineseCulture(uiCulture);
-                if (IsBareRuntimeResourceKey(effectiveRaw))
-                {
-                    effectiveRaw = exception != null
-                        ? ResolveRuntimeMessage(exception, uiCulture)
-                        : string.Empty;
-                }
-                else if (TrailingBareRuntimeResourceKeyPattern.IsMatch(effectiveRaw))
-                {
-                    string replacement = exception != null && exception.HResult != 0
-                        ? (TryResolveStatusCodeText((uint)exception.HResult, uiCulture, isZh) ?? $"0x{(uint)exception.HResult:X8}")
-                        : CleanDisplayText(GetLocalizedFallback(effectiveCode), uiCulture);
-                    effectiveRaw = TrailingBareRuntimeResourceKeyPattern.Replace(effectiveRaw, replacement);
-                }
+                if (effectiveCode == CoreErrorCode.None && LeadingRuntimeKey(effectiveRaw) is { } key && IsAccessDeniedKey(key))
+                    effectiveCode = CoreErrorCode.AccessDenied;
+                effectiveRaw = exception != null && effectiveRaw == exception.Message
+                    ? ResolveRuntimeMessage(exception, uiCulture)
+                    : LocalizeRuntimeKeys(effectiveRaw, uiCulture, exception);
             }
 
             bool preserveCallerSpecificText = source == ApiErrorSource.None
@@ -373,9 +403,10 @@ internal static partial class CoreErrorPresenter
     public static string CleanDisplayText(string? text, CultureInfo? culture = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return string.Empty;
-        bool isZh = IsChineseCulture(culture ?? SR.Culture ?? CultureInfo.CurrentUICulture);
+        var uiCulture = culture ?? SR.Culture ?? CultureInfo.CurrentUICulture;
+        bool isZh = IsChineseCulture(uiCulture);
         char comma = isZh ? '\uff0c' : ',';
-        return text
+        return LocalizeRuntimeKeys(text, uiCulture)
             .Replace('\u003b', comma)
             .Replace('\uff1b', comma)
             .Replace('\u00b7', ' ')
@@ -592,7 +623,7 @@ internal static partial class CoreErrorPresenter
     private static ApiErrorKind MapExceptionKind(Exception exception) => exception switch
     {
         OperationCanceledException => ApiErrorKind.Cancelled,
-        UnauthorizedAccessException => ApiErrorKind.AccessDenied,
+        UnauthorizedAccessException or System.Security.SecurityException => ApiErrorKind.AccessDenied,
         NotSupportedException => ApiErrorKind.Unsupported,
         ArgumentException or FormatException or OverflowException => ApiErrorKind.InvalidArgument,
         InvalidOperationException => ApiErrorKind.OperationFailed,

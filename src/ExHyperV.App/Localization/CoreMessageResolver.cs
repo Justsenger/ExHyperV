@@ -69,6 +69,9 @@ internal static class CoreMessageResolver
     internal static string ResolveException(Exception exception) =>
         PresentException(exception).Summary;
 
+    internal static string ResolveRuntimeMessage(Exception exception) =>
+        CoreErrorPresenter.ResolveRuntimeMessage(exception, L10n.UiCulture);
+
     internal static string ResolveGpuDeployFailureSummary(GpuDeploymentSnapshot snapshot, string? rawDetail) =>
         GpuDeploymentErrorClassifier.Classify(snapshot, rawDetail) switch
         {

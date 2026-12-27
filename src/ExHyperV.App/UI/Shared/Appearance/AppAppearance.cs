@@ -44,7 +44,7 @@ internal sealed class AppAppearance
         catch (Exception exception)
         {
             AppDiagnostics.Failure("Settings", "StartupRegistrationFailed", exception);
-            return L10n.Format("Settings_StartupFailed", exception.Message);
+            return L10n.Format("Settings_StartupFailed", CoreMessageResolver.ResolveRuntimeMessage(exception));
         }
         Settings = settings;
         if (settings.LoggingEnabled != previous.LoggingEnabled || settings.VerboseDiagnostics != previous.VerboseDiagnostics)

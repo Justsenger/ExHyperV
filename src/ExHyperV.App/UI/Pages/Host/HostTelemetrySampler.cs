@@ -72,7 +72,7 @@ internal sealed class HostTelemetrySampler
         var diagTask = needDiag ? AppBackend.Current.Host.GetHyperVDiagnosticsAsync() : null;
         var gpuTask = needGpu ? SafeGetGpusAsync() : null;
         var diskTask = needDisk ? SafeGetDisksAsync() : null;
-        var netTask = needNet ? SafeGetNetworkAsync(cancellationToken) : null;
+        var netTask = needNet ? SafeGetNetworkAsync(cancellationToken, diagTask) : null;
         var settingsTask = needHostSettings ? SafeGetHostSettingsAsync() : null;
         var numaTask = needNuma ? SafeGetNumaAsync() : null;
 
@@ -319,24 +319,56 @@ internal sealed class HostTelemetrySampler
         }
     }
 
-    private static async Task<HostNetworkInventory> SafeGetNetworkAsync(CancellationToken token)
+    private static async Task<HostNetworkInventory> SafeGetNetworkAsync(
+        CancellationToken token, Task<HyperVEnvironmentStatus>? diagnostics)
     {
         var vmTask = ReadVmScopeAsync(new(false, false, false, false, false, true), [], token);
         IReadOnlyList<SwitchInfo> switches = [];
         IReadOnlyList<SwitchUpstreamAdapter> adapters = [];
+        IReadOnlyDictionary<Guid, VmNetworkUsageEntry> networks;
         string? error = null;
-        try { (switches, adapters) = await AppBackend.Current.Host.GetNetworkInfoAsync().ConfigureAwait(false); }
+        string? vmError = null;
+        try { (switches, adapters) = await AppBackend.Current.Host.GetNetworkInfoAsync().WaitAsync(token).ConfigureAwait(false); }
         catch (Exception ex) { error = CoreMessageResolver.ResolveException(ex); }
         try
         {
             var vm = await vmTask.ConfigureAwait(false);
-            if (vm?.Networks == null) throw new InvalidDataException(L10n.Get("Err_NoValidData"));
-            return new(switches, adapters, vm.Networks, error, null);
+            networks = vm?.Networks ?? throw new InvalidDataException(L10n.Get("Err_NoValidData"));
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
-            return new(switches, adapters, new Dictionary<Guid, VmNetworkUsageEntry>(), error, CoreMessageResolver.ResolveException(ex));
+            networks = new Dictionary<Guid, VmNetworkUsageEntry>();
+            vmError = CoreMessageResolver.ResolveException(ex);
         }
+
+        // VMMS can return successful empty enumerations while stopped. Only trust this poll's diagnostics.
+        token.ThrowIfCancellationRequested();
+        if (switches.Count == 0 || networks.Count == 0)
+        {
+            try
+            {
+                var status = await (diagnostics ?? AppBackend.Current.Host.GetHyperVDiagnosticsAsync())
+                    .WaitAsync(token).ConfigureAwait(false);
+                string? unavailable = status.Vmms.DiagnosticKind switch
+                {
+                    HyperVDiagnosticKind.NotRunning => L10n.Get("Host_Env_HvInfo_VmmsStopped"),
+                    HyperVDiagnosticKind.ServiceDisabled => L10n.Get("Host_Env_HvInfo_VmmsDisabled"),
+                    HyperVDiagnosticKind.NotFound => L10n.Get("Host_Env_HvInfo_VmmsMissing"),
+                    HyperVDiagnosticKind.ExecutableMissing => L10n.Get("Host_Env_HvInfo_VmmsExeMissing"),
+                    _ when status.Hypervisor.State == HyperVCheckState.NotReady => L10n.Get("Host_Env_HvInfo_Inactive"),
+                    _ when status.Vmms.State != HyperVCheckState.Passed => L10n.Get("Host_Env_HvInfo_Unknown"),
+                    _ => null
+                };
+                if (unavailable != null) error = vmError = unavailable;
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                string message = CoreMessageResolver.ResolveException(ex);
+                if (switches.Count == 0) error ??= message;
+                if (networks.Count == 0) vmError ??= message;
+            }
+        }
+        return new(switches, adapters, networks, error, vmError);
     }
 
     private static async Task<HyperVHostSettings?> SafeGetHostSettingsAsync()

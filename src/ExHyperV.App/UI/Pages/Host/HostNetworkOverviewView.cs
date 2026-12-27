@@ -201,7 +201,11 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         stageGrid.RightTapped += (_, args) => args.Handled = true;
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) => ResumeOverlayAnimationIfNeeded();
-        Unloaded += (_, _) => StopOverlayAnimations();
+        Unloaded += (_, _) =>
+        {
+            CancelActivePointerInteraction();
+            StopOverlayAnimations();
+        };
         ActualThemeChanged += (_, _) => RefreshTheme();
 
         UpdateControlsTheme();
@@ -264,6 +268,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
 
     public void RefreshTheme()
     {
+        brushes.Clear();
         UpdateControlsTheme();
         RefreshDrawerTheme();
         if (inventory?.Network is { } net) Rebuild(net);
@@ -271,7 +276,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.Key == VirtualKey.Escape)
+        if (!args.Handled && args.Key == VirtualKey.Escape)
         {
             if (CancelActivePointerInteraction())
             {
@@ -327,7 +332,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         {
             if (isWiring)
             {
-                EndSocketDrag(e, canceled: true);
+                CancelActivePointerInteraction();
                 e.Handled = true;
                 return;
             }
@@ -542,6 +547,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         RebuildInteractiveSockets(net);
         if (selectedNodeId != null && !cards.ContainsKey(selectedNodeId)) selectedNodeId = null;
         if (restore != null && cards.TryGetValue(restore, out var button)) button.Focus(FocusState.Keyboard);
+        UpdateAddButtonVisual();
         SyncDrawerAfterRebuild(net);
         UpdateRates(net);
         ApplyFocusVisuals();
@@ -618,7 +624,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private Border MiniTag(string text)
     {
         Brush muted = ActualTheme == ElementTheme.Light
-            ? Ink(Color.FromArgb(255, 72, 85, 102))
+            ? Ink(Color.FromArgb(255, 55, 65, 81))
             : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
         var lbl = new TextBlock
         {
@@ -650,11 +656,12 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         var vm = box.Vm;
         var port = box.Port;
         var color = Accent(box);
-        Brush muted = ActualTheme == ElementTheme.Light ? Ink(Color.FromArgb(255, 72, 85, 102)) : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+        Brush muted = ActualTheme == ElementTheme.Light ? Ink(Color.FromArgb(255, 55, 65, 81)) : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
         var body = new Grid();
         var card = new Button
         {
             Style = (Style)Application.Current.Resources["HostTopologyNodeStyle"],
+            Foreground = Material("HostOverviewPrimaryBrush"),
             Width = box.Width, Height = box.Height, MinWidth = 0, MinHeight = 0,
             CornerRadius = new(container ? 10 : 7), BorderThickness = new(1),
             Padding = container ? new(10, 8, 10, 10) : new(10, 8, 10, 8), Content = body
@@ -686,7 +693,16 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                 Grid.SetRow(empty, 1); body.Children.Add(empty);
             }
         }
-        else if (box.Kind is NetworkBoxKind.EmptySwitches or NetworkBoxKind.EmptyVms) body.Children.Add(Label(title));
+        else if (box.Kind is NetworkBoxKind.EmptySwitches or NetworkBoxKind.EmptyVms)
+        {
+            var label = Label(title);
+            if (box.Kind == NetworkBoxKind.EmptySwitches ? net.Error != null : net.VmError != null)
+            {
+                label.TextWrapping = TextWrapping.Wrap;
+                label.MaxLines = 3;
+            }
+            body.Children.Add(label);
+        }
         else
         {
             bool compact = box.Kind == NetworkBoxKind.Switch;
@@ -935,7 +951,8 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                 ? Ink(Color.FromArgb(box.Vm?.State == VmState.PoweredOff ? (byte)0x58 : (byte)0x88, accent.R, accent.G, accent.B)) : stroke;
             bool disconnected = box.Interface?.LinkUp == false || (box.Port != null && !IsGuestPortConnectedToLiveSwitch(box.Port));
             bool poweredOff = box.Vm?.State == VmState.PoweredOff;
-            card.Opacity = id == null ? poweredOff ? .72 : disconnected ? .9 : 1
+            double poweredOffOpacity = ActualTheme == ElementTheme.Light ? .82 : .72;
+            card.Opacity = id == null ? poweredOff ? poweredOffOpacity : disconnected ? .9 : 1
                 : selected ? 1 : secondary ? .66 : .22;
         }
         foreach (var (wire, visual) in links)
@@ -985,6 +1002,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private void UpdateControlsTheme()
     {
         bool light = ActualTheme == ElementTheme.Light;
+        Foreground = Material("HostOverviewPrimaryBrush");
         stageBorder.Background = Material("HostTopologyStageBrush");
         stageBorder.BorderBrush = Material("HostTopologyStageStrokeBrush");
         stageGrid.Background = new SolidColorBrush(Colors.Transparent);
