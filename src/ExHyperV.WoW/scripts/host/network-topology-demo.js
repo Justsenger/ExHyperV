@@ -187,7 +187,7 @@ export function syncHostMockNetworkStress() {
       natEngine: swDef.natEngine || 'HcnManaged',
       subnetPrefix: swDef.subnetPrefix || null,
       allowManagementOs: true,
-      upstream: t('经宿主 OS NAT 转发'),
+      upstream: t('经宿主机系统 NAT 转发'),
       hostIpv4: swDef.hostIpv4 || '',
       sendRate: swDef.sendRate,
       recvRate: swDef.recvRate,

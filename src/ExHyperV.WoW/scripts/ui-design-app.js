@@ -138,7 +138,7 @@ export function initUiDesignWorkbench() {
     mockNetIsoCount: '1',
     mockNetVmCount: '3',
     topoCardStyle: 'fluent-unified',
-    topoEdgeMode: 'consumer-color',
+    topoEdgeMode: 'switch-mode',
     topoChrome: 'subtle-frame',
     cpuLayoutMode: 'bars',
     cpuProfile: '1p-1n-12t',
@@ -228,7 +228,7 @@ export function initUiDesignWorkbench() {
     const id = vmItem?.id ? String(vmItem.id) : '';
     const pref = id ? state.vmConsolePrefs?.[id] : null;
     const raw = pref?.enhancedQuality || state.enhancedQuality || 'FrameRate';
-    return raw === 'Balanced' || raw === 'Quality' ? raw : 'FrameRate';
+    return raw === 'Balanced' || raw === 'Quality' ? 'Quality' : 'FrameRate';
   }
 
   function persistVmConsolePrefs() {
@@ -258,7 +258,7 @@ export function initUiDesignWorkbench() {
   }
 
   function setVmEnhancedQuality(vmId, quality) {
-    const safeQuality = quality === 'Balanced' || quality === 'Quality' ? quality : 'FrameRate';
+    const safeQuality = quality === 'Balanced' || quality === 'Quality' ? 'Quality' : 'FrameRate';
     if (!vmId) {
       state.enhancedQuality = safeQuality;
       persistVmConsolePrefs();
@@ -266,8 +266,11 @@ export function initUiDesignWorkbench() {
     }
     const id = String(vmId);
     state.vmConsolePrefs = { ...(state.vmConsolePrefs || {}), [id]: { ...(state.vmConsolePrefs?.[id] || {}), enhancedQuality: safeQuality } };
-    consoleCtrl?.setQuality?.(id, safeQuality);
     persistVmConsolePrefs();
+  }
+
+  function hasActiveEnhancedConsole(vmId) {
+    return Boolean(vmId && consoleCtrl?.hasActiveEnhancedVm?.(String(vmId)));
   }
 
   function preferredConsoleMode(vmItem = appCtx.getVm()) {
@@ -604,22 +607,25 @@ export function initUiDesignWorkbench() {
     if (colorText) {
       colorText.textContent = state.useThemeAccentForHeader ? state.accentHex : t('中性灰');
     }
-    const accentSwitch = document.getElementById('settingsAccentSwitch');
-    if (accentSwitch) {
-      accentSwitch.classList.toggle('on', state.useThemeAccentForHeader);
-      accentSwitch.setAttribute('aria-checked', String(state.useThemeAccentForHeader));
+    const colorDot = document.getElementById('settingsAccentChipDot');
+    if (colorDot) {
+      colorDot.style.background = state.useThemeAccentForHeader ? state.accentHex : 'var(--TextFillColorSecondaryBrush)';
     }
-    const accentSwitchLabel = document.getElementById('settingsAccentSwitchLabel');
-    if (accentSwitchLabel) {
-      accentSwitchLabel.textContent = state.useThemeAccentForHeader ? t('开启') : t('关闭');
-    }
-    const paletteRow = document.getElementById('settingsPaletteRow');
-    if (paletteRow) {
-      paletteRow.classList.toggle('is-disabled', !state.useThemeAccentForHeader);
+    const grayBtn = document.getElementById('settingsGraySwatchBtn');
+    if (grayBtn) {
+      grayBtn.classList.toggle('is-selected', !state.useThemeAccentForHeader);
+      grayBtn.style.background = isLight ? '#5A5A5A' : '#BEBEBE';
+      /** @type {HTMLElement | null} */
+      const grayChk = grayBtn.querySelector('.swatch-check');
+      if (grayChk) {
+        grayChk.style.color = isLight ? '#fff' : '#000';
+        grayChk.style.visibility = !state.useThemeAccentForHeader ? 'visible' : 'hidden';
+      }
     }
     document.querySelectorAll('[data-swatch-hex]').forEach((btn) => {
       const hex = btn.getAttribute('data-swatch-hex') || '';
-      const active = hex.toUpperCase() === state.accentHex.toUpperCase();
+      const active = state.useThemeAccentForHeader && hex.toUpperCase() === state.accentHex.toUpperCase();
+      btn.classList.toggle('is-selected', active);
       /** @type {HTMLElement | null} */
       const chk = btn.querySelector('.swatch-check');
       if (chk) chk.style.visibility = active ? 'visible' : 'hidden';
@@ -1006,6 +1012,7 @@ export function initUiDesignWorkbench() {
     setVmAutoOpenConsole,
     setVmDefaultConsoleMode,
     setVmEnhancedQuality,
+    hasActiveEnhancedConsole,
     showNotice,
     state,
     switchNavigationTarget,

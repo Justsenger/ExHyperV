@@ -556,8 +556,6 @@ export function createVmDataSync(appCtx) {
     if (!appCtx.state.pcieSettingsByVm[vm.id] && detail?.pcie) {
       const bootAvailRaw = detail.pcie.BootPciExpressAvailable ?? detail.pcie.bootPciExpressAvailable;
       appCtx.state.pcieSettingsByVm[vm.id] = {
-        emulationEnabled: Boolean(detail.pcie.EmulationEnabled ?? detail.pcie.emulationEnabled ?? true),
-        topology: String(detail.pcie.Topology ?? detail.pcie.topology ?? '0'),
         bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false),
         bootVpciAvailable: bootAvailRaw !== false
       };
@@ -686,8 +684,6 @@ export function createVmDataSync(appCtx) {
       if (detail.pcie) {
         const bootAvailRaw = detail.pcie.BootPciExpressAvailable ?? detail.pcie.bootPciExpressAvailable;
         appCtx.state.pcieSettingsByVm[vmId] = {
-          emulationEnabled: Boolean(detail.pcie.EmulationEnabled ?? detail.pcie.emulationEnabled ?? true),
-          topology: String(detail.pcie.Topology ?? detail.pcie.topology ?? '0'),
           bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false),
           bootVpciAvailable: bootAvailRaw !== false
         };
@@ -800,8 +796,6 @@ export function createVmDataSync(appCtx) {
     if (detail.pcie) {
       const bootAvailRaw = detail.pcie.BootPciExpressAvailable ?? detail.pcie.bootPciExpressAvailable;
       appCtx.state.pcieSettingsByVm[vmId] = {
-        emulationEnabled: Boolean(detail.pcie.EmulationEnabled ?? detail.pcie.emulationEnabled ?? true),
-        topology: String(detail.pcie.Topology ?? detail.pcie.topology ?? '0'),
         bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false),
         bootVpciAvailable: bootAvailRaw !== false
       };

@@ -1109,8 +1109,12 @@
 .app-settings-body {
   min-height: 0;
   overflow-y: auto;
-  padding: 0 4px 32px 0;
+  padding: 0 16px 32px 0;
   box-sizing: border-box;
+}
+
+.app-settings-root .isa-pill-btn.active {
+  font-weight: 400;
 }
 
 .app-settings-body:has(.app-settings-heading) {
@@ -1133,7 +1137,7 @@
 }
 
 .app-settings-heading:not(:first-child) {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .app-settings-about-showcase {
@@ -1238,6 +1242,72 @@
   box-sizing: border-box;
 }
 
+.about-btn-glyph {
+  font-size: 13px;
+}
+
+.about-check-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1.5px solid var(--TextFillColorSecondaryBrush);
+  background: transparent;
+  color: transparent;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.about-check-dot .fi {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.is-on > .about-check-dot {
+  background: var(--VmAccentBrush, #4cc2ff);
+  border-color: var(--VmAccentBrush, #4cc2ff);
+  color: var(--VmHeaderForegroundBrush, #000000);
+}
+
+.about-update-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.about-primary-btn.is-hero-pill {
+  height: 36px;
+  padding: 0 22px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.about-auto-chip {
+  height: 28px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-family: inherit;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.about-auto-chip:hover {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border-color: var(--CardStrokeColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
 .about-open-hero {
   display: flex;
   flex-direction: column;
@@ -1285,14 +1355,9 @@
   letter-spacing: -0.015em;
 }
 
-.about-ver-copy {
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.about-ver-copy:hover {
-  background: var(--ControlFillColorSecondaryBrush, rgba(255, 255, 255, 0.09));
-  color: var(--TextFillColorPrimaryBrush);
+.app-settings-about-ver.is-static {
+  cursor: default;
+  user-select: text;
 }
 
 .about-open-panel {
@@ -1420,6 +1485,32 @@
   flex-wrap: wrap;
 }
 
+.app-settings-palette-ctrl,
+.app-settings-log-ctrl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.app-settings-log-ctrl {
+  gap: 8px;
+}
+
+.app-settings-export-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app-settings-export-icon {
+  font-size: 13px;
+}
+
 .app-settings-accent-chip {
   display: inline-flex;
   align-items: center;
@@ -1432,13 +1523,7 @@
   color: var(--TextFillColorSecondaryBrush);
   font-size: 12px;
   font-family: Consolas, monospace;
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.app-settings-accent-chip:hover {
-  background: var(--ControlFillColorSecondaryBrush);
-  color: var(--TextFillColorPrimaryBrush);
+  cursor: default;
 }
 
 .app-settings-color-anchor {

@@ -49,12 +49,12 @@ export function createVmOverviewNetworkCard({
       if (isRunning && !ipv4s.length && net.ipv4 && net.ipv4 !== '--') ipv4s.push(...[].concat(net.ipv4).filter(Boolean));
       const ipv6s = isRunning ? rawIps.filter((x) => x.includes(':')) : [];
       if (isRunning && !ipv6s.length && net.ipv6) ipv6s.push(...[].concat(net.ipv6).filter(Boolean));
-      const sRate = isRunning ? net.sendRate || net.txRate || '--' : '--';
-      const rRate = isRunning ? net.recvRate || net.rxRate || '--' : '--';
+      const sRate = isRunning ? net.sendRate || net.txRate || '' : '';
+      const rRate = isRunning ? net.recvRate || net.rxRate || '' : '';
       const sPts = Array.isArray(net.sendPts) ? net.sendPts.slice(-60) : [];
       const rPts = Array.isArray(net.recvPts) ? net.recvPts.slice(-60) : [];
       const act = isRunning && isConn;
-      const hasRate = sRate !== '--' || rRate !== '--';
+      const hasRate = Boolean(sRate && rRate && (sRate !== '--' || rRate !== '--'));
       const hMode = appCtx.state.netHeaderMode || 'switch-ip';
       const hTitle = hMode === 'adapter-switch' ? net.title || t('网络适配器') : isConn ? sName : t('未连接');
       const hReading = hMode === 'adapter-switch' ? (isConn ? sName : t('未连接')) : '';
@@ -73,7 +73,7 @@ export function createVmOverviewNetworkCard({
         recvPts: rPts,
         activeChart: act, scale: networkScale(net),
         railSub: isConn ? sName : t('未连接'),
-        railStat: act ? (hasRate ? tf('发 {0} 收 {1}', sRate, rRate) : '--') : '',
+        railStat: act && hasRate ? tf('发 {0} 收 {1}', sRate, rRate) : '',
         headerTitle: hTitle,
         headerReading: hReading
       };

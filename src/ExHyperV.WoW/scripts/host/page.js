@@ -117,7 +117,7 @@ export function getHostOverviewCandidate() {
     mockNetIsoCount: String(clampNetStressCount(hostState.mockNetIsoCount, 0, 4, 1)),
     mockNetVmCount: String(clampNetStressCount(hostState.mockNetVmCount, 0, 12, 3)),
     topoCardStyle: hostState.topoCardStyle || 'fluent-unified',
-    topoEdgeMode: TOPOLOGY_EDGE_MODES.includes(hostState.topoEdgeMode) ? hostState.topoEdgeMode : 'consumer-color',
+    topoEdgeMode: TOPOLOGY_EDGE_MODES.includes(hostState.topoEdgeMode) ? hostState.topoEdgeMode : 'switch-mode',
     topoChrome: TOPOLOGY_CHROME_MODES.includes(hostState.topoChrome) ? hostState.topoChrome : 'subtle-frame',
     mockThreads: curThreads,
     mockGpuCount: curGpuCount,
@@ -826,7 +826,8 @@ export function showFlyout(anchorBtn) {
   const winRect = winEl.getBoundingClientRect();
   const btnRect = anchorBtn.getBoundingClientRect();
   if (reason) {
-    const toneColor = tone === 'hard' ? 'var(--SystemFillColorCriticalBrush, #FF99A4)' : 'var(--SystemFillColorCautionBrush, #FCE100)';
+    const toneColor = tone === 'idle' ? 'var(--TextFillColorSecondaryBrush)'
+      : tone === 'hard' ? 'var(--SystemFillColorCriticalBrush, #FF99A4)' : 'var(--SystemFillColorCautionBrush, #FCE100)';
     flyout.innerHTML = `${desc ? `<div>${esc(desc)}</div>` : ''}<div style="margin-top:${desc ? '6px' : '0'};color:${toneColor};">${esc(reason)}</div>`;
   } else {
     flyout.textContent = desc;
@@ -928,9 +929,7 @@ export function applyLiveHostSnapshot(snapshot) {
     const nullablePolicyKeys = [
       'numaSpanning',
       'enhancedSession',
-      'volumeAutoMount',
       'pciePolicyUnlocked',
-      'nativeNvme',
       'openHclFirmware',
       'iovEnabled',
       'multiPlaneOverlay',
@@ -959,11 +958,6 @@ export function applyLiveHostSnapshot(snapshot) {
   if (runSched != null && runSched !== '') {
     hostState.runningScheduler = String(runSched);
   }
-  if ('nativeNvmeSupported' in pol) {
-    hostState.nativeNvmeSupported = pol.nativeNvmeSupported === null ? null : Boolean(pol.nativeNvmeSupported);
-  } else if ('nativeNvmeSupported' in snapshot) {
-    hostState.nativeNvmeSupported = snapshot.nativeNvmeSupported === null ? null : Boolean(snapshot.nativeNvmeSupported);
-  }
   if ('hardwareGpuSchedulingSupported' in pol) {
     hostState.hardwareGpuSchedulingSupported = pol.hardwareGpuSchedulingSupported === null ? null : Boolean(pol.hardwareGpuSchedulingSupported);
   } else if ('hardwareGpuSchedulingSupported' in snapshot) {
@@ -972,7 +966,9 @@ export function applyLiveHostSnapshot(snapshot) {
   if ('iovState' in pol) {
     hostState.iovState = pol.iovState;
     hostState.iovError = pol.iovError;
-    if (pol.iovState === 'Disabled') hostState.iovPending = false;
+    if (pol.iovState === 'NativeServer' || pol.iovState === 'Unsupported') hostState.iovPending = false;
+    else if (pol.iovState === 'Disabled' && (hostState.iovPending === true || hostState.iovPending === 'enable')) hostState.iovPending = false;
+    else if (['EnabledViaRegistry', 'EnabledViaBcd'].includes(pol.iovState) && hostState.iovPending === 'disable') hostState.iovPending = false;
   }
 
   if (snapshot.sys && 'hyperVDiagnostics' in snapshot.sys) hostState.hyperVDiagnostics = snapshot.sys.hyperVDiagnostics || null;
@@ -989,7 +985,12 @@ export function applyLiveHostSnapshot(snapshot) {
   if (typeof snapshot.cpuVirtOk === 'boolean') hostState.cpuVirtOk = snapshot.cpuVirtOk;
   if (typeof snapshot.sys?.gpuPvOk === 'boolean') hostState.gpuPvOk = snapshot.sys.gpuPvOk;
   else if (typeof snapshot.gpuPvOk === 'boolean') hostState.gpuPvOk = snapshot.gpuPvOk;
-  if (typeof snapshot.iommuOk === 'boolean') hostState.iommuOk = snapshot.iommuOk;
+  if (typeof snapshot.iommuOk === 'boolean') {
+    hostState.iommuOk = snapshot.iommuOk;
+    hostState.iommuReason = typeof snapshot.iommuReason === 'string'
+      ? snapshot.iommuReason
+      : (snapshot.iommuOk ? 'Ready' : 'NotPresentOrDisabledInFirmware');
+  }
   if (Array.isArray(snapshot.nics)) hostState.nics = snapshot.nics;
   if (Array.isArray(snapshot.switches)) hostState.switches = snapshot.switches;
   if (Array.isArray(snapshot.gpus)) hostState.gpus = snapshot.gpus;
@@ -1043,11 +1044,11 @@ export function resetHostToDemo() {
   hostState.cpuVirtOk = DEMO_HOST_SNAPSHOT.cpuVirtOk;
   hostState.gpuPvOk = DEMO_HOST_SNAPSHOT.gpuPvOk;
   hostState.iommuOk = DEMO_HOST_SNAPSHOT.iommuOk;
+  hostState.iommuReason = DEMO_HOST_SNAPSHOT.iommuReason;
   hostState.iovState = DEMO_HOST_SNAPSHOT.iovState;
   hostState.iovPending = false;
   hostState.iovError = null;
   hostState.runningScheduler = DEMO_HOST_SNAPSHOT.runningScheduler;
-  hostState.nativeNvmeSupported = DEMO_HOST_SNAPSHOT.nativeNvmeSupported;
   hostState.hardwareGpuSchedulingSupported = DEMO_HOST_SNAPSHOT.hardwareGpuSchedulingSupported;
   hostState.policyBusy = false;
   hostState.liveHostThreadReport = null;
@@ -1084,7 +1085,7 @@ export function resetHostToDemo() {
   hostState.mockNetVms = null;
   hostState.mockNetPortMeta = null;
   hostState.topoCardStyle = 'fluent-unified';
-  hostState.topoEdgeMode = 'consumer-color';
+  hostState.topoEdgeMode = 'switch-mode';
   hostState.topoChrome = 'subtle-frame';
   hostState.colorScheme = 'fluent-distinct';
   hostState.colorOrder = 'host-first-desc';

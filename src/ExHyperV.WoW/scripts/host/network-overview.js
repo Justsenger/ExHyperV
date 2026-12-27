@@ -30,11 +30,13 @@ export function applyHostTopoFocusDom(page) {
   stage.querySelectorAll('[data-topo-node]').forEach((el) => {
     const id = el.getAttribute('data-topo-node');
     const isSelected = hostState.selectedTopoNode === id;
+    const isOrigin = Boolean(focusId) && focusId === id;
     const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(id);
     const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(id));
     const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
     el.setAttribute('aria-pressed', String(isSelected));
     el.classList.toggle('is-selected', isSelected);
+    el.classList.toggle('is-focus-origin', isOrigin);
     el.classList.toggle('is-focused', isFocused);
     el.classList.toggle('is-secondary-focused', isSecondary);
     el.classList.toggle('is-dimmed', isDimmed);
@@ -58,6 +60,17 @@ export function applyHostTopoFocusDom(page) {
     if (isFocused && el.parentNode) {
       el.parentNode.appendChild(el);
     }
+  });
+
+  stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
+    const sid = el.getAttribute('data-topo-socket') || '';
+    const ownerNodeId = sid.startsWith('sock:sw-out:')
+      ? `sw:${sid.slice('sock:sw-out:'.length)}`
+      : sid.startsWith('sock:vm-in:')
+        ? sid.slice('sock:vm-in:'.length)
+        : '';
+    const isDimmed = Boolean(focusSets) && Boolean(ownerNodeId) && !focusSets.activeNodes.has(ownerNodeId) && !focusSets.secondaryNodes?.has(ownerNodeId);
+    el.classList.toggle('is-dimmed', isDimmed);
   });
 
   page.querySelectorAll('[data-topo-legend]').forEach((el) => {
@@ -202,20 +215,7 @@ export let latestHostTopo = null;
 
 export function isCuttableTopoEdge(edge) {
   if (!edge || hostState.isLive || hostState.mockNetVms) return false;
-  if (edge.kind === 'vm-live' || edge.kind === 'vm-off') return true;
-  if (edge.kind === 'bridge' && String(edge.toId || '').startsWith('sw:')) {
-    const sw = (hostState.switches || []).find((s) => s.id === edge.toId.slice(3));
-    return Boolean(sw && !isHcnSwitch(sw));
-  }
-  if (edge.kind === 'switch-to-host' && String(edge.fromId || '').startsWith('sw:')) {
-    const sw = (hostState.switches || []).find((s) => s.id === edge.fromId.slice(3));
-    return Boolean(sw && !isHcnSwitch(sw));
-  }
-  if ((edge.kind === 'host-internal' || edge.kind === 'host-nat-out') && String(edge.toId || '').startsWith('sw:')) {
-    const sw = (hostState.switches || []).find((s) => s.id === edge.toId.slice(3));
-    return Boolean(sw && !isHcnSwitch(sw));
-  }
-  return false;
+  return edge.kind === 'vm-live' || edge.kind === 'vm-off';
 }
 
 export function sampleTopoEdgePoints(e) {
@@ -270,6 +270,148 @@ export function topoPolylineCrossesEdge(knifePts, edge) {
       if (topoSegmentsIntersect(k1, k2, e1, e2)) return true;
     }
   }
+  return false;
+}
+
+export const MAX_TOPO_WIRE_HISTORY = 16;
+
+export function captureMockVmPortState(portId) {
+  const adapter = ensureMockVmAdapters().find((a) => a.portId === portId);
+  if (!adapter) return null;
+  const sw = adapter.switchId ? (hostState.switches || []).find((s) => s.id === adapter.switchId) : null;
+  return {
+    portId: adapter.portId,
+    vmName: adapter.vmName,
+    portName: adapter.name,
+    isConnected: Boolean(sw),
+    switchId: sw ? sw.id : null,
+    switchName: sw ? sw.name : null
+  };
+}
+
+function pushBoundedWireHistory(stack, step) {
+  stack.push(step);
+  while (stack.length > MAX_TOPO_WIRE_HISTORY) stack.shift();
+}
+
+export function recordTopoWireUserAction(items) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  if (!Array.isArray(hostState.topoWireUndoStack)) hostState.topoWireUndoStack = [];
+  if (!Array.isArray(hostState.topoWireRedoStack)) hostState.topoWireRedoStack = [];
+  pushBoundedWireHistory(hostState.topoWireUndoStack, { items: items.slice() });
+  hostState.topoWireRedoStack.length = 0;
+}
+
+export function executeTopoWireHistory(isRedo) {
+  if (hostState.isLive || hostState.mockNetVms) return false;
+  if (!Array.isArray(hostState.topoWireUndoStack)) hostState.topoWireUndoStack = [];
+  if (!Array.isArray(hostState.topoWireRedoStack)) hostState.topoWireRedoStack = [];
+  const stack = isRedo ? hostState.topoWireRedoStack : hostState.topoWireUndoStack;
+  const opposite = isRedo ? hostState.topoWireUndoStack : hostState.topoWireRedoStack;
+  if (stack.length === 0) return false;
+
+  while (stack.length > 0) {
+    const step = stack.pop();
+    const executable = [];
+    const skipped = [];
+
+    for (const item of step.items || []) {
+      const target = isRedo ? item.after : item.before;
+      const live = captureMockVmPortState(item.portId);
+      if (!live) {
+        skipped.push({ kind: 'missing-adapter', vmName: item.vmName, portName: item.portName, switchName: target?.switchName || null });
+        continue;
+      }
+      if (target?.isConnected) {
+        const liveSw = (hostState.switches || []).find((s) => s.id === target.switchId);
+        if (!liveSw) {
+          skipped.push({ kind: 'missing-switch', vmName: live.vmName, portName: live.portName, switchName: target.switchName || null });
+          continue;
+        }
+        if (live.isConnected && live.switchId === liveSw.id) {
+          skipped.push({ kind: 'already-target', vmName: live.vmName, portName: live.portName, switchName: liveSw.name });
+          continue;
+        }
+        executable.push({
+          portId: live.portId,
+          vmName: live.vmName,
+          portName: live.portName,
+          current: { isConnected: live.isConnected, switchId: live.switchId, switchName: live.switchName },
+          target: { isConnected: true, switchId: liveSw.id, switchName: liveSw.name }
+        });
+      } else {
+        if (!live.isConnected) {
+          skipped.push({ kind: 'already-target', vmName: live.vmName, portName: live.portName, switchName: null });
+          continue;
+        }
+        executable.push({
+          portId: live.portId,
+          vmName: live.vmName,
+          portName: live.portName,
+          current: { isConnected: live.isConnected, switchId: live.switchId, switchName: live.switchName },
+          target: { isConnected: false, switchId: null, switchName: null }
+        });
+      }
+    }
+
+    if (executable.length === 0 && skipped.length > 0 && skipped.every((s) => s.kind === 'already-target') && stack.length > 0) {
+      continue;
+    }
+
+    if (executable.length === 0) {
+      const missingSw = skipped.find((s) => s.kind === 'missing-switch');
+      const missingAdapter = skipped.find((s) => s.kind === 'missing-adapter');
+      if (missingSw) {
+        hostState.notice = {
+          severity: 'warning',
+          text: tf(isRedo ? '目标交换机“{0}”已不存在，无法重做' : '原交换机“{0}”已不存在，无法撤回', missingSw.switchName || t('未知'))
+        };
+      } else if (missingAdapter) {
+        hostState.notice = {
+          severity: 'warning',
+          text: t(isRedo ? '对应虚拟机网卡已不存在，无法重做' : '对应虚拟机网卡已不存在，无法撤回')
+        };
+      }
+      return true;
+    }
+
+    const applied = [];
+    for (const op of executable) {
+      if (connectVmPortToSwitch(op.portId, op.target.isConnected ? op.target.switchId : null)) {
+        applied.push(
+          isRedo
+            ? { portId: op.portId, vmName: op.vmName, portName: op.portName, before: op.current, after: op.target }
+            : { portId: op.portId, vmName: op.vmName, portName: op.portName, before: op.target, after: op.current }
+        );
+      }
+    }
+
+    if (applied.length > 0) {
+      pushBoundedWireHistory(opposite, { items: applied });
+      const invalidSkips = skipped.filter((s) => s.kind === 'missing-switch' || s.kind === 'missing-adapter').length;
+      if (invalidSkips > 0) {
+        hostState.notice = {
+          severity: 'warning',
+          text: tf(isRedo ? '已重做 {0} 条连线，跳过 {1} 条失效项' : '已撤回 {0} 条连线，跳过 {1} 条失效项', applied.length, invalidSkips)
+        };
+      } else if (applied.length === 1) {
+        const only = executable[0];
+        hostState.notice = {
+          severity: 'success',
+          text: only.target.isConnected
+            ? tf(isRedo ? '已重做，已将“{0}”的“{1}”连接到“{2}”' : '已撤回，已将“{0}”的“{1}”连接到“{2}”', only.vmName, only.portName, only.target.switchName || t('未知'))
+            : tf(isRedo ? '已重做，已断开“{0}”的“{1}”连接' : '已撤回，已断开“{0}”的“{1}”连接', only.vmName, only.portName)
+        };
+      } else {
+        hostState.notice = {
+          severity: 'success',
+          text: tf(isRedo ? '已重做 {0} 条连线' : '已撤回 {0} 条连线', applied.length)
+        };
+      }
+    }
+    return true;
+  }
+
   return false;
 }
 
@@ -463,16 +605,16 @@ export function renderHostNetworkOverview() {
     const cls = [
       'host-topo-edge',
       `is-${e.kind}`,
+      !e.active ? 'is-vm-off' : '',
       isFocused ? 'is-focused' : '',
       isSecondary ? 'is-secondary-focused' : '',
       isDimmed ? 'is-dimmed' : ''
     ]
       .filter(Boolean)
       .join(' ');
-    const dashAttr = !e.active ? 'stroke-dasharray="4 3"' : '';
     return `
       <g class="${cls}" data-topo-edge="${esc(e.id)}">
-        <path class="host-topo-path" d="${d}" stroke="${e.color}" ${dashAttr} />
+        <path class="host-topo-path" d="${d}" stroke="${e.color}" />
         <circle class="host-topo-dot" cx="${e.x1}" cy="${e.y1}" r="3" fill="${e.color}" />
         <circle class="host-topo-dot" cx="${e.x2}" cy="${e.y2}" r="3" fill="${e.color}" />
       </g>
@@ -634,11 +776,12 @@ export function renderHostNetworkOverview() {
         .join('')
     : '';
 
-  const renderTopoAdapterBodyHtml = ({ icon, isSwitchIcon, title, badge, subText = '', subRightHtml = '', footLeft = '', footLeftHtml = '', footRight = '', footLeftError = false, compactTwoRow = false }) => `
+  const renderTopoAdapterBodyHtml = ({ icon, isSwitchIcon, title, badge, headActionHtml = '', subText = '', subRightHtml = '', footLeft = '', footLeftHtml = '', footRight = '', footLeftError = false, compactTwoRow = false }) => `
     <div class="host-topo-node-head">
       <span class="host-topo-node-icon${isSwitchIcon ? ' is-switch' : ''}"><span class="fi">${icon}</span></span>
       <span class="host-topo-node-title" title="${esc(t(title))}">${esc(t(title))}</span>
       ${badge ? `<span class="vm-badge is-mini"><span class="vm-badge-text">${esc(t(badge))}</span></span>` : ''}
+      ${headActionHtml}
     </div>
     ${compactTwoRow ? '' : `
     <div class="host-topo-node-sub-row">
@@ -659,10 +802,11 @@ export function renderHostNetworkOverview() {
     .map((n) => {
       const { nic } = n;
       const isSelected = hostState.selectedTopoNode === n.nodeId;
+      const isOrigin = Boolean(focusId) && focusId === n.nodeId;
       const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(n.nodeId);
       const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(n.nodeId));
       const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
-      const cls = ['host-topo-node', styleCls, 'is-nic', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
+      const cls = ['host-topo-node', styleCls, 'is-nic', isSelected ? 'is-selected' : '', isOrigin ? 'is-focus-origin' : '', isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
         .filter(Boolean)
         .join(' ');
       const rateStr = formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact');
@@ -686,10 +830,11 @@ export function renderHostNetworkOverview() {
     .map((s) => {
       const { sw } = s;
       const isSelected = hostState.selectedTopoNode === s.nodeId;
+      const isOrigin = Boolean(focusId) && focusId === s.nodeId;
       const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(s.nodeId);
       const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(s.nodeId));
       const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
-      const cls = ['host-topo-node', styleCls, 'is-switch', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
+      const cls = ['host-topo-node', styleCls, 'is-switch', isSelected ? 'is-selected' : '', isOrigin ? 'is-focus-origin' : '', isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
         .filter(Boolean)
         .join(' ');
       const footLeft = sw.stateError ? t('读取异常') : (s.footLeft || '');
@@ -697,6 +842,10 @@ export function renderHostNetworkOverview() {
         ? s.footTags.map((tag) => `<span class="host-topo-mini-tag">${esc(tag)}</span>`).join('')
         : '';
       const rateStr = formatCompactRate(sw.sendRate, sw.recvRate, 'arrow-compact');
+      const isEditingSw = hostState.topoInspector?.kind === 'switch' && hostState.topoInspector.switchId === sw.id;
+      const headActionHtml = !isHcnSwitch(sw)
+        ? `<button type="button" class="host-topo-sw-gear${isEditingSw ? ' is-active' : ''}" data-topo-edit="${esc(sw.id)}" title="${esc(t('设置'))}" aria-label="${esc(t('设置'))}"><span class="fi">&#xE713;</span></button>`
+        : '';
       return `
         <div class="${cls}" tabindex="0" role="button" aria-pressed="${isSelected}" data-topo-node="${esc(s.nodeId)}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;--topo-accent:${s.modeColor};">
           ${renderTopoAdapterBodyHtml({
@@ -704,6 +853,7 @@ export function renderHostNetworkOverview() {
             isSwitchIcon: true,
             title: sw.name,
             badge: s.modeLabel,
+            headActionHtml,
             footLeft,
             footLeftHtml,
             footLeftError: Boolean(sw.stateError),
@@ -717,6 +867,7 @@ export function renderHostNetworkOverview() {
 
   const renderHostOrVmNodeHtml = (r) => {
     const isSelected = hostState.selectedTopoNode === r.nodeId;
+    const isOrigin = Boolean(focusId) && focusId === r.nodeId;
     const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(r.nodeId);
     const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(r.nodeId));
     const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
@@ -729,6 +880,7 @@ export function renderHostNetworkOverview() {
       r.hasRouteBus ? 'has-route-bus' : '',
       !r.running ? 'is-off' : '',
       isSelected ? 'is-selected' : '',
+      isOrigin ? 'is-focus-origin' : '',
       isFocused ? 'is-focused' : '',
       isSecondary ? 'is-secondary-focused' : '',
       hasActivePort ? 'has-active-port' : '',
@@ -777,6 +929,7 @@ export function renderHostNetworkOverview() {
       : r.ports
           .map((p) => {
             const pSelected = hostState.selectedTopoNode === p.id;
+            const pOrigin = Boolean(focusId) && focusId === p.id;
             const pFocused = Boolean(focusSets) && focusSets.activeNodes.has(p.id);
             const pSecondary = !pFocused && Boolean(focusSets?.secondaryNodes?.has(p.id));
             const pDimmed = Boolean(focusSets) && !pFocused && !pSecondary;
@@ -785,6 +938,7 @@ export function renderHostNetworkOverview() {
               styleCls,
               p.active ? '' : 'is-off',
               pSelected ? 'is-selected' : '',
+              pOrigin ? 'is-focus-origin' : '',
               pFocused ? 'is-focused' : '',
               pSecondary ? 'is-secondary-focused' : '',
               pDimmed ? 'is-dimmed' : ''
@@ -988,79 +1142,41 @@ export function renderHostNetworkOverview() {
     return '';
   };
 
-  // Interactive Blender-style node sockets (rendered in top overlay SVG so dots sit crisply on card borders)
+  // Interactive Blender-style node sockets (scoped strictly to Switch <-> VM NIC virtual cable patching)
   const topoSockets = [];
   if (!hostState.isLive && !hostState.mockNetVms) {
-    (topo.nicNodes || []).forEach((n) => {
-      if (!n.nic?.canBridge) return;
-      topoSockets.push({
-        id: `sock:nic:${n.nic.id}`,
-        role: 'nic-out',
-        nicId: n.nic.id,
-        nicName: n.nic.name,
-        x: n.portAnchorX,
-        y: n.portAnchorY,
-        color: n.mediaColor || '#3898EC',
-        connected: true,
-        title: t('拖拽端点桥接到虚拟交换机')
-      });
-    });
-    const nicByIdMap = new Map((hostState.nics || []).map((n) => [n.id, n]));
-    (topo.hostNode?.ports || []).forEach((p) => {
-      if (p.role !== 'host-direct') return;
-      const nic = nicByIdMap.get(p.interfaceId || p.nicId) || (hostState.nics || []).find((n) => n.name === p.name && n.description === p.subText);
-      if (!nic || !nic.canBridge) return;
-      topoSockets.push({
-        id: `sock:nic:${nic.id}`,
-        role: 'nic-out',
-        nicId: nic.id,
-        nicName: nic.name,
-        x: p.anchorX,
-        y: p.anchorY,
-        color: p.accentColor || '#3898EC',
-        connected: false,
-        title: t('拖拽端点桥接到虚拟交换机')
-      });
-    });
     (topo.switchNodes || []).forEach((s) => {
-      const isHcn = isHcnSwitch(s.sw);
-      if (!isHcn && s.sw.mode === 'Bridge') {
-        topoSockets.push({
-          id: `sock:sw-in:${s.sw.id}`,
-          role: 'sw-in',
-          switchId: s.sw.id,
-          switchName: s.sw.name,
-          x: s.portInX,
-          y: s.portInY,
-          color: s.modeColor || '#3898EC',
-          connected: true,
-          title: t('拖拽端点更换桥接物理网卡')
-        });
-      }
+      const hasRightEdges = topo.edges.some((e) => e.fromId === s.nodeId && e.kind !== 'switch-to-host');
       topoSockets.push({
         id: `sock:sw-out:${s.sw.id}`,
         role: 'sw-out',
+        ownerNodeId: s.nodeId,
         switchId: s.sw.id,
         switchName: s.sw.name,
         x: s.portOutX,
         y: s.portOutY,
         color: s.modeColor || '#3898EC',
-        connected: (s.sw.endpoints || []).length > 0,
-        title: t('拖拽端点连接到虚拟机网卡或宿主机 OS')
+        connected: hasRightEdges,
+        title: t('拖拽端点连接到虚拟机网卡')
       });
     });
+    const switchColorById = new Map((topo.switchNodes || []).map((s) => [s.sw.id, s.modeColor || '#3898EC']));
     (topo.rightNodes || []).forEach((r) => {
       (r.ports || []).forEach((p) => {
+        const connectedColor = topo.edgeMode === 'switch-mode'
+          ? (switchColorById.get(p.switchId) || p.accentColor || r.color)
+          : (p.accentColor || r.color);
         topoSockets.push({
           id: `sock:vm-in:${p.id}`,
           role: 'vm-in',
+          ownerNodeId: p.id,
           portId: p.id,
           vmName: r.name,
           portName: p.name,
           switchId: p.switchId || null,
           x: p.anchorX,
           y: p.anchorY,
-          color: p.isConnected ? (p.accentColor || r.color) : '#94A3B8',
+          color: p.isConnected ? connectedColor : '#94A3B8',
           connected: Boolean(p.isConnected),
           title: t('拖拽端点接入或更换交换机，拉空拆线')
         });
@@ -1071,7 +1187,10 @@ export function renderHostNetworkOverview() {
 
   const socketsSvg = topoSockets
     .map((sk) => {
-      const cls = ['host-topo-socket', `is-${sk.role}`, sk.connected ? 'is-connected' : 'is-disconnected'].join(' ');
+      const skDimmed = Boolean(focusSets) && Boolean(sk.ownerNodeId) && !focusSets.activeNodes.has(sk.ownerNodeId) && !focusSets.secondaryNodes?.has(sk.ownerNodeId);
+      const cls = ['host-topo-socket', `is-${sk.role}`, sk.connected ? 'is-connected' : 'is-disconnected', skDimmed ? 'is-dimmed' : '']
+        .filter(Boolean)
+        .join(' ');
       return `
         <g class="${cls}" data-topo-socket="${esc(sk.id)}" style="--sock-color:${sk.color};">
           <circle class="host-topo-socket-hit" cx="${sk.x}" cy="${sk.y}" r="11"><title>${esc(sk.title)}</title></circle>

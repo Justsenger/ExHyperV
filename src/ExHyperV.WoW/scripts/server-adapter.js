@@ -181,8 +181,6 @@ export function createServerAdapter(hooks = {}) {
     findStaleGpuPartitions: context.gpuPcieOps.findStaleGpuPartitions,
     repairStaleGpuPartitions: context.gpuPcieOps.repairStaleGpuPartitions,
     createPcieAssignmentSession: context.gpuPcieOps.createPcieAssignmentSession,
-    setVmPcieDeviceMode: context.gpuPcieOps.setVmPcieDeviceMode,
-    setVmPcieSystemSettings: context.gpuPcieOps.setVmPcieSystemSettings,
     getHostPcieControllerDisks: context.gpuPcieOps.getHostPcieControllerDisks,
     reissueVtpmKey: context.vtpmOps.reissueVtpmKey,
     restoreVtpmKey: context.vtpmOps.restoreVtpmKey,

@@ -69,10 +69,10 @@ export function createHostOps(context) {
         const value = pickField(raw, 'Data', 'data') ?? raw;
         const state = typeof value === 'number' ? states[value] : value;
         if (!states.includes(state) || pickField(raw, 'Success', 'success') === false)
-          throw new Error(pickField(raw, 'Error', 'error') || t('无法读取 IOV 配置'));
+          throw new Error(pickField(raw, 'Error', 'error') || t('无法读取系统直通策略'));
         return { state, error: null };
       } catch (err) {
-        return { state: null, error: sanitizeDiagnosticText(err?.message) || t('无法读取 IOV 配置') };
+        return { state: null, error: sanitizeDiagnosticText(err?.message) || t('无法读取系统直通策略') };
       }
     };
 
@@ -87,7 +87,6 @@ export function createHostOps(context) {
       schedConfiguredRaw,
       hostSettings,
       numaSpanning,
-      autoMount,
       gpusRaw,
       disksRaw,
       opticalDrivesRaw,
@@ -97,8 +96,6 @@ export function createHostOps(context) {
       pcieInfoRes,
       vmGroupsRes,
       iov,
-      nativeNvmeSupportedRaw,
-      nativeNvmeRaw,
       openHcl,
       pciePolicyRelaxed,
       multiPlaneOverlayRaw,
@@ -118,7 +115,6 @@ export function createHostOps(context) {
       safeCall('M:ExHyperV.Services.HyperVSchedulerService.GetConfiguredSchedulerType', {}, null),
       safeCall('M:ExHyperV.Services.HyperVHostSettingsService.GetAsync'),
       safeCall('M:ExHyperV.Services.HyperVNumaService.GetNumaSpanningEnabledAsync', {}, null),
-      safeCall('M:ExHyperV.Services.HostVolumeAutoMountService.GetState', {}, null),
       safeCall('M:ExHyperV.Services.HostGpuService.GetHostGpusAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostDiskService.GetHostDisksAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostDiskService.GetHostOpticalDrivesAsync', {}, []),
@@ -128,8 +124,6 @@ export function createHostOps(context) {
       safeCall('M:ExHyperV.Services.HostPcieService.GetPCIeInfoAsync', {}, null),
       safeCall('M:ExHyperV.Services.VmGroupService.ReadAsync', {}, null),
       readIov(),
-      safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeSupported(System.Nullable{System.Int32})', { buildNumber: null }, null),
-      safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled', {}, null),
       safeCall('M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled', {}, null),
       context.connection.hasToolset('devices')
         ? safeCall('M:ExHyperV.Services.HostGpuService.GetAssignmentRestrictionsRelaxed', {}, null)
@@ -144,8 +138,6 @@ export function createHostOps(context) {
     const runningScheduler = mapSchedulerType(schedRunningRaw);
     const configuredScheduler = mapSchedulerType(schedConfiguredRaw);
     const schedulerType = configuredScheduler ?? runningScheduler;
-    const nativeNvmeSupported = toNullableBool(nativeNvmeSupportedRaw);
-    const nativeNvme = nativeNvmeSupported === false ? null : toNullableBool(nativeNvmeRaw);
     const multiPlaneOverlay = toNullableBool(multiPlaneOverlayRaw);
     const hardwareGpuSchedulingSupported = toNullableBool(hardwareGpuSchedulingSupportedRaw);
     const hardwareGpuScheduling = hardwareGpuSchedulingSupported === false ? null : toNullableBool(hardwareGpuSchedulingRaw);
@@ -547,13 +539,10 @@ export function createHostOps(context) {
       defaultVmPath: String(pickField(hostSettings, 'DefaultVirtualMachinePath', 'defaultVirtualMachinePath') || ''),
       defaultVhdPath: String(pickField(hostSettings, 'DefaultVirtualHardDiskPath', 'defaultVirtualHardDiskPath') || ''),
       enhancedSession: toNullableBool(pickField(hostSettings, 'EnhancedSessionModeEnabled', 'enhancedSessionModeEnabled')),
-      volumeAutoMount: toNullableBool(autoMount),
       macMin: context.networkMappers.formatDashedMac(pickField(hostSettings, 'MinimumMacAddress', 'minimumMacAddress')) || '',
       macMax: context.networkMappers.formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress')) || '',
       pciePolicyUnlocked: toNullableBool(pciePolicyRelaxed),
       iovEnabled: iov.state == null ? null : !['Disabled', 'Unsupported'].includes(iov.state),
-      nativeNvme,
-      nativeNvmeSupported,
       openHclFirmware: toNullableBool(openHcl),
       multiPlaneOverlay,
       hardwareGpuScheduling,
@@ -573,7 +562,6 @@ export function createHostOps(context) {
       iommuOk: toNullableBool(iommuEnabled),
       runningScheduler,
       configuredScheduler,
-      nativeNvmeSupported,
       hardwareGpuSchedulingSupported,
       policy,
       saved: {
@@ -585,13 +573,10 @@ export function createHostOps(context) {
         defaultVmPath: policy.defaultVmPath,
         defaultVhdPath: policy.defaultVhdPath,
         enhancedSession: policy.enhancedSession,
-        volumeAutoMount: policy.volumeAutoMount,
         macMin: policy.macMin,
         macMax: policy.macMax,
         pciePolicyUnlocked: policy.pciePolicyUnlocked,
         iovEnabled: policy.iovEnabled,
-        nativeNvme: policy.nativeNvme,
-        nativeNvmeSupported: policy.nativeNvmeSupported,
         openHclFirmware: policy.openHclFirmware,
         multiPlaneOverlay: policy.multiPlaneOverlay,
         hardwareGpuScheduling: policy.hardwareGpuScheduling,
@@ -671,19 +656,9 @@ export function createHostOps(context) {
           enabled: Boolean(payload.enabled)
         });
         break;
-      case 'volumeAutoMount':
-        await client.call('M:ExHyperV.Services.HostVolumeAutoMountService.SetEnabledAsync(System.Boolean)', {
-          enabled: Boolean(payload.enabled)
-        });
-        break;
       case 'pciePolicyUnlocked':
         await client.call('M:ExHyperV.Services.HostGpuService.SetAssignmentRestrictionsRelaxed(System.Boolean)', {
           relaxed: Boolean(payload.enabled)
-        });
-        break;
-      case 'nativeNvme':
-        await client.call('M:ExHyperV.Services.HostNvmeService.SetNativeNvmeEnabled(System.Boolean)', {
-          enabled: Boolean(payload.enabled)
         });
         break;
       case 'multiPlaneOverlay':

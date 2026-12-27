@@ -1520,8 +1520,7 @@ test('M4-3: Bespoke canvas Core session types exist as public contracts in API.j
   for (const required of [
     'ExHyperV.Services.VmPowerOperationSession',
     'ExHyperV.Services.GpuDeploymentSession',
-    'ExHyperV.Services.PcieAssignmentSession',
-    'ExHyperV.Services.VmPcieChangeSession'
+    'ExHyperV.Services.PcieAssignmentSession'
   ]) {
     assert.ok(checkedSessions.has(required), `Expected required Core session ${required} in bespokeCanvases`);
   }

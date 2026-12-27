@@ -215,7 +215,7 @@ export function buildHostNetworkTopology() {
     : 'fluent-unified';
   const edgeMode = TOPOLOGY_EDGE_MODES.includes(hostState.topoEdgeMode)
     ? hostState.topoEdgeMode
-    : 'consumer-color';
+    : 'switch-mode';
   const chromeMode = TOPOLOGY_CHROME_MODES.includes(hostState.topoChrome)
     ? hostState.topoChrome
     : 'subtle-frame';
@@ -284,16 +284,32 @@ export function buildHostNetworkTopology() {
   const bridgedNicIds = new Set([...bridgeBindings.values()].flat());
   const directNics = nics.filter((n) => !bridgedNicIds.has(n.id));
 
+  const resolveExitMetric = (hasDefaultRoute, effectiveRouteMetric, interfaceMetric) => {
+    if (hasDefaultRoute !== true) return null;
+    if (Number.isFinite(effectiveRouteMetric)) return Number(effectiveRouteMetric);
+    if (Number.isFinite(interfaceMetric)) return Number(interfaceMetric);
+    return null;
+  };
+
   let natMetricIdx = 0;
   let isoMetricIdx = 0;
-  const switchHostPorts = hostState.isLive ? switches.flatMap(sw => (sw.hostPorts || []).map(nic => ({
-    id: `hostport:${nic.id}`, interfaceId: nic.id, natSource: sw.natHostPortIds?.includes(nic.id),
-    natEngine: sw.natEngine, upstreamId: sw.upstreamId, defaultRouteNextHop: nic.defaultRouteNextHop, switchId: sw.id, switchName: sw.name, mode: sw.mode, icon: '&#xE839;',
-    accentColor: switchModeAccent(sw), badgeLabel: t('虚拟网卡'), name: nic.name, subText: nic.description,
-    ipText: hostInterfaceAddress(nic), rateText: formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact'),
-    metric: nic.metric, hasDefaultRoute: nic.hasDefaultRoute, isPrimaryExit: nic.isPrimaryExit,
-    metricText: '', active: nic.linkUp
-  }))) : switches
+  const switchHostPorts = hostState.isLive ? switches.flatMap(sw => (sw.hostPorts || []).map(nic => {
+    const interfaceMetric = Number.isFinite(nic.interfaceMetric ?? nic.metric) ? Number(nic.interfaceMetric ?? nic.metric) : null;
+    const effectiveRouteMetric = Number.isFinite(nic.effectiveRouteMetric) ? Number(nic.effectiveRouteMetric) : null;
+    const hasDefaultRoute = nic.hasDefaultRoute === true;
+    const exitMetric = resolveExitMetric(hasDefaultRoute, effectiveRouteMetric, interfaceMetric);
+    return {
+      id: `hostport:${nic.id}`, interfaceId: nic.id, interfaceIndex: nic.interfaceIndex ?? null,
+      natSource: sw.natHostPortIds?.includes(nic.id),
+      natEngine: sw.natEngine, upstreamId: sw.upstreamId, defaultRouteNextHop: nic.defaultRouteNextHop,
+      switchId: sw.id, switchName: sw.name, mode: sw.mode, icon: '&#xE839;',
+      accentColor: switchModeAccent(sw), badgeLabel: t('虚拟网卡'), name: nic.name, subText: nic.description,
+      ipText: hostInterfaceAddress(nic), rateText: formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact'),
+      metric: interfaceMetric, interfaceMetric, effectiveRouteMetric, exitMetric,
+      hasDefaultRoute, isPrimaryExit: Boolean(nic.isPrimaryExit),
+      metricText: '', active: nic.linkUp
+    };
+  })) : switches
     .filter((sw) => sw.allowManagementOs)
     .map((sw) => {
       const boundNic = sw.mode === 'Bridge' ? nicById.get(bridgeBindings.get(sw.id)?.[0]) : null;
@@ -312,6 +328,10 @@ export function buildHostNetworkTopology() {
       const hasDefaultRoute = typeof sw.hostHasDefaultRoute === 'boolean'
         ? sw.hostHasDefaultRoute
         : bridgeHasDefaultRoute;
+      const effectiveRouteMetric = Number.isFinite(sw.hostEffectiveRouteMetric)
+        ? Number(sw.hostEffectiveRouteMetric)
+        : (hasDefaultRoute ? metric : null);
+      const exitMetric = resolveExitMetric(hasDefaultRoute, effectiveRouteMetric, metric);
       const hostIpVal = sw.hostIpv4 || (sw.ipv4 && sw.ipv4 !== '--' ? sw.ipv4 : '');
       return {
         id: `hostport:${sw.id}`,
@@ -327,6 +347,9 @@ export function buildHostNetworkTopology() {
         ipText: hostIpVal || '--',
         rateText: formatCompactRate(sw.hostSendRate ?? sw.sendRate, sw.hostRecvRate ?? sw.recvRate, 'arrow-compact'),
         metric,
+        interfaceMetric: metric,
+        effectiveRouteMetric,
+        exitMetric,
         hasDefaultRoute,
         isPrimaryExit: false,
         metricText: '',
@@ -335,40 +358,50 @@ export function buildHostNetworkTopology() {
     });
 
   const directHostPorts = directNics
-    .map((nic, origIdx) => ({
-      id: `hostdirect:${nic.id}`, interfaceId: nic.id, defaultRouteNextHop: nic.defaultRouteNextHop,
-      nicId: `nic:${nic.id}`,
-      icon: mediaIcons[nic.media] || '&#xE774;',
-      isSwitchIcon: false,
-      accentColor: mediaColors[nic.media] || hostColor,
-      badgeLabel: mediaLabels[nic.media] || t('网络适配器'),
-      name: nic.name,
-      subText: nic.description || t('宿主活跃出口网口'),
-      ipText: hostInterfaceAddress(nic),
-      rateText: formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact'),
-      metric: Number.isFinite(nic.metric) ? nic.metric : null,
-      hasDefaultRoute: hostState.isLive ? nic.hasDefaultRoute === true : nic.hasDefaultRoute !== false,
-      isPrimaryExit: hostState.isLive && nic.isPrimaryExit,
-      metricText: '',
-      _origIdx: origIdx,
-      active: true
-    }));
+    .map((nic, origIdx) => {
+      const interfaceMetric = Number.isFinite(nic.interfaceMetric ?? nic.metric) ? Number(nic.interfaceMetric ?? nic.metric) : null;
+      const effectiveRouteMetric = Number.isFinite(nic.effectiveRouteMetric) ? Number(nic.effectiveRouteMetric) : null;
+      const hasDefaultRoute = hostState.isLive ? nic.hasDefaultRoute === true : nic.hasDefaultRoute !== false;
+      const exitMetric = resolveExitMetric(hasDefaultRoute, effectiveRouteMetric, interfaceMetric);
+      return {
+        id: `hostdirect:${nic.id}`, interfaceId: nic.id, interfaceIndex: nic.interfaceIndex ?? null,
+        defaultRouteNextHop: nic.defaultRouteNextHop,
+        nicId: `nic:${nic.id}`,
+        icon: mediaIcons[nic.media] || '&#xE774;',
+        isSwitchIcon: false,
+        accentColor: mediaColors[nic.media] || hostColor,
+        badgeLabel: mediaLabels[nic.media] || t('网络适配器'),
+        name: nic.name,
+        subText: nic.description || t('宿主活跃出口网口'),
+        ipText: hostInterfaceAddress(nic),
+        rateText: formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact'),
+        metric: interfaceMetric,
+        interfaceMetric,
+        effectiveRouteMetric,
+        exitMetric,
+        hasDefaultRoute,
+        isPrimaryExit: hostState.isLive && Boolean(nic.isPrimaryExit),
+        metricText: '',
+        _origIdx: origIdx,
+        active: true
+      };
+    });
 
-  // Resolve primary internet exit across default-route host interfaces, and display interface metric on every host port
+  // Resolve primary internet exit across default-route host interfaces, and display effective route metric only on default-route exit ports
   const allHostPortsCombined = [...switchHostPorts, ...directHostPorts];
   const defaultRouteHostPorts = allHostPortsCombined.filter(
-    (p) => p.hasDefaultRoute && Number.isFinite(p.metric)
+    (p) => p.hasDefaultRoute === true && Number.isFinite(p.exitMetric)
   );
   if (!hostState.isLive && defaultRouteHostPorts.length > 0) {
     let primaryPort = defaultRouteHostPorts[0];
     defaultRouteHostPorts.forEach((p) => {
-      if (p.metric < primaryPort.metric) primaryPort = p;
+      if (p.exitMetric < primaryPort.exitMetric) primaryPort = p;
     });
     primaryPort.isPrimaryExit = true;
   }
   allHostPortsCombined.forEach((p) => {
-    if (!Number.isFinite(p.metric)) return;
-    p.metricText = p.isPrimaryExit ? tf('默认出口 跃点 {0}', p.metric) : tf('跃点 {0}', p.metric);
+    if (p.hasDefaultRoute !== true || !Number.isFinite(p.exitMetric)) return;
+    p.metricText = p.isPrimaryExit ? t('默认出口') : '';
   });
 
   const vmEntries = Array.from(vmPortsByName.entries()).map(([vmName, ports]) => {
@@ -434,6 +467,16 @@ export function buildHostNetworkTopology() {
   const colHeadY = 12;
   const bottomPad = 24;
 
+  const switchOrderById = new Map(orderedSwitches.map((sw, idx) => [sw.id, idx]));
+  const hostPortBucket = (p) => {
+    const isDownstream = Boolean(p.switchId) && p.mode !== 'Bridge';
+    if (isDownstream) return 3;
+    if (p.hasDefaultRoute === true && Number.isFinite(p.exitMetric)) return 0;
+    return p.switchId ? 1 : 2;
+  };
+  const hostPortSwitchOrder = (p) =>
+    p.switchId && switchOrderById.has(p.switchId) ? switchOrderById.get(p.switchId) : Number.MAX_SAFE_INTEGER;
+
   const sortedSwitchHostPorts = [...switchHostPorts].sort((a, b) => {
     const ar = a.mode === 'Bridge' ? 0 : a.mode === 'NAT' ? 1 : 2;
     const br = b.mode === 'Bridge' ? 0 : b.mode === 'NAT' ? 1 : 2;
@@ -445,21 +488,40 @@ export function buildHostNetworkTopology() {
       ...p,
       side: 'right',
       role: p.mode === 'Bridge' ? 'switch-share' : p.mode === 'NAT' && (!hostState.isLive || p.natSource) ? 'switch-nat' : 'switch-internal',
-      _sortGroup: p.mode === 'Bridge' ? 0 : p.mode === 'NAT' ? 2 : 3,
       _sortIdx: idx
     })),
     ...directHostPorts.map((p, idx) => ({
       ...p,
       side: 'internal',
       role: 'direct-nic',
-      _sortGroup: 1,
-      _sortIdx: idx
+      _sortIdx: sortedSwitchHostPorts.length + idx
     }))
   ]
     .sort((a, b) => {
+      const ab = hostPortBucket(a);
+      const bb = hostPortBucket(b);
+      if (ab !== bb) return ab - bb;
+      const aSwOrd = hostPortSwitchOrder(a);
+      const bSwOrd = hostPortSwitchOrder(b);
+      if (ab === 3 && aSwOrd !== bSwOrd) return aSwOrd - bSwOrd;
+      const ap = (a.isPrimaryExit ? 0 : 1) - (b.isPrimaryExit ? 0 : 1);
+      if (ap !== 0) return ap;
+      const ae = Number.isFinite(a.exitMetric) ? a.exitMetric : Number.MAX_SAFE_INTEGER;
+      const be = Number.isFinite(b.exitMetric) ? b.exitMetric : Number.MAX_SAFE_INTEGER;
+      if (ae !== be) return ae - be;
+      const aExt = Boolean(a.switchId) && a.mode === 'Bridge' ? 0 : 1;
+      const bExt = Boolean(b.switchId) && b.mode === 'Bridge' ? 0 : 1;
+      if (aExt !== bExt) return aExt - bExt;
+      if (aSwOrd !== bSwOrd) return aSwOrd - bSwOrd;
       const am = Number.isFinite(a.metric) ? a.metric : Number.MAX_SAFE_INTEGER;
       const bm = Number.isFinite(b.metric) ? b.metric : Number.MAX_SAFE_INTEGER;
-      return am - bm || a._sortGroup - b._sortGroup || a._sortIdx - b._sortIdx;
+      if (am !== bm) return am - bm;
+      if (hostState.isLive) {
+        const ai = Number.isFinite(a.interfaceIndex) ? a.interfaceIndex : Number.MAX_SAFE_INTEGER;
+        const bi = Number.isFinite(b.interfaceIndex) ? b.interfaceIndex : Number.MAX_SAFE_INTEGER;
+        return (ai - bi) || compareOrdinalIgnoreCase(a.name, b.name) || compareOrdinalIgnoreCase(a.interfaceId || a.id, b.interfaceId || b.id);
+      }
+      return a._sortIdx - b._sortIdx;
     })
     .map((p, idx) => ({
       ...p,
@@ -467,10 +529,10 @@ export function buildHostNetworkTopology() {
     }));
 
   const natSourcePorts = hostPortsCenter.filter((p) => p.role === 'switch-nat');
-  const exitRoutePorts = hostPortsCenter.filter((p) => p.hasDefaultRoute && Number.isFinite(p.metric));
+  const exitRoutePorts = hostPortsCenter.filter((p) => p.hasDefaultRoute === true && (hostState.isLive || Number.isFinite(p.exitMetric)));
   const liveRoutes = hostState.isLive ? exitRoutePorts.map(exit => ({
     exit, sources: natSourcePorts.filter(source => source.active && exit.active && source !== exit &&
-      !exit.defaultRouteNextHop?.includes(':') && (source.natEngine === 'IcsShared' ? source.upstreamId === exit.interfaceId : true))
+      !exit.defaultRouteNextHop?.includes(':') && (source.natEngine === 'IcsShared' ? source.upstreamId === exit.interfaceId : exit.isPrimaryExit))
   })).filter(route => route.sources.length) : [];
   const hasRouteBus = hostState.isLive ? liveRoutes.length > 0 : natSourcePorts.length > 0 && exitRoutePorts.some(p => p.isPrimaryExit);
   const hostLeftPad = hasRouteBus ? 30 : 10;
@@ -540,54 +602,6 @@ export function buildHostNetworkTopology() {
       sourceDots: natSourcePorts.map((s) => ({ x: cardLeftX, y: s.ly })),
       endDot: { x: cardLeftX, y: primaryExit.ly },
       d: parts.join(' ')
-    });
-
-    const aboveBackups = exitRoutePorts.filter((p) => p !== primaryExit && p.ly < trunkMinY).sort((a, b) => b.ly - a.ly);
-    const belowBackups = exitRoutePorts.filter((p) => p !== primaryExit && p.ly > trunkMaxY).sort((a, b) => a.ly - b.ly);
-    const midBackups = exitRoutePorts.filter((p) => p !== primaryExit && p.ly >= trunkMinY && p.ly <= trunkMaxY);
-    const backupColor = '#38BDF8';
-
-    let curAboveAnchor = trunkMinY;
-    aboveBackups.forEach((bp) => {
-      const startY = curAboveAnchor === trunkMinY && trunkMinY !== primaryExit.ly && !sourceYs.includes(trunkMinY)
-        ? trunkMinY
-        : curAboveAnchor;
-      const d = `M ${busX} ${startY} L ${busX} ${bp.ly + r} Q ${busX} ${bp.ly} ${busX + r} ${bp.ly} L ${cardLeftX} ${bp.ly}`;
-      internalRoutes.push({
-        id: `edge:host-route:${bp.id}`,
-        portId: bp.id,
-        isPrimary: false,
-        color: backupColor,
-        endDot: { x: cardLeftX, y: bp.ly },
-        d
-      });
-      curAboveAnchor = bp.ly;
-    });
-
-    let curBelowAnchor = trunkMaxY;
-    belowBackups.forEach((bp) => {
-      const d = `M ${busX} ${curBelowAnchor} L ${busX} ${bp.ly - r} Q ${busX} ${bp.ly} ${busX + r} ${bp.ly} L ${cardLeftX} ${bp.ly}`;
-      internalRoutes.push({
-        id: `edge:host-route:${bp.id}`,
-        portId: bp.id,
-        isPrimary: false,
-        color: backupColor,
-        endDot: { x: cardLeftX, y: bp.ly },
-        d
-      });
-      curBelowAnchor = bp.ly;
-    });
-
-    midBackups.forEach((bp) => {
-      const d = `M ${busX} ${bp.ly} L ${cardLeftX} ${bp.ly}`;
-      internalRoutes.push({
-        id: `edge:host-route:${bp.id}`,
-        portId: bp.id,
-        isPrimary: false,
-        color: backupColor,
-        endDot: { x: cardLeftX, y: bp.ly },
-        d
-      });
     });
   }
 
@@ -689,7 +703,7 @@ export function buildHostNetworkTopology() {
   const hostNodeCenter = {
     nodeId: 'host-os',
     kind: 'host',
-    name: t('宿主机 OS'),
+    name: t('宿主机系统'),
     running: true,
     color: hostColor,
     hasRouteBus,
@@ -873,7 +887,7 @@ export function buildHostNetworkTopology() {
           y2: hostSharePort.anchorY,
           tapIdx,
           kind: 'switch-to-host',
-          color: hostColor,
+          color: edgeMode === 'switch-mode' ? swNode.modeColor : hostColor,
           active: hostSharePort.active,
           label: ''
         });
@@ -1039,16 +1053,15 @@ export function computeHostTopoFocusSets(topo, focusId) {
     const exitPorts = (topo.hostNode?.ports || []).filter(p => p.hasDefaultRoute && routes.some(route =>
       route.portId === p.id && (!route.sourceIds || route.sourceIds.some(id => activeNodes.has(id)))));
     exitPorts.forEach((p) => {
-      const asSecondary = !p.isPrimaryExit;
-      (asSecondary ? secondaryNodes : activeNodes).add(p.id);
-      (asSecondary ? secondaryEdges : activeEdges).add(`edge:host-route:${p.id}`);
+      activeNodes.add(p.id);
+      activeEdges.add(`edge:host-route:${p.id}`);
       if (p.role === 'switch-share') {
         walkDirected(
           'host-os',
           'backward',
           false,
           (edge) => edge.kind === 'switch-to-host' && edge.toPortId === p.id,
-          asSecondary
+          false
         );
       }
     });

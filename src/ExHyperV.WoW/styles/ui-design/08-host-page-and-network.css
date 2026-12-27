@@ -1114,11 +1114,33 @@
   color: var(--TextFillColorPrimaryBrush);
 }
 
-.host-sched-guide-body {
+.host-sched-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.host-sched-guide-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 12.5px;
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--TextFillColorSecondaryBrush);
-  margin: 0;
+}
+
+.host-sched-guide-dot {
+  flex: 0 0 4px;
+  width: 4px;
+  height: 4px;
+  margin-top: 7.5px;
+  border-radius: 50%;
+  background: var(--TextFillColorTertiaryBrush);
+}
+
+.host-sched-guide-text {
+  min-width: 0;
 }
 
 .host-sched-guide-foot {

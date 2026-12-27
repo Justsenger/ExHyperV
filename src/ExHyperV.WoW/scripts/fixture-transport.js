@@ -993,7 +993,6 @@ export function createFixtureTransport(presetNameOrSearch) {
       : null;
 
     const rawCompat = pickOwn(rawVm, 'compat', 'Compat') || {};
-    const rawPcie = pickOwn(rawVm, 'pcie', 'Pcie') || {};
     const bootPcieAvail = pickOwn(rawCompat, 'bootPciExpressAvailable', 'BootPciExpressAvailable') !== false && generation !== 1;
     const fullScsiAvail = pickOwn(rawCompat, 'fullScsiAvailable', 'FullScsiAvailable') !== false;
     const numLockAvail = pickOwn(rawCompat, 'numLockAvailable', 'NumLockAvailable') !== false;
@@ -1007,17 +1006,9 @@ export function createFixtureTransport(presetNameOrSearch) {
       numLock: Boolean(pickOwn(rawCompat, 'numLock', 'NumLock', 'numLockEnabled', 'NumLockEnabled') ?? false),
       numLockAvailable: numLockAvail
     };
-    const pcieEmuEnabled = Boolean(pickOwn(rawPcie, 'emulationEnabled', 'EmulationEnabled') ?? true);
     const pcie = {
-      EmulationEnabled: pcieEmuEnabled,
-      Topology: '0',
       BootPciExpress: compat.bootPciExpress,
       BootPciExpressAvailable: compat.bootPciExpressAvailable,
-      emulationEnabled: pcieEmuEnabled,
-      emulationAvailable: pickOwn(rawPcie, 'emulationAvailable', 'EmulationAvailable') !== false,
-      topologyAvailable: pickOwn(rawPcie, 'topologyAvailable', 'TopologyAvailable') !== false,
-      deviceAvailable: Boolean(pickOwn(rawPcie, 'deviceAvailable', 'DeviceAvailable') ?? false),
-      topology: '0',
       bootPciExpress: compat.bootPciExpress,
       bootPciExpressAvailable: compat.bootPciExpressAvailable
     };

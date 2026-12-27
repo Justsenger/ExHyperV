@@ -10,7 +10,7 @@ import {
 export function createAppSettings(appCtx) {
   // SettingsPage.xaml sidebar + single-column cards
   const APP_SETTINGS_SUBNAV = [
-    { key: 'general', get title() { return t('常规'); }, glyph: '&#xE713;' },
+    { key: 'general', get title() { return t('常规'); }, glyph: '&#xE9E9;' },
     { key: 'extensions', get title() { return t('扩展'); }, glyph: '&#xE74C;' },
     { key: 'about', get title() { return t('关于'); }, glyph: '&#xE946;' }
   ];
@@ -49,35 +49,32 @@ export function createAppSettings(appCtx) {
       })
       .join('');
 
+    const isLight = appCtx.winEl.getAttribute('data-theme') === 'light';
+    const accentOn = Boolean(appCtx.state.useThemeAccentForHeader);
+    const grayFill = isLight ? '#5A5A5A' : '#BEBEBE';
+    const grayCheckColor = isLight ? '#fff' : '#000';
     const isPreset = APP_SETTINGS_SWATCHES.some(([, hex]) => hex.toUpperCase() === appCtx.state.accentHex.toUpperCase());
+    const customActive = accentOn && !isPreset;
     const swatchesHtml =
+      `<button type="button" class="app-settings-swatch-btn ${!accentOn ? 'is-selected' : ''}" id="settingsGraySwatchBtn" data-swatch-gray="1" title="${t('中性灰')}" aria-label="${t('中性灰')}" style="background:${grayFill};">
+        <span class="fi swatch-check" style="font-size:14px;color:${grayCheckColor};visibility:${!accentOn ? 'visible' : 'hidden'};">&#xE73E;</span>
+      </button>` +
       APP_SETTINGS_SWATCHES.map(([name, hex]) => {
-        const active = hex.toUpperCase() === appCtx.state.accentHex.toUpperCase();
+        const active = accentOn && hex.toUpperCase() === appCtx.state.accentHex.toUpperCase();
         return `
         <button type="button" class="app-settings-swatch-btn ${active ? 'is-selected' : ''}" data-swatch-hex="${hex}" title="${t(name)}" aria-label="${t(name)}" style="background:${hex};">
           <span class="fi swatch-check" style="font-size:14px;color:#000;visibility:${active ? 'visible' : 'hidden'};">&#xE73E;</span>
         </button>
       `;
       }).join('') +
-      `<button type="button" class="app-settings-swatch-btn ${isPreset ? 'app-settings-swatch-custom' : 'is-selected'}" id="settingsCustomColorBtn" title="${t('自定义颜色')}" aria-label="${t('自定义颜色')}" ${isPreset ? '' : `style="background:${appCtx.state.accentHex};"`}>
-        <span class="fi" style="font-size:14px;color:${isPreset ? '#fff' : appCtx.getContrastOnColor(appCtx.state.accentHex)};">&#xE790;</span>
+      `<button type="button" class="app-settings-swatch-btn ${customActive ? 'is-selected' : 'app-settings-swatch-custom'}" id="settingsCustomColorBtn" title="${t('自定义颜色')}" aria-label="${t('自定义颜色')}" ${customActive ? `style="background:${appCtx.state.accentHex};"` : ''}>
+        <span class="fi" style="font-size:14px;color:${customActive ? appCtx.getContrastOnColor(appCtx.state.accentHex) : '#fff'};">&#xE790;</span>
       </button>`;
 
-    const themeLabels = { default: t('跟随系统'), light: t('浅色'), dark: t('深色') };
-    const themeOptionsHtml = Object.entries(themeLabels)
-      .map(([val, label]) => {
-        const sel = appCtx.state.themeMode === val;
-        return `<button type="button" class="winui-combo-item ${sel ? 'is-selected' : ''}" data-theme-val="${val}" role="option" aria-selected="${sel}"><span>${label}</span></button>`;
-      })
-      .join('');
-
     const themeCtrl = `
-      <div class="winui-combo" id="settingsThemeCombo">
-        <button type="button" class="winui-combo-trigger" id="settingsThemeTrigger" aria-haspopup="listbox" aria-expanded="false">
-          <span id="settingsThemeText">${themeLabels[appCtx.state.themeMode] || t('跟随系统')}</span>
-          <span class="fi winui-combo-chevron">&#xE70D;</span>
-        </button>
-        <div class="winui-combo-flyout" id="settingsThemeFlyout" role="listbox" hidden>${themeOptionsHtml}</div>
+      <div class="isa-pill-track cols-3" id="settingsThemeSeg" style="width:264px;max-width:100%;grid-template-columns:repeat(3,minmax(0,1fr));flex-shrink:0;" role="radiogroup" aria-label="${t('应用主题')}">
+        ${[['default', t('跟随系统')], ['light', t('浅色')], ['dark', t('深色')]].map(([mode, label]) =>
+          `<button type="button" role="radio" aria-checked="${appCtx.state.themeMode === mode}" class="isa-pill-btn ${appCtx.state.themeMode === mode ? 'active' : ''}" data-theme-val="${mode}">${label}</button>`).join('')}
       </div>`;
 
     const langCtrl = `
@@ -89,17 +86,12 @@ export function createAppSettings(appCtx) {
         <div class="winui-combo-flyout" id="settingsLangFlyout" role="listbox" hidden>${langOptionsHtml}</div>
       </div>`;
 
-    const accentToggleCtrl = `
-      <div class="winui-switch ${appCtx.state.useThemeAccentForHeader ? 'on' : ''}" id="settingsAccentSwitch" role="switch" aria-checked="${appCtx.state.useThemeAccentForHeader}" tabindex="0">
-        <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-      </div>`;
-
-    const paletteInner = `
-      <div class="app-settings-swatches">${swatchesHtml}</div>
-      <div class="app-settings-row-ctrl">
+    const paletteCtrl = `
+      <div class="app-settings-palette-ctrl">
+        <div class="app-settings-swatches" role="radiogroup" aria-label="${t('主题色')}">${swatchesHtml}</div>
         <div class="app-settings-accent-chip" id="settingsAccentChip">
-          <span class="app-settings-accent-dot" id="settingsAccentChipDot" style="background:${appCtx.state.useThemeAccentForHeader ? appCtx.state.accentHex : 'var(--TextFillColorSecondaryBrush)'};"></span>
-          <span id="settingsColorValueText" style="user-select:text;">${appCtx.state.useThemeAccentForHeader ? String(appCtx.state.accentHex || '#4CC2FF').toUpperCase() : t('中性灰')}</span>
+          <span class="app-settings-accent-dot" id="settingsAccentChipDot" style="background:${accentOn ? appCtx.state.accentHex : 'var(--TextFillColorSecondaryBrush)'};"></span>
+          <span id="settingsColorValueText" style="user-select:text;">${accentOn ? String(appCtx.state.accentHex || '#4CC2FF').toUpperCase() : t('中性灰')}</span>
         </div>
       </div>`;
 
@@ -109,23 +101,29 @@ export function createAppSettings(appCtx) {
       </div>`;
 
     const autoStartCtrl = `
-      <div class="isa-pill-track cols-3" id="settingsAutoStartSeg" style="min-width:264px;width:fit-content;max-width:100%;grid-template-columns:repeat(3,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('开机自启动')}">
+      <div class="isa-pill-track cols-3" id="settingsAutoStartSeg" style="width:264px;max-width:100%;grid-template-columns:repeat(3,minmax(0,1fr));flex-shrink:0;" role="radiogroup" aria-label="${t('开机自启动')}">
         <button type="button" class="isa-pill-btn ${appCtx.state.autoStartMode === 'off' ? 'active' : ''}" data-autostart-val="off">${t('关闭')}</button>
         <button type="button" class="isa-pill-btn ${appCtx.state.autoStartMode === 'normal' ? 'active' : ''}" data-autostart-val="normal">${t('正常启动')}</button>
         <button type="button" class="isa-pill-btn ${appCtx.state.autoStartMode === 'silent' ? 'active' : ''}" data-autostart-val="silent">${t('静默启动')}</button>
       </div>`;
 
     const closeBehaviorCtrl = `
-      <div class="isa-pill-track" id="settingsCloseBehaviorSeg" style="min-width:220px;width:fit-content;max-width:100%;grid-template-columns:repeat(2,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('关闭主窗口时')}">
+      <div class="isa-pill-track" id="settingsCloseBehaviorSeg" style="width:220px;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr));flex-shrink:0;" role="radiogroup" aria-label="${t('关闭主窗口时')}">
         <button type="button" class="isa-pill-btn ${appCtx.state.closeBehavior === 'exit' ? 'active' : ''}" data-close-val="exit">${t('退出应用')}</button>
         <button type="button" class="isa-pill-btn ${appCtx.state.closeBehavior === 'tray' ? 'active' : ''}" data-close-val="tray">${t('最小化到托盘')}</button>
       </div>`;
 
     const loggingMode = !appCtx.state.loggingEnabled ? 'off' : appCtx.state.verboseDiagnostics ? 'detailed' : 'basic';
     const loggingCtrl = `
-      <div class="isa-pill-track cols-3" id="settingsLoggingSeg" style="min-width:264px;width:fit-content;max-width:100%;grid-template-columns:repeat(3,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('日志记录')}">
-        ${[['off', t('关闭')], ['basic', t('基本')], ['detailed', t('详细')]].map(([mode, label]) =>
-          `<button type="button" role="radio" aria-checked="${loggingMode === mode}" class="isa-pill-btn ${loggingMode === mode ? 'active' : ''}" data-logging-val="${mode}">${label}</button>`).join('')}
+      <div class="app-settings-log-ctrl">
+        <div class="isa-pill-track cols-3" id="settingsLoggingSeg" style="width:264px;max-width:100%;grid-template-columns:repeat(3,minmax(0,1fr));flex-shrink:0;" role="radiogroup" aria-label="${t('日志记录')}">
+          ${[['off', t('关闭')], ['basic', t('基本')], ['detailed', t('详细')]].map(([mode, label]) =>
+            `<button type="button" role="radio" aria-checked="${loggingMode === mode}" class="isa-pill-btn ${loggingMode === mode ? 'active' : ''}" data-logging-val="${mode}">${label}</button>`).join('')}
+        </div>
+        <button type="button" class="winui-btn app-settings-export-btn" id="settingsExportLogsBtn" title="${t('导出脱敏的 ZIP 诊断包，供开发者排查问题。')}"${appCtx.state.loggingEnabled ? '' : ' disabled'}>
+          <span class="fi app-settings-export-icon" aria-hidden="true">&#xE896;</span>
+          <span>${t('导出')}</span>
+        </button>
       </div>`;
 
     const githubSvg = '<svg class="about-github-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>';
@@ -133,9 +131,12 @@ export function createAppSettings(appCtx) {
     const aboutLinks = [
       { title: t('官网文档'), href: 'https://exhyperv.com', icon: '<span class="fi about-glass-badge-icon is-tone-blue">&#xE8A7;</span>' },
       { title: 'GitHub', href: 'https://github.com/Justsenger/ExHyperV', icon: githubSvg },
-      { title: t('问题反馈'), href: 'https://github.com/Justsenger/ExHyperV/issues', icon: '<span class="fi about-glass-badge-icon is-tone-amber">&#xE71B;</span>' },
-      { title: t('赞助支持'), href: 'https://afdian.com/a/saniye', icon: '<span class="fi about-glass-badge-icon is-tone-heart">&#xEB52;</span>' }
+      { title: t('问题反馈'), href: 'https://github.com/Justsenger/ExHyperV/issues', icon: '<span class="fi about-glass-badge-icon is-tone-amber">&#xED15;</span>' },
+      { title: t('赞助支持'), href: 'https://afdian.com/a/saniye', icon: '<span class="fi about-glass-badge-icon is-tone-heart">&#xEB51;</span>' }
     ];
+
+    const autoOn = Boolean(appCtx.state.autoCheckUpdate);
+    const autoDotHtml = '<span class="about-check-dot" aria-hidden="true"><span class="fi">&#xE73E;</span></span>';
 
     const aboutHtml = `
       <div class="about-open-stage is-grand">
@@ -146,21 +147,18 @@ export function createAppSettings(appCtx) {
           </div>
           <div class="app-settings-about-title-row">
             <span class="app-settings-about-name is-grand">ExHyperV</span>
-            <button type="button" class="app-settings-about-ver about-ver-copy" id="settingsCopyVersionBtn" title="${t('点击复制版本号')}">2.0.0-Beta1216</button>
+            <span class="app-settings-about-ver is-static"><span>2.0.0-Beta1216</span></span>
           </div>
         </div>
-        <div class="about-open-panel is-w480">
-          <div class="about-update-bar is-pill is-grand">
-            <div class="about-update-bar-left">
-              <span class="about-update-bar-title">${t('启动时自动检查更新')}</span>
-              ${switchHtml('settingsAutoUpdateSwitch', appCtx.state.autoCheckUpdate)}
-            </div>
-            <a class="winui-btn" href="https://github.com/Justsenger/ExHyperV/releases/latest" target="_blank" rel="noopener noreferrer">${t('查看版本')}</a>
-            <button type="button" class="winui-btn accent about-primary-btn is-pill" id="settingsCheckUpdateBtn">
-              <span class="fi" style="font-size:13px;">&#xE72C;</span>
-              <span>${t('检查更新')}</span>
-            </button>
-          </div>
+        <div class="about-update-stack">
+          <button type="button" class="winui-btn accent about-primary-btn is-hero-pill" id="settingsCheckUpdateBtn">
+            <span class="fi about-btn-glyph">&#xE72C;</span>
+            <span>${t('检查更新')}</span>
+          </button>
+          <button type="button" class="about-auto-chip ${autoOn ? 'is-on' : ''}" id="settingsAutoUpdateChip" role="switch" aria-checked="${autoOn}">
+            ${autoDotHtml}
+            <span>${t('启动时自动检查更新')}</span>
+          </button>
         </div>
         <div class="about-badge-glass-row">
           ${aboutLinks.map((item) => `
@@ -171,7 +169,7 @@ export function createAppSettings(appCtx) {
         </div>
       </div>`;
 
-    return { themeCtrl, langCtrl, accentToggleCtrl, paletteInner, switchHtml, autoStartCtrl, closeBehaviorCtrl, loggingCtrl, aboutHtml };
+    return { themeCtrl, langCtrl, paletteCtrl, switchHtml, autoStartCtrl, closeBehaviorCtrl, loggingCtrl, aboutHtml };
   }
 
   function renderAppSettingsPage() {
@@ -207,22 +205,12 @@ export function createAppSettings(appCtx) {
         <h2 class="app-settings-heading">${t('外观')}</h2>
         ${rowCard(t('显示语言'), t('更改界面显示语言，切换后立即生效'), c.langCtrl)}
         ${rowCard(t('应用主题'), t('选择界面的深色或浅色外观，或跟随系统设置'), c.themeCtrl)}
-        <div class="isa-card">
-          <div class="isa-card-row">
-            ${appCtx.renderSettingLabelHtml(t('主题色'), t('展开的监控卡片使用主题色，关闭后使用灰色'))}
-            ${c.accentToggleCtrl}
-          </div>
-          <div class="isa-card-row app-settings-palette-inline ${appCtx.state.useThemeAccentForHeader ? '' : 'is-disabled'}" id="settingsPaletteRow">
-            ${c.paletteInner}
-          </div>
-        </div>
+        ${rowCard(t('主题色'), t('设置应用界面的主题色'), c.paletteCtrl)}
         <h2 class="app-settings-heading">${t('系统')}</h2>
         ${rowCard(t('开机自启动'), t('登录 Windows 时自动启动 ExHyperV，可选择显示主窗口或静默进入托盘。Windows 可能会请求管理员授权。'), c.autoStartCtrl)}
         ${rowCard(t('关闭主窗口时'), t('选择关闭主窗口后直接退出应用，或最小化到系统托盘继续运行'), c.closeBehaviorCtrl)}
         <h2 class="app-settings-heading">${t('日志')}</h2>
-        ${rowCard(t('日志记录'), t('基本模式记录操作与错误码，详细模式还会记录步骤耗时与宿主机内核事件。'), c.loggingCtrl)}
-        ${rowCard(t('日志导出'), t('导出脱敏的 ZIP 诊断包，供开发者排查问题。'),
-          `<button type="button" class="winui-btn accent" id="settingsExportLogsBtn" style="min-width:96px"${appCtx.state.loggingEnabled ? '' : ' disabled'}>${t('导出')}</button>`)}`;
+        ${rowCard(t('日志记录'), t('基本模式记录操作与错误码，详细模式还会记录步骤耗时与宿主机内核事件。'), c.loggingCtrl)}`;
     } else if (appCtx.state.appSettingsSub === 'extensions') {
       bodyHtml = appCtx.extensions.render(c.switchHtml);
     } else {
@@ -259,34 +247,14 @@ export function createAppSettings(appCtx) {
   }
 
   function bindAppSettingsEvents(root) {
-    const themeCombo = root.querySelector('#settingsThemeCombo');
-    const themeTrigger = root.querySelector('#settingsThemeTrigger');
-    const themeFlyout = root.querySelector('#settingsThemeFlyout');
     const langCombo = root.querySelector('#settingsLangCombo');
     const langTrigger = root.querySelector('#settingsLangTrigger');
     const langFlyout = root.querySelector('#settingsLangFlyout');
 
-    themeTrigger?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!themeFlyout || !themeCombo) return;
-      if (langFlyout && langCombo && langTrigger) {
-        langFlyout.hidden = true;
-        langCombo.classList.remove('is-open');
-        langTrigger.setAttribute('aria-expanded', 'false');
-      }
-      const willOpen = themeFlyout.hidden;
-      themeFlyout.hidden = !willOpen;
-      themeCombo.classList.toggle('is-open', willOpen);
-      themeTrigger.setAttribute('aria-expanded', String(willOpen));
-    });
-    root.querySelectorAll('#settingsThemeFlyout [data-theme-val]').forEach((item) => {
+    root.querySelectorAll('#settingsThemeSeg [data-theme-val]').forEach((item) => {
       item.addEventListener('click', () => {
-        const next = item.getAttribute('data-theme-val') || 'dark';
-        if (themeFlyout && themeCombo && themeTrigger) {
-          themeFlyout.hidden = true;
-          themeCombo.classList.remove('is-open');
-          themeTrigger.setAttribute('aria-expanded', 'false');
-        }
+        const next = item.getAttribute('data-theme-val') || 'default';
+        if (appCtx.state.themeMode === next) return;
         applyThemeFromMode(next);
       });
     });
@@ -294,11 +262,6 @@ export function createAppSettings(appCtx) {
     langTrigger?.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!langFlyout || !langCombo) return;
-      if (themeFlyout && themeCombo && themeTrigger) {
-        themeFlyout.hidden = true;
-        themeCombo.classList.remove('is-open');
-        themeTrigger.setAttribute('aria-expanded', 'false');
-      }
       const willOpen = langFlyout.hidden;
       langFlyout.hidden = !willOpen;
       langCombo.classList.toggle('is-open', willOpen);
@@ -334,25 +297,17 @@ export function createAppSettings(appCtx) {
       });
     });
 
-    const accentSwEl = root.querySelector('#settingsAccentSwitch');
-    if (accentSwEl) {
-      const toggleAccent = () => {
-        appCtx.state.useThemeAccentForHeader = !appCtx.state.useThemeAccentForHeader;
-        appCtx.applyAccentVariables();
-        renderAppSettingsPage();
-        if (appCtx.state.activeTabKey === 'overview') appCtx.renderOverview();
-      };
-      accentSwEl.addEventListener('click', toggleAccent);
-      accentSwEl.addEventListener('keydown', (e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          toggleAccent();
-        }
-      });
-    }
+    root.querySelector('#settingsGraySwatchBtn')?.addEventListener('click', () => {
+      if (!appCtx.state.useThemeAccentForHeader) return;
+      appCtx.state.useThemeAccentForHeader = false;
+      appCtx.applyAccentVariables();
+      renderAppSettingsPage();
+      if (appCtx.state.activeTabKey === 'overview') appCtx.renderOverview();
+    });
 
     root.querySelectorAll('[data-swatch-hex]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        appCtx.state.useThemeAccentForHeader = true;
         appCtx.state.accentHex = btn.getAttribute('data-swatch-hex') || '#4CC2FF';
         appCtx.applyAccentVariables();
         renderAppSettingsPage();
@@ -390,7 +345,10 @@ export function createAppSettings(appCtx) {
     };
 
     if (appCtx.state.appSettingsSub === 'extensions') appCtx.extensions.bind(root);
-    bindToggle('settingsAutoUpdateSwitch', () => appCtx.state.autoCheckUpdate, (v) => { appCtx.state.autoCheckUpdate = v; });
+    root.querySelector('#settingsAutoUpdateChip')?.addEventListener('click', () => {
+      appCtx.state.autoCheckUpdate = !appCtx.state.autoCheckUpdate;
+      renderAppSettingsPage();
+    });
     root.querySelectorAll('#settingsLoggingSeg [data-logging-val]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.loggingVal;
@@ -408,13 +366,7 @@ export function createAppSettings(appCtx) {
       appCtx.showNotice(t('已保存诊断包'), 'success');
     });
     root.querySelector('#settingsCheckUpdateBtn')?.addEventListener('click', () => {
-      appCtx.showNotice(t('当前版本为 2.0.0-Beta1216，暂无更新的稳定版'), 'info');
-    });
-    root.querySelector('#settingsCopyVersionBtn')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard?.writeText('ExHyperV 2.0.0-Beta1216');
-      } catch {}
-      appCtx.showNotice(t('已复制版本信息'), 'success');
+      appCtx.showNotice(t('已是最新版本'), 'info');
     });
   }
 
@@ -641,6 +593,7 @@ export function createAppSettings(appCtx) {
     document.getElementById('settingsCpApplyBtn')?.addEventListener('click', () => {
       const hex = hsvToHex(cpH, cpS, cpV);
       if (cpFlyout) cpFlyout.hidden = true;
+      appCtx.state.useThemeAccentForHeader = true;
       appCtx.state.accentHex = hex;
       appCtx.applyAccentVariables();
       renderAppSettingsPage();

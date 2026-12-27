@@ -239,7 +239,6 @@ export function createWorkbenchState({ initialSelectedVmId, fixtureTransport, re
           name: 'Intel(R) Ethernet Controller I226-V',
           classType: 'Net',
           glyph: '\uE774',
-          guestMode: '0',
           instanceId: 'PCI\\VEN_8086&DEV_125C&SUBSYS_00008086\\6&3B912A&0&0010',
           path: 'PCIROOT(0)#PCI(0201)#PCI(0000)',
           vendor: 'Intel Corporation',

@@ -1,4 +1,4 @@
-import { applyHostTopoFocusDom, syncHostTopoViewport } from './network-overview.js';
+import { applyHostTopoFocusDom, executeTopoWireHistory, syncHostTopoViewport } from './network-overview.js';
 import { bindNetworkTopologyEvents } from './network-topology-events.js';
 import { bindEnginePicker } from './gpu-engine-picker.js';
 import {
@@ -160,7 +160,7 @@ export function initHostPage(options = {}) {
       hostState.switchComboOpen = null;
       resetSwitchCreateDraft('Bridge');
       hostState.topoInspector = { kind: 'create-switch' };
-      hostState.topoRightInset = 316;
+      hostState.topoRightInset = 0;
       renderHostPage();
       requestAnimationFrame(() => {
         /** @type {HTMLInputElement | null} */
@@ -188,6 +188,35 @@ export function initHostPage(options = {}) {
       return;
     }
 
+    const topoEditBtn = (/** @type {Element} */ (e.target)).closest?.('[data-topo-edit]');
+    if (topoEditBtn) {
+      if (topology.consumeDragClick()) {
+        return;
+      }
+      e.stopPropagation();
+      const swId = topoEditBtn.getAttribute('data-topo-edit');
+      const clickedSw = (hostState.switches || []).find((s) => s.id === swId);
+      if (!clickedSw || isHcnSwitch(clickedSw)) return;
+      if (hostState.topoInspector?.kind === 'switch' && hostState.topoInspector.switchId === clickedSw.id) {
+        discardTopoSwitchDraft();
+        hostState.topoInspector = null;
+        hostState.switchDeleteConfirmId = null;
+        hostState.switchComboOpen = null;
+        hostState.topoRightInset = 0;
+        renderHostPage();
+        return;
+      }
+      discardTopoSwitchDraft();
+      hostState.selectedTopoNode = `sw:${clickedSw.id}`;
+      hostState.suppressedHoverTopoNode = null;
+      hostState.switchDeleteConfirmId = null;
+      hostState.switchComboOpen = null;
+      hostState.topoInspector = { kind: 'switch', switchId: clickedSw.id };
+      hostState.topoRightInset = 0;
+      renderHostPage();
+      return;
+    }
+
     const topoNode = (/** @type {Element} */ (e.target)).closest?.('[data-topo-node], [data-topo-legend]');
     if (topoNode) {
       if (topology.consumeDragClick()) {
@@ -195,7 +224,6 @@ export function initHostPage(options = {}) {
       }
       e.stopPropagation();
       const nodeId = topoNode.getAttribute('data-topo-node') || topoNode.getAttribute('data-topo-legend');
-      const isSwNode = nodeId && nodeId.startsWith('sw:');
       if (hostState.selectedTopoNode === nodeId) {
         hostState.selectedTopoNode = null;
         hostState.suppressedHoverTopoNode = nodeId;
@@ -214,15 +242,6 @@ export function initHostPage(options = {}) {
         hostState.suppressedHoverTopoNode = null;
         hostState.switchDeleteConfirmId = null;
         hostState.switchComboOpen = null;
-        if (isSwNode) {
-          const clickedSw = (hostState.switches || []).find((s) => s.id === nodeId.slice(3));
-          if (clickedSw && !isHcnSwitch(clickedSw)) {
-            hostState.topoInspector = { kind: 'switch', switchId: clickedSw.id };
-            hostState.topoRightInset = 316;
-            renderHostPage();
-            return;
-          }
-        }
         if (hostState.topoInspector) {
           hostState.topoInspector = null;
           hostState.topoRightInset = 0;
@@ -537,13 +556,11 @@ export function initHostPage(options = {}) {
         const curVal = hostState.draft[key];
         if (curVal === null) return;
         const next = !curVal;
-        const notice = key === 'nativeNvme'
-          ? { severity: 'info', text: t('NVMe 驱动设置已更改，请重启宿主机生效') }
-          : key === 'multiPlaneOverlay'
-            ? { severity: 'info', text: t('多平面叠加设置已更改，请重启宿主机生效') }
-            : key === 'hardwareGpuScheduling'
-              ? { severity: 'info', text: t('硬件加速 GPU 计划设置已更改，请重启宿主机生效') }
-              : { severity: 'success', text: t('已应用') };
+        const notice = key === 'multiPlaneOverlay'
+          ? { severity: 'info', text: t('多平面叠加设置已更改，请重启宿主机生效') }
+          : key === 'hardwareGpuScheduling'
+            ? { severity: 'info', text: t('硬件加速 GPU 计划设置已更改，请重启宿主机生效') }
+            : { severity: 'success', text: t('已应用') };
         dispatchHostMutation(key, { enabled: next }, () => {
           hostState.draft[key] = next;
           hostState.saved[key] = next;
@@ -620,6 +637,30 @@ export function initHostPage(options = {}) {
       }
     });
     document.addEventListener('keydown', (e) => {
+      const target = /** @type {HTMLElement | null} */ (e.target instanceof HTMLElement ? e.target : null);
+      const isTextInput = Boolean(
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      );
+      if (
+        !isTextInput &&
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        hostState.activeTab === 'overview' &&
+        hostState.overviewResource === 'net' &&
+        !page.hidden &&
+        page.offsetParent !== null
+      ) {
+        const lower = String(e.key || '').toLowerCase();
+        const isUndo = lower === 'z' && !e.shiftKey;
+        const isRedo = (lower === 'z' && e.shiftKey) || (lower === 'y' && !e.shiftKey);
+        if (isUndo || isRedo) {
+          if (executeTopoWireHistory(isRedo)) {
+            e.preventDefault();
+            renderHostAndNetworkPages();
+          }
+          return;
+        }
+      }
       if (e.key !== 'Escape') return;
       if (hostState.switchComboOpen) {
         hostState.switchComboOpen = null;

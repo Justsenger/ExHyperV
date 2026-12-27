@@ -901,7 +901,7 @@ test('ExHyperV WoW uses standalone local-machine mock hardware without connectin
     assert.equal(fakeWinListeners.has('win11:hardware'), false);
     // Hardware details live across the overview resource subviews (env / cpu / gpu / storage).
     uiHostMod.setHostOverviewCandidate({ overviewResource: 'env' });
-    assert.ok(fakePageHost.innerHTML.includes('SMMU 状态'));
+    assert.ok(fakePageHost.innerHTML.includes('>SMMU<') && fakePageHost.innerHTML.includes('系统直通策略'));
     uiHostMod.setHostOverviewCandidate({ overviewResource: 'cpu', mockThreads: '12' });
     const cpuHtml = fakePageHost.innerHTML;
     assert.ok(cpuHtml.includes('Snapdragon') && cpuHtml.includes('X1E80100'));
@@ -1015,7 +1015,7 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     assert.ok(fakePageHost.innerHTML.includes('is-style-fluent-unified'));
     assert.ok(fakePageHost.innerHTML.includes('is-chrome-subtle'));
     assert.ok(fakePageHost.innerHTML.includes('>桥接<'));
-    assert.ok(fakePageHost.innerHTML.includes('宿主机 OS') && !fakePageHost.innerHTML.includes('宿主机 OS（路由与端口）') && !fakePageHost.innerHTML.includes('5 端口'));
+    assert.ok(fakePageHost.innerHTML.includes('宿主机系统') && !fakePageHost.innerHTML.includes('宿主机 OS') && !fakePageHost.innerHTML.includes('5 端口'));
     const baseTopo = uiHostMod.buildHostNetworkTopology();
     assert.equal(baseTopo.layoutMode, 'host-center');
     assert.equal(baseTopo.cols.length, 3, 'collapses redundant direct-NIC copies into a clean 3-column layout');
@@ -1051,12 +1051,12 @@ test('host storage overview renders 100% physical disk usage without overcommit 
       'sorts every Host OS interface uniformly by ascending interface metric'
     );
     assert.ok(
-      fakePageHost.innerHTML.includes('默认出口 跃点 5') &&
+      fakePageHost.innerHTML.includes('>默认出口<') &&
       !fakePageHost.innerHTML.includes('主出口') &&
-      fakePageHost.innerHTML.includes('跃点 25') &&
-      fakePageHost.innerHTML.includes('跃点 5000') &&
-      fakePageHost.innerHTML.includes('跃点 5500'),
-      'displays route metric on every Host OS port and uses clear 默认出口 terminology'
+      !fakePageHost.innerHTML.includes('跃点 25') &&
+      !fakePageHost.innerHTML.includes('跃点 5000') &&
+      !fakePageHost.innerHTML.includes('跃点 5500'),
+      'displays concise 默认出口 badge on primary exit without raw metric numbers on card surfaces'
     );
     const extSwitchNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-ext');
     const switchToHostEdge = baseTopo.edges.find((e) => e.kind === 'switch-to-host');
@@ -1083,12 +1083,10 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     const natFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'sw:sw-default');
     assert.ok(
       natFocus.activeNodes.has('hostdirect:nic-tun') &&
-      !natFocus.secondaryNodes.has('hostdirect:nic-tun') &&
-      natFocus.secondaryNodes.has('hostdirect:nic-wifi') &&
       !natFocus.activeNodes.has('hostport:sw-ext') &&
-      natFocus.secondaryNodes.has('hostport:sw-ext') &&
-      natFocus.secondaryEdges.has('edge:nic:nic-eth:sw:sw-ext'),
-      'NAT focus strongly highlights primary lowest-metric exit while demoting backup routes to secondary dashed state'
+      natFocus.secondaryNodes.size === 0 &&
+      natFocus.secondaryEdges.size === 0,
+      'NAT focus highlights only the active primary default exit without pulling in backup bridges as dashed wires'
     );
     const internalSwFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'sw:sw-internal');
     assert.ok(
@@ -1114,11 +1112,13 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     );
     assert.ok(
       Array.isArray(baseTopo.hostNode.internalRoutes) &&
-      baseTopo.hostNode.internalRoutes.length === 4 &&
+      baseTopo.hostNode.internalRoutes.length === 1 &&
       fakePageHost.innerHTML.includes('host-topo-internal-svg') &&
       natFocus.activeEdges.has('edge:host-route:hostdirect:nic-tun') &&
-      natFocus.secondaryEdges.has('edge:host-route:hostdirect:nic-wifi'),
-      'renders Host OS internal routing bus connecting NAT gateway to primary solid exit and dashed backup exits'
+      fakePageHost.innerHTML.includes('data-topo-edit="sw-ext"') &&
+      !fakePageHost.innerHTML.includes('data-topo-edit="sw-default"') &&
+      !fakePageHost.innerHTML.includes('sock:nic:nic-eth'),
+      'renders active Host OS internal routing bus, exposes gear edit button only on WMI switches, and omits pull-out sockets on already-bridged uplinks'
     );
     assert.ok(
       baseTopo.switchNodes.every((s) => s.h === 64) &&
@@ -1226,7 +1226,7 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     const twelveVmTopo = uiHostMod.buildHostNetworkTopology();
     assert.ok(twelveVmTopo.hostNode.y > 120, '12-VM stress centers Host/NIC/Switch stacks vertically against taller VM column');
   } finally {
-    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'default', storageStyle: 'capacity-hero', storageSpeed: 'off', storageSpeedIdle: 'hide-idle', netStressPreset: 'default', topoCardStyle: 'fluent-unified', topoEdgeMode: 'consumer-color', topoChrome: 'subtle-frame', colorScheme: 'fluent-distinct', colorOrder: 'host-first-desc', mockVmCount: '4' });
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'default', storageStyle: 'capacity-hero', storageSpeed: 'off', storageSpeedIdle: 'hide-idle', netStressPreset: 'default', topoCardStyle: 'fluent-unified', topoEdgeMode: 'switch-mode', topoChrome: 'subtle-frame', colorScheme: 'fluent-distinct', colorOrder: 'host-first-desc', mockVmCount: '4' });
     globalThis.window = prevWindow;
     globalThis.document = prevDocument;
   }
@@ -1265,7 +1265,11 @@ test('Live network inventory preserves unplugged bindings, separate host ports a
     assert.equal(port.switchName, 'ext');
     assert.ok(!topo.edges.some(e => e.toPortId === port.id));
     assert.match(topo.hostNode.ports.find(p => p.id === 'hostdirect:lan').ipText, /APIPA/);
+    assert.equal(topo.hostNode.ports.find(p => p.id === 'hostdirect:lan').metricText, '');
+    assert.equal(topo.hostNode.ports.find(p => p.id === 'hostport:p1').metricText, '');
     assert.equal(topo.hostNode.ports.find(p => p.id === 'hostport:p2').metric, null);
+    assert.equal(topo.hostNode.ports.find(p => p.id === 'hostdirect:wlan').metricText, '默认出口');
+    assert.deepEqual(topo.hostNode.ports.map(p => p.id), ['hostdirect:wlan', 'hostdirect:lan', 'hostport:p1', 'hostport:p2']);
     assert.deepEqual(topo.hostNode.ports.filter(p => p.isPrimaryExit).map(p => p.id), ['hostdirect:wlan']);
     assert.ok(!uiHostMod.computeHostTopoFocusSets(topo, 'hostdirect:lan').activeEdges.size);
     assert.equal(topo.switchNodes.find(n => n.sw.id === 'broken').footLeft, '端口读取失败');
@@ -2631,7 +2635,7 @@ test('console mode menu honors Hyper-V EnhancedAvailable on Gen 1 and disables E
 
     hostEnhanced = false;
     controller.open();
-    assert.equal(enhancedInfo.title, '宿主未开启增强会话模式');
+    assert.equal(enhancedInfo.title, '宿主机未开启增强会话模式');
 
     hostEnhanced = true;
     controller.open();

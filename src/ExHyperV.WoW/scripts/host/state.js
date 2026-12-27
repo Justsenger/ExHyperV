@@ -516,7 +516,7 @@ export const HIGHLIGHT_STYLES = ['fluent-tint', 'pill-accent', 'elevated-card', 
 
 export const TOPOLOGY_CARD_STYLES = ['fluent-unified', 'fluent-legend', 'baseline-polished', 'legacy'];
 
-export const TOPOLOGY_EDGE_MODES = ['consumer-color', 'switch-mode'];
+export const TOPOLOGY_EDGE_MODES = ['switch-mode', 'consumer-color'];
 
 export const TOPOLOGY_CHROME_MODES = ['borderless-cols', 'subtle-frame', 'legacy-glow'];
 
@@ -915,6 +915,8 @@ export const hostState = {
   suppressedHoverTopoNode: null,
   topoInspector: null, // null | { kind: 'switch', switchId } | { kind: 'create-switch' } | { kind: 'port', portId, adapterId } | { kind: 'host-link', switchId }
   mockVmAdapters: null,
+  topoWireUndoStack: /** @type {any[]} */ ([]),
+  topoWireRedoStack: /** @type {any[]} */ ([]),
   topoPanX: 0,
   topoPanY: 0,
   topoZoom: 1,
@@ -931,7 +933,7 @@ export const hostState = {
   mockNetVms: null,
   mockNetPortMeta: null,
   topoCardStyle: 'fluent-unified',
-  topoEdgeMode: 'consumer-color',
+  topoEdgeMode: 'switch-mode',
   topoChrome: 'subtle-frame',
   mockGpuCount: '4',
   gpuEngineSlots: /** @type {string[][]} */ ([]),
@@ -956,11 +958,11 @@ export const hostState = {
   cpuVirtOk: true,
   gpuPvOk: true,
   iommuOk: true,
+  iommuReason: 'Ready',
   iovState: 'Disabled',
-  iovPending: false,
+  iovPending: /** @type {boolean | 'enable' | 'disable'} */ (false),
   iovError: null,
   runningScheduler: 'Core',
-  nativeNvmeSupported: true,
   hardwareGpuSchedulingSupported: true,
   policyBusy: false,
   isLive: false,
@@ -975,12 +977,10 @@ export const hostState = {
     defaultVmPath: resolveInitialUnifiedVmPath(),
     defaultVhdPath: resolveInitialUnifiedVmPath(),
     enhancedSession: true,
-    volumeAutoMount: true,
     macMin: '00-15-5D-01-00-00',
     macMax: '00-15-5D-01-FF-FF',
     pciePolicyUnlocked: false,
     iovEnabled: false,
-    nativeNvme: false,
     openHclFirmware: false,
     multiPlaneOverlay: true,
     hardwareGpuScheduling: true
@@ -1017,9 +1017,9 @@ export const DEMO_HOST_SNAPSHOT = {
   cpuVirtOk: true,
   gpuPvOk: true,
   iommuOk: true,
+  iommuReason: 'Ready',
   iovState: 'Disabled',
   runningScheduler: 'Core',
-  nativeNvmeSupported: true,
   hardwareGpuSchedulingSupported: true,
 };
 
@@ -1063,7 +1063,7 @@ export function readNullableFloat(val) {
 
 export function sanitizeEnvDiagnosticText(text) {
   const raw = String(text ?? '').trim();
-  if (!raw) return t('无法确认当前 Hyper-V 状态');
+  if (!raw) return t('无法确认 Hyper-V 状态');
   return raw.replaceAll('\uFF1B', '\uFF0C').replaceAll(';', ',').replaceAll('\u00B7', ',');
 }
 
@@ -1073,9 +1073,7 @@ const HOST_POLICY_MUTATION_ACTIONS = new Set([
   'macRange',
   'numaSpanning',
   'enhancedSession',
-  'volumeAutoMount',
   'pciePolicyUnlocked',
-  'nativeNvme',
   'openHclFirmware',
   'iovEnabled',
   'multiPlaneOverlay',
@@ -1086,7 +1084,10 @@ export function toggleIov() {
   if (hostState.policyBusy || hostState.iovError ||
       !['Disabled', 'EnabledViaRegistry', 'EnabledViaBcd'].includes(hostState.iovState)) return;
   const enabled = hostState.iovState === 'Disabled';
-  const applied = () => { hostState.iovPending = enabled; };
+  const nextPending = enabled
+    ? (hostState.iovPending === 'disable' ? false : 'enable')
+    : (hostState.iovPending === true || hostState.iovPending === 'enable' ? false : 'disable');
+  const applied = () => { hostState.iovPending = nextPending; };
   dispatchHostMutation('iovEnabled', { enabled }, () => {
     hostState.draft.iovEnabled = hostState.saved.iovEnabled = enabled;
     hostState.iovState = enabled ? 'EnabledViaBcd' : 'Disabled';
@@ -1329,7 +1330,8 @@ export function renderHostSegmentedBarHtml({
 }
 
 export function formatCompactRate(sendRate, recvRate, format = hostState.railRateFormat) {
-  if (hostState.isLive && (!sendRate || !recvRate || sendRate === '--' || recvRate === '--')) return '--';
+  if (hostState.isLive && (!sendRate || !recvRate)) return '';
+  if (hostState.isLive && (sendRate === '--' || recvRate === '--')) return '--';
   const normalizeUnit = (rawUnit) => {
     const lower = String(rawUnit || 'Kbps').toLowerCase();
     if (lower === 'gbps') return 'Gbps';

@@ -29,7 +29,7 @@ export function scheduleNoticeDismiss(banner, severity, hasDetails, dismiss, exp
   const text = banner.querySelector('.winui-floating-banner-text');
   const details = banner.querySelector('.winui-floating-banner-details');
   if (details) details.hidden = true;
-  const overflow = hasDetails || text?.textContent?.length > 60 || text?.scrollWidth > text?.clientWidth + 1;
+  const overflow = hasDetails || text?.scrollWidth > text?.clientWidth + 1;
   if (details) details.hidden = !overflow;
   const duration = noticeDurationMs(severity);
   if (!duration) return null;

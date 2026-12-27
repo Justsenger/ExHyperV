@@ -5,7 +5,13 @@ import {
   computeScaledSurfaceCssDimensions,
   createConsoleRenderer
 } from '../console-wire.js';
-import { hasSessionFrame, isSessionDisplayReady } from './session-helpers.js';
+import {
+  hasSessionFrame,
+  isConsoleTransitionalVmState,
+  isSessionDisplayReady,
+  resolveConsoleStoppedState,
+  resolveConsoleTransitionText
+} from './session-helpers.js';
 import { t, tf } from '../i18n.js';
 import { evaluateLocalFieldCondition } from '../vm-conditions.js';
 
@@ -413,7 +419,7 @@ export function createViewRender(context) {
         const reason = canEnhanced
           ? ''
           : hostEnhanced === false
-            ? t('宿主未开启增强会话模式')
+            ? t('宿主机未开启增强会话模式')
             : hostEnhanced === true
               ? t('虚拟机未就绪或不支持')
               : t('当前不可用');
@@ -589,14 +595,14 @@ export function createViewRender(context) {
         win.classList.remove('is-standby');
       } else {
         emptyState.hidden = false;
-        const isConnecting = session.connState === 'connecting' || waitingFirstFrame;
+        const isConnecting = session.connState === 'connecting' || waitingFirstFrame || isConsoleTransitionalVmState(session.vm);
         win.classList.toggle('is-standby', !isConnecting);
         emptyCard?.classList.toggle('is-minimal', isConnecting);
         emptyOs.classList.toggle('is-disabled-os', !isConnecting && session.connState === 'disabled');
         if (isConnecting) {
           emptySpinner.hidden = false;
           emptyOs.hidden = true;
-          emptyTitle.textContent = t('正在连接…');
+          emptyTitle.textContent = resolveConsoleTransitionText(session);
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = true;
@@ -633,16 +639,10 @@ export function createViewRender(context) {
           else primaryActionBtn.textContent = t('重新连接');
           primaryActionBtn.title = session.liveError || t('重新连接');
         } else {
-          const rawState = String(session.vm?.state || '').toLowerCase();
-          const isSaved = rawState === 'saved';
-          const isPaused = rawState === 'suspended' || rawState === 'paused';
+          const stopped = resolveConsoleStoppedState(session.vm);
           emptySpinner.hidden = true;
           emptyOs.hidden = false;
-          emptyTitle.textContent = isSaved
-            ? t('虚拟机已保存')
-            : isPaused
-              ? t('虚拟机已暂停')
-              : t('虚拟机已关机');
+          emptyTitle.textContent = stopped.title;
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = false;
@@ -650,7 +650,7 @@ export function createViewRender(context) {
             primaryActionIcon.className = 'fi fi-fluent-filled';
             primaryActionIcon.innerHTML = '&#xF610;';
           }
-          const actionLabel = (isSaved || isPaused) ? t('恢复') : t('启动');
+          const actionLabel = stopped.isResume ? t('恢复') : t('启动');
           if (primaryActionText) primaryActionText.textContent = actionLabel;
           else primaryActionBtn.textContent = actionLabel;
           (/** @type {HTMLButtonElement} */ (primaryActionBtn)).disabled = busyPower;

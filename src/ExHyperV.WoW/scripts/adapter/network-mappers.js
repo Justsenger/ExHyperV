@@ -21,7 +21,7 @@ function previousNetworkSample(previous) {
   return {
     sample: previous?.sample ?? null,
     sendPts: previous?.sendPts ?? [], recvPts: previous?.recvPts ?? [],
-    sendRate: previous?.sendRate ?? '--', recvRate: previous?.recvRate ?? '--'
+    sendRate: previous?.sendRate ?? '', recvRate: previous?.recvRate ?? ''
   };
 }
 
@@ -181,10 +181,10 @@ export function createNetworkMappers(context) {
         sendBytesPerSecond: prevNet?.sendBytesPerSecond ?? null,
         receiveBytesPerSecond: prevNet?.receiveBytesPerSecond ?? null,
         hasNetworkSpeedSample: Boolean(prevNet?.hasNetworkSpeedSample),
-        sendRate: prevNet?.sendRate || '--',
-        recvRate: prevNet?.recvRate || '--',
-        txRate: prevNet?.txRate || '--',
-        rxRate: prevNet?.rxRate || '--',
+        sendRate: prevNet?.sendRate ?? '',
+        recvRate: prevNet?.recvRate ?? '',
+        txRate: prevNet?.txRate ?? '',
+        rxRate: prevNet?.rxRate ?? '',
         sendPts: prevNet?.sendPts || [],
         recvPts: prevNet?.recvPts || [],
         sendBytesPts: prevNet?.sendBytesPts || [],

@@ -606,7 +606,7 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('已启用'); },
     status: 'ok',
     hvActive: true,
-    get infoText() { return t('虚拟机监控程序与 Hyper-V 管理服务均运行正常'); },
+    get infoText() { return t('Hyper-V 服务运行正常'); },
     action: { get label() { return t('禁用'); }, cls: '', disabled: false, op: 'disable' }
   },
   {
@@ -617,7 +617,7 @@ const HOST_ENV_HYPERV_STATES = [
     status: 'warn',
     hvActive: false,
     get infoText() { return t('已配置启用 Hyper-V，重启宿主机后生效'); },
-    action: { get label() { return t('待重启'); }, cls: '', disabled: true, op: 'none' }
+    action: { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' }
   },
   {
     key: 'pending-disable',
@@ -626,8 +626,8 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('待重启停用'); },
     status: 'warn',
     hvActive: true,
-    get infoText() { return t('虚拟机监控程序仍在运行，重启宿主机后将停用'); },
-    action: { get label() { return t('待重启'); }, cls: '', disabled: true, op: 'none' }
+    get infoText() { return t('已配置禁用 Hyper-V，重启宿主机后生效'); },
+    action: { get label() { return t('禁用'); }, cls: '', disabled: true, op: 'none' }
   },
   {
     key: 'inactive',
@@ -636,7 +636,7 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('未启用'); },
     status: 'fail',
     hvActive: false,
-    get infoText() { return t('虚拟机监控程序未运行。启用 Hyper-V 可配置所需的 Windows 功能和引导设置。'); },
+    get infoText() { return t('Hyper-V 未启用，点击启用以配置所需组件'); },
     action: { get label() { return t('启用'); }, cls: 'accent', disabled: false, op: 'enable' }
   },
   {
@@ -646,7 +646,7 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('未启用'); },
     status: 'fail',
     hvActive: false,
-    get infoText() { return t('虚拟机监控程序未运行。启用 Hyper-V 可配置所需的 Windows 功能和引导设置。'); },
+    get infoText() { return t('Hyper-V 未启用，点击启用以配置所需组件'); },
     action: { get label() { return t('启用'); }, cls: 'accent', disabled: false, op: 'enable' }
   },
   {
@@ -656,7 +656,7 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('未启用'); },
     status: 'fail',
     hvActive: false,
-    get infoText() { return t('虚拟机监控程序未运行。启用 Hyper-V 可配置所需的 Windows 功能和引导设置。'); },
+    get infoText() { return t('Hyper-V 未启用，点击启用以配置所需组件'); },
     action: { get label() { return t('启用'); }, cls: 'accent', disabled: false, op: 'enable' }
   },
   {
@@ -666,8 +666,8 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('服务未运行'); },
     status: 'fail',
     hvActive: true,
-    get infoText() { return t('Hyper-V 管理服务未运行，可尝试启动服务以恢复管理功能'); },
-    action: { get label() { return t('启动服务'); }, cls: 'accent', disabled: false, op: 'start-vmms' }
+    get infoText() { return t('Hyper-V 管理服务未运行，点击启用以启动服务'); },
+    action: { get label() { return t('启用'); }, cls: 'accent', disabled: false, op: 'start-vmms' }
   },
   {
     key: 'vmms-disabled',
@@ -676,8 +676,8 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('服务已禁用'); },
     status: 'fail',
     hvActive: true,
-    get infoText() { return t('Hyper-V 管理服务已禁用。请先更改启动类型，再启动服务。'); },
-    action: null
+    get infoText() { return t('Hyper-V 管理服务已禁用，请先更改服务启动类型'); },
+    action: { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' }
   },
   {
     key: 'vmms-exe-missing',
@@ -686,8 +686,8 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('组件文件缺失'); },
     status: 'fail',
     hvActive: true,
-    get infoText() { return t('未找到 Hyper-V 管理服务程序文件，请修复 Hyper-V 组件'); },
-    action: null
+    get infoText() { return t('未找到 Hyper-V 管理服务文件，请修复 Hyper-V 组件'); },
+    action: { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' }
   },
   {
     key: 'vmms-missing',
@@ -696,7 +696,7 @@ const HOST_ENV_HYPERV_STATES = [
     get kvLabel() { return t('未找到服务'); },
     status: 'fail',
     hvActive: true,
-    get infoText() { return t('未找到 Hyper-V 管理服务，请启用 Hyper-V 以安装所需组件'); },
+    get infoText() { return t('未找到 Hyper-V 管理服务，点击启用以安装组件'); },
     action: { get label() { return t('启用'); }, cls: 'accent', disabled: false, op: 'enable' }
   },
   {
@@ -707,7 +707,7 @@ const HOST_ENV_HYPERV_STATES = [
     status: 'fail',
     hvActive: true,
     get infoText() { return t('Hyper-V 管理服务已运行，但管理接口暂不可用'); },
-    action: null
+    action: { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' }
   },
   {
     key: 'unsupported',
@@ -717,19 +717,23 @@ const HOST_ENV_HYPERV_STATES = [
     status: 'fail',
     hvActive: false,
     get infoText() { return t('当前系统缺少可用的 Hyper-V 安装组件'); },
-    action: null
+    action: { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' }
   },
   {
     key: 'unknown',
     get group() { return t('不支持与未知'); },
     get label() { return t('状态未知'); },
     get kvLabel() { return t('状态未知'); },
-    status: 'unknown',
+    status: 'fail',
     hvActive: false,
-    get infoText() { return t('无法确认当前 Hyper-V 状态'); },
-    action: null
+    get infoText() { return t('无法确认 Hyper-V 状态'); },
+    action: { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' }
   }
 ];
+
+function disabledEnableHyperVAction() {
+  return { get label() { return t('启用'); }, cls: '', disabled: true, op: 'none' };
+}
 
 function getHyperVServiceStateMeta(key) {
   return HOST_ENV_HYPERV_STATES.find((item) => item.key === key) || HOST_ENV_HYPERV_STATES.find((item) => item.key === 'unknown') || HOST_ENV_HYPERV_STATES[0];
@@ -757,12 +761,12 @@ export function resolveHyperVRowFromState() {
     const hvState = normState(hvCheck?.state ?? hvCheck?.State);
     if (hvState === 'notready' || hvState === 'not_ready' || hvState === 'failed') {
       if (unsupportedReason) {
-        return { key: 'unsupported', status: 'fail', infoText: sanitizeEnvDiagnosticText(unsupportedReason), action: null };
+        return { key: 'unsupported', status: 'fail', infoText: sanitizeEnvDiagnosticText(unsupportedReason), action: disabledEnableHyperVAction() };
       }
       return getHyperVServiceStateMeta('inactive');
     }
     if (hvState && hvState !== 'passed') {
-      return { key: 'unknown', status: 'unknown', infoText: sanitizeEnvDiagnosticText(hvCheck?.message ?? hvCheck?.Message), action: null };
+      return { key: 'unknown', status: 'fail', infoText: sanitizeEnvDiagnosticText(hvCheck?.message ?? hvCheck?.Message), action: disabledEnableHyperVAction() };
     }
     const vmmsState = normState(vmmsCheck?.state ?? vmmsCheck?.State);
     const vmmsKind = normState(vmmsCheck?.diagnosticKind ?? vmmsCheck?.DiagnosticKind);
@@ -779,20 +783,20 @@ export function resolveHyperVRowFromState() {
           key: 'vmms-exe-missing',
           status: 'fail',
           infoText: imgPath
-            ? tf('未在 {0} 找到 Hyper-V 管理服务程序文件，请修复 Hyper-V 组件', imgPath)
-            : t('未找到 Hyper-V 管理服务程序文件，请修复 Hyper-V 组件'),
-          action: null
+            ? tf('未在 {0} 找到 Hyper-V 管理服务文件，请修复 Hyper-V 组件', imgPath)
+            : t('未找到 Hyper-V 管理服务文件，请修复 Hyper-V 组件'),
+          action: disabledEnableHyperVAction()
         };
       }
       if (vmmsKind === 'notfound' || vmmsKind === 'not_found') return getHyperVServiceStateMeta('vmms-missing');
-      return { key: 'unknown', status: 'fail', infoText: sanitizeEnvDiagnosticText(vmmsCheck?.message ?? vmmsCheck?.Message), action: null };
+      return { key: 'unknown', status: 'fail', infoText: sanitizeEnvDiagnosticText(vmmsCheck?.message ?? vmmsCheck?.Message), action: disabledEnableHyperVAction() };
     }
     if (vmmsState && vmmsState !== 'passed') {
-      return { key: 'unknown', status: 'unknown', infoText: sanitizeEnvDiagnosticText(vmmsCheck?.message ?? vmmsCheck?.Message), action: null };
+      return { key: 'unknown', status: 'fail', infoText: sanitizeEnvDiagnosticText(vmmsCheck?.message ?? vmmsCheck?.Message), action: disabledEnableHyperVAction() };
     }
     const wmiKind = normState(wmiCheck?.diagnosticKind ?? wmiCheck?.DiagnosticKind);
     if (wmiKind === 'timeout' || wmiKind === 'accessdenied' || wmiKind === 'access_denied') {
-      return { key: 'wmi-error', status: 'unknown', infoText: sanitizeEnvDiagnosticText(wmiCheck?.message ?? wmiCheck?.Message), action: null };
+      return { key: 'wmi-error', status: 'fail', infoText: sanitizeEnvDiagnosticText(wmiCheck?.message ?? wmiCheck?.Message), action: disabledEnableHyperVAction() };
     }
     return getHyperVServiceStateMeta('wmi-error');
   }
@@ -807,13 +811,13 @@ export function resolveHyperVRowFromState() {
 
 function renderEnvSectionHtml() {
   const statusRowHtml = (status, label, { infoText = '', actionHtml = '' } = {}) => {
-    const norm = status === true ? 'ok' : status === false ? 'fail' : status == null ? 'unknown' : status;
-    const iconCls = norm === 'ok' ? 'is-ok' : norm === 'warn' ? 'is-warn' : norm === 'fail' ? 'is-fail' : 'is-muted';
+    const norm = status === true || status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'fail';
+    const iconCls = norm === 'ok' ? 'is-ok' : norm === 'warn' ? 'is-warn' : 'is-fail';
     const iconHtml =
       norm === 'warn'
         ? `<span class="host-platform-status-icon ${iconCls}" aria-hidden="true"><span class="fi-warn-circle"><span class="fi fi-warn-circle-bg">&#xF136;</span><span class="fi fi-warn-circle-fg">&#xF13C;</span></span></span>`
         : `<span class="fi host-platform-status-icon ${iconCls}">${
-            norm === 'ok' ? '&#xEC61;' : norm === 'fail' ? '&#xEB90;' : '&#xE9CE;'
+            norm === 'ok' ? '&#xEC61;' : '&#xEB90;'
           }</span>`;
     const infoBtnHtml = infoText
       ? `<button type="button" class="setting-info-btn" data-info-desc="${esc(infoText)}" title="${esc(infoText)}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
@@ -836,27 +840,41 @@ function renderEnvSectionHtml() {
   const hvMeta = resolveHyperVRowFromState();
   const isArm64 = /arm64/i.test(String(HOST_SYS.arch || ''));
   const cpuVirtInfo = hostState.cpuVirtOk
-    ? t('硬件虚拟化已启用，CPU 支持运行 Hyper-V 虚拟机')
+    ? t('硬件虚拟化已启用')
     : t('未检测到硬件虚拟化支持。请在 BIOS 或 UEFI 中启用虚拟化。如果宿主机本身是虚拟机，请启用嵌套虚拟化。');
   const gpuPvInfo = hostState.gpuPvOk
     ? t('GPU-PV 需要 Windows 10 1803 (Build 17134) 及以上版本')
     : t('当前系统版本低于 GPU-PV 所需的 Windows 10 1803 (Build 17134)');
-  const iommuInfo = hostState.iommuOk
-    ? t('宿主机检测到硬件 DMA 保护，满足 PCIe 设备直通的地址隔离要求')
-    : t('未检测到硬件 DMA 保护，请在宿主机固件中启用 IOMMU 或 SMMU');
+  const iommuReason = hostState.iommuOk ? 'Ready' : (hostState.iommuReason || 'NotPresentOrDisabledInFirmware');
+  const iommuInfo = hostState.iommuOk || iommuReason === 'Ready'
+    ? (isArm64 ? t('硬件 SMMU 已启用') : t('硬件 IOMMU 已启用'))
+    : ({
+        DisabledByPolicy: t('当前引导配置已禁用 IOMMU，请检查 hypervisoriommupolicy 设置'),
+        InterruptRemappingUnsupported: t('芯片组不支持中断重映射，无法用于 PCIe 直通'),
+        DmaRemappingUnsupported: t('芯片组不支持 DMA 重映射，无法用于 PCIe 直通'),
+        FirmwareTableError: t('固件 IOMMU 表存在错误，请尝试更新主板 BIOS'),
+        DisabledByErrata: t('芯片组存在已知硬件勘误，IOMMU 已被 Hyper-V 预防性禁用')
+      }[iommuReason] || (isArm64
+        ? t('未检测到硬件 SMMU，请在宿主机固件中启用 SMMU')
+        : t('未检测到硬件 IOMMU，请在 BIOS 或 UEFI 中启用 VT-d 或 AMD-Vi')));
   const enabled = ['EnabledViaRegistry', 'EnabledViaBcd'].includes(hostState.iovState);
-  const pending = enabled && hostState.iovPending;
-  const iovStatus = hostState.iovError ? 'unknown' : pending ? 'warn' : enabled || hostState.iovState === 'NativeServer';
-  const iovInfo = hostState.iovError || (pending ? t('已配置启用，重启宿主机后生效') : {
-    NativeServer: t('Windows Server 原生支持 PCIe 设备直通 (IOV)'),
-    EnabledViaRegistry: t('已通过注册表启用 PCIe 设备直通 (IOV)'),
-    EnabledViaBcd: t('已通过启动项启用 PCIe 设备直通 (IOV)'),
-    Disabled: t('未启用，可在“设置 → 高级”中启用 PCIe 设备直通 (IOV)'),
-    Unsupported: t('当前系统版本或架构不支持 PCIe 设备直通 (IOV)')
-  }[hostState.iovState] || t('无法读取 IOV 配置'));
-  const hypervActionHtml = hvMeta.action
-    ? `<button type="button" class="winui-btn ${hvMeta.action.cls || ''}" id="hostToggleHyperVBtn"${hvMeta.action.disabled ? ' disabled' : ''} style="flex-shrink:0;padding:0 14px;">${esc(hvMeta.action.label)}</button>`
-    : '';
+  const pendingEnable = enabled && (hostState.iovPending === true || hostState.iovPending === 'enable');
+  const pendingDisable = hostState.iovState === 'Disabled' && hostState.iovPending === 'disable';
+  const iovStatus = hostState.iovError ? 'fail'
+    : (pendingEnable || pendingDisable) ? 'warn'
+      : enabled || hostState.iovState === 'NativeServer';
+  const iovInfo = hostState.iovError
+    || (pendingEnable ? t('已配置启用，重启宿主机后生效')
+      : pendingDisable ? t('已配置禁用，重启宿主机后生效')
+        : ({
+            NativeServer: t('Windows Server 原生支持'),
+            EnabledViaRegistry: t('已通过注册表启用'),
+            EnabledViaBcd: t('已通过启动项启用'),
+            Disabled: t('未启用，可在“设置 → 高级”中启用'),
+            Unsupported: t('当前系统版本或架构不支持')
+          }[hostState.iovState] || t('无法读取系统直通策略')));
+  const hvAction = hvMeta.action || disabledEnableHyperVAction();
+  const hypervActionHtml = `<button type="button" class="winui-btn ${hvAction.cls || ''}" id="hostToggleHyperVBtn"${hvAction.disabled ? ' disabled' : ''} style="flex-shrink:0;padding:0 14px;">${esc(hvAction.label)}</button>`;
   return `
     <div class="proc-group-stack host-env-stack">
       <div class="host-platform-group">
@@ -875,10 +893,10 @@ function renderEnvSectionHtml() {
       </div>
       <div class="host-platform-group">
         <div class="host-platform-group-title">${t('PCIe 直通要求')}</div>
-        ${statusRowHtml(hostState.iommuOk, isArm64 ? t('SMMU 状态') : t('IOMMU 状态'), {
+        ${statusRowHtml(hostState.iommuOk, isArm64 ? 'SMMU' : 'IOMMU', {
           infoText: iommuInfo
         })}
-        ${statusRowHtml(iovStatus, t('PCIe 设备直通 (IOV)'), { infoText: iovInfo })}
+        ${statusRowHtml(iovStatus, t('系统直通策略'), { infoText: iovInfo })}
       </div>
     </div>
   `;
@@ -906,7 +924,7 @@ function policySwitchCardHtml(key, title, desc, { disabled = false, disabledReas
 
 function renderPolicyTab() {
   const subnav = [
-    { key: 'general', label: t('常规'), glyph: '&#xE713;' },
+    { key: 'general', label: t('常规'), glyph: '&#xE9E9;' },
     { key: 'scheduler', label: t('CPU 调度'), glyph: '&#xF58E;', rotate: 90 },
     { key: 'compat', label: t('高级'), glyph: '&#xEC7A;' }
   ];
@@ -942,7 +960,6 @@ function renderPolicyTab() {
           </div>
         </div>
         ${policySwitchCardHtml('enhancedSession', t('允许增强会话模式'), '')}
-        ${policySwitchCardHtml('volumeAutoMount', t('自动为新卷分配盘符'), t('控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。'))}
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
             ${labelHtml(t('动态 MAC 地址范围'), t('设置虚拟机使用动态 MAC 地址时的分配范围。局域网内有多台 Hyper-V 宿主机时，建议错开号段避免地址冲突。'))}
@@ -962,25 +979,40 @@ function renderPolicyTab() {
     const saved = SCHEDULER_OPTIONS.find(o => o.value.toLowerCase() === hostState.saved.scheduler?.toLowerCase());
     const schedDesc = running && saved && running !== saved
       ? tf('当前使用{0}，重启宿主机后将使用{1}', running.fullLabel, saved.fullLabel)
-      : t('经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主机生效');
+      : t('根据工作负载选择合适的调度器类型');
     const schedGuides = [
       {
         value: 'Classic',
         title: t('经典调度器'),
         isAuto: false,
-        body: t('由 Hypervisor 调度，可自由分配所有线程，多个虚拟机可能会共用同一个线程。适合个人高性能场景，支持 CPU 组、CPU 配额、权重和预留。')
+        points: [
+          t('由 Hypervisor 调度'),
+          t('按逻辑核心调度，性能优先'),
+          t('支持预留、限制与权重'),
+          t('适合进阶用户')
+        ]
       },
       {
         value: 'Core',
         title: t('核心调度器'),
         isAuto: false,
-        body: t('由 Hypervisor 调度，同一个物理核心的所有线程只分给同一台虚拟机。适合多机隔离、服务器场景，支持 CPU 组、CPU 配额、权重和预留。')
+        points: [
+          t('由 Hypervisor 调度'),
+          t('按物理核心调度，隔离优先'),
+          t('支持预留、限制与权重'),
+          t('适合多租户')
+        ]
       },
       {
         value: 'Root',
         title: t('根调度器'),
         isAuto: true,
-        body: t('由系统内核调度，能识别大小核并动态调节功耗与性能。不支持 CPU 组、CPU 配额、权重和预留，核心绑定通过宿主机进程亲和性实现。')
+        points: [
+          t('由系统内核调度'),
+          t('按负载动态调度，能效优先'),
+          t('不支持预留、限制与权重'),
+          t('适合普通用户')
+        ]
       }
     ];
     const schedGuideHtml = schedGuides
@@ -994,6 +1026,16 @@ function renderPolicyTab() {
           `
           )
           .join('');
+        const pointsHtml = g.points
+          .map(
+            (point) => `
+            <span class="host-sched-guide-point" role="listitem">
+              <span class="host-sched-guide-dot" aria-hidden="true"></span>
+              <span class="host-sched-guide-text">${esc(point)}</span>
+            </span>
+          `
+          )
+          .join('');
         const active = hostState.draft.scheduler === g.value;
         return `
         <button type="button" class="host-sched-guide-item ${active ? 'is-active' : ''}"
@@ -1003,7 +1045,7 @@ function renderPolicyTab() {
             <span class="host-sched-demo-grid">${tilesHtml}</span>
             ${g.isAuto ? '<span class="host-sched-bubbles">' + '<span class="energy-bubble"></span>'.repeat(7) + '</span>' : ''}
           </span>
-          <span class="host-sched-guide-body">${esc(g.body)}</span>
+          <span class="host-sched-guide-list" role="list">${pointsHtml}</span>
         </button>
       `;
       })
@@ -1014,25 +1056,24 @@ function renderPolicyTab() {
           ${labelHtml(t('调度器类型'), schedDesc)}
           <div class="host-sched-guide" role="group" aria-label="${esc(t('调度器类型'))}">${schedGuideHtml}</div>
         </div>
-        ${policySwitchCardHtml('numaSpanning', t('允许 NUMA 跨越'), t('开启后虚拟机可跨物理节点分配内存'))}
+        ${policySwitchCardHtml('numaSpanning', t('允许 NUMA 跨越'), t('开启后允许虚拟机跨物理 NUMA 节点使用 CPU 和内存，关闭可避免跨节点延迟。仅多节点主机生效。'))}
       </div>
     `;
   } else {
-    const nvmeUnsupported = hostState.nativeNvmeSupported === false;
-    const nvmeDisabled = nvmeUnsupported || hostState.nativeNvmeSupported === null || hostState.draft.nativeNvme === null;
-    const nvmeReason = nvmeUnsupported ? t('仅支持 Windows Build 26100 及以上系统') : '';
     const hagsUnsupported = hostState.hardwareGpuSchedulingSupported === false;
     const hagsDisabled = hagsUnsupported || hostState.hardwareGpuSchedulingSupported === null || hostState.draft.hardwareGpuScheduling === null;
     const hagsReason = hagsUnsupported ? t('仅支持 Windows Build 19041 及以上系统') : '';
     const iovReason = hostState.iovError || (hostState.iovState === 'NativeServer'
-      ? t('当前已是 Windows Server，原生支持 IOV。')
-      : hostState.iovState === 'Unsupported' ? t('当前系统版本或架构不支持。') : '');
+      ? t('当前已是 Windows Server，原生支持')
+      : hostState.iovState === 'Unsupported' ? t('当前系统版本或架构不支持') : '');
     contentHtml = `
       <div class="proc-group-stack">
         ${policySwitchCardHtml('pciePolicyUnlocked', t('解锁消费级硬件限制'), t('放宽设备分配限制，允许尝试使用未经认证的硬件进行 GPU 分区或设备直通'))}
-        ${policySwitchCardHtml('nativeNvme', t('主机原生 NVMe'), t('绕过 SCSI 转换层，使用原生 NVMe 存储驱动。重启后生效，部分设备可能不兼容。'), { disabled: nvmeDisabled, disabledReason: nvmeReason, reasonTone: 'hard' })}
         ${policySwitchCardHtml('openHclFirmware', t('从文件加载 OpenHCL 固件'), t('允许 Hyper-V 从本地文件加载 OpenHCL 固件'))}
-        ${policySwitchCardHtml('iovEnabled', t('启用 PCIe 设备直通 (IOV)'), '', { disabled: Boolean(iovReason), disabledReason: iovReason, reasonTone: 'hard' })}
+        ${policySwitchCardHtml('iovEnabled', t('系统直通策略'), t('为桌面版 Windows 启用 Hyper-V 底层 IOV 支持以开放 PCIe 设备直通，修改后需重启宿主机生效'), {
+          disabled: Boolean(iovReason), disabledReason: iovReason,
+          reasonTone: hostState.iovState === 'NativeServer' && !hostState.iovError ? 'idle' : 'hard'
+        })}
         ${policySwitchCardHtml('multiPlaneOverlay', t('禁用多平面叠加（MPO）'), t('解决虚拟机分配 GPU 后画面冻结问题，重启后生效'), { disabled: hostState.draft.multiPlaneOverlay === null, checkedOverride: hostState.draft.multiPlaneOverlay === null ? null : !hostState.draft.multiPlaneOverlay })}
         ${policySwitchCardHtml('hardwareGpuScheduling', t('禁用硬件加速 GPU 计划（HAGS）'), t('降低虚拟机分配 GPU 后关机卡死风险，重启后生效'), { disabled: hagsDisabled, disabledReason: hagsReason, reasonTone: 'hard', checkedOverride: hagsDisabled || hostState.draft.hardwareGpuScheduling === null ? null : !hostState.draft.hardwareGpuScheduling })}
       </div>

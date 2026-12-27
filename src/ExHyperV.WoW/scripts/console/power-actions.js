@@ -1,5 +1,6 @@
 import { t, tf } from '../i18n.js';
 import { evaluateLocalFieldCondition } from '../vm-conditions.js';
+import { normalizeVmStateKey } from '../vm-state.js';
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createPowerActions(context) {
@@ -75,6 +76,7 @@ export function createPowerActions(context) {
     const isCurrent = () => session.powerGeneration === gen && sessions.has(session.id);
     session.busyPower = true;
     session.activePowerAction = act;
+    session.activePowerFromState = normalizeVmStateKey(session.vm);
     context.viewRender.render();
     try {
       if (act === 'turnoff') {
@@ -108,6 +110,9 @@ export function createPowerActions(context) {
         }
         if (!isCurrent()) return;
         session.vm.running = true;
+        session.vm.state = 'Running';
+        session.activePowerAction = null;
+        session.activePowerFromState = null;
         onVmPowerChanged?.({ ...session.vm, action: 'start' });
         context.socketStream.startSessionConnecting(session, session.mode);
         return;
@@ -131,6 +136,8 @@ export function createPowerActions(context) {
           }
         }
         if (!isCurrent()) return;
+        session.activePowerAction = null;
+        session.activePowerFromState = null;
         context.socketStream.startSessionConnecting(session, session.mode);
         return;
       }
@@ -181,6 +188,7 @@ export function createPowerActions(context) {
       if (session.powerGeneration === gen) {
         session.busyPower = false;
         session.activePowerAction = null;
+        session.activePowerFromState = null;
         if (sessions.has(session.id)) context.viewRender.render();
       }
     }

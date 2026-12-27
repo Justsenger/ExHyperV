@@ -401,25 +401,6 @@ export function createGpuPcieOps(context) {
     };
   }
 
-  async function setVmPcieDeviceMode(vmId, deviceSetting, mode) {
-    const rawDevice = context.handleStore.rawArg(deviceSetting);
-    await context.handleStore.withPinnedHandles(rawDevice, () =>
-      client.call(
-        'M:ExHyperV.Services.VmPcieService.SetDeviceModeAsync(System.Guid,ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmPcieGuestMode)',
-        { vmId, device: rawDevice, mode }
-      )
-    );
-    await context.vmQuery.loadVmDetails(vmId, true);
-  }
-
-  async function setVmPcieSystemSettings(vmId, enableEmulation, topology) {
-    await client.call(
-      'M:ExHyperV.Services.VmPcieService.SetSystemSettingsAsync(System.Guid,System.Boolean,System.UInt16)',
-      { vmId, enableEmulation: Boolean(enableEmulation), topology: Number(topology || 0) }
-    );
-    await context.vmQuery.loadVmDetails(vmId, true);
-  }
-
   async function getHostPcieControllerDisks(controllerInstanceId) {
     return client.call('M:ExHyperV.Services.HostPcieService.GetControllerDisksAsync(System.String)', { controllerInstanceId });
   }
@@ -738,7 +719,6 @@ export function createGpuPcieOps(context) {
   return {
     removeVmGpu, startGpuDeploymentSession, startGpuQuotaSession, applyVmGpuQuota,
     removeVmGpuQuota, scanVmGpuPartitions, findStaleGpuPartitions,
-    repairStaleGpuPartitions, createPcieAssignmentSession, setVmPcieDeviceMode,
-    setVmPcieSystemSettings, getHostPcieControllerDisks
+    repairStaleGpuPartitions, createPcieAssignmentSession, getHostPcieControllerDisks
   };
 }

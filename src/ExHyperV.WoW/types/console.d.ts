@@ -32,6 +32,7 @@ export interface ConsoleSession {
   busyPower: boolean
   busyEnableConsole?: boolean
   activePowerAction: string | null
+  activePowerFromState?: string | null
   powerGeneration: number
   connectTimer: Timer | null
   connectToken: number

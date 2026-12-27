@@ -442,11 +442,10 @@ function renderHostMemoryLegendSidebar(mem, focusSet, hoveredKey) {
 export function renderHostMemoryOverview(mem, focusKeys, hoveredKey, hlCls) {
   const focusSet = toSelectionSet(focusKeys);
   const nodeCount = mem.nodes.length;
+  if (nodeCount === 0) return '';
   const countCls = nodeCount <= 4 ? `is-mem-count-${Math.max(1, nodeCount)}` : 'is-mem-count-many';
 
-  const cardsHtml = nodeCount === 0
-    ? `<div class="host-share-card host-mem-node-card is-empty"><div style="font-size:13px;color:var(--TextFillColorSecondaryBrush);">--</div></div>`
-    : mem.nodes
+  const cardsHtml = mem.nodes
     .map((node) => {
       const matchedItems = focusSet ? node.barItems.filter((it) => focusSet.has(it.key)) : [];
       const nodeHasFocus = !focusSet || matchedItems.length > 0;
@@ -1257,7 +1256,7 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
         const matchedGb = matchedVram.reduce((s, x) => s + (x.vramGb || 0), 0);
         const hasVramSample = card.vramCard.usedGb !== null && card.vramCard.usedGb !== undefined;
         const vramReading = !hasVramSample && !(focusSet && card.attributable && matchedGb > 0)
-          ? `-- / ${formatStorageSizeGb(card.vramCard.totalGb)}`
+          ? ''
           : formatStoragePairReading(
               focusSet && card.attributable ? matchedGb : card.vramCard.usedGb,
               card.vramCard.totalGb

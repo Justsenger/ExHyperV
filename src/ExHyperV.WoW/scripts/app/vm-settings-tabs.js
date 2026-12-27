@@ -649,7 +649,7 @@ export function createVmSettingsTabs(appCtx) {
     const isRunning = !appCtx.isVmPoweredOff(vm);
     const compatSaving = Boolean(vm?.id && appCtx.state._compatSavingByVm?.[vm.id]);
     const adv = appCtx.state.advSettings;
-    const pcieCfg = ((appCtx.state.pcieSettingsByVm ??= {})[vm.id] ??= { emulationEnabled: true, topology: '0', bootVpci: false, bootVpciAvailable: true });
+    const pcieCfg = ((appCtx.state.pcieSettingsByVm ??= {})[vm.id] ??= { bootVpci: false, bootVpciAvailable: true });
     const rawBootAvail = vmDetail?.pcie ? (vmDetail.pcie.BootPciExpressAvailable ?? vmDetail.pcie.bootPciExpressAvailable) : undefined;
     const bootVpciUnavailable = isLive && !vmDetail?.pcie;
     const bootVpciUnsupported = isLive && vmDetail?.pcie != null && rawBootAvail === false;

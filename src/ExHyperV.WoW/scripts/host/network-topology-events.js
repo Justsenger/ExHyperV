@@ -3,9 +3,11 @@ import {
   applyTopoEdgeCut,
   attachWmiSwitchToHost,
   bindWmiSwitchToNic,
+  captureMockVmPortState,
   connectVmPortToSwitch,
   isCuttableTopoEdge,
   latestHostTopo,
+  recordTopoWireUserAction,
   sampleTopoEdgePoints,
   syncHostTopoViewport,
   topoPolylineCrossesEdge
@@ -115,10 +117,7 @@ export function bindNetworkTopologyEvents({ page }) {
     return null;
   };
 
-  const canSwitchAttachHost = (switchId) => {
-    const sw = (hostState.switches || []).find((s) => s.id === switchId);
-    return Boolean(sw && !isHcnSwitch(sw) && sw.mode !== 'NAT' && !sw.allowManagementOs);
-  };
+  const canSwitchAttachHost = (_switchId) => false;
 
   const spawnTopoWirePowderDissolve = (stage, pathD, baseColor = '#3898EC') => {
     if (!stage || !pathD) return;
@@ -327,7 +326,11 @@ export function bindNetworkTopologyEvents({ page }) {
       d = `M ${sx} ${sy} C ${c1x} ${sy}, ${c2x} ${ty}, ${tx} ${ty}`;
     }
     drag.lastPathD = d;
-    const wireColor = snap ? snap.color || drag.sourceSock.color : drag.sourceSock.color;
+    const wireColor = snap?.role === 'host-drop'
+      ? (snap.color || drag.sourceSock.color)
+      : drag.sourceSock.role === 'sw-out'
+        ? drag.sourceSock.color
+        : (snap ? (snap.color || drag.sourceSock.color) : drag.sourceSock.color);
     drag.lastWireColor = wireColor;
     const dragWire = stage.querySelector('#hostTopoDragWire');
     if (dragWire) {
@@ -599,9 +602,25 @@ export function bindNetworkTopologyEvents({ page }) {
 
       if (hitIds.size > 0) {
         let cutCount = 0;
+        const cutHistoryItems = [];
         (latestHostTopo?.edges || []).forEach((edge) => {
-          if (hitIds.has(edge.id) && applyTopoEdgeCut(edge)) cutCount++;
+          if (!hitIds.has(edge.id)) return;
+          const isVmWire = edge.kind === 'vm-live' || edge.kind === 'vm-off';
+          const before = isVmWire ? captureMockVmPortState(edge.toPortId) : null;
+          if (applyTopoEdgeCut(edge)) {
+            cutCount++;
+            if (before?.isConnected) {
+              cutHistoryItems.push({
+                portId: before.portId,
+                vmName: before.vmName,
+                portName: before.portName,
+                before: { isConnected: true, switchId: before.switchId, switchName: before.switchName },
+                after: { isConnected: false, switchId: null, switchName: null }
+              });
+            }
+          }
         });
+        if (cutHistoryItems.length > 0) recordTopoWireUserAction(cutHistoryItems);
         if (cutCount > 0) {
           hostState.notice = { severity: 'success', text: cutCount === 1 ? t('已断开 1 条连线') : tf('已断开 {0} 条连线', cutCount) };
           renderHostAndNetworkPages();
@@ -641,7 +660,17 @@ export function bindNetworkTopologyEvents({ page }) {
         } else if ((src.role === 'vm-in' && dst.role === 'sw-out') || (src.role === 'sw-out' && dst.role === 'vm-in')) {
           const vmSock = src.role === 'vm-in' ? src : dst;
           const swSock = src.role === 'sw-out' ? src : dst;
+          const before = captureMockVmPortState(vmSock.portId);
           if (connectVmPortToSwitch(vmSock.portId, swSock.switchId)) {
+            if (before) {
+              recordTopoWireUserAction([{
+                portId: before.portId,
+                vmName: before.vmName,
+                portName: before.portName,
+                before: { isConnected: before.isConnected, switchId: before.switchId, switchName: before.switchName },
+                after: { isConnected: true, switchId: swSock.switchId, switchName: swSock.switchName }
+              }]);
+            }
             hostState.notice = {
               severity: 'success',
               text: tf('已将“{0} / {1}”接入“{2}”', vmSock.vmName, vmSock.portName, swSock.switchName)
@@ -667,7 +696,17 @@ export function bindNetworkTopologyEvents({ page }) {
         }
       } else if (drag.moved && src.role === 'vm-in' && src.connected) {
         // Blender-style pull-off input socket to disconnect
+        const before = captureMockVmPortState(src.portId);
         if (connectVmPortToSwitch(src.portId, null)) {
+          if (before?.isConnected) {
+            recordTopoWireUserAction([{
+              portId: before.portId,
+              vmName: before.vmName,
+              portName: before.portName,
+              before: { isConnected: true, switchId: before.switchId, switchName: before.switchName },
+              after: { isConnected: false, switchId: null, switchName: null }
+            }]);
+          }
           hostState.notice = {
             severity: 'success',
             text: tf('已断开“{0} / {1}”的连线', src.vmName, src.portName)

@@ -25,15 +25,21 @@ test('notice lifetime depends on outcome, including overflow and host re-render'
   show('info');
   show('success');
   assert.equal(details.hidden, true);
+  label.textContent = '已将“LabRun-3c29-22631”的“Cellular-MediaType243”连接到“Default Switch”';
+  label.clientWidth = 640;
+  label.scrollWidth = 520;
+  show('success');
+  assert.equal(details.hidden, true);
   assert.equal(show('warning'), null);
   assert.equal(show('error', true), null);
   show('success', true);
   assert.equal(details.hidden, false);
+  label.clientWidth = 60;
   label.scrollWidth = 120;
   show('info');
   assert.equal(details.hidden, false);
   show('success', false, 1350);
-  assert.deepEqual(scheduled, [3000, 1500, 1500, 3000, 350]);
+  assert.deepEqual(scheduled, [3000, 1500, 1500, 1500, 3000, 350]);
 });
 
 test('empty GPU and NPU pickers keep the reason in the page and allow returning', () => {

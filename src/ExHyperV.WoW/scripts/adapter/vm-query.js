@@ -238,7 +238,6 @@ export function createVmQuery(context) {
           cardKey,
           instanceId: instId,
           path: pathVal,
-          guestMode: String(pickField(d, 'GuestMode', 'guestMode') ?? '0'),
           expanded: false,
           _raw: d
         };

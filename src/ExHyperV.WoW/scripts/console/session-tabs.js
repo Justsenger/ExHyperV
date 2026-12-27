@@ -1,5 +1,5 @@
 import { closeNoticeDetailsModal } from '../notice-modal.js';
-import { isSessionLiveMode } from './session-helpers.js';
+import { isConsoleTransitionalVmState, isSessionLiveMode } from './session-helpers.js';
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createSessionTabs(context) {
@@ -136,6 +136,7 @@ export function createSessionTabs(context) {
       inputCaptured: false,
       busyPower: false,
       activePowerAction: null,
+      activePowerFromState: null,
       powerGeneration: 0,
       connectTimer: null,
       connectToken: 0,
@@ -175,6 +176,9 @@ export function createSessionTabs(context) {
     const consoleOff = isConsoleDisabled(session.vm, session.adv);
     if (consoleOff) {
       session.connState = 'disabled';
+      context.viewRender.render();
+    } else if (isConsoleTransitionalVmState(session.vm)) {
+      session.connState = 'connecting';
       context.viewRender.render();
     } else if (!session.vm.running) {
       session.connState = 'stopped';

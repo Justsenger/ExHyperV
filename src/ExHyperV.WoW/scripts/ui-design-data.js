@@ -736,8 +736,7 @@ export const MEMORY_SECTIONS = [
     titleEnShort: 'Extensions',
     fields: [
       { id: 'MemoryAccessTrackingState', get title() { return t('访问跟踪'); }, kind: 'choice', value: '0', trackWidth: 430, options: [['0', tk('禁用')], ['1', tk('启用')], ['2', tk('按 NUMA 节点配置')]], disabledOptions: ['2'], get desc() { return t('开启后可追踪虚拟机内存页的读写活跃度，用于热页识别或实时迁移优化。'); } },
-      { id: 'MemoryAccessTrackingPolicy', get title() { return t('跟踪粒度'); }, kind: 'choice', value: '0', trackWidth: 400, options: [['0', tk('自动')], ['1', tk('标准')], ['2', tk('大')], ['3', tk('巨大')]], get desc() { return t('设置内存访问跟踪的统计粒度，粒度越粗开销越低。'); } },
-      { id: 'CxlEnabled', get title() { return t('CXL 内存扩展'); }, kind: 'toggle', value: false, span2: true, get desc() { return t('实验性设置，需要宿主机具备对应的 CXL 硬件支持'); } }
+      { id: 'MemoryAccessTrackingPolicy', get title() { return t('跟踪粒度'); }, kind: 'choice', value: '0', trackWidth: 400, options: [['0', tk('自动')], ['1', tk('标准')], ['2', tk('大')], ['3', tk('巨大')]], get desc() { return t('设置内存访问跟踪的统计粒度，粒度越粗开销越低。'); } }
     ]
   }
 ];
@@ -1171,7 +1170,6 @@ export const INITIAL_PCIE_DEVICES = [
     name: 'NVIDIA GeForce RTX 4090',
     classType: 'Display',
     glyph: '\uF211',
-    guestMode: '0',
     instanceId: 'PCI\\VEN_10DE&DEV_2684\\5&19A02B&0&0001',
     path: 'PCIROOT(0)#PCI(0101)#PCI(0000)',
     vendor: 'NVIDIA Corporation',

@@ -67,6 +67,16 @@
   background: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 16%, transparent);
 }
 
+.winui-window[data-theme="light"] .host-share-bar {
+  background: #FFFFFF;
+}
+
+.winui-window[data-theme="light"] .host-share-seg.is-free,
+.winui-window[data-theme="light"] .host-share-seg.is-free:hover,
+.winui-window[data-theme="light"] .host-share-seg.is-free.is-focused {
+  background: transparent;
+}
+
 .host-share-stage.is-mem-stage {
   --mem-gap: 12px;
   height: 100%;
@@ -272,8 +282,9 @@
 }
 
 .host-share-model {
-  font-size: 12.5px;
-  color: var(--TextFillColorSecondaryBrush);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -805,6 +816,14 @@
   transition: opacity 0.14s ease, r 0.14s ease, fill 0.14s ease, stroke-width 0.14s ease;
 }
 
+.host-topo-socket.is-connected:not(:hover):not(.is-source):not(.is-valid-target):not(.is-snap-target) .host-topo-socket-core {
+  opacity: 0;
+}
+
+.host-topo-socket.is-dimmed:not(:hover):not(.is-source):not(.is-valid-target):not(.is-snap-target) {
+  opacity: 0.22;
+}
+
 .winui-window[data-theme="light"] .host-topo-socket-core {
   stroke: rgba(255, 255, 255, 0.88);
 }
@@ -906,7 +925,7 @@
 }
 
 .host-topo-node.is-host-drop-target::after {
-  content: '松手接入宿主 OS';
+  content: '松手接入宿主机系统';
   position: absolute;
   top: 9px;
   right: 10px;
@@ -944,8 +963,12 @@
 }
 
 .host-topo-edge.is-focused .host-topo-path {
+  opacity: 0.96;
+  stroke-width: 2.35;
+}
+
+.host-topo-edge.is-focused .host-topo-dot {
   opacity: 1;
-  stroke-width: 2.7;
 }
 
 .host-topo-edge.is-secondary-focused .host-topo-path {
@@ -1065,6 +1088,10 @@
   opacity: 0.72;
 }
 
+.host-topo-node.is-off.is-focused {
+  opacity: 0.92;
+}
+
 .host-topo-node.is-off.is-dimmed {
   opacity: 0.18;
 }
@@ -1090,6 +1117,37 @@
 }
 
 .host-topo-node-icon.is-switch {
+  color: var(--topo-accent, var(--VmAccentBrush));
+}
+
+.host-topo-sw-gear {
+  width: 22px;
+  height: 22px;
+  margin-left: -2px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.host-topo-sw-gear:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: var(--DividerStrokeColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-topo-sw-gear.is-active {
+  background: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 55%, transparent);
   color: var(--topo-accent, var(--VmAccentBrush));
 }
 
@@ -1258,7 +1316,7 @@
   opacity: 0.72;
 }
 
-.host-topo-node.is-off .host-topo-port-card.is-off,
+.host-topo-node.is-off .host-topo-port-card.is-off:not(.is-dimmed),
 .host-topo-node.is-dimmed .host-topo-port-card.is-dimmed {
   opacity: 1;
 }
@@ -1305,73 +1363,74 @@
 }
 
 .host-topo-node.is-container.is-style-fluent-unified.has-active-port,
-.host-topo-node.is-container.is-style-fluent-unified:has(.host-topo-port-card[data-topo-node]:hover) {
-  background: color-mix(in srgb, var(--VmCardBrush) 44%, transparent);
-  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 48%, var(--VmStrokeBrush));
+.host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.is-focus-origin) {
+  background: color-mix(in srgb, var(--VmCardBrush) 40%, transparent);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 28%, var(--VmStrokeBrush));
+  box-shadow: none;
 }
 
 .winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.has-active-port,
-.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified:has(.host-topo-port-card[data-topo-node]:hover) {
-  background: rgba(255, 255, 255, 0.62);
-  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 48%, var(--VmStrokeBrush));
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.is-focus-origin) {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 30%, var(--VmStrokeBrush));
+  box-shadow: none;
 }
 
-.host-topo-node.is-style-fluent-unified:not(.is-container):hover,
-.host-topo-node.is-style-fluent-unified:not(.is-container).is-focused,
-.host-topo-port-card.is-style-fluent-unified[data-topo-node]:hover,
-.host-topo-port-card.is-style-fluent-unified.is-focused,
-.host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
-.host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
-  background: var(--ControlFillColorSecondaryBrush);
-  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 62%, var(--VmStrokeBrush));
+/* Connected neighbor cards along the active path: keep clean original card fill + calm 46% border */
+.host-topo-node.is-style-fluent-unified:not(.is-container).is-focused:not(.is-focus-origin),
+.host-topo-port-card.is-style-fluent-unified.is-focused:not(.is-focus-origin) {
+  background: var(--VmCardBrush);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 46%, var(--VmStrokeBrush));
   box-shadow: none;
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container).is-focused:not(.is-focus-origin),
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified.is-focused:not(.is-focus-origin) {
+  background: var(--VmCardBrush);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 50%, var(--VmStrokeBrush));
+  box-shadow: none;
+}
+
+/* Primary focus origin (the clicked or directly hovered node): crisp accent ring + subtle translucent tint */
+.host-topo-node.is-style-fluent-unified:not(.is-container):hover,
+.host-topo-node.is-style-fluent-unified:not(.is-container).is-focus-origin,
+.host-topo-node.is-style-fluent-unified:not(.is-container).is-selected,
+.host-topo-port-card.is-style-fluent-unified[data-topo-node]:hover,
+.host-topo-port-card.is-style-fluent-unified.is-focus-origin,
+.host-topo-port-card.is-style-fluent-unified.is-selected {
+  background: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 12%, var(--CardBackgroundFillColorDefaultBrush));
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 86%, #FFFFFF);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 42%, transparent), 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 
 .winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container):hover,
-.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container).is-focused,
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container).is-focus-origin,
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container).is-selected,
 .winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified[data-topo-node]:hover,
-.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified.is-focused,
-.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
-.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
-  background: var(--ControlFillColorDefaultBrush);
-  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 65%, var(--VmStrokeBrush));
-  box-shadow: none;
-}
-
-.host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
-.host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
-  background: color-mix(in srgb, var(--VmCardBrush) 52%, transparent);
-}
-
-.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
-.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
-  background: rgba(255, 255, 255, 0.72);
-}
-
-.host-topo-node.is-style-fluent-unified.is-selected,
-.host-topo-port-card.is-style-fluent-unified.is-selected {
-  background: var(--ControlFillColorSecondaryBrush);
-  border-color: var(--topo-accent, var(--VmAccentBrush));
-  box-shadow: 0 0 0 1px var(--topo-accent, var(--VmAccentBrush));
-}
-
-.host-topo-node.is-container.is-style-fluent-unified.is-selected {
-  background: color-mix(in srgb, var(--VmCardBrush) 56%, transparent);
-}
-
-.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified.is-selected,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified.is-focus-origin,
 .winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified.is-selected {
-  background: #FFFFFF;
+  background: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 8%, #FFFFFF);
   border-color: var(--topo-accent, var(--VmAccentBrush));
-  box-shadow: 0 0 0 1px var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 32%, transparent), 0 3px 10px rgba(0, 0, 0, 0.08);
 }
 
+/* Outer container directly clicked/hovered (not one of its inner ports) */
+.host-topo-node.is-container.is-style-fluent-unified.is-focus-origin,
+.host-topo-node.is-container.is-style-fluent-unified.is-selected {
+  background: color-mix(in srgb, var(--VmCardBrush) 44%, transparent);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 76%, var(--VmStrokeBrush));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 32%, transparent);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-focus-origin,
 .winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-selected {
-  background: rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.68);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 76%, var(--VmStrokeBrush));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 28%, transparent);
 }
 
 .host-topo-port-card.is-dimmed {
-  opacity: 0.25;
+  opacity: 0.22;
 }
 
 .host-topo-node.is-container.is-style-fluent-unified.has-route-bus,

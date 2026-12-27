@@ -215,14 +215,13 @@ export function createVmSettingsConsole({ appCtx }) {
           <div class="isa-card-row">
             ${appCtx.renderSettingLabelHtml(
               t('画质偏好'),
-              t('在流畅度与文字锐度之间权衡，切换后重连生效'),
+              t('在流畅度与文字锐度之间权衡，修改将在下次连接或重连增强会话时生效'),
               enhancedEffectiveReason,
               enhancedTone
             )}
-            <div class="isa-pill-track cols-3" id="consoleEnhancedQualitySeg" style="min-width:288px;width:fit-content;max-width:100%;grid-template-columns:repeat(3,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('画质偏好')}">
-              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'FrameRate' ? 'active' : ''}" data-enhanced-quality="FrameRate" ${enhancedLocked ? 'disabled' : ''}>${t('帧率优先')}</button>
-              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Balanced' ? 'active' : ''}" data-enhanced-quality="Balanced" ${enhancedLocked ? 'disabled' : ''}>${t('平衡')}</button>
-              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Quality' ? 'active' : ''}" data-enhanced-quality="Quality" ${enhancedLocked ? 'disabled' : ''}>${t('画质优先')}</button>
+            <div class="isa-pill-track" id="consoleEnhancedQualitySeg" style="min-width:220px;width:fit-content;max-width:100%;grid-template-columns:repeat(2,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('画质偏好')}">
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'FrameRate' ? 'active' : ''}" data-enhanced-quality="FrameRate" ${enhancedLocked ? 'disabled' : ''}>${t('流畅')}</button>
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Quality' ? 'active' : ''}" data-enhanced-quality="Quality" ${enhancedLocked ? 'disabled' : ''}>${t('清晰')}</button>
             </div>
           </div>
         </div>
@@ -452,8 +451,15 @@ export function createVmSettingsConsole({ appCtx }) {
         btn.addEventListener('click', () => {
           if (btn.disabled) return;
           const nextQuality = btn.getAttribute('data-enhanced-quality') || 'FrameRate';
+          const prevQuality = appCtx.getVmEnhancedQuality?.(vm) || 'FrameRate';
+          if (nextQuality === prevQuality) return;
           appCtx.setVmEnhancedQuality?.(vm?.id, nextQuality);
           appCtx.renderSettingsArea();
+          if (appCtx.hasActiveEnhancedConsole?.(vm?.id)) {
+            appCtx.showNotice(t('已保存，将在下次连接或重连增强会话时生效'), 'info');
+          } else {
+            appCtx.showNotice(t('已应用'));
+          }
         });
       });
       return;

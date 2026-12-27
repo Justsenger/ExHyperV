@@ -164,7 +164,7 @@ export function renderPcieWorkbench(host, ctx) {
   if (!Array.isArray(state.pcieDevicesByVm[vm.id])) state.pcieDevicesByVm[vm.id] = [];
   if (!state.pcieSettingsByVm) state.pcieSettingsByVm = {};
   if (!state.pcieSettingsByVm[vm.id]) {
-    state.pcieSettingsByVm[vm.id] = { emulationEnabled: true, topology: '0', bootVpci: false };
+    state.pcieSettingsByVm[vm.id] = { bootVpci: false };
   }
 
   const hostPool = state.hostPcieDevices;
@@ -211,7 +211,6 @@ export function renderPcieWorkbench(host, ctx) {
       name: hd.name,
       classType: hd.classType,
       glyph: hd.glyph || '\uF0F5',
-      guestMode: '0',
       instanceId: hd.instanceId,
       path: hd.path,
       vendor: hd.vendor,
@@ -243,7 +242,6 @@ export function renderPcieWorkbench(host, ctx) {
         name: comp.name,
         classType: comp.classType || 'MEDIA',
         glyph: comp.glyph || '\uE995',
-        guestMode: '0',
         instanceId: comp.instanceId,
         path: comp.path,
         vendor: comp.vendor || parentHd.vendor,
