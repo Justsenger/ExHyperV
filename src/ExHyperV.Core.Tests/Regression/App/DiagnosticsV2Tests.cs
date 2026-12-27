@@ -37,7 +37,7 @@ public sealed class DiagnosticsV2Tests
             ["LowMmioGapSize"] = 128UL, ["HighMmioGapBase"] = 8192UL, ["GuestControlledCacheTypes"] = true,
             ["BackingType"] = (byte)2, ["BackingPageSize"] = (byte)1, ["DynamicMemoryEnabled"] = true,
             ["ExposeVirtualizationExtensions"] = true, ["PhysicalAddressWidth"] = 48, ["VirtualQuantity"] = 4096,
-            ["MaxPartitionVRAM"] = ulong.MaxValue, ["OptimalPartitionEncode"] = 42UL, ["GuestPciExpressMode"] = 1,
+            ["MaxPartitionVRAM"] = ulong.MaxValue, ["OptimalPartitionEncode"] = 42UL,
             ["VmId"] = vm.ToString(), ["FormattedMessage"] = Secret, ["Message"] = Secret, ["ErrorCode"] = "0x80070005",
             ["Status"] = Secret, ["ProblemStatus"] = -1073741819, ["HResult"] = Secret, ["unknown"] = Secret
         };

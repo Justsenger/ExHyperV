@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ExHyperV.Vmcx;
+using ExHyperV.Vmcx.Internal;
 
 namespace ExHyperV.Tools;
 
@@ -40,6 +41,50 @@ internal static class VmcxManifest
             if ((parent.Attributes & FileAttributes.ReparsePoint) != 0) throw new NotSupportedException();
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new NotSupportedException();
 
+        if (readSnapshot == null)
+        {
+            byte[] buffer;
+            using (var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1))
+            {
+                long length = source.Length;
+                if (length is <= 0 or > MaxBytes) throw new InvalidDataException();
+                buffer = new byte[checked((int)length)];
+                bool consistent = false;
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    if (attempt > 0) Thread.Sleep(15);
+                    source.Position = 0;
+                    byte[] before = SHA256.HashData(source);
+                    source.Position = 0;
+                    source.ReadExactly(buffer);
+                    byte[] copied = SHA256.HashData(buffer);
+                    source.Position = 0;
+                    byte[] after = SHA256.HashData(source);
+                    if (before.AsSpan().SequenceEqual(copied) && before.AsSpan().SequenceEqual(after))
+                    {
+                        consistent = true;
+                        break;
+                    }
+                }
+                if (!consistent) throw new IOException();
+            }
+
+            var entries = VmDataStoreReader.ReadEntriesFromBuffer(buffer, Guid.NewGuid());
+            var values = new Dictionary<string, VmcxValue>(entries.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in entries)
+            {
+                if (entry.Value is not null)
+                    values.TryAdd(entry.Path, entry.Value);
+            }
+
+            long size = values.TryGetValue("/configuration/manifest/size", out var sizeVal) && sizeVal.Type == VmcxValueType.Integer
+                ? sizeVal.GetInteger()
+                : throw new InvalidDataException();
+            return Read(size, key => values.TryGetValue(key, out var val) && val.Type == VmcxValueType.String
+                ? val.GetString()
+                : throw new InvalidDataException());
+        }
+
         string tempCopy = Path.Combine(Path.GetTempPath(), "ExHyperV-Diag-" + Guid.NewGuid().ToString("N") + ".vmcx");
         try
         {
@@ -72,12 +117,7 @@ internal static class VmcxManifest
                 if (!consistent) throw new IOException();
             }
 
-            if (readSnapshot != null) return readSnapshot(tempCopy);
-            using (var apartment = new VmcxStore.Apartment())
-            using (var store = VmcxStore.Open(tempCopy))
-            {
-                return Read(store.GetInteger("/configuration/manifest/size"), store.GetString);
-            }
+            return readSnapshot(tempCopy);
         }
         finally
         {

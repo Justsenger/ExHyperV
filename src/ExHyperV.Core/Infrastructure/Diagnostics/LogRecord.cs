@@ -122,7 +122,7 @@ internal static partial class LogRecord
                     int.TryParse(value, CultureInfo.InvariantCulture, out int num))
                     line.Append(CultureInfo.InvariantCulture, $" {key}={num}");
                 else if (key is "path" or "prevPath" or "quality" or "backend" && value is
-                    "CpuShared" or "GpuShared" or "RdpBasic" or "RdpEnhanced" or "External" or "Quality" or "FrameRate" or "Unknown")
+                    "CpuShared" or "GpuShared" or "RdpBasic" or "RdpEnhanced" or "External" or "Quality" or "Balanced" or "FrameRate" or "Unknown")
                     line.Append($" {key}={Label(value)}");
             }
         }

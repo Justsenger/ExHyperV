@@ -32,7 +32,6 @@ public static class VmFeatureDiagnostics
         ["LimitProcessorFeatures"] = new(9200, null, PlatformRequirement.RequiresX64),
         ["LimitCPUID"] = new(9200, null, PlatformRequirement.RequiresX64),
         ["ExposeVirtualizationExtensions"] = new(14393, "8.0"),
-        ["HideHypervisorPresent"] = new(14393, "8.0"),
         ["DisableSpeculationControls"] = new(17134, null),
         ["EnablePerfmonPmu"] = new(17763, "9.0", PlatformRequirement.RequiresIntel),
         ["EnablePerfmonLbr"] = new(17763, "9.0", PlatformRequirement.RequiresIntel),
@@ -47,7 +46,6 @@ public static class VmFeatureDiagnostics
         ["MaxProcessorCountPerL3"] = new(20348, "10.0", PlatformRequirement.RequiresAmd),
         ["MaxClusterCountPerSocket"] = new(20348, "10.0", PlatformRequirement.RequiresAmd),
         ["L3CacheWays"] = new(22000, null),
-        ["EnableSocketTopology"] = new(22000, "10.0"),
         ["EnablePerfmonArchPmu"] = new(22621, "10.0"),
         ["ExtendedVirtualizationExtensions"] = new(22621, null, PlatformRequirement.RequiresHardwareIsolation),
         ["MaxHwIsolatedGuests"] = new(22621, null, PlatformRequirement.RequiresHardwareIsolation),
@@ -76,7 +74,6 @@ public static class VmFeatureDiagnostics
         ["EnableEpf"] = new(26100, "12.0"),
         ["EnablePrivateCompressionStore"] = new(26100, "12.0"),
         ["MemoryAccessTrackingPolicy"] = new(26100, "12.0"),
-        ["CxlEnabled"] = new(28000, "12.2"),
         ["DynMemOperationAlignment"] = new(29617, "12.0"),
         ["EnableGpaPinning"] = new(29617, "12.5")
     };
@@ -253,8 +250,6 @@ public static class VmFeatureDiagnostics
             // 部分 Intel 机型（如 11 代及以上酷睿）无 SGX，开启后开机报 0xC0350005。
             if (mem.SgxEnabled == true)
                 suspects.Add("SGX");
-            if (mem.CxlEnabled == true)
-                suspects.Add("CXL");
             if (mem.BackingPageSize == 2)
                 suspects.Add("HugePages1Gb");
             if (mem.MemoryEncryptionPolicy == 2)

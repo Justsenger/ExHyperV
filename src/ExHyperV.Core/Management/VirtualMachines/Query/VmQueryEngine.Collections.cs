@@ -280,9 +280,8 @@ internal sealed partial class VmQueryEngine
                 string key = VmPcieService.NormalizePhysicalDeviceId(VmPcieService.ExtractPhysicalDeviceId(device.Strings("HostResource").FirstOrDefault() ?? ""));
                 var match = host.Data?.Devices.FirstOrDefault(d => VmPcieService.NormalizePhysicalDeviceId(d.InstanceId).Equals(key, StringComparison.OrdinalIgnoreCase));
                 var row = Row(device.Key, id, ("DeviceInstanceId", match?.InstanceId), ("Name", match?.FriendlyName),
-                    ("ClassType", match?.ClassType), ("Vendor", match?.Vendor), ("Path", match?.Path),
-                    ("GuestMode", device["GuestPciExpressMode"] == null ? null : (VmPcieGuestMode)Convert.ToByte(device["GuestPciExpressMode"])));
-                if (!host.HasData) foreach (var field in request.Fields.Where(f => f.Source == "PcieDevices" && f != VmPcieDeviceFields.GuestMode)) row.Values[field.Property] = Failure(field, Forward(host));
+                    ("ClassType", match?.ClassType), ("Vendor", match?.Vendor), ("Path", match?.Path));
+                if (!host.HasData) foreach (var field in request.Fields.Where(f => f.Source == "PcieDevices")) row.Values[field.Property] = Failure(field, Forward(host));
                 rows.Add(row);
             }
         return Done(rows);
