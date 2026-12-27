@@ -385,30 +385,36 @@ internal sealed partial class HostStorageOverviewView : UserControl
             Grid.SetColumn(iconBox, 0);
             head.Children.Add(iconBox);
 
-            var titleStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            var titleTop = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            titleTop.Children.Add(new TextBlock
+            var titleTop = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            titleTop.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            titleTop.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var diskLabel = new TextBlock
             {
                 Text = card.Title,
                 FontSize = 14.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = primary,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            Grid.SetColumn(diskLabel, 0);
+            titleTop.Children.Add(diskLabel);
             if (!string.IsNullOrWhiteSpace(card.FriendlyName))
             {
-                titleTop.Children.Add(new TextBlock
+                var diskModel = new TextBlock
                 {
                     Text = card.FriendlyName,
-                    FontSize = 12.5,
-                    Foreground = secondary,
+                    FontSize = 14.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = primary,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
-                });
+                };
+                ToolTipService.SetToolTip(diskModel, card.FriendlyName);
+                Grid.SetColumn(diskModel, 1);
+                titleTop.Children.Add(diskModel);
             }
-            titleStack.Children.Add(titleTop);
-            Grid.SetColumn(titleStack, 1);
-            head.Children.Add(titleStack);
+            Grid.SetColumn(titleTop, 1);
+            head.Children.Add(titleTop);
 
             var rightStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var readingText = new TextBlock

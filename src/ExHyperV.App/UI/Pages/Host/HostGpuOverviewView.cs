@@ -511,7 +511,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var index = new TextBlock
                 {
-                    Text = card.IndexText, FontSize = 14, FontWeight = FontWeights.SemiBold,
+                    Text = card.IndexText, FontSize = 14.5, FontWeight = FontWeights.SemiBold,
                     Foreground = primary, VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(index, 1);
@@ -519,11 +519,12 @@ internal sealed partial class HostGpuOverviewView : UserControl
             }
             var model = new TextBlock
             {
-                Text = card.HeaderTitle, FontSize = showIndex ? 12.5 : 14,
-                FontWeight = showIndex ? FontWeights.Normal : FontWeights.SemiBold,
-                Foreground = showIndex ? secondary : primary, TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = card.HeaderTitle, FontSize = 14.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = primary, TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            ToolTipService.SetToolTip(model, card.HeaderTitle);
             Grid.SetColumn(model, head.ColumnDefinitions.Count);
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.Children.Add(model);
@@ -542,7 +543,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     Text = card.VramTitle,
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = secondary,
+                    Foreground = primary,
                     VerticalAlignment = VerticalAlignment.Center
                 });
                 vramReadingText = new TextBlock
@@ -591,7 +592,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     Text = card.IsNpu ? L10n.Get("Overview_GpuCompute") : card.Menu?.Slots[e].Title ?? engineTitles[e],
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = secondary,
+                    Foreground = primary,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -686,12 +687,13 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
     private void UpdateLegendVisuals()
     {
+        bool awaitingSample = lastSample == null;
         for (int i = 0; i < currentLegend.Count && i < legendChips.Count; i++)
         {
             var it = currentLegend[i];
             var chip = legendChips[i];
-            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : "--";
-            var parts = new List<string> { $"{it.Name} ({readout})" };
+            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : (awaitingSample ? string.Empty : "--");
+            var parts = new List<string> { string.IsNullOrEmpty(readout) ? it.Name : $"{it.Name} ({readout})" };
             if (it.TotalVramGb > 0.0005)
                 parts.Add(ByteSizeFormatter.FormatFromGiB(it.TotalVramGb));
             if (it.GpuLabels.Count > 0 && currentCards.Count > 1)
@@ -756,7 +758,8 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 }
                 vis.VramBlock!.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, hasFocus && displayVramUsed > 0
                     ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
-                vis.VramReadingText.Text = ByteSizeFormatter.FormatPairFromGiB(displayVramUsed, card.TotalVramGb);
+                bool vramReady = lastSample != null || card.CardVramUsedGb.HasValue || card.VmLoads.Any(v => v.VramGb.HasValue);
+                vis.VramReadingText.Text = vramReady ? ByteSizeFormatter.FormatPairFromGiB(displayVramUsed, card.TotalVramGb) : string.Empty;
 
                 double freeVram = Math.Max(0, card.TotalVramGb - usedVramTotal);
                 double scale = Math.Max(card.TotalVramGb, usedVramTotal);
@@ -832,9 +835,10 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
                 vis.Engines[e].Root.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, hasFocus && displayEngVal > 0
                     ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
+                string missingEngineText = lastSample == null ? string.Empty : "--";
                 vis.Engines[e].ValueText.Text = (cardVal.HasValue || vmEngineEntries.Count > 0)
                     ? $"{Math.Clamp(displayEngVal, 0, 100):0.0}%"
-                    : "--";
+                    : missingEngineText;
 
                 double totalOccupied = hostPct + vmSum;
                 double scale = Math.Max(100.0, totalOccupied);
@@ -860,7 +864,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 vis.Engines[e].Bar.UpdateToolTip(
                     ActualTheme,
                     vis.Engines[e].Title.Text,
-                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "--",
+                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : missingEngineText,
                     engTipRows,
                     focus);
             }

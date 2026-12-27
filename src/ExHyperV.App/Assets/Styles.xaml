@@ -58,9 +58,9 @@
             <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#B3FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#06000000"/>
             <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#11000000"/>
-            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#0D000000"/>
+            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#FFFFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#14000000"/>
-            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#1A000000"/>
+            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#FFFFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#B3FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#0A000000"/>
             <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#20000000"/>
@@ -350,6 +350,26 @@
                                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
                         <Border x:Name="Highlight" IsHitTestVisible="False" Opacity="0"
                                 Background="{ThemeResource HostTopologyBadgeBrush}" CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="HostTopologyFlatNodeStyle" TargetType="Button">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="UseSystemFocusVisuals" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
                                           Foreground="{TemplateBinding Foreground}"

@@ -408,19 +408,22 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
                 titleWrap.Children.Add(new TextBlock
                 {
                     Text = L10n.Format("Host_Cpu_SocketLabel", sockIdx),
-                    FontSize = 14,
+                    FontSize = 14.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = primary,
                     VerticalAlignment = VerticalAlignment.Center
                 });
-                titleWrap.Children.Add(new TextBlock
+                var modelBlock = new TextBlock
                 {
                     Text = baseModel,
-                    FontSize = 12.5,
-                    Foreground = secondary,
+                    FontSize = 14.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = primary,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
-                });
+                };
+                ToolTipService.SetToolTip(modelBlock, baseModel);
+                titleWrap.Children.Add(modelBlock);
                 if (!hasMultiNumaInSocket && numaGroups.Count == 1)
                     titleWrap.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme, L10n.Format("Host_Cpu_NumaLabel", numaGroups[0].Key)));
             }
