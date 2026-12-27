@@ -86,6 +86,9 @@ public sealed record ConsoleConnectionOptions
     /// <fielddoc><meaning>缺省为 null，仅用于关联上下文，本身不授予权限。</meaning></fielddoc>
     public string? ViewerContextId { get; init; }
 
+    /// <summary>宿主窗口所在显示器对应的硬件适配器 LUID；为 0 时由后端按默认拓扑选择。</summary>
+    internal long PreferredAdapterLuid { get; init; }
+
     internal void Validate()
     {
         if (VmId == Guid.Empty) throw new ArgumentException("A VM ID is required.", nameof(VmId));

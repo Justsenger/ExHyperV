@@ -210,7 +210,7 @@ internal sealed partial class VmQueryEngine
         var raw = Read("GpuRaw");
         if (raw.State != VmQueryValueState.Available) return raw;
         if (!raw.Rows.Any(r => _ids.Any(id => Owned(r, id)))) return Done([]);
-        var host = await HostGpuService.GetHostGpusAsync().ConfigureAwait(false);
+        var host = await HostGpuService.GetHostGpusCachedAsync().ConfigureAwait(false);
         var recordedKindsByVm = new Dictionary<Guid, Dictionary<string, GpuDeviceKind>?>();
         var rows = new List<RawRow>();
         foreach (var id in _ids)

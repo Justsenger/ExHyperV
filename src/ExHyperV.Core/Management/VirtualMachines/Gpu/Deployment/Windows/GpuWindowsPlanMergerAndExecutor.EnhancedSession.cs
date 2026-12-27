@@ -12,6 +12,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
     internal const int SoftwareMftEncoderDefaultMinWindowsBuild = 17763;
     internal const int SafeHwEnc444PerfThresholdMs = 250;
     internal const int SafeHwEncConsecFramesForFallback = 30;
+    internal const int HardwareFixedEncodeQp = 22;
     internal const int StandardRefreshRateHz = 60;
     internal const int MaxSweetSpotRefreshRateHz = 125;
     internal const int HighRefreshSweetSpotHz = 120;
@@ -54,7 +55,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         int? HwEnc444PerfThresholdMs = null,
         int? NumLowPerfConsecFramesForFallback = null,
         bool PreferHardwareHevcEncode = false,
-        string EncodeTier = "Tier3-Software");
+        string EncodeTier = "Tier3-Software",
+        int? HardwareEncodeFixedQp = null);
 
     /// <summary>
     /// 结合 Hyper-V 虚拟处理器数量与处理器资源百分比上限（单位 0.001%，100000 表示 100%），
@@ -171,6 +173,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         bool disableChromaForHwEncode = preferHardwareAvcEncode;
         int? hwEnc444PerfThresholdMs = preferHardwareAvcEncode ? SafeHwEnc444PerfThresholdMs : null;
         int? numLowPerfConsecFramesForFallback = preferHardwareAvcEncode ? SafeHwEncConsecFramesForFallback : null;
+        // 本机 VMBus 带宽充裕，硬编分支统一锁定单遍固定 QP（SetMaxQP = SetMinQP = 22），
+        // 关闭微软默认 MaxQP=35/MinQP=18 的公网多遍渐进重编，避免 120 Hz 虚飙 200+ FPS 与额外 NVENC/解码开销。
+        int? hardwareEncodeFixedQp = preferHardwareAvcEncode ? HardwareFixedEncodeQp : null;
 
         int targetRefreshRateHz = ComputeTargetRefreshRateHz(input.HostDisplayRefreshRateHz);
 
@@ -192,9 +197,9 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         string vcpuDesc = input.VmProcessorCount.HasValue ? input.VmProcessorCount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
         string buildDesc = input.GuestBuildNumber.HasValue ? input.GuestBuildNumber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
         string encodeDesc = preferHardwareHevcEncode
-            ? $"Tier={encodeTier}, HEVC=1, HWEncode=1, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
+            ? $"Tier={encodeTier}, HEVC=1, HWEncode=1, FixedQP={HardwareFixedEncodeQp}, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
             : preferHardwareAvcEncode
-                ? $"Tier={encodeTier}, HEVC=0, HWEncode=1, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
+                ? $"Tier={encodeTier}, HEVC=0, HWEncode=1, FixedQP={HardwareFixedEncodeQp}, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
                 : $"Tier={encodeTier}, HEVC=0, HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)}";
         string summary =
             $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, {encodeDesc} " +
@@ -215,7 +220,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             HwEnc444PerfThresholdMs: hwEnc444PerfThresholdMs,
             NumLowPerfConsecFramesForFallback: numLowPerfConsecFramesForFallback,
             PreferHardwareHevcEncode: preferHardwareHevcEncode,
-            EncodeTier: encodeTier);
+            EncodeTier: encodeTier,
+            HardwareEncodeFixedQp: hardwareEncodeFixedQp);
     }
 
     private static int ComputeTargetRefreshRateHz(int? hostDisplayRefreshRateHz)
@@ -313,6 +319,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 mountKeyName,
                 TerminalServicesHevcEncodingSubKey);
             SetOrDeleteDwordPolicy(hevcKey, "EnableHevcHWEncode", 1);
+            SetOrDeleteDwordPolicy(hevcKey, "SetMaxQP", recommendation.HardwareEncodeFixedQp);
+            SetOrDeleteDwordPolicy(hevcKey, "SetMinQP", recommendation.HardwareEncodeFixedQp);
         }
         else
         {
@@ -321,24 +329,31 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 mountKeyName,
                 TerminalServicesHevcEncodingSubKey,
                 writable: true);
-            hevcKey?.DeleteValue("EnableHevcHWEncode", throwOnMissingValue: false);
+            if (hevcKey != null)
+            {
+                hevcKey.DeleteValue("EnableHevcHWEncode", throwOnMissingValue: false);
+                hevcKey.DeleteValue("SetMaxQP", throwOnMissingValue: false);
+                hevcKey.DeleteValue("SetMinQP", throwOnMissingValue: false);
+            }
         }
 
         // 严格互斥边界：
-        // - 开启硬编时：写入 DisableChroma / HwEnc444PerfThresholdinMilliSec / NumLowPerfConsecFramesForFallback，
+        // - 开启硬编时：写入 DisableChroma / HwEnc444PerfThresholdinMilliSec / NumLowPerfConsecFramesForFallback 及固定单遍 SetMaxQP / SetMinQP，
         //   并始终显式删除 DisableSoftwareMFTEncode（后者在 rdpcorets!AvcCompressor::InitializeHelper 中优先级更高，会覆盖硬编）。
-        // - 软编兜底时：显式清理上述三项硬编专属子键以保留完整 4:4:4 清晰度，仅当策略要求启用内置 AvcSoftWareEncoder 时写入 DisableSoftwareMFTEncode=1。
+        // - 软编兜底时：显式清理上述硬编专属子键以保留完整 4:4:4 清晰度与动态 QP 保护，仅当策略要求启用内置 AvcSoftWareEncoder 时写入 DisableSoftwareMFTEncode=1。
         bool preferHardware = recommendation.PreferHardwareAvcEncode;
         int? disableSoftwareMftValue = !preferHardware && recommendation.DisableSoftwareMftEncode ? 1 : null;
         int? disableChromaValue = preferHardware && recommendation.DisableChromaForHwEncode ? 1 : null;
         int? perfThresholdValue = preferHardware ? recommendation.HwEnc444PerfThresholdMs : null;
         int? fallbackFramesValue = preferHardware ? recommendation.NumLowPerfConsecFramesForFallback : null;
+        int? fixedQpValue = preferHardware ? recommendation.HardwareEncodeFixedQp : null;
 
         bool needH264SubKey =
             disableSoftwareMftValue.HasValue ||
             disableChromaValue.HasValue ||
             perfThresholdValue.HasValue ||
-            fallbackFramesValue.HasValue;
+            fallbackFramesValue.HasValue ||
+            fixedQpValue.HasValue;
 
         if (needH264SubKey)
         {
@@ -350,6 +365,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             SetOrDeleteDwordPolicy(h264Key, "DisableChroma", disableChromaValue);
             SetOrDeleteDwordPolicy(h264Key, "HwEnc444PerfThresholdinMilliSec", perfThresholdValue);
             SetOrDeleteDwordPolicy(h264Key, "NumLowPerfConsecFramesForFallback", fallbackFramesValue);
+            SetOrDeleteDwordPolicy(h264Key, "SetMaxQP", fixedQpValue);
+            SetOrDeleteDwordPolicy(h264Key, "SetMinQP", fixedQpValue);
         }
         else
         {
@@ -364,6 +381,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 h264Key.DeleteValue("DisableChroma", throwOnMissingValue: false);
                 h264Key.DeleteValue("HwEnc444PerfThresholdinMilliSec", throwOnMissingValue: false);
                 h264Key.DeleteValue("NumLowPerfConsecFramesForFallback", throwOnMissingValue: false);
+                h264Key.DeleteValue("SetMaxQP", throwOnMissingValue: false);
+                h264Key.DeleteValue("SetMinQP", throwOnMissingValue: false);
             }
         }
     }

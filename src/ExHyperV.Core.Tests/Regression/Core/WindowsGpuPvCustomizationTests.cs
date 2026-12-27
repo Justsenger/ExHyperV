@@ -4815,10 +4815,12 @@ public sealed partial class WindowsGpuPvCustomizationTests
                     Assert.IsNull(h264.GetValue("DisableChroma"));
                     Assert.IsNull(h264.GetValue("HwEnc444PerfThresholdinMilliSec"));
                     Assert.IsNull(h264.GetValue("NumLowPerfConsecFramesForFallback"));
+                    Assert.IsNull(h264.GetValue("SetMaxQP"));
+                    Assert.IsNull(h264.GetValue("SetMinQP"));
                 }
 
                 // 3) Switch to HW encode (even if DisableSoftwareMftEncode is defensively set true) ->
-                // writes AVCHardwareEncodePreferred=1 + HW tuning keys and deletes DisableSoftwareMFTEncode.
+                // writes AVCHardwareEncodePreferred=1 + HW tuning keys + fixed QP 22 and deletes DisableSoftwareMFTEncode.
                 var rec19045Hw = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                         19045, 120, 6, GpuDriverVendor.Intel, true)) with { DisableSoftwareMftEncode = true };
@@ -4831,9 +4833,11 @@ public sealed partial class WindowsGpuPvCustomizationTests
                     Assert.AreEqual(1, h264.GetValue("DisableChroma"));
                     Assert.AreEqual(250, h264.GetValue("HwEnc444PerfThresholdinMilliSec"));
                     Assert.AreEqual(30, h264.GetValue("NumLowPerfConsecFramesForFallback"));
+                    Assert.AreEqual(22, h264.GetValue("SetMaxQP"));
+                    Assert.AreEqual(22, h264.GetValue("SetMinQP"));
                 }
 
-                // 4) Switch back to SW fallback on Win11 26300 (no usable HW MFT) -> removes AVCHardwareEncodePreferred and all 3 HW-only keys,
+                // 4) Switch back to SW fallback on Win11 26300 (no usable HW MFT) -> removes AVCHardwareEncodePreferred and all HW-only keys,
                 // re-enables DisableSoftwareMFTEncode=1 while retaining full 4:4:4 clarity.
                 var rec26300Sw = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
@@ -4847,20 +4851,25 @@ public sealed partial class WindowsGpuPvCustomizationTests
                     Assert.IsNull(h264.GetValue("DisableChroma"));
                     Assert.IsNull(h264.GetValue("HwEnc444PerfThresholdinMilliSec"));
                     Assert.IsNull(h264.GetValue("NumLowPerfConsecFramesForFallback"));
+                    Assert.IsNull(h264.GetValue("SetMaxQP"));
+                    Assert.IsNull(h264.GetValue("SetMinQP"));
                 }
 
-                // 5) Unknown build (null) without HW MFT on existing H264Encoding key -> explicitly deletes all 4 stale keys.
+                // 5) Unknown build (null) without HW MFT on existing H264Encoding key -> explicitly deletes all stale keys.
                 using (var h264Seed = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding", writable: true)!)
                 {
                     h264Seed.SetValue("DisableChroma", 1, RegistryValueKind.DWord);
                     h264Seed.SetValue("HwEnc444PerfThresholdinMilliSec", 250, RegistryValueKind.DWord);
                     h264Seed.SetValue("NumLowPerfConsecFramesForFallback", 30, RegistryValueKind.DWord);
+                    h264Seed.SetValue("SetMaxQP", 22, RegistryValueKind.DWord);
+                    h264Seed.SetValue("SetMinQP", 22, RegistryValueKind.DWord);
                 }
                 var recNullBuildSw = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                         null, 120, 6, GpuDriverVendor.Nvidia, false, HasNvidiaDisplayGpu: true));
                 Assert.IsFalse(recNullBuildSw.PreferHardwareAvcEncode);
                 Assert.IsFalse(recNullBuildSw.DisableSoftwareMftEncode);
+                Assert.IsNull(recNullBuildSw.HardwareEncodeFixedQp);
                 GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softBoundary, softMount, recNullBuildSw);
                 using (var h264 = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
                 {
@@ -4868,6 +4877,8 @@ public sealed partial class WindowsGpuPvCustomizationTests
                     Assert.IsNull(h264.GetValue("DisableChroma"));
                     Assert.IsNull(h264.GetValue("HwEnc444PerfThresholdinMilliSec"));
                     Assert.IsNull(h264.GetValue("NumLowPerfConsecFramesForFallback"));
+                    Assert.IsNull(h264.GetValue("SetMaxQP"));
+                    Assert.IsNull(h264.GetValue("SetMinQP"));
                 }
             }
         }
@@ -5407,6 +5418,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
         Assert.IsTrue(tier1FourCore.DisableChromaForHwEncode);
         Assert.AreEqual(250, tier1FourCore.HwEnc444PerfThresholdMs);
         Assert.AreEqual(30, tier1FourCore.NumLowPerfConsecFramesForFallback);
+        Assert.AreEqual(22, tier1FourCore.HardwareEncodeFixedQp);
 
         var tier1Amd26100 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
@@ -5518,6 +5530,7 @@ public sealed partial class WindowsGpuPvCustomizationTests
         Assert.IsFalse(tier3Sw.PreferHardwareAvcEncode);
         Assert.IsTrue(tier3Sw.DisableSoftwareMftEncode);
         Assert.AreEqual("Tier3-Software", tier3Sw.EncodeTier);
+        Assert.IsNull(tier3Sw.HardwareEncodeFixedQp);
 
         // Verify punctuation invariant across all tiers (no semicolons or middle dots in user-facing Summary).
         foreach (var rec in new[] { tier1FourCore, dualGpuNI, tier3Sw })
@@ -5557,12 +5570,18 @@ public sealed partial class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(2, ts.GetValue("ImageQuality"));
             }
             using (var hevc = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding")!)
+            {
                 Assert.AreEqual(1, hevc.GetValue("EnableHevcHWEncode"));
+                Assert.AreEqual(22, hevc.GetValue("SetMaxQP"));
+                Assert.AreEqual(22, hevc.GetValue("SetMinQP"));
+            }
             using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
             {
                 Assert.AreEqual(1, h264.GetValue("DisableChroma"));
                 Assert.AreEqual(250, h264.GetValue("HwEnc444PerfThresholdinMilliSec"));
                 Assert.AreEqual(30, h264.GetValue("NumLowPerfConsecFramesForFallback"));
+                Assert.AreEqual(22, h264.GetValue("SetMaxQP"));
+                Assert.AreEqual(22, h264.GetValue("SetMinQP"));
                 Assert.IsNull(h264.GetValue("DisableSoftwareMFTEncode"));
             }
             foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
@@ -5583,9 +5602,17 @@ public sealed partial class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(1, ts.GetValue("AVCHardwareEncodePreferred"));
             }
             using (var hevc = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding")!)
+            {
                 Assert.IsNull(hevc.GetValue("EnableHevcHWEncode"));
+                Assert.IsNull(hevc.GetValue("SetMaxQP"));
+                Assert.IsNull(hevc.GetValue("SetMinQP"));
+            }
             using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+            {
                 Assert.AreEqual(1, h264.GetValue("DisableChroma"));
+                Assert.AreEqual(22, h264.GetValue("SetMaxQP"));
+                Assert.AreEqual(22, h264.GetValue("SetMinQP"));
+            }
             foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
             {
                 using var tsSys = sys.OpenSubKey($@"{cs}\Control\Terminal Server")!;
@@ -5606,11 +5633,17 @@ public sealed partial class WindowsGpuPvCustomizationTests
                 Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
             }
             using (var hevc = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding")!)
+            {
                 Assert.IsNull(hevc.GetValue("EnableHevcHWEncode"));
+                Assert.IsNull(hevc.GetValue("SetMaxQP"));
+                Assert.IsNull(hevc.GetValue("SetMinQP"));
+            }
             using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
             {
                 Assert.AreEqual(1, h264.GetValue("DisableSoftwareMFTEncode"));
                 Assert.IsNull(h264.GetValue("DisableChroma"));
+                Assert.IsNull(h264.GetValue("SetMaxQP"));
+                Assert.IsNull(h264.GetValue("SetMinQP"));
             }
             foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
             {

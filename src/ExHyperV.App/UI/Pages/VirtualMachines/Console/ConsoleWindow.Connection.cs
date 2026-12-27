@@ -554,6 +554,9 @@ public sealed partial class ConsoleWindow
         uint initialScale = mode == ConsoleSessionMode.RdpEnhanced ? EffectiveDesktopScale(initialSize.Width) : 100u;
         appliedGuestScale = initialScale;
         var enhancedQuality = mode == ConsoleSessionMode.RdpEnhanced ? Appearance.Settings.GetEnhancedQuality(id) : ConsoleEnhancedQuality.FrameRate;
+        long preferredAdapterLuid = mode == ConsoleSessionMode.RdpEnhanced
+            ? ExHyperV.ConsoleIpc.ConsoleGpuAdapter.TryGetAdapterLuidForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this))
+            : 0;
         var options = new ConsoleConnectionOptions
         {
             VmId = id, Width = initialSize.Width, Height = initialSize.Height,
@@ -561,10 +564,11 @@ public sealed partial class ConsoleWindow
             HostCursor = true, RedirectClipboard = features.Clipboard && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.Clipboard),
             RedirectAudioOutput = features.AudioOutput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioOutput),
             RedirectAudioInput = features.AudioInput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioInput),
-            EnhancedQuality = enhancedQuality
+            EnhancedQuality = enhancedQuality,
+            PreferredAdapterLuid = preferredAdapterLuid
         };
         if (mode == ConsoleSessionMode.RdpEnhanced)
-            Diagnostics.AppDiagnostics.Write("Console", "EnhancedConnect", $"vmId={id:D} quality={enhancedQuality}");
+            Diagnostics.AppDiagnostics.Write("Console", "EnhancedConnect", $"vmId={id:D} quality={enhancedQuality} adapterLuid=0x{preferredAdapterLuid:X}");
         if (mode == ConsoleSessionMode.RdpEnhanced) options = options with { ConnectTimeout = EnhancedHandshakeLimit };
         IConsoleConnection session;
         try { session = await sessions.OpenAsync(t => ConsoleBackend.ConnectAsync(backend, options, t), attempt); }

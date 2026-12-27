@@ -23,6 +23,7 @@ internal sealed class HvRdpSessionBackend(bool enhanced) : IConsoleRdpBackend
             RedirectClipboard = options.RedirectClipboard,
             RedirectAudioOutput = options.RedirectAudioOutput,
             RedirectAudioInput = options.RedirectAudioInput,
+            PreferredAdapterLuid = options.PreferredAdapterLuid,
             DiagnosticSink = new HvRdpDiagnosticObserver(options.VmId)
         }), callback, frameCallback);
 }

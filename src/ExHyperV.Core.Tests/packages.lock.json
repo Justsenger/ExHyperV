@@ -54,8 +54,8 @@
       },
       "HvRDP": {
         "type": "Transitive",
-        "resolved": "0.1.0",
-        "contentHash": "QujZhwGSyO58wyFtY3wEtRHZmJFjsVXz6zI0PxGm+FW5XW6qv1JqT6rZLk+4DPFtlg3pUAt8VzqywIW2PDsM3Q=="
+        "resolved": "0.1.3",
+        "contentHash": "FyhxLysuRPJBLlF9zUjT4sUW0FWStiyGbjiKIlW0E+ILgJw7F91VzhhYHvumOxHGhci3Irbfa62AEQozTBoV3g=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -136,7 +136,7 @@
       "exhyperv.core": {
         "type": "Project",
         "dependencies": {
-          "HvRDP": "[0.1.0, )",
+          "HvRDP": "[0.1.3, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Diagnostics.PerformanceCounter": "[8.0.0, )"
         }

@@ -445,6 +445,26 @@ public sealed class VmGpuTelemetryTests
         Assert.AreEqual((int)GpuEngineCategory.Compute, D3dkmtTelemetryReader.MapNodeCategory(0, "", isComputeOnly: true));
     }
 
+    [TestMethod]
+    public void HostGpuCacheFingerprintIsOrderIndependentAndDetectsHardwareOrDriverChanges()
+    {
+        var a = (@"PCI\VEN_10DE&DEV_1F15\1", "NVIDIA GeForce RTX 2060", "NVIDIA", "32.0.16.2147", false);
+        var b = (@"PCI\VEN_8086&DEV_9A49\1", "Intel(R) Iris(R) Xe Graphics", "Intel", "31.0.101.5522", false);
+        var c = (@"PCI\VEN_1002&DEV_7480\1", "AMD Radeon RX 7600M XT", "AMD", "32.0.12033.1030", false);
+        var bDriverUpdated = b with { Item4 = "31.0.101.6000" };
+
+        string fpAb = HostGpuService.ComputeAdapterFingerprint([a, b]);
+        string fpBa = HostGpuService.ComputeAdapterFingerprint([b, a]);
+        string fpAbc = HostGpuService.ComputeAdapterFingerprint([a, b, c]);
+        string fpUpdated = HostGpuService.ComputeAdapterFingerprint([a, bDriverUpdated]);
+
+        Assert.AreEqual(fpAb, fpBa);
+        Assert.AreNotEqual(fpAb, fpAbc);
+        Assert.AreNotEqual(fpAb, fpUpdated);
+        Assert.AreEqual(string.Empty, HostGpuService.ComputeAdapterFingerprint([]));
+        Assert.AreEqual(0L, ExHyperV.ConsoleIpc.ConsoleGpuAdapter.TryGetAdapterLuidForWindow(0));
+    }
+
     private sealed class StubCounter(string instanceName, Func<float> reader) : VmQueryService.IUsageCounter
     {
         public string InstanceName { get; } = instanceName;

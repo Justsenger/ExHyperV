@@ -60,6 +60,7 @@ namespace ExHyperV.Services
                     key.DeleteValue("RequireSecureDeviceAssignment", throwOnMissingValue: false);
                     key.DeleteValue("RequireSupportedDeviceAssignment", throwOnMissingValue: false);
                 }
+                InvalidateCache();
             });
 
         /// <summary>读取宿主机多平面叠加（MPO）的启用配置。</summary>
