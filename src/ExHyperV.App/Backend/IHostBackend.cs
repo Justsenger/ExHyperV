@@ -22,9 +22,6 @@ internal interface IHostBackend
     BackendResult SetHardwareGpuSchedulingEnabled(bool enabled);
     Task<BackendResult> SetDynamicMacAddressRangeAsync(string minimum, string maximum);
     IHostNetworkTelemetry CreateNetworkTelemetry();
-    BackendResult<bool> IsNativeNvmeEnabled();
-    bool IsNativeNvmeSupported(int? buildNumber = null);
-    BackendResult SetNativeNvmeEnabled(bool enabled);
     bool IsFirmwareLoadFromFileEnabled();
     (bool Success, string Error) SetFirmwareLoadFromFileEnabled(bool enabled);
     Task<BackendResult<PcieHostInfo>> GetPCIeInfoAsync();
@@ -45,17 +42,16 @@ internal interface IHostBackend
 
     BackendResult<HostIovState> GetIovState();
     BackendResult SetIovEnabled(bool enabled);
-    bool IovRestartPending { get; }
+    HostIovPendingKind ResolveIovPending(HostIovState? state, bool iommuAvailable);
     Task<string> GetMemoryDisplaySpecAsync();
     Task<string> GetProcessorDisplayNameAsync();
     Task<HostSystemInfoService.SystemInfo> GetSystemInfoAsync();
     (long AvailableMiB, long TotalMiB)? TryReadHostMemoryMiB();
     IReadOnlyList<HostSystemInfoService.HostMemoryNodeUsage> TryReadHostMemoryNodes();
     IReadOnlyDictionary<string, HostSystemInfoService.VmMemoryNodePlacement> TryReadVmMemoryNodePlacements();
-    BackendResult<bool> GetVolumeAutoMountState();
-    Task<BackendResult> SetVolumeAutoMountEnabledAsync(bool enabled);
     CpuCoreType GetCoreType(int coreId);
     Task<HyperVEnvironmentStatus> GetHyperVDiagnosticsAsync();
+    Task<HostIommuStatus> GetIommuStatusAsync();
     Task<bool> IsIommuEnabledAsync();
     Task<bool> IsVirtualizationEnabledAsync();
     Task<BackendResult> SetHyperVEnabledAsync(bool enabled);

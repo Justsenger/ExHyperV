@@ -57,15 +57,6 @@ internal sealed class LocalHostBackend : IHostBackend
     public IHostNetworkTelemetry CreateNetworkTelemetry() =>
         BackendMapping.Run(() => new LocalHostNetworkTelemetry(new HostNetworkTelemetryService()));
 
-    public BackendResult<bool> IsNativeNvmeEnabled() =>
-        BackendMapping.Map(() => HostNvmeService.IsNativeNvmeEnabled());
-
-    public bool IsNativeNvmeSupported(int? buildNumber = null) =>
-        BackendMapping.Run(() => HostNvmeService.IsNativeNvmeSupported(buildNumber));
-
-    public BackendResult SetNativeNvmeEnabled(bool enabled) =>
-        BackendMapping.Map(() => HostNvmeService.SetNativeNvmeEnabled(enabled));
-
     public bool IsFirmwareLoadFromFileEnabled() =>
         BackendMapping.Run(() => HostOpenHclService.IsFirmwareLoadFromFileEnabled());
 
@@ -107,18 +98,35 @@ internal sealed class LocalHostBackend : IHostBackend
         CancellationToken cancellationToken = default) =>
         BackendMapping.MapAsync(() => HostCpuGroupService.SetRelativeWeightAsync(groupId, weight, expectedRevision, cancellationToken));
 
-    private volatile bool iovRestartPending;
-    public bool IovRestartPending => iovRestartPending;
+    private int initialIovState = -1;
+    private volatile int iovPendingKind;
 
-    public BackendResult<HostIovState> GetIovState() =>
-        BackendMapping.Map(HostProductTypeService.GetIovState);
+    public BackendResult<HostIovState> GetIovState()
+    {
+        var result = BackendMapping.Map(HostProductTypeService.GetIovState);
+        if (result.HasData && result.Data is HostIovState.Disabled or HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd)
+            Interlocked.CompareExchange(ref initialIovState, result.Data == HostIovState.Disabled ? 0 : 1, -1);
+        return result;
+    }
 
     public BackendResult SetIovEnabled(bool enabled)
     {
         var result = BackendMapping.Map(() => HostProductTypeService.SetIovEnabled(enabled));
-        if (result.Success) iovRestartPending = enabled;
+        if (result.Success)
+        {
+            int initial = Volatile.Read(ref initialIovState);
+            iovPendingKind = initial >= 0 && (enabled ? 1 : 0) == initial
+                ? (int)HostIovPendingKind.None
+                : (int)(enabled ? HostIovPendingKind.Enable : HostIovPendingKind.Disable);
+        }
         return result;
     }
+
+    public HostIovPendingKind ResolveIovPending(HostIovState? state, bool iommuAvailable) =>
+        BackendMapping.Run(() => HostProductTypeService.ResolveIovPending(
+            state,
+            HostProductTypeService.TryGetIovRuntimeActive(iommuAvailable),
+            (HostIovPendingKind)iovPendingKind));
 
     public Task<string> GetMemoryDisplaySpecAsync() =>
         BackendMapping.RunAsync(() => HostSystemInfoService.GetMemoryDisplaySpecAsync());
@@ -138,17 +146,14 @@ internal sealed class LocalHostBackend : IHostBackend
     public IReadOnlyDictionary<string, HostSystemInfoService.VmMemoryNodePlacement> TryReadVmMemoryNodePlacements() =>
         BackendMapping.Run(() => HostSystemInfoService.TryReadVmMemoryNodePlacements());
 
-    public BackendResult<bool> GetVolumeAutoMountState() =>
-        BackendMapping.Map(() => HostVolumeAutoMountService.GetState());
-
-    public Task<BackendResult> SetVolumeAutoMountEnabledAsync(bool enabled) =>
-        BackendMapping.MapAsync(() => HostVolumeAutoMountService.SetEnabledAsync(enabled));
-
     public CpuCoreType GetCoreType(int coreId) =>
         BackendMapping.Run(() => HyperVCpuMonitorService.GetCoreType(coreId));
 
     public Task<HyperVEnvironmentStatus> GetHyperVDiagnosticsAsync() =>
         BackendMapping.RunAsync(() => HyperVHostService.GetHyperVDiagnosticsAsync());
+
+    public Task<HostIommuStatus> GetIommuStatusAsync() =>
+        BackendMapping.RunAsync(() => HyperVHostService.GetIommuStatusAsync());
 
     public Task<bool> IsIommuEnabledAsync() =>
         BackendMapping.RunAsync(() => HyperVHostService.IsIommuEnabledAsync());

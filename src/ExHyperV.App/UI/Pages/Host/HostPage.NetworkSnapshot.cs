@@ -57,6 +57,7 @@ public sealed partial class HostPage
             var (report, runningVms) = MakeCpuSharedExample();
             inventory = inventory with
             {
+                LoadedSlices = inventory.LoadedSlices | HostInventorySlices.Compute,
                 CpuModel = "Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz",
                 LogicalProcessorCount = report.Threads.Count,
                 RunningScheduler = HyperVSchedulerType.Classic
@@ -110,9 +111,10 @@ public sealed partial class HostPage
                     {
                         Arch = System.Runtime.InteropServices.Architecture.Arm64,
                         OsCaption = L10n.Get("Host_Snapshot_OsCaption"),
+                        IommuReason = inventory.IommuOk ? HostIommuReason.Ready : HostIommuReason.NotPresentOrDisabledInFirmware,
                         IovState = HostIovState.Disabled,
                         IovReadError = null,
-                        IovRestartPending = false
+                        IovPending = HostIovPendingKind.None
                     };
                 }
                 overviewView.ApplyInventory(inventory);
@@ -245,13 +247,10 @@ public sealed partial class HostPage
             DefaultVirtualHardDiskPath: VmCreateService.DefaultDiskDirectory,
             MinimumMacAddress: "00-15-5D-01-00-00",
             MaximumMacAddress: "00-15-5D-01-FF-FF"),
-        VolumeAutoMountEnabled = true,
         GpuRestrictionsRelaxed = false,
         MultiPlaneOverlayEnabled = true,
         HardwareGpuSchedulingSupported = true,
         HardwareGpuSchedulingEnabled = true,
-        NativeNvmeSupported = true,
-        NativeNvmeEnabled = false,
         OpenHclFromFileEnabled = false,
         NumaSpanningEnabled = true,
         RunningScheduler = HyperVSchedulerType.Classic,

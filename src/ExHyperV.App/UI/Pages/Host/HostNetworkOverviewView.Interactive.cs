@@ -20,54 +20,6 @@ namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed partial class HostNetworkOverviewView
 {
-    private enum SocketRole { NicOut, SwitchIn, SwitchOut, VmIn }
-
-    private sealed class SocketNode
-    {
-        internal required string Id { get; init; }
-        internal required SocketRole Role { get; init; }
-        internal required NetworkBox Box { get; init; }
-        internal required Point Position { get; init; }
-        internal required Color BaseColor { get; init; }
-        internal required bool Disconnected { get; init; }
-        internal required Grid Host { get; init; }
-        internal required Ellipse Ring { get; init; }
-        internal required Ellipse Core { get; init; }
-    }
-
-    private sealed class PendingWireVisual
-    {
-        internal required ShapePath Path { get; init; }
-        internal required Ellipse StartDot { get; init; }
-        internal required Ellipse EndDot { get; init; }
-        internal required Point[] Samples { get; init; }
-        internal required Color BaseColor { get; init; }
-        internal double Phase { get; set; }
-        internal string? SwitchHostAttachId { get; init; }
-    }
-
-    private sealed class DissolvingStroke
-    {
-        internal required ShapePath Path { get; init; }
-        internal double Age { get; set; }
-        internal double Duration { get; init; }
-    }
-
-    private sealed class PowderParticle
-    {
-        internal required Ellipse Visual { get; init; }
-        internal double X { get; set; }
-        internal double Y { get; set; }
-        internal double Vx { get; set; }
-        internal double Vy { get; set; }
-        internal double Age { get; set; }
-        internal double Delay { get; init; }
-        internal double Lifetime { get; init; }
-        internal double Size { get; init; }
-        internal double WobblePhase { get; init; }
-        internal double WobbleAmp { get; init; }
-    }
-
     // Interactive canvas layers (inside panCanvas)
     private readonly Canvas pendingWireLayer = new() { IsHitTestVisible = false };
     private readonly Canvas socketLayer = new();
@@ -132,7 +84,12 @@ internal sealed partial class HostNetworkOverviewView
         VerticalAlignment = VerticalAlignment.Center
     };
     private readonly StackPanel drawerTagsWrap = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button drawerCloseBtn = new()
+    private sealed partial class CrosshairGrid : Grid
+    {
+        public CrosshairGrid() => ProtectedCursor = Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.Cross);
+    }
+
+    private readonly Button drawerCloseBtn = new HandButton()
     {
         Width = 26,
         Height = 26,
@@ -179,20 +136,30 @@ internal sealed partial class HostNetworkOverviewView
         FontSize = 11.5,
         TextWrapping = TextWrapping.Wrap
     };
-    private readonly Button drawerDeleteBtn = new()
+    private readonly Button drawerDeleteBtn = new HandButton()
     {
         Height = 30,
+        MinWidth = 0,
+        MinHeight = 0,
         Padding = new Thickness(10, 0, 10, 0),
         CornerRadius = new CornerRadius(5),
-        FontSize = 12
+        BorderThickness = new Thickness(1),
+        FontSize = 12,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center
     };
-    private readonly Button drawerPrimaryBtn = new()
+    private readonly Button drawerPrimaryBtn = new HandButton()
     {
         Height = 30,
+        MinWidth = 0,
+        MinHeight = 0,
         Padding = new Thickness(14, 0, 14, 0),
         CornerRadius = new CornerRadius(5),
+        BorderThickness = new Thickness(1),
         FontSize = 12,
-        HorizontalAlignment = HorizontalAlignment.Right
+        HorizontalAlignment = HorizontalAlignment.Right,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center
     };
 
     // Drawer state
@@ -210,6 +177,7 @@ internal sealed partial class HostNetworkOverviewView
 
     // Optimistic wire mutation & powder disintegration animation state
     private readonly SemaphoreSlim wireQueue = new(1, 1);
+    private readonly HostNetworkWireHistory wireHistory = new();
     private readonly Dictionary<string, int> hiddenWireCounts = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> deferredHiddenWireKeys = [];
     private readonly List<PendingWireVisual> pendingWires = [];
@@ -220,6 +188,7 @@ internal sealed partial class HostNetworkOverviewView
     private int activeWmiWrites;
     private int queuedWireOps;
     private bool pendingInventoryRefresh;
+    private int postMutationRefreshInFlight;
     private int refreshFlushGeneration;
     private bool overlayAnimating;
     private long lastAnimTick;
@@ -333,6 +302,12 @@ internal sealed partial class HostNetworkOverviewView
         drawerRoot.Children.Add(drawerFootDivider);
 
         // Footer (NO discard button, NO host IPv4)
+        var nodeBtnStyle = (Style)Application.Current.Resources["HostTopologyNodeStyle"];
+        segBridgeBtn.Style = nodeBtnStyle;
+        segNatBtn.Style = nodeBtnStyle;
+        segIsoBtn.Style = nodeBtnStyle;
+        drawerDeleteBtn.Style = nodeBtnStyle;
+        drawerPrimaryBtn.Style = nodeBtnStyle;
         drawerFooter.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         drawerFooter.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         drawerDeleteBtn.HorizontalAlignment = HorizontalAlignment.Left;
@@ -370,12 +345,15 @@ internal sealed partial class HostNetworkOverviewView
         Opacity = 0.78
     };
 
-    private static Button CreateSegmentButton(string text) => new()
+    private static Button CreateSegmentButton(string text) => new HandButton()
     {
         Content = text,
         HorizontalAlignment = HorizontalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center,
         Height = 28,
         MinWidth = 0,
+        MinHeight = 0,
         Padding = new Thickness(4, 0, 4, 0),
         CornerRadius = new CornerRadius(5),
         BorderThickness = new Thickness(0),
@@ -492,8 +470,8 @@ internal sealed partial class HostNetworkOverviewView
         {
             selectedNodeId = null;
             hoverSuppressedNodeId = null;
-            ApplyFocusVisuals();
         }
+        if (wasOpen || clearSelection) ApplyFocusVisuals();
         UpdateAddButtonVisual();
         if (wasOpen && autoFit) ApplyAutoFit();
     }
@@ -1123,33 +1101,24 @@ internal sealed partial class HostNetworkOverviewView
 
         foreach (var box in diagram.Boxes)
         {
-            if (box.Kind == NetworkBoxKind.Uplink ||
-                (box.Kind == NetworkBoxKind.HostPort && box.Switch == null && box.Interface is { } hnic && IsBridgeableUiAdapter(hnic, net)))
-            {
-                AddSocket($"nic-out:{box.Id}", SocketRole.NicOut, box, new Point(box.Right, box.Mid),
-                    HostUiHelpers.GetGuestConsumerColor(ActualTheme), disconnected: box.Interface?.LinkUp == false,
-                    L10n.Get("Host_Net_SocketNicTip"));
-            }
-            else if (box.Kind == NetworkBoxKind.Switch && box.Switch is { } sw)
+            if (box.Kind == NetworkBoxKind.Switch && box.Switch != null)
             {
                 Color accent = Accent(box);
-                // Left sw-in socket ONLY on WMI Bridge switches (NEVER on Private, Internal, NAT, or HCN!)
-                if (!HostUiHelpers.IsHcnSwitch(sw) && sw.SwitchKind == HyperVSwitchKind.External)
-                {
-                    AddSocket($"sw-in:{box.Id}", SocketRole.SwitchIn, box, new Point(box.X, box.Mid),
-                        accent, disconnected: sw.Uplinks.Count == 0,
-                        L10n.Get("Host_Net_SocketSwInTip"));
-                }
-                // Right sw-out socket on ALL switches (WMI & HCN)
+                // Right sw-out socket on ALL switches (WMI & HCN); hide resting dot when wires are already connected
+                bool hasRightWires = diagram.Wires.Any(w => w.From == box && w.Kind != NetworkWireKind.ManagementReturn);
                 AddSocket($"sw-out:{box.Id}", SocketRole.SwitchOut, box, new Point(box.Right, box.Mid),
-                    accent, disconnected: false,
+                    accent, disconnected: !hasRightWires,
                     L10n.Get("Host_Net_SocketSwOutTip"));
             }
             else if (box.Kind == NetworkBoxKind.GuestPort && box.Port is { } port)
             {
                 bool disc = !IsGuestPortConnectedToLiveSwitch(port);
+                var connectedSw = !disc && port.SwitchId is Guid sid
+                    ? diagram.Boxes.FirstOrDefault(b => b.Kind == NetworkBoxKind.Switch && b.Switch != null && Guid.TryParse(b.Switch.Id, out var g) && g == sid)
+                    : null;
+                Color sockColor = connectedSw != null ? Accent(connectedSw) : Accent(box);
                 AddSocket($"vm-in:{box.Id}", SocketRole.VmIn, box, new Point(box.X, box.Mid),
-                    Accent(box), disconnected: disc,
+                    sockColor, disconnected: disc,
                     L10n.Get("Host_Net_SocketVmTip"));
             }
         }
@@ -1158,16 +1127,16 @@ internal sealed partial class HostNetworkOverviewView
         Canvas.SetZIndex(socketLayer, 12);
         Canvas.SetZIndex(dragOverlayLayer, 14);
         Canvas.SetZIndex(particleLayer, 16);
-        panCanvas.Children.Add(pendingWireLayer);
-        panCanvas.Children.Add(socketLayer);
-        panCanvas.Children.Add(dragOverlayLayer);
-        panCanvas.Children.Add(particleLayer);
+        if (!panCanvas.Children.Contains(pendingWireLayer)) panCanvas.Children.Add(pendingWireLayer);
+        if (!panCanvas.Children.Contains(socketLayer)) panCanvas.Children.Add(socketLayer);
+        if (!panCanvas.Children.Contains(dragOverlayLayer)) panCanvas.Children.Add(dragOverlayLayer);
+        if (!panCanvas.Children.Contains(particleLayer)) panCanvas.Children.Add(particleLayer);
     }
 
     private void AddSocket(string id, SocketRole role, NetworkBox box, Point pos, Color color, bool disconnected, string tooltip)
     {
         bool light = ActualTheme == ElementTheme.Light;
-        var host = new Grid
+        var host = new CrosshairGrid
         {
             Width = 22,
             Height = 22,
@@ -1191,7 +1160,7 @@ internal sealed partial class HostNetworkOverviewView
             Fill = disconnected ? Material("HostTopologyStageBrush") : Ink(color),
             Stroke = disconnected ? Ink(color) : Ink(light ? Color.FromArgb(225, 255, 255, 255) : Color.FromArgb(190, 18, 18, 18)),
             StrokeThickness = disconnected ? 1.8 : 1.2,
-            Opacity = disconnected ? 0.9 : 0.78,
+            Opacity = disconnected ? 0.9 : 0.0,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -1216,6 +1185,7 @@ internal sealed partial class HostNetworkOverviewView
         host.PointerEntered += (_, _) =>
         {
             if (isWiring) return;
+            host.Opacity = 1.0;
             ring.Opacity = 0.7;
             core.Opacity = 1.0;
             core.Width = core.Height = 9.5;
@@ -1224,6 +1194,7 @@ internal sealed partial class HostNetworkOverviewView
         {
             if (isWiring) return;
             ResetSocketVisual(node);
+            ApplyFocusVisuals();
         };
         host.PointerPressed += (s, e) => BeginSocketDrag(node, e);
 
@@ -1240,7 +1211,7 @@ internal sealed partial class HostNetworkOverviewView
         node.Ring.Opacity = 0;
         node.Ring.Width = node.Ring.Height = 15;
         node.Ring.StrokeThickness = 1.5;
-        node.Core.Opacity = node.Disconnected ? 0.9 : 0.78;
+        node.Core.Opacity = node.Disconnected ? 0.9 : 0.0;
         node.Core.Width = node.Core.Height = 8;
         node.Core.Fill = node.Disconnected ? Material("HostTopologyStageBrush") : Ink(node.BaseColor);
         node.Core.Stroke = node.Disconnected ? Ink(node.BaseColor) : Ink(light ? Color.FromArgb(225, 255, 255, 255) : Color.FromArgb(190, 18, 18, 18));
@@ -1382,7 +1353,9 @@ internal sealed partial class HostNetworkOverviewView
         liveDragWire.StrokeThickness = snapped ? 3.0 : 2.5;
         Color wireColor = wiringSnapHost
             ? HostUiHelpers.GetHostConsumerColor(ActualTheme)
-            : (wiringSnapTarget?.BaseColor ?? wiringSource.BaseColor);
+            : wiringSource.Role == SocketRole.SwitchOut
+                ? wiringSource.BaseColor
+                : (wiringSnapTarget?.BaseColor ?? wiringSource.BaseColor);
         liveDragWire.Stroke = Ink(wireColor);
         liveDragDot.Fill = Ink(wireColor);
 
@@ -1411,11 +1384,7 @@ internal sealed partial class HostNetworkOverviewView
     private static bool PointInBox(Point p, NetworkBox box, double pad) =>
         p.X >= box.X - pad && p.X <= box.Right + pad && p.Y >= box.Y - pad && p.Y <= box.Bottom + pad;
 
-    private bool CanSwitchAttachToHost(SwitchInfo sw) =>
-        !HostUiHelpers.IsHcnSwitch(sw) &&
-        !sw.AllowManagementOS &&
-        sw.NatEngine == SwitchNatEngine.None &&
-        !pendingWires.Any(p => p.SwitchHostAttachId != null && SameSwitchId(p.SwitchHostAttachId, sw.Id));
+    private bool CanSwitchAttachToHost(SwitchInfo sw) => false;
 
     private void UpdateHostDropVisual()
     {
@@ -1560,6 +1529,7 @@ internal sealed partial class HostNetworkOverviewView
             {
                 node.Host.Opacity = 0.22;
                 node.Ring.Opacity = 0;
+                node.Core.Opacity = node.Disconnected ? 0.9 : 0.0;
             }
         }
     }
@@ -1595,23 +1565,31 @@ internal sealed partial class HostNetworkOverviewView
         ResetSocketDrag();
         stageGrid.ReleasePointerCapture(e.Pointer);
 
+        bool startedOperation = false;
         if (!canceled && src != null)
         {
             if (dropHost && src.Role is SocketRole.SwitchOut or SocketRole.SwitchIn)
             {
+                startedOperation = true;
+                deferredExternalSnapshot = null;
                 StartTrackedHostOperation(() => AttachSwitchToHostAsync(src.Box, hostEdgePt));
             }
             else if (dst != null)
             {
+                startedOperation = true;
+                deferredExternalSnapshot = null;
                 StartTrackedHostOperation(() => CommitSocketConnectionAsync(src, dst));
             }
             else if (src.Role == SocketRole.VmIn && !src.Disconnected && dragDist > 14.0)
             {
+                startedOperation = true;
+                deferredExternalSnapshot = null;
                 StartTrackedHostOperation(() => DisconnectVmPortAsync(src.Box));
             }
         }
 
         ApplyFocusVisuals();
+        if (!startedOperation) FlushDeferredExternalSnapshotIfIdle();
     }
 
     private void StartTrackedHostOperation(Func<Task> operation)
@@ -1935,7 +1913,7 @@ internal sealed partial class HostNetworkOverviewView
         };
         var patched = new HostNetworkInventory(net.Switches, net.Interfaces, updatedVms, net.Error, net.VmError);
         inventory = inventory with { Network = patched };
-        Rebuild(patched);
+        ApplyNetworkDiagram(patched);
     }
 
     private void PatchLocalSwitchName(string switchId, string newName)
@@ -2004,6 +1982,7 @@ internal sealed partial class HostNetworkOverviewView
 
         if (InventoryRefreshRequested != null)
         {
+            postMutationRefreshInFlight++;
             try
             {
                 await InventoryRefreshRequested.Invoke();
@@ -2013,6 +1992,10 @@ internal sealed partial class HostNetworkOverviewView
                 if (gen == refreshFlushGeneration && queuedWireOps == 0 && !pendingInventoryRefresh)
                     ReleaseDeferredWireOverlays();
                 throw;
+            }
+            finally
+            {
+                postMutationRefreshInFlight--;
             }
         }
 
@@ -2095,13 +2078,14 @@ internal sealed partial class HostNetworkOverviewView
             string oldWireKey = $"guest:{vm.VmId:N}:{port.DeviceId:N}";
             PushHiddenWireKey(oldWireKey);
             var (geom, samples) = BuildCubicCurve(new Point(swBox.Right, swBox.Mid), new Point(vmBox.X, vmBox.Mid));
-            var pending = AddPendingWire(geom, samples, Accent(vmBox));
+            var pending = AddPendingWire(geom, samples, Accent(swBox));
 
             queuedWireOps++;
             await wireQueue.WaitAsync();
             activeWmiWrites++;
             try
             {
+                var before = HostNetworkWireHistory.CaptureLiveEndpointState(inventory?.Network, vm.VmId, port.DeviceId);
                 var adaptersResp = await AppBackend.Current.Settings.GetNetworkAdaptersAsync(vm.VmId);
                 if (!adaptersResp.Success || adaptersResp.Data == null)
                     throw new BackendOperationException(BackendResult.FromFailure(adaptersResp));
@@ -2111,6 +2095,9 @@ internal sealed partial class HostNetworkOverviewView
                 var res = await AppBackend.Current.Settings.UpdateConnectionAsync(vm.VmId, adapter, swId);
                 if (!res.Success) throw new BackendOperationException(res);
                 PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: true, swId, sw.SwitchName);
+                var after = new WireEndpointState(true, swId, sw.SwitchName);
+                if (!before.IsConnected || before.SwitchId != swId)
+                    wireHistory.RecordUserAction(new[] { new WireChangeItem(vm.VmId, vm.Name, port.DeviceId, port.Name, before, after) });
                 PopHiddenWireKey(oldWireKey);
                 RemovePendingWire(pending, dissolveOnFailure: false);
                 pendingInventoryRefresh = true;
@@ -2146,7 +2133,7 @@ internal sealed partial class HostNetworkOverviewView
             string oldWireKey = $"bridge:{NormalizeSwitchId(sw.Id)}";
             PushHiddenWireKey(oldWireKey);
             var (geom, samples) = BuildCubicCurve(new Point(nicBox.Right, nicBox.Mid), new Point(swBox.X, swBox.Mid));
-            var pending = AddPendingWire(geom, samples, HostUiHelpers.GetGuestConsumerColor(ActualTheme));
+            var pending = AddPendingWire(geom, samples, Accent(swBox));
 
             queuedWireOps++;
             await wireQueue.WaitAsync();
@@ -2180,7 +2167,9 @@ internal sealed partial class HostNetworkOverviewView
     {
         if (feedbackHost == null || vmBox.Vm is not { } vm || vmBox.Port is not { } port) return;
         string wireKey = $"guest:{vm.VmId:N}:{port.DeviceId:N}";
-        Point[]? oldSamples = links.FirstOrDefault(kv => kv.Key.Kind == NetworkWireKind.GuestAttachment && kv.Key.To == vmBox).Value?.Samples;
+        var oldVisual = links.FirstOrDefault(kv => kv.Key.Kind == NetworkWireKind.GuestAttachment && kv.Key.To == vmBox).Value;
+        Point[]? oldSamples = oldVisual?.Samples;
+        Color oldColor = oldVisual?.BaseColor ?? Accent(vmBox);
         PushHiddenWireKey(wireKey);
 
         queuedWireOps++;
@@ -2188,6 +2177,7 @@ internal sealed partial class HostNetworkOverviewView
         activeWmiWrites++;
         try
         {
+            var before = HostNetworkWireHistory.CaptureLiveEndpointState(inventory?.Network, vm.VmId, port.DeviceId);
             var adaptersResp = await AppBackend.Current.Settings.GetNetworkAdaptersAsync(vm.VmId);
             if (!adaptersResp.Success || adaptersResp.Data == null)
                 throw new BackendOperationException(BackendResult.FromFailure(adaptersResp));
@@ -2197,6 +2187,8 @@ internal sealed partial class HostNetworkOverviewView
             var res = await AppBackend.Current.Settings.UpdateConnectionAsync(vm.VmId, adapter, null);
             if (!res.Success) throw new BackendOperationException(res);
             PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: false, null, null);
+            if (before.IsConnected)
+                wireHistory.RecordUserAction(new[] { new WireChangeItem(vm.VmId, vm.Name, port.DeviceId, port.Name, before, new WireEndpointState(false, null, null)) });
             PopHiddenWireKey(wireKey);
             pendingInventoryRefresh = true;
             feedbackHost.ShowSuccessToast(L10n.Format("Host_Net_WireDisconnected", vm.Name, port.Name));
@@ -2205,7 +2197,7 @@ internal sealed partial class HostNetworkOverviewView
         {
             PopHiddenWireKey(wireKey);
             if (oldSamples is { Length: >= 2 })
-                SpawnWirePowderDissolve(oldSamples, Accent(vmBox));
+                SpawnWirePowderDissolve(oldSamples, oldColor);
             throw;
         }
         finally
@@ -2216,279 +2208,5 @@ internal sealed partial class HostNetworkOverviewView
             if (queuedWireOps == 0 && HasDeferredRefreshWork)
                 ScheduleOrSettleDeferredRefresh();
         }
-    }
-
-    // =========================================================================
-    // Right-Click Scissors Cut
-    // =========================================================================
-
-    private static bool IsWireCuttable(NetworkWire wire) => wire.Kind switch
-    {
-        NetworkWireKind.GuestAttachment => true,
-        NetworkWireKind.Bridge => wire.To.Switch is { } sw && !HostUiHelpers.IsHcnSwitch(sw),
-        NetworkWireKind.ManagementReturn => wire.From.Switch is { } sw && !HostUiHelpers.IsHcnSwitch(sw),
-        NetworkWireKind.HostAttachment => wire.To.Switch is { } sw && !HostUiHelpers.IsHcnSwitch(sw),
-        _ => false
-    };
-
-    private void BeginKnifeCut(PointerRoutedEventArgs e, Microsoft.UI.Input.PointerPoint pt)
-    {
-        isKnifeCutting = true;
-        knifePointerId = pt.PointerId;
-        knifePoints.Clear();
-        knifeHitWires.Clear();
-
-        Point p = StageToCanvas(pt.Position);
-        knifePoints.Add(p);
-        knifeLine.Points.Clear();
-        knifeLine.Points.Add(p);
-        knifeLine.Visibility = Visibility.Visible;
-
-        stageGrid.CapturePointer(e.Pointer);
-        e.Handled = true;
-    }
-
-    private void UpdateKnifeCut(PointerRoutedEventArgs e)
-    {
-        Point cur = StageToCanvas(e.GetCurrentPoint(stageGrid).Position);
-        if (knifePoints.Count > 0)
-        {
-            Point prev = knifePoints[^1];
-            if (double.Hypot(cur.X - prev.X, cur.Y - prev.Y) < 3.0) return;
-            knifePoints.Add(cur);
-            knifeLine.Points.Add(cur);
-
-            bool changed = false;
-            foreach (var (wire, visual) in links)
-            {
-                if (!IsWireCuttable(wire) || IsWireOptimisticallyHidden(wire) || knifeHitWires.Contains(wire)) continue;
-                if (SegmentIntersectsPolyline(prev, cur, visual.Samples))
-                {
-                    knifeHitWires.Add(wire);
-                    changed = true;
-                }
-            }
-            if (changed) ApplyKnifeHitHighlights();
-        }
-    }
-
-    private void ApplyKnifeHitHighlights()
-    {
-        bool light = ActualTheme == ElementTheme.Light;
-        Color red = light ? Color.FromArgb(255, 0xC4, 0x2B, 0x1C) : Color.FromArgb(255, 0xF8, 0x71, 0x71);
-        foreach (var wire in knifeHitWires)
-        {
-            if (!links.TryGetValue(wire, out var visual)) continue;
-            visual.Path.Stroke = Ink(red);
-            visual.Path.StrokeThickness = 2.8;
-            visual.Path.StrokeDashArray = [5, 3];
-            visual.Layer.Opacity = 1.0;
-        }
-    }
-
-    private void EndKnifeCut(PointerRoutedEventArgs e, bool canceled)
-    {
-        var cutList = knifeHitWires.ToList();
-        if (!canceled && cutList.Count == 0 && knifePoints.Count <= 2 && knifePoints.Count > 0)
-        {
-            // Quick right-click directly on a cuttable wire also snips it
-            Point clickPt = knifePoints[0];
-            NetworkWire? hit = null;
-            double best = 10.0;
-            foreach (var (wire, visual) in links)
-            {
-                if (!IsWireCuttable(wire) || IsWireOptimisticallyHidden(wire)) continue;
-                double d = PointToPolylineDistance(clickPt, visual.Samples);
-                if (d < best) { best = d; hit = wire; }
-            }
-            if (hit != null) cutList.Add(hit);
-        }
-
-        isKnifeCutting = false;
-        knifePoints.Clear();
-        knifeLine.Points.Clear();
-        knifeLine.Visibility = Visibility.Collapsed;
-        stageGrid.ReleasePointerCapture(e.Pointer);
-
-        foreach (var wire in knifeHitWires)
-        {
-            if (!links.TryGetValue(wire, out var visual)) continue;
-            visual.Path.Stroke = Ink(visual.BaseColor);
-            visual.Path.StrokeDashArray = visual.Dashed ? [4, 3] : null;
-        }
-        knifeHitWires.Clear();
-
-        if (!canceled && cutList.Count > 0)
-            StartTrackedHostOperation(() => ExecuteCutWiresAsync(cutList));
-
-        ApplyFocusVisuals();
-    }
-
-    private async Task ExecuteCutWiresAsync(List<NetworkWire> wiresToCut)
-    {
-        if (feedbackHost == null) return;
-        var entries = wiresToCut.Select(w => (
-            Wire: w,
-            Key: GetWireKey(w),
-            Visual: links.TryGetValue(w, out var v) ? v : null
-        )).OrderBy(e => e.Wire.Kind == NetworkWireKind.ManagementReturn ? 1 : 0).ToList();
-
-        var bridgeCutSwitches = entries
-            .Where(e => e.Wire.Kind == NetworkWireKind.Bridge && e.Wire.To.Switch is { } s && Guid.TryParse(s.Id, out _))
-            .Select(e => Guid.Parse(e.Wire.To.Switch!.Id)).ToHashSet();
-        var mgmtCutSwitches = entries
-            .Where(e => e.Wire.Kind == NetworkWireKind.ManagementReturn && e.Wire.From.Switch is { } s && Guid.TryParse(s.Id, out _))
-            .Select(e => Guid.Parse(e.Wire.From.Switch!.Id)).ToHashSet();
-
-        // Hide cut wires immediately (0 ms optimistic feedback, no snap-back while WMI runs)
-        foreach (var entry in entries)
-            PushHiddenWireKey(entry.Key);
-
-        var settled = new bool[entries.Count];
-        int cutCount = 0;
-
-        queuedWireOps++;
-        await wireQueue.WaitAsync();
-        activeWmiWrites++;
-        try
-        {
-            for (int i = 0; i < entries.Count; i++)
-            {
-                var entry = entries[i];
-                var wire = entry.Wire;
-                try
-                {
-                    switch (wire.Kind)
-                    {
-                        case NetworkWireKind.GuestAttachment when wire.To.Vm is { } vm && wire.To.Port is { } port:
-                        {
-                            var resp = await AppBackend.Current.Settings.GetNetworkAdaptersAsync(vm.VmId);
-                            if (!resp.Success || resp.Data == null) throw new BackendOperationException(BackendResult.FromFailure(resp));
-                            var adapter = resp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId);
-                            if (adapter == null)
-                            {
-                                PopHiddenWireKey(entry.Key);
-                                settled[i] = true;
-                                continue;
-                            }
-                            adapter.IsConnected = false;
-                            var upd = await AppBackend.Current.Settings.UpdateConnectionAsync(vm.VmId, adapter, null);
-                            if (!upd.Success) throw new BackendOperationException(upd);
-                            cutCount++;
-                            pendingInventoryRefresh = true;
-                            PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: false, null, null);
-                            PopHiddenWireKey(entry.Key);
-                            settled[i] = true;
-                            break;
-                        }
-                        case NetworkWireKind.ManagementReturn when wire.From.Switch is { } sw && Guid.TryParse(sw.Id, out var swId):
-                        {
-                            if (!bridgeCutSwitches.Contains(swId))
-                            {
-                                var upstream = sw.Upstream ?? sw.Uplinks.FirstOrDefault();
-                                if (upstream == null)
-                                {
-                                    PopHiddenWireKey(entry.Key);
-                                    settled[i] = true;
-                                    continue;
-                                }
-                                await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Bridge, upstream, allowManagementOS: false);
-                            }
-                            cutCount++;
-                            pendingInventoryRefresh = true;
-                            if (!string.IsNullOrEmpty(entry.Key)) deferredHiddenWireKeys.Add(entry.Key);
-                            settled[i] = true;
-                            break;
-                        }
-                        case NetworkWireKind.HostAttachment when wire.To.Switch is { } sw && Guid.TryParse(sw.Id, out var swId):
-                        {
-                            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Isolated, null, allowManagementOS: false);
-                            cutCount++;
-                            pendingInventoryRefresh = true;
-                            if (!string.IsNullOrEmpty(entry.Key)) deferredHiddenWireKeys.Add(entry.Key);
-                            settled[i] = true;
-                            break;
-                        }
-                        case NetworkWireKind.Bridge when wire.To.Switch is { } sw && Guid.TryParse(sw.Id, out var swId):
-                        {
-                            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Isolated, null, allowManagementOS: !mgmtCutSwitches.Contains(swId) && sw.AllowManagementOS);
-                            cutCount++;
-                            pendingInventoryRefresh = true;
-                            if (!string.IsNullOrEmpty(entry.Key)) deferredHiddenWireKeys.Add(entry.Key);
-                            settled[i] = true;
-                            break;
-                        }
-                        default:
-                            PopHiddenWireKey(entry.Key);
-                            settled[i] = true;
-                            break;
-                    }
-                }
-                catch
-                {
-                    if (entry.Visual is { Samples.Length: >= 2 } vis)
-                        SpawnWirePowderDissolve(vis.Samples, vis.BaseColor);
-                    throw;
-                }
-            }
-
-            if (cutCount > 0)
-                feedbackHost.ShowSuccessToast(L10n.Format("Host_Net_CutLines", cutCount));
-        }
-        catch
-        {
-            for (int i = 0; i < entries.Count; i++)
-                if (!settled[i]) PopHiddenWireKey(entries[i].Key);
-            throw;
-        }
-        finally
-        {
-            activeWmiWrites--;
-            queuedWireOps--;
-            wireQueue.Release();
-            if (queuedWireOps == 0 && HasDeferredRefreshWork)
-                ScheduleOrSettleDeferredRefresh();
-        }
-    }
-
-    private static bool SegmentIntersectsPolyline(Point a1, Point a2, Point[] polyline)
-    {
-        for (int i = 1; i < polyline.Length; i++)
-        {
-            if (SegmentsIntersect(a1, a2, polyline[i - 1], polyline[i]))
-                return true;
-        }
-        return false;
-    }
-
-    private static bool SegmentsIntersect(Point p1, Point p2, Point p3, Point p4)
-    {
-        static double Cross(Point a, Point b, Point c) => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
-        double d1 = Cross(p3, p4, p1);
-        double d2 = Cross(p3, p4, p2);
-        double d3 = Cross(p1, p2, p3);
-        double d4 = Cross(p1, p2, p4);
-        return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-               ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
-    }
-
-    private static double PointToPolylineDistance(Point p, Point[] polyline)
-    {
-        double best = double.MaxValue;
-        for (int i = 1; i < polyline.Length; i++)
-        {
-            double d = PointToSegmentDistance(p, polyline[i - 1], polyline[i]);
-            if (d < best) best = d;
-        }
-        return best;
-    }
-
-    private static double PointToSegmentDistance(Point p, Point a, Point b)
-    {
-        double dx = b.X - a.X, dy = b.Y - a.Y;
-        double len2 = dx * dx + dy * dy;
-        if (len2 < 1e-6) return double.Hypot(p.X - a.X, p.Y - a.Y);
-        double t = Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2, 0.0, 1.0);
-        return double.Hypot(p.X - (a.X + t * dx), p.Y - (a.Y + t * dy));
     }
 }

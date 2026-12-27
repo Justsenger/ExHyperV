@@ -11,6 +11,11 @@ namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed class HostTelemetrySampler
 {
+    private static readonly object PrewarmGate = new();
+    private static HostInventorySnapshot? prewarmedEnvironment;
+    private static Task? prewarmEnvironmentTask;
+    private static int prewarmVersion;
+
     private static readonly Lazy<string> InitialProcessorModel = new(() =>
     {
         try
@@ -29,6 +34,65 @@ internal sealed class HostTelemetrySampler
     internal static string GetInitialProcessorModel() => InitialProcessorModel.Value;
 
     internal static TimeSpan Uptime => TimeSpan.FromMilliseconds(Environment.TickCount64);
+
+    internal static void PrewarmEnvironment(CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested) return;
+        lock (PrewarmGate)
+        {
+            if (prewarmedEnvironment != null || (prewarmEnvironmentTask != null && !prewarmEnvironmentTask.IsCompleted))
+                return;
+            int version = prewarmVersion;
+            prewarmEnvironmentTask = RunPrewarmEnvironmentAsync(version, cancellationToken);
+        }
+    }
+
+    internal static void InvalidatePrewarmedEnvironment()
+    {
+        lock (PrewarmGate)
+        {
+            prewarmVersion++;
+            prewarmedEnvironment = null;
+            prewarmEnvironmentTask = null;
+        }
+    }
+
+    internal static void UpdatePrewarmedEnvironment(HostInventorySnapshot snapshot)
+    {
+        if (!snapshot.HasSlices(HostInventorySlices.Environment)) return;
+        lock (PrewarmGate)
+            prewarmedEnvironment = snapshot;
+    }
+
+    internal static HostInventorySnapshot CreateInitialSnapshotWithPrewarm()
+    {
+        HostInventorySnapshot? cached;
+        lock (PrewarmGate) cached = prewarmedEnvironment;
+        return cached ?? CreateInitialSnapshot();
+    }
+
+    private static async Task RunPrewarmEnvironmentAsync(int version, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var snapshot = await Task.Run(
+                () => new HostTelemetrySampler().LoadSlicesAsync(null, HostInventorySlices.Environment, cancellationToken),
+                cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested) return;
+            lock (PrewarmGate)
+            {
+                if (prewarmVersion == version)
+                    prewarmedEnvironment = snapshot;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.FailureOnce("Host", "EnvPrewarmFailed", ex, TraceEventType.Warning);
+        }
+    }
 
     public static HostInventorySnapshot CreateInitialSnapshot()
     {
@@ -62,7 +126,6 @@ internal sealed class HostTelemetrySampler
         bool needNuma = (slices & (HostInventorySlices.Compute | HostInventorySlices.Settings)) != 0;
         bool needEnvFlags = (slices & HostInventorySlices.Environment) != 0;
         bool needSched = (slices & (HostInventorySlices.Compute | HostInventorySlices.Settings)) != 0;
-        bool needDiskPolicy = (slices & (HostInventorySlices.Storage | HostInventorySlices.Settings)) != 0;
         bool needGpuPolicy = (slices & (HostInventorySlices.Gpu | HostInventorySlices.Settings)) != 0;
         bool needOpenHcl = (slices & HostInventorySlices.Settings) != 0;
         bool needIov = needEnvFlags || needHostSettings;
@@ -79,14 +142,12 @@ internal sealed class HostTelemetrySampler
         bool cpuVirtOk = baseSnap.CpuVirtOk;
         bool gpuPv = baseSnap.GpuPvSupported;
         bool iommuOk = baseSnap.IommuOk;
+        HostIommuReason iommuReason = baseSnap.IommuReason;
         var iovState = baseSnap.IovState;
         var iovError = baseSnap.IovReadError;
-        bool iovPending = baseSnap.IovRestartPending;
+        HostIovPendingKind iovPending = baseSnap.IovPending;
         HyperVSchedulerType runSched = baseSnap.RunningScheduler;
         HyperVSchedulerType cfgSched = baseSnap.ConfiguredScheduler;
-        bool? autoMount = baseSnap.VolumeAutoMountEnabled;
-        bool? nvmeEnabled = baseSnap.NativeNvmeEnabled;
-        bool nvmeSupported = baseSnap.NativeNvmeSupported;
         bool? gpuRelaxed = baseSnap.GpuRestrictionsRelaxed;
         bool? mpoEnabled = baseSnap.MultiPlaneOverlayEnabled;
         bool hagsSupported = baseSnap.HardwareGpuSchedulingSupported;
@@ -99,7 +160,9 @@ internal sealed class HostTelemetrySampler
             {
                 cpuVirtOk = await AppBackend.Current.Host.IsVirtualizationEnabledAsync().ConfigureAwait(false);
                 gpuPv = AppBackend.Current.Host.IsGpuPartitioningVersionSupported();
-                iommuOk = await AppBackend.Current.Host.IsIommuEnabledAsync().ConfigureAwait(false);
+                var iommuStatus = await AppBackend.Current.Host.GetIommuStatusAsync().ConfigureAwait(false);
+                iommuOk = iommuStatus.Available;
+                iommuReason = iommuStatus.Reason;
             }
             if (needSched)
             {
@@ -115,22 +178,11 @@ internal sealed class HostTelemetrySampler
                     var host = AppBackend.Current.Host;
                     var result = host.GetIovState();
                     if (result.HasData) iovState = result.Data;
-                    iovPending = host.IovRestartPending;
+                    iovPending = host.ResolveIovPending(iovState, iommuOk);
                     iovError = result.HasData ? null : result.Success
                         ? L10n.Get("Host_Iov_ReadFailed") : CoreMessageResolver.ResolveError(result);
                 }
                 catch (Exception ex) { iovError = CoreMessageResolver.ResolveException(ex); }
-            }
-            if (needDiskPolicy)
-            {
-                nvmeSupported = AppBackend.Current.Host.IsNativeNvmeSupported();
-                var mount = AppBackend.Current.Host.GetVolumeAutoMountState();
-                if (mount.HasData) autoMount = mount.Data;
-                if (nvmeSupported)
-                {
-                    var nvme = AppBackend.Current.Host.IsNativeNvmeEnabled();
-                    if (nvme.HasData) nvmeEnabled = nvme.Data;
-                }
             }
             if (needGpuPolicy)
             {
@@ -186,6 +238,13 @@ internal sealed class HostTelemetrySampler
         var numa = numaTask != null ? await numaTask : baseSnap.NumaSpanningEnabled;
 
         var memory = AppBackend.Current.Host.TryReadHostMemoryMiB();
+        var memoryNodes = (slices & HostInventorySlices.Compute) != 0
+            ? AppBackend.Current.Host.TryReadHostMemoryNodes()
+            : null;
+        var initialMemory = memory is { TotalMiB: > 0 } m && m.AvailableMiB <= m.TotalMiB
+            ? new HostMemoryUsage((m.TotalMiB - m.AvailableMiB) / 1024d, m.TotalMiB / 1024d, m.AvailableMiB / 1024d,
+                (int)Math.Round(100d * (m.TotalMiB - m.AvailableMiB) / m.TotalMiB))
+            : baseSnap.InitialMemory;
         cancellationToken.ThrowIfCancellationRequested();
 
         return new HostInventorySnapshot
@@ -197,21 +256,21 @@ internal sealed class HostTelemetrySampler
             Arch = AppBackend.Current.Host.GetArchitecture(),
             LogicalProcessorCount = Math.Max(1, Environment.ProcessorCount),
             TotalMemoryGiB = memory is { TotalMiB: > 0 } ? memory.Value.TotalMiB / 1024d : baseSnap.TotalMemoryGiB,
+            InitialMemory = initialMemory,
+            InitialMemoryNodes = memoryNodes is { Count: > 0 } ? memoryNodes : baseSnap.InitialMemoryNodes,
             MemoryDisplaySpec = memSpec,
             CpuVirtOk = cpuVirtOk,
             GpuPvSupported = gpuPv,
             IommuOk = iommuOk,
+            IommuReason = iommuReason,
             IovState = iovState,
             IovReadError = iovError,
-            IovRestartPending = iovPending,
+            IovPending = iovPending,
             Diagnostics = diag,
             RunningScheduler = runSched,
             ConfiguredScheduler = cfgSched,
             HostSettings = hostSettings,
             NumaSpanningEnabled = numa,
-            VolumeAutoMountEnabled = autoMount,
-            NativeNvmeEnabled = nvmeEnabled,
-            NativeNvmeSupported = nvmeSupported,
             GpuRestrictionsRelaxed = gpuRelaxed,
             MultiPlaneOverlayEnabled = mpoEnabled,
             HardwareGpuSchedulingSupported = hagsSupported,
@@ -279,6 +338,7 @@ internal sealed class HostTelemetrySampler
             : null;
         return new HostLiveSample
         {
+            HasDeviceTelemetry = scope.IncludeDevices,
             CpuFreqGHz = freq,
             Disks = diskStats,
             Gpus = gpuStats,

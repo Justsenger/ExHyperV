@@ -67,9 +67,9 @@ public sealed class HostNetworkDiagramTests
         var diagram = HostNetworkDiagram.Build(network);
         string HostId(SwitchUpstreamAdapter n) => $"host:{n.ConnectionId:N}";
         var route = diagram.Wires.Where(w => w.Kind == NetworkWireKind.Route).ToList();
-        Assert.AreEqual(2, route.Count);
-        Assert.AreEqual(wlan.ConnectionId, route.Single(w => !w.Backup).From.Interface!.ConnectionId);
-        Assert.AreEqual(share.ConnectionId, route.Single(w => w.Backup).From.Interface!.ConnectionId);
+        Assert.AreEqual(1, route.Count);
+        Assert.AreEqual(wlan.ConnectionId, route.Single().From.Interface!.ConnectionId);
+        Assert.IsFalse(route.Single().Backup);
         var privateFocus = diagram.Focus($"sw:{Guid.Parse(local.Id):N}");
         Assert.IsTrue(privateFocus.Nodes.Contains(HostId(lab)));
         Assert.IsFalse(privateFocus.Nodes.Contains(HostId(share)));
@@ -79,7 +79,26 @@ public sealed class HostNetworkDiagramTests
         Assert.IsFalse(gatewayFocus.Edges.Any(w => w.Kind is NetworkWireKind.Route or NetworkWireKind.GuestAttachment));
         var natFocus = diagram.Focus($"sw:{Guid.Parse(nat.Id):N}");
         Assert.IsTrue(natFocus.Nodes.Contains(HostId(wlan)));
-        Assert.IsTrue(natFocus.SecondaryNodes.Contains(HostId(share)));
+        Assert.IsFalse(natFocus.Nodes.Contains(HostId(share)));
+        Assert.AreEqual(0, natFocus.SecondaryNodes.Count);
+        Assert.AreEqual(0, natFocus.SecondaryEdges.Count);
+
+        // Exit routes sort above non-exit tunnels and downstream vEthernet ports using EffectiveRouteMetric, keeping host-to-switch wires planar.
+        CollectionAssert.AreEqual(
+            new[] { HostId(wlan), HostId(share), HostId(tun), HostId(gateway), HostId(lab) },
+            diagram.Boxes.Where(b => b.Kind == NetworkBoxKind.HostPort).OrderBy(b => b.Y).Select(b => b.Id).ToArray());
+        Assert.AreEqual(10000L, HostNetworkDiagram.ExitRouteMetric(wlan));
+        Assert.AreEqual(12000L, HostNetworkDiagram.ExitRouteMetric(share));
+        Assert.IsNull(HostNetworkDiagram.ExitRouteMetric(tun));
+        Assert.IsNull(HostNetworkDiagram.ExitRouteMetric(gateway));
+        Assert.IsNull(HostNetworkDiagram.ExitRouteMetric(lab));
+        var hostSwitchPairs = diagram.Wires
+            .Where(w => w.Kind is NetworkWireKind.ManagementReturn or NetworkWireKind.HostAttachment)
+            .Select(w => w.Kind == NetworkWireKind.ManagementReturn ? (HostY: w.To.Mid, SwY: w.From.Mid) : (HostY: w.From.Mid, SwY: w.To.Mid))
+            .ToArray();
+        for (int i = 0; i < hostSwitchPairs.Length; i++)
+            for (int j = i + 1; j < hostSwitchPairs.Length; j++)
+                Assert.IsTrue((hostSwitchPairs[i].HostY - hostSwitchPairs[j].HostY) * (hostSwitchPairs[i].SwY - hostSwitchPairs[j].SwY) >= 0);
     }
 
     [TestMethod]

@@ -21,6 +21,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private readonly DispatcherTimer sliceSyncTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer telemetryGraceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer loadingBarDelayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    private bool loadingBarPending;
     private long lastSlowSliceSyncTimestamp;
 
     private IHostDeviceTelemetry? deviceTelemetry;
@@ -35,7 +37,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private TaskCompletionSource? deviceWake;
     private bool deviceWakePending;
 
-    private HostInventorySnapshot inventory = HostTelemetrySampler.CreateInitialSnapshot();
+    private HostInventorySnapshot inventory = HostTelemetrySampler.CreateInitialSnapshotWithPrewarm();
     private CancellationTokenSource? inventoryCts;
     private Task inventoryTask = Task.CompletedTask;
     private HostInventorySlices inFlightSlices = HostInventorySlices.None;
@@ -111,6 +113,20 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         InitializeComponent();
 
+        var undoAccel = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Z, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        undoAccel.Invoked += Undo_Invoked;
+        var redoYAccel = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Y, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        redoYAccel.Invoked += Redo_Invoked;
+        var redoShiftZAccel = new KeyboardAccelerator
+        {
+            Key = Windows.System.VirtualKey.Z,
+            Modifiers = Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Shift
+        };
+        redoShiftZAccel.Invoked += Redo_Invoked;
+        KeyboardAccelerators.Add(undoAccel);
+        KeyboardAccelerators.Add(redoYAccel);
+        KeyboardAccelerators.Add(redoShiftZAccel);
+
         PageTabs.SetItems(
             L10n.Get("Host_Tab_Overview"),
             L10n.Get("Host_Tab_Settings"));
@@ -123,6 +139,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         overviewView.InventoryRefreshRequested += RefreshActiveSlicesAsync;
         overviewView.SectionChanged += OnOverviewSectionChanged;
         overviewView.FullscreenChanged += SetImmersive;
+        overviewView.ActiveSectionReadinessChanged += SyncLoadingBarForActiveView;
 
         TabBodyHost.Children.Add(overviewView);
         overviewView.ApplyInventory(inventory);
@@ -130,6 +147,13 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
         sliceSyncTimer.Tick += (_, _) => OnSliceSyncTick();
         telemetryGraceTimer.Tick += (_, _) => EnsureTelemetryState();
+        loadingBarDelayTimer.Tick += (_, _) =>
+        {
+            loadingBarDelayTimer.Stop();
+            if (!loadingBarPending || !pageActive || stopping) return;
+            LoadingBar.IsIndeterminate = true;
+            LoadingBar.Visibility = Visibility.Visible;
+        };
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -175,6 +199,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         deviceGraceUntil = 0;
         telemetryGraceTimer.Stop();
         sliceSyncTimer.Stop();
+        HideLoadingBar();
         inventoryCts?.Cancel();
         processorCts?.Cancel();
         deviceCts?.Cancel();
@@ -229,6 +254,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         DetachAppearance();
         pageActive = false;
         sliceSyncTimer.Stop();
+        HideLoadingBar();
         inventoryCts?.Cancel();
         EnsureTelemetryState();
     }
@@ -296,6 +322,34 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         args.Handled = true;
         await RefreshActiveSlicesAsync();
     }, message => ShowSettingsNotice(message));
+
+    private bool IsTextInputFocused()
+    {
+        if (XamlRoot == null) return false;
+        if (FocusManager.GetFocusedElement(XamlRoot) is not DependencyObject focused) return false;
+        for (DependencyObject? cur = focused; cur != null; cur = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox)
+                return true;
+        }
+        return false;
+    }
+
+    private void Undo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (activeTabIndex != 0 || overviewView.ActiveSection != HostOverviewSection.Network || IsTextInputFocused())
+            return;
+        if (overviewView.TryInvokeNetworkWireHistory(isRedo: false))
+            args.Handled = true;
+    }
+
+    private void Redo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (activeTabIndex != 0 || overviewView.ActiveSection != HostOverviewSection.Network || IsTextInputFocused())
+            return;
+        if (overviewView.TryInvokeNetworkWireHistory(isRedo: true))
+            args.Handled = true;
+    }
 
     private HostInventorySlices RequiredSlicesForActiveView() => activeTabIndex switch
     {
@@ -379,6 +433,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
         if (required.HasFlag(HostInventorySlices.Network))
         {
+            if (HasPendingWriteOperations || overviewView.IsNetworkInteractionActive) return;
             StartSliceLoad(HostInventorySlices.Network, showProgress: false, forceRestart: false, backgroundSync: true);
             return;
         }
@@ -396,6 +451,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (required == HostInventorySlices.None) return;
         if (activeTabIndex == 1 && settingsView is { CanAcceptBackgroundRefresh: false })
             required &= ~HostInventorySlices.Settings;
+        if (required.HasFlag(HostInventorySlices.Network) && (HasPendingWriteOperations || overviewView.IsNetworkInteractionActive))
+            required &= ~HostInventorySlices.Network;
         if (required == HostInventorySlices.None) return;
 
         if (!required.HasFlag(HostInventorySlices.Network))
@@ -411,8 +468,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         var missing = explicitSlices ?? (required & ~inventory.LoadedSlices);
         if (missing == HostInventorySlices.None)
         {
-            if ((RequiredSlicesForActiveView() & ~inventory.LoadedSlices) == HostInventorySlices.None)
-                LoadingBar.Visibility = Visibility.Collapsed;
+            SyncLoadingBarForActiveView();
             UpdateVisibleTab();
             EnsureTelemetryState(wakeRunning: true);
             ScheduleBackgroundPreload();
@@ -422,7 +478,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (!forceRestart && inventoryCts is { IsCancellationRequested: false } && (missing & ~inFlightSlices) == HostInventorySlices.None)
         {
             if (showProgress)
-                LoadingBar.Visibility = Visibility.Visible;
+                ScheduleLoadingBar();
             return inventoryTask;
         }
 
@@ -469,12 +525,22 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             if (remaining != HostInventorySlices.None)
             {
                 if (showProgress && (RequiredSlicesForActiveView() & ~inventory.LoadedSlices) != HostInventorySlices.None)
-                    LoadingBar.Visibility = Visibility.Visible;
+                    ScheduleLoadingBar();
                 var baseSnapshot = inventory;
                 var updated = await Task.Run(() => sampler.LoadSlicesAsync(baseSnapshot, remaining, token), token).WaitAsync(token);
+                if (backgroundSync && remaining == HostInventorySlices.Network &&
+                    baseSnapshot.Network is { Ready: true } && updated.Network is { Ready: false })
+                {
+                    await Task.Delay(350, token);
+                    token.ThrowIfCancellationRequested();
+                    if (!pageActive || stopping) return;
+                    updated = await Task.Run(() => sampler.LoadSlicesAsync(baseSnapshot, remaining, token), token).WaitAsync(token);
+                }
                 token.ThrowIfCancellationRequested();
                 if (!pageActive || stopping) return;
                 inventory = updated;
+                if (updated.HasSlices(HostInventorySlices.Environment))
+                    HostTelemetrySampler.UpdatePrewarmedEnvironment(updated);
                 applied = true;
 
                 bool onlyNetwork = remaining == HostInventorySlices.Network;
@@ -496,7 +562,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                     Interlocked.Exchange(ref forceNextVmRefresh, 1);
             }
 
-            LoadingBar.Visibility = Visibility.Collapsed;
+            SyncLoadingBarForActiveView();
             UpdateVisibleTab();
             EnsureTelemetryState();
         }
@@ -511,7 +577,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                         Network = new([], [], new Dictionary<Guid, VmNetworkUsageEntry>(), message, message) };
                     overviewView.ApplyNetworkInventory(inventory);
                 }
-                LoadingBar.Visibility = Visibility.Collapsed;
+                HideLoadingBar();
                 UpdateVisibleTab();
             }
         }
@@ -520,7 +586,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             if (!pageActive || stopping) return;
             if (ReferenceEquals(inventoryCts, cts))
             {
-                LoadingBar.Visibility = Visibility.Collapsed;
+                HideLoadingBar();
                 UpdateVisibleTab();
                 if (showProgress)
                     ShowSettingsNotice(CoreMessageResolver.ResolveException(ex), InfoBarSeverity.Error);
@@ -832,6 +898,45 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         var work = Task.Run(sample, token);
         activeDeviceSampleTask = work;
         return work;
+    }
+
+    private void SyncLoadingBarForActiveView()
+    {
+#if DEBUG
+        if (IsNetworkSnapshotPage)
+        {
+            HideLoadingBar();
+            return;
+        }
+#endif
+        if (!pageActive || stopping)
+        {
+            HideLoadingBar();
+            return;
+        }
+        bool ready = activeTabIndex switch
+        {
+            0 => overviewView.IsActiveSectionReady,
+            1 => inventory.HasSlices(HostInventorySlices.Settings),
+            _ => true
+        };
+        if (ready) HideLoadingBar();
+        else ScheduleLoadingBar();
+    }
+
+    private void ScheduleLoadingBar()
+    {
+        if (loadingBarPending || LoadingBar.Visibility == Visibility.Visible) return;
+        loadingBarPending = true;
+        loadingBarDelayTimer.Start();
+    }
+
+    private void HideLoadingBar()
+    {
+        loadingBarPending = false;
+        loadingBarDelayTimer.Stop();
+        LoadingBar.IsIndeterminate = false;
+        LoadingBar.Visibility = Visibility.Collapsed;
     }
 
     private void RefreshChildThemes()

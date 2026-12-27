@@ -23,7 +23,7 @@
                 </ScrollViewer>
 
                 <Grid x:Name="ContentArea" Grid.Row="1">
-                    <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top" Margin="16,0,16,0"/>
+                    <ProgressBar x:Name="LoadingBar" IsIndeterminate="False" Visibility="Collapsed" VerticalAlignment="Top" Margin="16,0,16,0"/>
                     <Grid x:Name="TabBodyHost" Visibility="Collapsed"/>
 
                     <feedback:FloatingNoticeBanner x:Name="HostNoticeBanner"/>

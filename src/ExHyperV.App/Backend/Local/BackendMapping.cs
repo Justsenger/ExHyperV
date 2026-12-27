@@ -54,9 +54,6 @@ internal static class BackendMapping
             (BackendErrorKind)result.CleanupErrorKind, result.CurrentGroupId, result.RetainedGroupId,
             result.SavedPreferenceStatus, result.SavedPreferenceIssue);
 
-    internal static VmPcieChangeOutcome FromCore(VmPcieChangeResult result) =>
-        new(result.Cancelled, result.Response.FromCore());
-
     internal static VmImportOutcome FromCore(VmImportResult result) =>
         new(result.Success, result.VmId, result.IsRealized, result.OperationStateUnknown,
             result.CleanupState, result.RetainedPaths, result.Error, result.CleanupError,

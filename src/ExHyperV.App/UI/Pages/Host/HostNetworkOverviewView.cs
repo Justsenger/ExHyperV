@@ -50,7 +50,12 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         VerticalAlignment = VerticalAlignment.Bottom,
         Margin = new Thickness(0, 0, 14, 14)
     };
-    private readonly Button addSwitchBtn = new()
+    private sealed partial class HandButton : Button
+    {
+        public HandButton() => ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Hand);
+    }
+
+    private readonly Button addSwitchBtn = new HandButton()
     {
         Width = 34,
         Height = 34,
@@ -70,7 +75,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         FontSize = 13
     };
     private readonly Button zoomOutBtn = CreateCtrlButton("\uE738", L10n.Get("Host_Net_ZoomOut"), width: 24, fontSize: 11.5);
-    private readonly Button zoomResetBtn = new()
+    private readonly Button zoomResetBtn = new HandButton()
     {
         Height = 28,
         MinWidth = 36,
@@ -94,12 +99,14 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private HostInventorySnapshot? inventory;
     private HostLiveSample? lastSample;
     private HostNetworkInventory? lastExternalNetwork;
+    private HostInventorySnapshot? deferredExternalSnapshot;
     private readonly Dictionary<Guid, int> vmColorSlots = new();
     private int nextColorSlot;
 
     private HostNetworkDiagram? diagram;
     private readonly HostNetworkLayoutOrder layoutOrder = new();
     private readonly Dictionary<string, Button> cards = [];
+    private readonly Dictionary<string, (TextBlock SubText, TextBlock FootText)> guestPortTextRefs = [];
     private readonly Dictionary<NetworkWire, WireVisual> links = [];
     private readonly Dictionary<string, TextBlock> rates = [];
     private readonly Dictionary<Color, SolidColorBrush> brushes = [];
@@ -142,6 +149,9 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         panCanvas.RenderTransform = panTransform;
         stageGrid.Children.Add(panCanvas);
 
+        addSwitchBtn.Style = (Style)Application.Current.Resources["HostTopologyNodeStyle"];
+        addSwitchBtn.HorizontalContentAlignment = HorizontalAlignment.Center;
+        addSwitchBtn.VerticalContentAlignment = VerticalAlignment.Center;
         addSwitchBtn.Content = addSwitchIcon;
         ToolTipService.SetToolTip(addSwitchBtn, L10n.Get("Host_Net_CreateSwitch"));
         AutomationProperties.SetName(addSwitchBtn, L10n.Get("Host_Net_CreateSwitch"));
@@ -228,6 +238,15 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         ApplyAutoFit();
     }
 
+    internal bool IsInteractionOrMutationActive =>
+        isWiring || isKnifeCutting || activeWmiWrites > 0 || queuedWireOps > 0 || HasDeferredRefreshWork || postMutationRefreshInFlight > 0;
+
+    public void UpdateLiveSample(HostLiveSample? sample)
+    {
+        lastSample = sample;
+        if (inventory?.Network is { } activeNet) UpdateRates(activeNet);
+    }
+
     public void UpdateTelemetry(HostInventorySnapshot? snapshot, HostLiveSample? sample)
     {
         lastSample = sample;
@@ -237,6 +256,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
             if (activeWmiWrites == 0 && queuedWireOps == 0)
             {
                 lastExternalNetwork = null;
+                deferredExternalSnapshot = null;
                 inventory = snapshot;
             }
             return;
@@ -244,16 +264,19 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         if (activeWmiWrites > 0 || queuedWireOps > 0)
         {
             lastExternalNetwork = net;
+            deferredExternalSnapshot = null;
             if (inventory?.Network is { } activeNet) UpdateRates(activeNet);
             return;
         }
         if (isWiring || isKnifeCutting)
         {
             // Defer structural rebuild while dragging a wire or slashing with scissors;
-            // do NOT advance lastExternalNetwork so the next tick applies the snapshot cleanly.
+            // remember the snapshot so cancelled drags can settle without letting a pre-wire poll bounce back after commit.
+            deferredExternalSnapshot = snapshot;
             if (inventory?.Network is { } activeNet) UpdateRates(activeNet);
             return;
         }
+        deferredExternalSnapshot = null;
         if (diagram != null && ReferenceEquals(net, lastExternalNetwork))
         {
             if (inventory?.Network is { } activeNet) UpdateRates(activeNet);
@@ -262,8 +285,15 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         lastExternalNetwork = net;
         var previous = inventory?.Network;
         inventory = snapshot;
-        if (diagram == null || !ReferenceEquals(previous, net) && !net.SameStructure(previous)) Rebuild(net);
+        if (diagram == null || !ReferenceEquals(previous, net) && !net.SameStructure(previous)) ApplyNetworkDiagram(net);
         else UpdateRates(net);
+    }
+
+    private void FlushDeferredExternalSnapshotIfIdle()
+    {
+        if (IsInteractionOrMutationActive || deferredExternalSnapshot is not { } pending) return;
+        deferredExternalSnapshot = null;
+        UpdateTelemetry(pending, lastSample);
     }
 
     public void RefreshTheme()
@@ -280,6 +310,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         {
             if (CancelActivePointerInteraction())
             {
+                FlushDeferredExternalSnapshotIfIdle();
                 args.Handled = true;
                 return;
             }
@@ -333,6 +364,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
             if (isWiring)
             {
                 CancelActivePointerInteraction();
+                FlushDeferredExternalSnapshotIfIdle();
                 e.Handled = true;
                 return;
             }
@@ -480,8 +512,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         double sw = stageGrid.ActualWidth;
         double sh = stageGrid.ActualHeight;
         if (sw <= 60 || sh <= 60) return;
-        double rightReserve = IsDrawerOpen ? 316.0 : 0.0;
-        double availW = Math.Max(120, sw - rightReserve);
+        double availW = Math.Max(120, sw);
         double boundsW = Math.Max(1, contentMaxX - contentMinX);
         double boundsH = Math.Max(1, contentMaxY - contentMinY);
         double fit = Math.Min((availW - 48) / boundsW, (sh - 48) / boundsH);
@@ -526,16 +557,122 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         return HostUiHelpers.GetHostConsumerColor(ActualTheme);
     }
 
-    private void Rebuild(HostNetworkInventory net)
+    private void ApplyNetworkDiagram(HostNetworkInventory net)
+    {
+        var nextDiagram = HostNetworkDiagram.Build(net, layoutOrder);
+        if (diagram != null && CanRefreshWiresInPlace(diagram, nextDiagram))
+        {
+            RefreshWiresAndPortsInPlace(nextDiagram, net);
+            return;
+        }
+        Rebuild(net, nextDiagram);
+    }
+
+    private static bool CanRefreshWiresInPlace(HostNetworkDiagram prev, HostNetworkDiagram next)
+    {
+        if (prev.Boxes.Count != next.Boxes.Count) return false;
+        for (int i = 0; i < prev.Boxes.Count; i++)
+        {
+            var a = prev.Boxes[i];
+            var b = next.Boxes[i];
+            if (a.Id != b.Id || a.Kind != b.Kind ||
+                Math.Abs(a.X - b.X) > 0.01 || Math.Abs(a.Y - b.Y) > 0.01 ||
+                Math.Abs(a.Width - b.Width) > 0.01 || Math.Abs(a.Height - b.Height) > 0.01)
+                return false;
+            switch (a.Kind)
+            {
+                case NetworkBoxKind.EmptySwitches:
+                case NetworkBoxKind.EmptyVms:
+                    return false;
+                case NetworkBoxKind.Switch:
+                    if (a.Switch == null || b.Switch == null ||
+                        !string.Equals(a.Switch.SwitchName, b.Switch.SwitchName, StringComparison.Ordinal) ||
+                        a.Switch.SwitchKind != b.Switch.SwitchKind ||
+                        a.Switch.SwitchType != b.Switch.SwitchType ||
+                        a.Switch.NatEngine != b.Switch.NatEngine ||
+                        a.Switch.AllowManagementOS != b.Switch.AllowManagementOS ||
+                        a.Switch.Upstream?.ConnectionId != b.Switch.Upstream?.ConnectionId ||
+                        !string.Equals(a.Switch.StateError, b.Switch.StateError, StringComparison.Ordinal) ||
+                        !a.Switch.Uplinks.Select(u => u.ConnectionId).SequenceEqual(b.Switch.Uplinks.Select(u => u.ConnectionId)) ||
+                        !a.Switch.HostPorts.Select(p => p.ConnectionId).SequenceEqual(b.Switch.HostPorts.Select(p => p.ConnectionId)) ||
+                        !a.Switch.NatHostPortIds.SequenceEqual(b.Switch.NatHostPortIds))
+                        return false;
+                    break;
+                case NetworkBoxKind.HostPort:
+                case NetworkBoxKind.Uplink:
+                    if (a.Interface == null || b.Interface == null ||
+                        !string.Equals(a.Interface.Name, b.Interface.Name, StringComparison.Ordinal) ||
+                        !string.Equals(a.Interface.Description, b.Interface.Description, StringComparison.Ordinal) ||
+                        a.Interface.LinkUp != b.Interface.LinkUp ||
+                        a.Interface.MediaKind != b.Interface.MediaKind ||
+                        a.Interface.IsPrimaryExit != b.Interface.IsPrimaryExit ||
+                        HostNetworkDiagram.ExitRouteMetric(a.Interface) != HostNetworkDiagram.ExitRouteMetric(b.Interface) ||
+                        !string.Equals(HostUiHelpers.AddressText(a.Interface), HostUiHelpers.AddressText(b.Interface), StringComparison.Ordinal))
+                        return false;
+                    break;
+                case NetworkBoxKind.Vm:
+                    if (a.Vm == null || b.Vm == null ||
+                        !string.Equals(a.Vm.Name, b.Vm.Name, StringComparison.Ordinal) ||
+                        a.Vm.State != b.Vm.State ||
+                        !string.Equals(a.Vm.PortError, b.Vm.PortError, StringComparison.Ordinal))
+                        return false;
+                    break;
+                case NetworkBoxKind.GuestPort:
+                    if (a.Port == null || b.Port == null ||
+                        !string.Equals(a.Port.Name, b.Port.Name, StringComparison.Ordinal) ||
+                        !string.Equals(VlanLabel(a.Port), VlanLabel(b.Port), StringComparison.Ordinal))
+                        return false;
+                    break;
+            }
+        }
+        return true;
+    }
+
+    private void RefreshWiresAndPortsInPlace(HostNetworkDiagram nextDiagram, HostNetworkInventory net)
+    {
+        if (isWiring || isKnifeCutting) CancelActivePointerInteraction();
+        diagram = nextDiagram;
+        foreach (var vis in links.Values) panCanvas.Children.Remove(vis.Layer);
+        links.Clear();
+        foreach (var wire in diagram.Wires) AddWire(wire);
+
+        foreach (var box in diagram.Boxes)
+        {
+            if (box.Kind == NetworkBoxKind.Switch && box.Switch is { } sw && switchGears.TryGetValue(box.Id, out var gear))
+                switchGears[box.Id] = (sw, gear.Button, gear.Icon, Accent(box));
+            if (box.Kind == NetworkBoxKind.GuestPort && box.Port is { } port && box.Vm is { } vm)
+            {
+                if (guestPortTextRefs.TryGetValue(box.Id, out var refs))
+                {
+                    refs.SubText.Text = FormatGuestPortSubtitle(port);
+                    refs.FootText.Text = FormatGuestPortFoot(vm, port);
+                }
+                if (cards.TryGetValue(box.Id, out var card))
+                {
+                    string tip = BuildBoxTooltip(box, port.Name);
+                    ToolTipService.SetToolTip(card, tip);
+                    AutomationProperties.SetName(card, tip);
+                }
+            }
+        }
+
+        RebuildInteractiveSockets(net);
+        UpdateAddButtonVisual();
+        SyncDrawerAfterRebuild(net);
+        UpdateRates(net);
+        ApplyFocusVisuals();
+    }
+
+    private void Rebuild(HostNetworkInventory net, HostNetworkDiagram? prebuilt = null)
     {
         foreach (var vm in net.Vms.Values.OrderBy(v => v.Name).ThenBy(v => v.VmId))
             if (!vmColorSlots.ContainsKey(vm.VmId)) vmColorSlots.Add(vm.VmId, nextColorSlot++);
         if (isWiring || isKnifeCutting) CancelActivePointerInteraction();
         string? restore = cards.FirstOrDefault(pair => pair.Value.FocusState == FocusState.Keyboard).Key;
         var previousDiagram = diagram;
-        diagram = HostNetworkDiagram.Build(net, layoutOrder);
+        diagram = prebuilt ?? HostNetworkDiagram.Build(net, layoutOrder);
         hoveredNodeId = keyboardNode = hoverSuppressedNodeId = null;
-        panCanvas.Children.Clear(); cards.Clear(); rates.Clear(); links.Clear();
+        panCanvas.Children.Clear(); cards.Clear(); guestPortTextRefs.Clear(); rates.Clear(); links.Clear(); switchGears.Clear();
         contentMinX = diagram.Boxes.Min(b => b.X);
         contentMaxX = diagram.Boxes.Max(b => b.Right);
         contentMinY = diagram.Boxes.Min(b => b.Y);
@@ -563,8 +700,12 @@ internal sealed partial class HostNetworkOverviewView : UserControl
              (a.Switch?.SwitchKind == HyperVSwitchKind.External) == (b.Switch?.SwitchKind == HyperVSwitchKind.External));
 
         var nextById = next.Boxes.ToDictionary(b => b.Id);
+        string? selectedOwnerId = selectedNodeId == null
+            ? null
+            : prev.Boxes.FirstOrDefault(b => b.Id == selectedNodeId)?.Owner;
         var candidates = prev.Boxes
-            .Where(b => b.Id == selectedNodeId && b.Kind is NetworkBoxKind.Switch or NetworkBoxKind.Vm)
+            .Where(b => b.Id == selectedNodeId && b.Kind is NetworkBoxKind.Switch or NetworkBoxKind.Vm or NetworkBoxKind.GuestPort)
+            .Concat(prev.Boxes.Where(b => selectedOwnerId != null && b.Id == selectedOwnerId && b.Kind is NetworkBoxKind.Vm or NetworkBoxKind.Host))
             .Concat(prev.Boxes.Where(b => b.Kind == NetworkBoxKind.Switch && b.Switch?.SwitchKind != HyperVSwitchKind.External))
             .Concat(prev.Boxes.Where(b => b.Kind == NetworkBoxKind.Vm))
             .Concat(prev.Boxes.Where(b => b.Kind == NetworkBoxKind.Switch))
@@ -658,14 +799,18 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         var color = Accent(box);
         Brush muted = ActualTheme == ElementTheme.Light ? Ink(Color.FromArgb(255, 55, 65, 81)) : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
         var body = new Grid();
-        var card = new Button
-        {
-            Style = (Style)Application.Current.Resources["HostTopologyNodeStyle"],
-            Foreground = Material("HostOverviewPrimaryBrush"),
-            Width = box.Width, Height = box.Height, MinWidth = 0, MinHeight = 0,
-            CornerRadius = new(container ? 10 : 7), BorderThickness = new(1),
-            Padding = container ? new(10, 8, 10, 10) : new(10, 8, 10, 8), Content = body
-        };
+        bool emptyPlaceholder = box.Kind is NetworkBoxKind.EmptySwitches or NetworkBoxKind.EmptyVms;
+        Button card = emptyPlaceholder ? new Button() : new HandButton();
+        card.Style = (Style)Application.Current.Resources["HostTopologyFlatNodeStyle"];
+        card.Foreground = Material("HostOverviewPrimaryBrush");
+        card.Width = box.Width;
+        card.Height = box.Height;
+        card.MinWidth = 0;
+        card.MinHeight = 0;
+        card.CornerRadius = new(container ? 10 : 7);
+        card.BorderThickness = new(1);
+        card.Padding = container ? new(10, 8, 10, 10) : new(10, 8, 10, 8);
+        card.Content = body;
         string title = box.Kind switch
         {
             NetworkBoxKind.Host => L10n.Get("Host_Net_Host"),
@@ -693,7 +838,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                 Grid.SetRow(empty, 1); body.Children.Add(empty);
             }
         }
-        else if (box.Kind is NetworkBoxKind.EmptySwitches or NetworkBoxKind.EmptyVms)
+        else if (emptyPlaceholder)
         {
             var label = Label(title);
             if (box.Kind == NetworkBoxKind.EmptySwitches ? net.Error != null : net.VmError != null)
@@ -717,26 +862,52 @@ internal sealed partial class HostNetworkOverviewView : UserControl
             body.RowDefinitions.Add(new() { Height = new(26) });
             if (!compact) body.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
             body.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
-            body.Children.Add(Row(Label(title, 12.5, true), Badge(badge), icon));
+            FrameworkElement trailing = Badge(badge);
+            if (compact && sw != null && !HostUiHelpers.IsHcnSwitch(sw))
+            {
+                var gearIcon = new FontIcon { FontFamily = AppFonts.SegoeFluent, Glyph = "\uE713", FontSize = 12, Foreground = muted };
+                var gearBtn = new HandButton
+                {
+                    Style = (Style)Application.Current.Resources["HostTopologyNodeStyle"],
+                    Width = 22, Height = 22, MinWidth = 0, MinHeight = 0, Padding = new(0),
+                    CornerRadius = new(5), BorderThickness = new(1),
+                    Background = new SolidColorBrush(Colors.Transparent),
+                    BorderBrush = new SolidColorBrush(Colors.Transparent),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Content = gearIcon
+                };
+                string gearTip = L10n.Get("Nav_Settings");
+                ToolTipService.SetToolTip(gearBtn, gearTip);
+                AutomationProperties.SetName(gearBtn, gearTip);
+                gearBtn.Click += (_, _) =>
+                {
+                    var liveSw = switchGears.TryGetValue(box.Id, out var entry) ? entry.Switch : sw;
+                    OnSwitchGearClicked(box, liveSw);
+                };
+                switchGears[box.Id] = (sw, gearBtn, gearIcon, color);
+                var headTrail = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+                headTrail.Children.Add(trailing);
+                headTrail.Children.Add(gearBtn);
+                trailing = headTrail;
+            }
+            body.Children.Add(Row(Label(title, 12.5, true), trailing, icon));
+            TextBlock? guestSubBlock = null;
             if (!compact)
             {
-                bool portConnected = port != null && IsGuestPortConnectedToLiveSwitch(port);
-                string sub = nic?.Description ?? (port != null && !portConnected
-                    ? port.IsConnected == false && port.SwitchId.HasValue
-                        ? L10n.Format("Host_Net_DisconnectedTarget", port.SwitchName ?? port.SwitchId.ToString())
-                        : L10n.Get("Host_Net_Disconnected")
-                    : port?.IsLegacy is bool legacy ? L10n.Get(legacy ? "Host_Net_Legacy" : "Host_Net_Synthetic") : "--");
-                string extra = box.Kind == NetworkBoxKind.HostPort && nic?.InterfaceMetric is { } metric
-                    ? L10n.Format(nic.IsPrimaryExit ? "Host_Net_PrimaryMetric" : "Host_Net_Metric", metric) : VlanLabel(port);
+                string sub = nic?.Description ?? (port != null ? FormatGuestPortSubtitle(port) : "--");
+                string extra = box.Kind == NetworkBoxKind.HostPort
+                    ? nic?.IsPrimaryExit == true && HostNetworkDiagram.ExitRouteMetric(nic) != null ? L10n.Get("Host_Net_PrimaryExit") : ""
+                    : VlanLabel(port);
                 var meta = Label(extra, 10.5);
                 meta.Foreground = nic?.IsPrimaryExit == true ? Material("HostTopologyIconBrush") : muted;
                 if (nic?.IsPrimaryExit == true) meta.FontWeight = FontWeights.SemiBold;
                 var description = Label(sub, 11.5);
                 description.Foreground = muted;
+                if (box.Kind == NetworkBoxKind.GuestPort) guestSubBlock = description;
                 var subRow = Row(description, extra.Length > 0 ? meta : null);
                 Grid.SetRow(subRow, 1); body.Children.Add(subRow);
             }
-            var rate = Label("--", 11.5);
+            var rate = Label(string.Empty, 11.5);
             Typography.SetNumeralAlignment(rate, FontNumeralAlignment.Tabular);
             rates[box.Id] = rate;
 
@@ -754,20 +925,81 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                 {
                     NetworkBoxKind.Switch when HostUiHelpers.HasSwitchError(sw!) => L10n.Get("Host_Net_Error"),
                     NetworkBoxKind.HostPort => HostUiHelpers.AddressText(nic!),
-                    NetworkBoxKind.GuestPort when port!.IsConnected == true && vm!.State == VmState.Running =>
-                        port.IpAddresses.FirstOrDefault(ip => System.Net.IPAddress.TryParse(ip, out var addr) &&
-                            addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) ?? "--",
-                    NetworkBoxKind.GuestPort => "--",
+                    NetworkBoxKind.GuestPort => FormatGuestPortFoot(vm!, port!),
                     _ => ""
                 };
                 var footText = Label(foot, 11.5);
                 footText.Foreground = compact && HostUiHelpers.HasSwitchError(sw!) ? ThemeHelper.ThemeBrush(this, "SystemFillColorCriticalBrush",
                     ActualTheme == ElementTheme.Light ? Color.FromArgb(255, 159, 34, 40) : Color.FromArgb(255, 255, 128, 128)) : muted;
+                if (box.Kind == NetworkBoxKind.GuestPort && guestSubBlock != null)
+                    guestPortTextRefs[box.Id] = (guestSubBlock, footText);
                 footLead = footText;
             }
             var bottom = Row(footLead, rate);
             Grid.SetRow(bottom, compact ? 1 : 2); body.Children.Add(bottom);
         }
+        string tip = BuildBoxTooltip(box, title);
+        ToolTipService.SetToolTip(card, tip);
+        AutomationProperties.SetName(card, tip);
+        cards.Add(box.Id, card);
+        Canvas.SetLeft(card, box.X); Canvas.SetTop(card, box.Y); Canvas.SetZIndex(card, container ? 0 : 3);
+        panCanvas.Children.Add(card);
+        card.Click += (_, _) => OnBoxCardClicked(box);
+        card.PointerEntered += (_, _) => { hoveredNodeId = box.Id; ApplyFocusVisuals(); };
+        card.PointerExited += (_, _) => { if (hoveredNodeId == box.Id) hoveredNodeId = null; hoverSuppressedNodeId = null; ApplyFocusVisuals(); };
+        card.GotFocus += (_, _) => { keyboardNode = card.FocusState == FocusState.Keyboard ? box.Id : null; ApplyFocusVisuals(); };
+        card.LostFocus += (_, _) => { if (keyboardNode == box.Id) keyboardNode = null; ApplyFocusVisuals(); };
+    }
+
+    private readonly Dictionary<string, (SwitchInfo Switch, Button Button, FontIcon Icon, Color Accent)> switchGears = new();
+    private long lastGearClickTick;
+
+    private void OnSwitchGearClicked(NetworkBox box, SwitchInfo sw)
+    {
+        lastGearClickTick = Environment.TickCount64;
+        if (IsDrawerOpen && !drawerIsCreate && drawerSwitchId != null && SameSwitchId(drawerSwitchId, sw.Id))
+        {
+            CloseDrawer(clearSelection: false);
+            ApplyFocusVisuals();
+            return;
+        }
+        selectedNodeId = box.Id;
+        hoverSuppressedNodeId = null;
+        OpenEditSwitchDrawer(sw);
+        ApplyFocusVisuals();
+    }
+
+    private void OnBoxCardClicked(NetworkBox box)
+    {
+        if (Environment.TickCount64 - lastGearClickTick < 80) return;
+        CloseDrawer(clearSelection: false);
+        selectedNodeId = selectedNodeId == box.Id ? null : box.Id;
+        hoverSuppressedNodeId = selectedNodeId == null ? box.Id : null;
+        ApplyFocusVisuals();
+    }
+
+    private string FormatGuestPortSubtitle(VmNetworkAdapterUsage port)
+    {
+        if (!IsGuestPortConnectedToLiveSwitch(port))
+        {
+            return port.IsConnected == false && port.SwitchId.HasValue
+                ? L10n.Format("Host_Net_DisconnectedTarget", port.SwitchName ?? port.SwitchId.ToString())
+                : L10n.Get("Host_Net_Disconnected");
+        }
+        return port.IsLegacy is bool legacy ? L10n.Get(legacy ? "Host_Net_Legacy" : "Host_Net_Synthetic") : "--";
+    }
+
+    private static string FormatGuestPortFoot(VmNetworkUsageEntry vm, VmNetworkAdapterUsage port) =>
+        port.IsConnected == true && vm.State == VmState.Running
+            ? port.IpAddresses.FirstOrDefault(ip => System.Net.IPAddress.TryParse(ip, out var addr) &&
+                addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) ?? "--"
+            : "--";
+
+    private string BuildBoxTooltip(NetworkBox box, string title)
+    {
+        var sw = box.Switch;
+        var nic = box.Interface;
+        var port = box.Port;
         string tip = title;
         if (box.Kind == NetworkBoxKind.Switch && sw != null)
         {
@@ -790,39 +1022,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
             if (box.Kind == NetworkBoxKind.HostPort && nic.HasDefaultRoute == true && nic.EffectiveRouteMetric is { } effective)
                 tip += $"\n{L10n.Get("Host_Net_EffMetric")}: {effective}";
         }
-        ToolTipService.SetToolTip(card, tip);
-        AutomationProperties.SetName(card, tip);
-        cards.Add(box.Id, card);
-        Canvas.SetLeft(card, box.X); Canvas.SetTop(card, box.Y); Canvas.SetZIndex(card, container ? 0 : 3);
-        panCanvas.Children.Add(card);
-        card.Click += (_, _) => OnBoxCardClicked(box);
-        card.PointerEntered += (_, _) => { hoveredNodeId = box.Id; ApplyFocusVisuals(); };
-        card.PointerExited += (_, _) => { if (hoveredNodeId == box.Id) hoveredNodeId = null; hoverSuppressedNodeId = null; ApplyFocusVisuals(); };
-        card.GotFocus += (_, _) => { keyboardNode = card.FocusState == FocusState.Keyboard ? box.Id : null; ApplyFocusVisuals(); };
-        card.LostFocus += (_, _) => { if (keyboardNode == box.Id) keyboardNode = null; ApplyFocusVisuals(); };
-    }
-
-    private void OnBoxCardClicked(NetworkBox box)
-    {
-        if (box.Kind == NetworkBoxKind.Switch && box.Switch is { } sw && !HostUiHelpers.IsHcnSwitch(sw))
-        {
-            if (selectedNodeId == box.Id && IsDrawerOpen && !drawerIsCreate && drawerSwitchId != null && SameSwitchId(drawerSwitchId, sw.Id))
-            {
-                CloseDrawer(clearSelection: true);
-                return;
-            }
-            selectedNodeId = box.Id;
-            hoverSuppressedNodeId = null;
-            OpenEditSwitchDrawer(sw);
-            ApplyFocusVisuals();
-            return;
-        }
-
-        // HCN switches, Host OS, physical NICs, VMs, VM ports: highlight chain only, NO drawer.
-        CloseDrawer(clearSelection: false);
-        selectedNodeId = selectedNodeId == box.Id ? null : box.Id;
-        hoverSuppressedNodeId = selectedNodeId == null ? box.Id : null;
-        ApplyFocusVisuals();
+        return tip;
     }
 
     private static string VlanLabel(VmNetworkAdapterUsage? port) => port?.VlanMode switch
@@ -897,10 +1097,13 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         var color = wire.Kind switch
         {
             NetworkWireKind.Route => wire.Backup ? Color.FromArgb(255, 56, 189, 248) : Color.FromArgb(255, 0, 183, 195),
-            NetworkWireKind.Bridge => HostUiHelpers.GetGuestConsumerColor(ActualTheme),
+            NetworkWireKind.Bridge => Accent(to),
+            NetworkWireKind.ManagementReturn => Accent(from),
+            NetworkWireKind.HostAttachment => Accent(to),
+            NetworkWireKind.GuestAttachment => Accent(from),
             _ => Accent(to)
         };
-        bool dashed = wire.Backup || !wire.Online;
+        bool dashed = wire.Backup;
         var layer = new Canvas { Width = panCanvas.Width, Height = panCanvas.Height, IsHitTestVisible = false };
         var path = new ShapePath { Data = geom, Stroke = Ink(color), StrokeThickness = 1.8 };
         if (dashed) path.StrokeDashArray = [4, 3];
@@ -919,41 +1122,107 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private void UpdateRates(HostNetworkInventory net)
     {
         if (diagram == null) return;
+        bool hasNetRates = lastSample?.Network != null;
         foreach (var box in diagram.Boxes)
         {
             if (!rates.TryGetValue(box.Id, out var label)) continue;
             string text = "--";
-            if (box.Interface is { } nic) text = !nic.LinkUp ? "--" : HostUiHelpers.DisplayRate(lastSample?.Network?.Adapters.GetValueOrDefault(nic.ConnectionId));
+            if (box.Interface is { } nic)
+            {
+                text = !nic.LinkUp
+                    ? "--"
+                    : hasNetRates
+                        ? HostUiHelpers.DisplayRate(lastSample!.Network!.Adapters.GetValueOrDefault(nic.ConnectionId), blankWhileWarming: true)
+                        : string.Empty;
+            }
             else if (box.Kind == NetworkBoxKind.Switch && Guid.TryParse(box.Switch?.Id, out var id))
-                text = HostUiHelpers.DisplayRate(lastSample?.Network?.Switches.GetValueOrDefault(id));
+            {
+                text = hasNetRates
+                    ? HostUiHelpers.DisplayRate(lastSample!.Network!.Switches.GetValueOrDefault(id), blankWhileWarming: true)
+                    : string.Empty;
+            }
             else if (box.Port is { } port && net.Vms.TryGetValue(box.Vm!.VmId, out var vm) && vm.State == VmState.Running &&
-                vm.Adapters.TryGetValue(port.DeviceId, out var live) && live is { IsConnected: true, SendBytesPerSec: { } tx, ReceiveBytesPerSec: { } rx })
-                text = HostUiHelpers.FormatCompactNetRate(tx, rx);
+                vm.Adapters.TryGetValue(port.DeviceId, out var live) && live.IsConnected == true)
+            {
+                text = live is { SendBytesPerSec: { } tx, ReceiveBytesPerSec: { } rx }
+                    ? HostUiHelpers.FormatCompactNetRate(tx, rx)
+                    : hasNetRates ? "--" : string.Empty;
+            }
             if (label.Text != text) label.Text = text;
         }
     }
 
+    private static byte MixByte(byte baseChannel, byte overlayChannel, double ratio) =>
+        (byte)Math.Clamp((int)Math.Round(baseChannel + (overlayChannel - baseChannel) * ratio), 0, 255);
+
     private void ApplyFocusVisuals()
     {
         if (diagram == null) return;
+        bool light = ActualTheme == ElementTheme.Light;
         var id = selectedNodeId ?? keyboardNode ?? (hoveredNodeId != hoverSuppressedNodeId ? hoveredNodeId : null);
         var focus = id == null ? default : diagram.Focus(id);
         var stroke = Material("HostTopologyStrokeBrush");
+        Brush mutedGear = light ? Ink(Color.FromArgb(255, 55, 65, 81)) : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+
+        foreach (var (swBoxId, gear) in switchGears)
+        {
+            bool editingThis = IsDrawerOpen && !drawerIsCreate && drawerSwitchId != null && SameSwitchId(drawerSwitchId, gear.Switch.Id);
+            gear.Button.Background = editingThis
+                ? Ink(Color.FromArgb(light ? (byte)0x1F : (byte)0x28, gear.Accent.R, gear.Accent.G, gear.Accent.B))
+                : new SolidColorBrush(Colors.Transparent);
+            gear.Button.BorderBrush = editingThis
+                ? Ink(Color.FromArgb(0x8C, gear.Accent.R, gear.Accent.G, gear.Accent.B))
+                : new SolidColorBrush(Colors.Transparent);
+            gear.Icon.Foreground = editingThis ? Ink(gear.Accent) : mutedGear;
+        }
+
         foreach (var box in diagram.Boxes)
         {
             if (!cards.TryGetValue(box.Id, out var card)) continue;
-            bool selected = id != null && focus.Nodes.Contains(box.Id);
-            bool secondary = id != null && focus.SecondaryNodes.Contains(box.Id);
-            card.Background = selected ? Material("HostTopologyCardSelectedBrush") : Material(box.Kind is NetworkBoxKind.Host or NetworkBoxKind.Vm
-                ? "HostTopologyContainerBrush" : box.Owner != null ? "HostTopologyPortBrush" : "HostTopologyCardBrush");
+            bool isContainer = box.Kind is NetworkBoxKind.Host or NetworkBoxKind.Vm;
+            bool isOrigin = id != null && box.Id == id;
+            bool isFocused = id != null && focus.Nodes.Contains(box.Id);
+            bool secondary = !isFocused && id != null && focus.SecondaryNodes.Contains(box.Id);
             Color accent = Accent(box);
-            card.BorderBrush = selected || secondary ? Ink(accent) : box.Kind is NetworkBoxKind.Host or NetworkBoxKind.Vm
-                ? Ink(Color.FromArgb(box.Vm?.State == VmState.PoweredOff ? (byte)0x58 : (byte)0x88, accent.R, accent.G, accent.B)) : stroke;
             bool disconnected = box.Interface?.LinkUp == false || (box.Port != null && !IsGuestPortConnectedToLiveSwitch(box.Port));
             bool poweredOff = box.Vm?.State == VmState.PoweredOff;
-            double poweredOffOpacity = ActualTheme == ElementTheme.Light ? .82 : .72;
-            card.Opacity = id == null ? poweredOff ? poweredOffOpacity : disconnected ? .9 : 1
-                : selected ? 1 : secondary ? .66 : .22;
+
+            double poweredOffOpacity = light ? .82 : .72;
+            if (isContainer)
+            {
+                card.Background = Material("HostTopologyContainerBrush");
+                card.BorderThickness = new Thickness(isOrigin ? 1.5 : 1);
+                card.BorderBrush = isOrigin
+                    ? Ink(Color.FromArgb(0xD8, accent.R, accent.G, accent.B))
+                    : Ink(Color.FromArgb(poweredOff ? (byte)0x58 : (byte)0x72, accent.R, accent.G, accent.B));
+                card.Opacity = id == null
+                    ? (poweredOff ? poweredOffOpacity : 1)
+                    : (isFocused ? (poweredOff ? .92 : 1) : secondary ? .66 : .22);
+            }
+            else if (isOrigin)
+            {
+                byte baseC = light ? (byte)255 : (byte)55;
+                double tint = light ? 0.08 : 0.13;
+                card.Background = Ink(Color.FromArgb(255, MixByte(baseC, accent.R, tint), MixByte(baseC, accent.G, tint), MixByte(baseC, accent.B, tint)));
+                card.BorderThickness = new Thickness(1.5);
+                card.BorderBrush = light
+                    ? Ink(accent)
+                    : Ink(Color.FromArgb(238, MixByte(accent.R, 255, 0.14), MixByte(accent.G, 255, 0.14), MixByte(accent.B, 255, 0.14)));
+                card.Opacity = 1;
+            }
+            else
+            {
+                card.Background = Material(box.Owner != null ? "HostTopologyPortBrush" : "HostTopologyCardBrush");
+                card.BorderThickness = new Thickness(1);
+                card.BorderBrush = isFocused
+                    ? Ink(Color.FromArgb(light ? (byte)0x84 : (byte)0x76, accent.R, accent.G, accent.B))
+                    : secondary
+                        ? Ink(Color.FromArgb(0x58, accent.R, accent.G, accent.B))
+                        : stroke;
+                card.Opacity = id == null
+                    ? (poweredOff ? poweredOffOpacity : disconnected ? .9 : 1)
+                    : (isFocused ? (poweredOff ? .94 : 1) : secondary ? .66 : .22);
+            }
         }
         foreach (var (wire, visual) in links)
         {
@@ -966,9 +1235,14 @@ internal sealed partial class HostNetworkOverviewView : UserControl
             if (knifeHitWires.Contains(wire)) continue;
             bool primary = id != null && focus.Edges.Contains(wire);
             bool ghosted = wire == ghostedWire && !(wiringSnapHost && wiringSource?.Role == SocketRole.SwitchIn);
-            visual.Path.StrokeThickness = primary ? 2.7 : 1.8;
+            visual.Path.StrokeThickness = primary ? 2.35 : 1.8;
             visual.Path.Stroke = Ink(visual.BaseColor);
-            visual.Layer.Opacity = ghosted ? .18 : id == null ? wire.Online ? .82 : .48 : primary ? 1 : focus.SecondaryEdges.Contains(wire) ? .68 : .14;
+            visual.Layer.Opacity = ghosted ? .18 : id == null ? wire.Online ? .82 : .48 : primary ? .96 : focus.SecondaryEdges.Contains(wire) ? .68 : .12;
+        }
+        if (!isWiring)
+        {
+            foreach (var node in sockets)
+                node.Host.Opacity = id == null || focus.Nodes.Contains(node.Box.Id) || focus.SecondaryNodes.Contains(node.Box.Id) ? 1.0 : 0.22;
         }
     }
 
@@ -1024,7 +1298,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
 
     private static Button CreateCtrlButton(string glyph, string tooltip, double width = 26, double fontSize = 12)
     {
-        var btn = new Button
+        var btn = new HandButton
         {
             Width = width,
             Height = 28,

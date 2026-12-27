@@ -88,6 +88,7 @@ public sealed partial class MainWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         ((App)Application.Current).HostInventory.InvalidateAll();
+        HostTelemetrySampler.InvalidatePrewarmedEnvironment();
         ApplyNavigationLocalization();
         ShellNotice.Hide();
         pages.Clear();
@@ -437,8 +438,10 @@ public sealed partial class MainWindow : Window
 
     private void ShowMainWindowCore()
     {
-        ((App)Application.Current).MarkMainWindowShown();
+        var app = (App)Application.Current;
+        app.MarkMainWindowShown();
         PerfCounterWarmup.Start();
+        app.StartHostEnvironmentWarmup();
         tray?.Dispose();
         tray = null;
         AppWindow.Show();

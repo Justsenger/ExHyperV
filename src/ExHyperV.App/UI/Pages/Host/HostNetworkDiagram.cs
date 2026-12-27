@@ -51,6 +51,14 @@ internal sealed class HostNetworkDiagram
     private const double Header = 43, Step = 96, Top = 24;
     private static double ContainerHeight(int ports) => Header + Math.Max(1, ports) * Step + 3;
 
+    internal static long? ExitRouteMetric(SwitchUpstreamAdapter? nic) =>
+        nic?.HasDefaultRoute == true ? nic.EffectiveRouteMetric ?? nic.InterfaceMetric : null;
+
+    private static int HostPortBucket(SwitchUpstreamAdapter nic, SwitchInfo? sw) =>
+        sw != null && sw.SwitchKind != HyperVSwitchKind.External ? 3 :
+        ExitRouteMetric(nic).HasValue ? 0 :
+        sw != null ? 1 : 2;
+
     internal static HostNetworkDiagram Build(HostNetworkInventory network, HostNetworkLayoutOrder? order = null)
     {
         var diagram = new HostNetworkDiagram();
@@ -77,14 +85,24 @@ internal sealed class HostNetworkDiagram
         var management = switches.SelectMany(s => s.HostPorts.Select(n => (Nic: n, Switch: (SwitchInfo?)s))).ToArray();
         var hostNics = management.Concat(network.Interfaces.Where(n => !n.IsManagementPort && !bound.Contains(n.ConnectionId) && n.LinkUp)
             .Select(n => (Nic: n, Switch: (SwitchInfo?)null))).DistinctBy(p => p.Nic.ConnectionId)
-            .OrderBy(p => p.Nic.InterfaceMetric ?? uint.MaxValue).ThenBy(p => p.Nic.InterfaceIndex).ToArray();
+            .OrderBy(p => HostPortBucket(p.Nic, p.Switch))
+            .ThenBy(p => p.Switch != null && p.Switch.SwitchKind != HyperVSwitchKind.External ? Array.IndexOf(switches, p.Switch) : 0)
+            .ThenBy(p => p.Nic.IsPrimaryExit ? 0 : 1)
+            .ThenBy(p => ExitRouteMetric(p.Nic) ?? long.MaxValue)
+            .ThenBy(p => p.Switch is { SwitchKind: HyperVSwitchKind.External } ? 0 : 1)
+            .ThenBy(p => p.Switch == null ? int.MaxValue : Array.IndexOf(switches, p.Switch))
+            .ThenBy(p => p.Nic.InterfaceMetric ?? uint.MaxValue)
+            .ThenBy(p => p.Nic.InterfaceIndex)
+            .ThenBy(p => p.Nic.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.Nic.ConnectionId)
+            .ToArray();
 
         static bool Routes(SwitchUpstreamAdapter exit, SwitchInfo? sw, SwitchUpstreamAdapter source) =>
             sw != null && sw.SwitchKind == HyperVSwitchKind.Internal && sw.NatEngine != SwitchNatEngine.None &&
             string.IsNullOrEmpty(sw.StateError) && sw.NatHostPortIds.Contains(source.ConnectionId) &&
             exit.LinkUp && source.LinkUp && source.ConnectionId != exit.ConnectionId && exit.HasDefaultRoute == true &&
             exit.DefaultRouteNextHop?.Contains(':') != true &&
-            (sw.NatEngine != SwitchNatEngine.IcsShared || sw.Upstream?.ConnectionId == exit.ConnectionId);
+            (sw.NatEngine == SwitchNatEngine.IcsShared ? sw.Upstream?.ConnectionId == exit.ConnectionId : exit.IsPrimaryExit);
 
         bool bus = hostNics.Any(p => hostNics.Any(e => Routes(e.Nic, p.Switch, p.Nic)));
         double hostWidth = bus ? 330 : 310;

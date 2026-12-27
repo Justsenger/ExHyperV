@@ -17,11 +17,16 @@ namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed partial class HostEnvironmentView : UserControl
 {
-    private enum RowState { Ok, Warning, Fail, Unknown }
+    private enum RowState { Ok, Warning, Fail }
     private enum PendingToggleKind { None, Enable, Disable }
+    private enum HyperVButtonKind { Enable, Disable }
     private enum HyperVActionKind { None, Enable, Disable, StartVmms }
 
-    private sealed record HyperVRow(RowState State, string InfoText, HyperVActionKind Action = HyperVActionKind.None);
+    private sealed record HyperVRow(
+        RowState State,
+        string InfoText,
+        HyperVButtonKind Button,
+        HyperVActionKind Action = HyperVActionKind.None);
 
     private readonly ScrollViewer scroll = new()
     {
@@ -82,7 +87,8 @@ internal sealed partial class HostEnvironmentView : UserControl
         => a.CpuVirtOk != b.CpuVirtOk ||
            a.GpuPvSupported != b.GpuPvSupported ||
            a.IommuOk != b.IommuOk ||
-           a.IovState != b.IovState || a.IovRestartPending != b.IovRestartPending ||
+           a.IommuReason != b.IommuReason ||
+           a.IovState != b.IovState || a.IovPending != b.IovPending ||
            a.Arch != b.Arch ||
            !string.Equals(a.OsCaption, b.OsCaption, StringComparison.Ordinal) ||
            a.IovReadError != b.IovReadError ||
@@ -109,76 +115,86 @@ internal sealed partial class HostEnvironmentView : UserControl
         var (iovStatus, iovInfo) = inventory.IovState switch
         {
             HostIovState.NativeServer => (RowState.Ok, L10n.Get("Host_Iov_Server")),
-            HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd when inventory.IovRestartPending
+            HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd when inventory.IovPending == HostIovPendingKind.Enable
                 => (RowState.Warning, L10n.Get("Host_Iov_Pending")),
             HostIovState.EnabledViaRegistry => (RowState.Ok, L10n.Get("Host_Iov_Registry")),
             HostIovState.EnabledViaBcd => (RowState.Ok, L10n.Get("Host_Iov_Bcd")),
+            HostIovState.Disabled when inventory.IovPending == HostIovPendingKind.Disable
+                => (RowState.Warning, L10n.Get("Host_Iov_PendingDisable")),
             HostIovState.Disabled => (RowState.Fail, L10n.Get("Host_Iov_Disabled")),
             HostIovState.Unsupported => (RowState.Fail, L10n.Get("Host_Iov_Unavailable")),
-            _ => (RowState.Unknown, inventory.IovReadError ?? L10n.Get("Host_Iov_ReadFailed"))
+            _ => (RowState.Fail, inventory.IovReadError ?? L10n.Get("Host_Iov_ReadFailed"))
         };
         AddGroup(L10n.Get("Host_Env_Group_Pcie"),
             BuildStatusRow("HostEnvRowIommu", inventory.IommuOk ? RowState.Ok : RowState.Fail, iommuLabel,
-                L10n.Get(inventory.IommuOk ? "Host_Env_IommuInfo_Ready" : "Host_Env_IommuInfo_Unavailable")),
+                ResolveIommuInfoText(inventory.Arch, inventory.IommuOk, inventory.IommuReason)),
             BuildStatusRow("HostEnvRowIov", iovStatus, L10n.Get("Host_Iov_Label"), iovInfo));
+    }
+
+    private static string ResolveIommuInfoText(Architecture arch, bool available, HostIommuReason reason)
+    {
+        bool isArm64 = arch == Architecture.Arm64;
+        if (available || reason == HostIommuReason.Ready)
+            return L10n.Get(isArm64 ? "Host_Env_SmmuInfo_Ready" : "Host_Env_IommuInfo_Ready");
+
+        return reason switch
+        {
+            HostIommuReason.DisabledByPolicy => L10n.Get("Host_Env_IommuInfo_DisabledByPolicy"),
+            HostIommuReason.InterruptRemappingUnsupported => L10n.Get("Host_Env_IommuInfo_NoInterruptRemapping"),
+            HostIommuReason.DmaRemappingUnsupported => L10n.Get("Host_Env_IommuInfo_NoDmaRemapping"),
+            HostIommuReason.FirmwareTableError => L10n.Get("Host_Env_IommuInfo_FirmwareTableError"),
+            HostIommuReason.DisabledByErrata => L10n.Get("Host_Env_IommuInfo_DisabledByErrata"),
+            _ => L10n.Get(isArm64 ? "Host_Env_SmmuInfo_Unavailable" : "Host_Env_IommuInfo_Unavailable")
+        };
     }
 
     private HyperVRow ResolveHyperVRow(HyperVEnvironmentStatus? diag)
     {
         if (pendingToggle == PendingToggleKind.Enable && diag?.IsReady != true)
-            return new(RowState.Warning, L10n.Get("Host_Env_HvInfo_PendingEnable"));
+            return new(RowState.Warning, L10n.Get("Host_Env_HvInfo_PendingEnable"), HyperVButtonKind.Enable);
         if (pendingToggle == PendingToggleKind.Disable && diag?.Hypervisor.State == HyperVCheckState.Passed)
-            return new(RowState.Warning, L10n.Get("Host_Env_HvInfo_PendingDisable"));
+            return new(RowState.Warning, L10n.Get("Host_Env_HvInfo_PendingDisable"), HyperVButtonKind.Disable);
         if (diag == null)
-            return new(RowState.Unknown, L10n.Get("Host_Env_HvInfo_Unknown"));
+            return new(RowState.Fail, L10n.Get("Host_Env_HvInfo_Unknown"), HyperVButtonKind.Enable);
         if (diag.IsReady)
-            return new(RowState.Ok, L10n.Get("Host_Env_HvInfo_Ready"), HyperVActionKind.Disable);
+            return new(RowState.Ok, L10n.Get("Host_Env_HvInfo_Ready"), HyperVButtonKind.Disable, HyperVActionKind.Disable);
         if (BackendFailure.IsUnsupported(diag.FirstIssue))
-            return new(RowState.Fail, SanitizeDiagnosticText(diag.FirstIssue!.Message));
+            return new(RowState.Fail, SanitizeDiagnosticText(diag.FirstIssue!.Message), HyperVButtonKind.Enable);
         if (!string.IsNullOrWhiteSpace(unsupportedReason) &&
             (diag.Hypervisor.State == HyperVCheckState.NotReady || diag.Vmms.DiagnosticKind == HyperVDiagnosticKind.NotFound))
-            return new(RowState.Fail, unsupportedReason);
+            return new(RowState.Fail, unsupportedReason, HyperVButtonKind.Enable);
         if (diag.Hypervisor.State == HyperVCheckState.NotReady)
-            return new(RowState.Fail, L10n.Get("Host_Env_HvInfo_Inactive"), HyperVActionKind.Enable);
+            return new(RowState.Fail, L10n.Get("Host_Env_HvInfo_Inactive"), HyperVButtonKind.Enable, HyperVActionKind.Enable);
         if (diag.Hypervisor.State != HyperVCheckState.Passed)
-            return new(RowState.Unknown, SanitizeDiagnosticText(diag.Hypervisor.Message));
+            return new(RowState.Fail, SanitizeDiagnosticText(diag.Hypervisor.Message), HyperVButtonKind.Enable);
 
         if (diag.Vmms.State == HyperVCheckState.NotReady)
         {
             return diag.Vmms.DiagnosticKind switch
             {
-                HyperVDiagnosticKind.NotRunning => new(RowState.Fail, L10n.Get("Host_Env_HvInfo_VmmsStopped"), HyperVActionKind.StartVmms),
-                HyperVDiagnosticKind.ServiceDisabled => new(RowState.Fail, L10n.Get("Host_Env_HvInfo_VmmsDisabled")),
+                HyperVDiagnosticKind.NotRunning => new(RowState.Fail, L10n.Get("Host_Env_HvInfo_VmmsStopped"), HyperVButtonKind.Enable, HyperVActionKind.StartVmms),
+                HyperVDiagnosticKind.ServiceDisabled => new(RowState.Fail, L10n.Get("Host_Env_HvInfo_VmmsDisabled"), HyperVButtonKind.Enable),
                 HyperVDiagnosticKind.ExecutableMissing => new(RowState.Fail, diag.VmmsService?.Image.ResolvedPath is { Length: > 0 } path
-                    ? L10n.Format("Host_Env_HvInfo_VmmsExeMissingPath", path) : L10n.Get("Host_Env_HvInfo_VmmsExeMissing")),
-                HyperVDiagnosticKind.NotFound => new(RowState.Fail, L10n.Get("Host_Env_HvInfo_VmmsMissing"), HyperVActionKind.Enable),
-                _ => new(RowState.Fail, SanitizeDiagnosticText(diag.Vmms.Message))
+                    ? L10n.Format("Host_Env_HvInfo_VmmsExeMissingPath", path) : L10n.Get("Host_Env_HvInfo_VmmsExeMissing"), HyperVButtonKind.Enable),
+                HyperVDiagnosticKind.NotFound => new(RowState.Fail, L10n.Get("Host_Env_HvInfo_VmmsMissing"), HyperVButtonKind.Enable, HyperVActionKind.Enable),
+                _ => new(RowState.Fail, SanitizeDiagnosticText(diag.Vmms.Message), HyperVButtonKind.Enable)
             };
         }
         if (diag.Vmms.State != HyperVCheckState.Passed)
-            return new(RowState.Unknown, SanitizeDiagnosticText(diag.Vmms.Message));
+            return new(RowState.Fail, SanitizeDiagnosticText(diag.Vmms.Message), HyperVButtonKind.Enable);
 
         return diag.Wmi.DiagnosticKind is HyperVDiagnosticKind.Timeout or HyperVDiagnosticKind.AccessDenied
-            ? new(RowState.Unknown, SanitizeDiagnosticText(diag.Wmi.Message))
-            : new(RowState.Fail, L10n.Get("Host_Env_HvInfo_WmiError"));
+            ? new(RowState.Fail, SanitizeDiagnosticText(diag.Wmi.Message), HyperVButtonKind.Enable)
+            : new(RowState.Fail, L10n.Get("Host_Env_HvInfo_WmiError"), HyperVButtonKind.Enable);
     }
 
     private static string SanitizeDiagnosticText(string? text) => string.IsNullOrWhiteSpace(text)
         ? L10n.Get("Host_Env_HvInfo_Unknown")
         : text.Trim().Replace(char.ToString('\uFF1B'), L10n.Get("Common_CommaSeparator")).Replace(';', ',').Replace('\u00B7', ',');
 
-    private Button? BuildHyperVButton(HyperVRow hv)
+    private Button BuildHyperVButton(HyperVRow hv)
     {
-        string? labelKey = hv.Action switch
-        {
-            HyperVActionKind.Enable => "Host_Env_Enable",
-            HyperVActionKind.Disable => "Host_Env_Disable",
-            HyperVActionKind.StartVmms => "Host_Env_StartService",
-            _ when hv.State == RowState.Warning => "Host_Env_PendingRestart",
-            _ => null
-        };
-        if (labelKey == null) return null;
-
+        string labelKey = hv.Button == HyperVButtonKind.Disable ? "Host_Env_Disable" : "Host_Env_Enable";
         var button = new Button
         {
             Content = L10n.Get(labelKey),
@@ -224,12 +240,10 @@ internal sealed partial class HostEnvironmentView : UserControl
             ? FloatingNoticeBanner.CreateCautionCircleIcon(ActualTheme, 20)
             : new FontIcon
             {
-                Glyph = state switch { RowState.Ok => "\uEC61", RowState.Fail => "\uEB90", _ => "\uE9CE" },
+                Glyph = state == RowState.Ok ? "\uEC61" : "\uEB90",
                 FontFamily = AppFonts.SegoeFluent,
                 FontSize = 20,
-                Foreground = state == RowState.Unknown
-                    ? ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
-                    : new SolidColorBrush(state == RowState.Ok ? okColor : failColor),
+                Foreground = new SolidColorBrush(state == RowState.Ok ? okColor : failColor),
                 VerticalAlignment = VerticalAlignment.Center
             };
 

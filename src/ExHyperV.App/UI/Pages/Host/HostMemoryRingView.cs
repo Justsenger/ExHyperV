@@ -129,8 +129,15 @@ internal sealed partial class HostMemoryRingView : UserControl
 
     public void UpdateTelemetry(HostInventorySnapshot? inventory, HostLiveSample? sample)
     {
-        if (inventory != null && !string.IsNullOrWhiteSpace(inventory.MemoryDisplaySpec))
-            memoryDisplaySpec = inventory.MemoryDisplaySpec;
+        if (inventory != null)
+        {
+            if (!string.IsNullOrWhiteSpace(inventory.MemoryDisplaySpec))
+                memoryDisplaySpec = inventory.MemoryDisplaySpec;
+            if (memory == null && inventory.InitialMemory != null)
+                memory = inventory.InitialMemory;
+            if (memoryNodes is not { Count: > 0 } && inventory.InitialMemoryNodes is { Count: > 0 })
+                memoryNodes = inventory.InitialMemoryNodes;
+        }
         if (sample?.Memory != null) memory = sample.Memory;
         if (sample?.MemoryNodes is { Count: > 0 }) memoryNodes = sample.MemoryNodes;
         if (sample?.VmSummary?.Allocations != null) allocations = sample.VmSummary.Allocations;
@@ -220,18 +227,15 @@ internal sealed partial class HostMemoryRingView : UserControl
         {
             stageStack.Children.Clear();
             nodeVisuals.Clear();
+            currentCards = [];
+            currentLegend = [];
             lastStructSignature = string.Empty;
             lastLegendSignature = string.Empty;
-            stageStack.Children.Add(CreateSectionCard(ActualTheme, new TextBlock
-            {
-                Text = L10n.Get("Common_Unavailable"),
-                FontSize = 13,
-                Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
-            }));
-            currentLegend = [];
+            legendBox.Visibility = Visibility.Collapsed;
             RebuildLegendSidebar();
             return;
         }
+        legendBox.Visibility = Visibility.Visible;
 
         var vmAllocs = allocations ?? [];
         var validNodeIndices = rawNodes.Select(n => n.NodeIndex).ToHashSet();

@@ -69,8 +69,12 @@ internal static class HostUiHelpers
         };
     }
 
-    internal static string DisplayRate(NetworkThroughputReading? reading) =>
-        reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "--";
+    internal static string DisplayRate(NetworkThroughputReading? reading, bool blankWhileWarming = false) =>
+        reading is { Sample.IsValid: true, Throughput: { } rate }
+            ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec)
+            : blankWhileWarming && (reading == null || reading.Sample.State is PerformanceSampleState.NotSampled or PerformanceSampleState.WarmingUp)
+                ? string.Empty
+                : "--";
 
     internal static string AddressText(SwitchUpstreamAdapter nic, bool all = false)
     {

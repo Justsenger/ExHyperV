@@ -204,21 +204,21 @@ internal sealed record HostInventorySnapshot
     public Architecture Arch { get; init; }
     public int LogicalProcessorCount { get; init; } = Math.Max(1, Environment.ProcessorCount);
     public double? TotalMemoryGiB { get; init; }
+    public HostMemoryUsage? InitialMemory { get; init; }
+    public IReadOnlyList<HostSystemInfoService.HostMemoryNodeUsage>? InitialMemoryNodes { get; init; }
     public string MemoryDisplaySpec { get; init; } = string.Empty;
     public bool CpuVirtOk { get; init; }
     public bool GpuPvSupported { get; init; }
     public bool IommuOk { get; init; }
+    public HostIommuReason IommuReason { get; init; }
     public HostIovState? IovState { get; init; }
     public string? IovReadError { get; init; }
-    public bool IovRestartPending { get; init; }
+    public HostIovPendingKind IovPending { get; init; }
     public HyperVEnvironmentStatus? Diagnostics { get; init; }
     public HyperVSchedulerType RunningScheduler { get; init; } = HyperVSchedulerType.NotRunning;
     public HyperVSchedulerType ConfiguredScheduler { get; init; } = HyperVSchedulerType.Unreadable;
     public HyperVHostSettings? HostSettings { get; init; }
     public bool? NumaSpanningEnabled { get; init; }
-    public bool? VolumeAutoMountEnabled { get; init; }
-    public bool? NativeNvmeEnabled { get; init; }
-    public bool NativeNvmeSupported { get; init; }
     public bool? GpuRestrictionsRelaxed { get; init; }
     public bool? MultiPlaneOverlayEnabled { get; init; }
     public bool HardwareGpuSchedulingSupported { get; init; }
@@ -232,6 +232,7 @@ internal sealed record HostInventorySnapshot
 
 internal sealed class HostLiveSample
 {
+    public bool HasDeviceTelemetry { get; init; }
     public double? CpuPercent { get; init; }
     public double? CpuFreqGHz { get; init; }
     public HostCpuThreadReport? CpuReport { get; init; }

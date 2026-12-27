@@ -48,12 +48,16 @@ internal sealed partial class HostOverviewView : UserControl
     private HostInventorySnapshot? currentInventory;
     private HostLiveSample? lastProcessorSample;
     private HostLiveSample? lastDeviceSample;
+    private bool hasDeviceTelemetrySample;
+    private int cpuWarmupSamples;
+    private bool lastActiveSectionReady;
     private HostOverviewSection activeSection = HostOverviewSection.Env;
     private bool isFullscreen;
 
     public event Func<Task>? InventoryRefreshRequested;
     internal event Action<HostOverviewSection>? SectionChanged;
     internal event Action<bool>? FullscreenChanged;
+    internal event Action? ActiveSectionReadinessChanged;
 
     public HostOverviewView()
     {
@@ -152,6 +156,45 @@ internal sealed partial class HostOverviewView : UserControl
     public bool RequiresTelemetry => activeSection != HostOverviewSection.Env;
     internal bool IsNetworkInteractionActive => networkView?.IsInteractionOrMutationActive == true;
 
+    private bool HasCpuReady
+    {
+        get
+        {
+            if (currentInventory?.HasSlices(HostInventorySlices.Compute) != true) return false;
+            var state = lastProcessorSample?.CpuReport?.Sample.State;
+            if (state == null || state == PerformanceSampleState.NotSampled) return false;
+            return state != PerformanceSampleState.WarmingUp || cpuWarmupSamples >= 3;
+        }
+    }
+
+    private bool HasMemoryReady =>
+        currentInventory?.HasSlices(HostInventorySlices.Compute) == true &&
+        (lastProcessorSample?.MemoryNodes is { Count: > 0 } ||
+         lastProcessorSample?.Memory is { TotalGiB: > 0 } ||
+         currentInventory.InitialMemoryNodes is { Count: > 0 } ||
+         currentInventory.InitialMemory is { TotalGiB: > 0 });
+
+    private bool HasAcceleratorReady(GpuDeviceKind kind)
+    {
+        if (currentInventory?.HasSlices(HostInventorySlices.Gpu) != true) return false;
+        bool hasDevices = currentInventory.Gpus.Any(g => kind == GpuDeviceKind.Npu
+            ? g.DeviceKind == GpuDeviceKind.Npu
+            : g.DeviceKind != GpuDeviceKind.Npu);
+        return !hasDevices || hasDeviceTelemetrySample;
+    }
+
+    internal bool IsActiveSectionReady => activeSection switch
+    {
+        HostOverviewSection.Env => currentInventory?.HasSlices(HostInventorySlices.Environment) == true,
+        HostOverviewSection.Cpu => HasCpuReady,
+        HostOverviewSection.Memory => HasMemoryReady,
+        HostOverviewSection.Gpu => HasAcceleratorReady(GpuDeviceKind.Gpu),
+        HostOverviewSection.Npu => HasAcceleratorReady(GpuDeviceKind.Npu),
+        HostOverviewSection.Storage => currentInventory?.HasSlices(HostInventorySlices.Storage) == true,
+        HostOverviewSection.Network => currentInventory?.Network != null,
+        _ => true
+    };
+
     public HostInventorySlices RequiredSlices => activeSection switch
     {
         HostOverviewSection.Env => HostInventorySlices.Environment,
@@ -208,6 +251,7 @@ internal sealed partial class HostOverviewView : UserControl
 #endif
 
     public void ExitFullscreen() => networkView?.SetFullscreen(false);
+    internal bool TryInvokeNetworkWireHistory(bool isRedo) => networkView?.TryInvokeWireHistory(isRedo) == true;
 
     public void ApplyInventory(HostInventorySnapshot snapshot)
     {
@@ -238,17 +282,26 @@ internal sealed partial class HostOverviewView : UserControl
     public void ApplyProcessorAndMemory(HostLiveSample sample)
     {
         lastProcessorSample = sample;
+        if (sample.CpuReport?.Sample.State == PerformanceSampleState.WarmingUp)
+            cpuWarmupSamples++;
+        else if (sample.CpuReport != null)
+            cpuWarmupSamples = 0;
         int lpCount = currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount);
         cpuView?.UpdateReport(sample.CpuReport, lpCount);
         memView?.UpdateTelemetry(currentInventory, MergeLatestSample());
+        if (activeSection == HostOverviewSection.Cpu && (cpuView == null || cpuView.Visibility != Visibility.Visible) ||
+            activeSection == HostOverviewSection.Memory && (memView == null || memView.Visibility != Visibility.Visible))
+            ShowActiveSection();
     }
 
     public void ApplyDeviceSample(HostLiveSample sample)
     {
+        if (sample.HasDeviceTelemetry) hasDeviceTelemetrySample = true;
         lastDeviceSample = lastDeviceSample == null
             ? sample
             : new HostLiveSample
             {
+                HasDeviceTelemetry = sample.HasDeviceTelemetry || lastDeviceSample.HasDeviceTelemetry,
                 CpuPercent = sample.CpuPercent ?? lastDeviceSample.CpuPercent,
                 CpuFreqGHz = sample.CpuFreqGHz ?? lastDeviceSample.CpuFreqGHz,
                 CpuReport = sample.CpuReport ?? lastDeviceSample.CpuReport,
@@ -268,6 +321,9 @@ internal sealed partial class HostOverviewView : UserControl
             cpuView?.UpdateRunningVms(sample.RunningVms);
         if (sample.VmSummary != null)
             memView?.UpdateTelemetry(currentInventory, merged);
+        if (activeSection == HostOverviewSection.Gpu && (gpuView == null || gpuView.Visibility != Visibility.Visible) ||
+            activeSection == HostOverviewSection.Npu && (npuView == null || npuView.Visibility != Visibility.Visible))
+            ShowActiveSection();
         if (activeSection == HostOverviewSection.Gpu) gpuView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Npu) npuView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Storage) storageView?.UpdateTelemetry(currentInventory, merged);
@@ -291,6 +347,7 @@ internal sealed partial class HostOverviewView : UserControl
         if (lastProcessorSample == null) return lastDeviceSample;
         return new HostLiveSample
         {
+            HasDeviceTelemetry = lastDeviceSample.HasDeviceTelemetry,
             CpuPercent = lastProcessorSample.CpuPercent,
             CpuFreqGHz = lastDeviceSample.CpuFreqGHz,
             CpuReport = lastProcessorSample.CpuReport,
@@ -311,13 +368,16 @@ internal sealed partial class HostOverviewView : UserControl
     {
         var merged = MergeLatestSample();
         bool hasEnv = currentInventory?.HasSlices(HostInventorySlices.Environment) == true;
-        bool hasGpu = currentInventory?.HasSlices(HostInventorySlices.Gpu) == true;
+        bool hasCpu = HasCpuReady;
+        bool hasMem = HasMemoryReady;
+        bool hasGpu = HasAcceleratorReady(GpuDeviceKind.Gpu);
+        bool hasNpu = HasAcceleratorReady(GpuDeviceKind.Npu);
         bool hasStorage = currentInventory?.HasSlices(HostInventorySlices.Storage) == true;
         bool hasNetwork = currentInventory?.Network != null;
 
         switch (activeSection)
         {
-            case HostOverviewSection.Cpu when cpuView == null:
+            case HostOverviewSection.Cpu when cpuView == null && hasCpu:
                 cpuView = new HostCpuThreadMatrixView();
                 cpuView.InitializeTopology(currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
                 if (merged?.RunningVms != null)
@@ -327,7 +387,7 @@ internal sealed partial class HostOverviewView : UserControl
                 rightHost.Children.Add(cpuView);
                 break;
 
-            case HostOverviewSection.Memory when memView == null:
+            case HostOverviewSection.Memory when memView == null && hasMem:
                 memView = new HostMemoryRingView();
                 memView.UpdateTelemetry(currentInventory, merged);
                 rightHost.Children.Add(memView);
@@ -339,7 +399,7 @@ internal sealed partial class HostOverviewView : UserControl
                 rightHost.Children.Add(gpuView);
                 break;
 
-            case HostOverviewSection.Npu when npuView == null && hasGpu:
+            case HostOverviewSection.Npu when npuView == null && hasNpu:
                 npuView = new HostGpuOverviewView(GpuDeviceKind.Npu);
                 npuView.UpdateTelemetry(currentInventory, merged);
                 rightHost.Children.Add(npuView);
@@ -376,25 +436,32 @@ internal sealed partial class HostOverviewView : UserControl
         }
 
         envView.Visibility = activeSection == HostOverviewSection.Env && hasEnv ? Visibility.Visible : Visibility.Collapsed;
-        if (cpuView != null) cpuView.Visibility = activeSection == HostOverviewSection.Cpu ? Visibility.Visible : Visibility.Collapsed;
-        if (memView != null) memView.Visibility = activeSection == HostOverviewSection.Memory ? Visibility.Visible : Visibility.Collapsed;
+        if (cpuView != null) cpuView.Visibility = activeSection == HostOverviewSection.Cpu && hasCpu ? Visibility.Visible : Visibility.Collapsed;
+        if (memView != null) memView.Visibility = activeSection == HostOverviewSection.Memory && hasMem ? Visibility.Visible : Visibility.Collapsed;
         if (gpuView != null) gpuView.Visibility = activeSection == HostOverviewSection.Gpu && hasGpu ? Visibility.Visible : Visibility.Collapsed;
-        if (npuView != null) npuView.Visibility = activeSection == HostOverviewSection.Npu && hasGpu ? Visibility.Visible : Visibility.Collapsed;
+        if (npuView != null) npuView.Visibility = activeSection == HostOverviewSection.Npu && hasNpu ? Visibility.Visible : Visibility.Collapsed;
         if (storageView != null) storageView.Visibility = activeSection == HostOverviewSection.Storage && hasStorage ? Visibility.Visible : Visibility.Collapsed;
         if (networkView != null) networkView.Visibility = activeSection == HostOverviewSection.Network && hasNetwork ? Visibility.Visible : Visibility.Collapsed;
         UpdateRootMargin();
 
         // Re-sync layout & latest telemetry for cached subviews immediately when switched into view.
         if (activeSection == HostOverviewSection.Gpu && hasGpu) gpuView?.UpdateTelemetry(currentInventory, merged);
-        else if (activeSection == HostOverviewSection.Npu && hasGpu) npuView?.UpdateTelemetry(currentInventory, merged);
+        else if (activeSection == HostOverviewSection.Npu && hasNpu) npuView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Storage && hasStorage) storageView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Network && hasNetwork) networkView?.UpdateTelemetry(currentInventory, merged);
-        else if (activeSection == HostOverviewSection.Memory) memView?.UpdateTelemetry(currentInventory, merged);
-        else if (activeSection == HostOverviewSection.Cpu)
+        else if (activeSection == HostOverviewSection.Memory && hasMem) memView?.UpdateTelemetry(currentInventory, merged);
+        else if (activeSection == HostOverviewSection.Cpu && hasCpu)
         {
             if (merged?.RunningVms != null) cpuView?.UpdateRunningVms(merged.RunningVms);
             if (lastProcessorSample != null)
                 cpuView?.UpdateReport(lastProcessorSample.CpuReport, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
+        }
+
+        bool ready = IsActiveSectionReady;
+        if (ready != lastActiveSectionReady)
+        {
+            lastActiveSectionReady = ready;
+            ActiveSectionReadinessChanged?.Invoke();
         }
     }
 

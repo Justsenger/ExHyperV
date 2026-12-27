@@ -10,6 +10,7 @@ using ExHyperV.App.Backend.Local;
 using ExHyperV.App.Backend;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Shell;
+using ExHyperV.App.UI.Pages.Host;
 using ExHyperV.App.UI.Pages.VirtualMachines;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
@@ -52,6 +53,7 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     private MainWindow? window;
     private SingleInstanceCoordinator? singleInstance;
+    private readonly CancellationTokenSource lifetimeCts = new();
     private AppearanceSettings settings;
     private readonly ConsoleIpcClient ipcClient;
     private int shutdownRequested;
@@ -134,11 +136,19 @@ public partial class App : Microsoft.UI.Xaml.Application
         if (!isDebugSnapshot)
         {
             if (!TryAcquirePrimaryInstance(silentLogin, isConsoleLaunch ? consoleLaunchRequest : null)) { Shutdown(); return; }
-            if (!silentLogin) PerfCounterWarmup.Start();
+            if (!silentLogin)
+            {
+                PerfCounterWarmup.Start();
+                StartHostEnvironmentWarmup();
+            }
         }
 #else
         if (!TryAcquirePrimaryInstance(silentLogin, isConsoleLaunch ? consoleLaunchRequest : null)) { Shutdown(); return; }
-        if (!silentLogin) PerfCounterWarmup.Start();
+        if (!silentLogin)
+        {
+            PerfCounterWarmup.Start();
+            StartHostEnvironmentWarmup();
+        }
 #endif
         Appearance = new AppAppearance(settings);
 #if DEBUG
@@ -180,6 +190,9 @@ public partial class App : Microsoft.UI.Xaml.Application
     }
 
     internal void MarkMainWindowShown() => mainWindowEverShown = true;
+
+    internal void StartHostEnvironmentWarmup() =>
+        HostTelemetrySampler.PrewarmEnvironment(lifetimeCts.Token);
 
     internal void ShowMainWindow() => window?.RestoreFromActivation();
 
@@ -374,6 +387,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         };
         watchdog.Start();
         ConsoleWindow.AllWindowsClosed -= OnShortcutHostIdleCheck;
+        try { lifetimeCts.Cancel(); lifetimeCts.Dispose(); } catch (Exception) { }
         ReleaseSingleInstance();
         WindowsInstallCoordinator.Shutdown();
         try { AppBackend.Current.Extensions.Dispose(); } catch (Exception) { }
@@ -388,5 +402,5 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int MessageBoxW(nint hWnd, string text, string caption, uint type);
+    private static partial int MessageBoxW(nint hwnd, string text, string caption, uint type);
 }

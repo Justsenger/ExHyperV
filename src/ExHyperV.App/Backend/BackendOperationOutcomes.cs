@@ -34,9 +34,3 @@ internal sealed record CpuAffinitySaveOutcome(
     Guid? RetainedGroupId,
     CpuAffinityService.PreferenceStatus SavedPreferenceStatus,
     string? SavedPreferenceIssue);
-
-internal sealed record VmPcieChangeOutcome(bool Cancelled, BackendResult Response)
-{
-    internal bool Success => !Cancelled && Response.Success;
-    internal string Error => Response.Error;
-}
