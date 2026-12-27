@@ -74,8 +74,7 @@ internal static class AppVectorIcons
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (foreground != null)
-            icon.Foreground = foreground;
+        icon.Foreground = foreground ?? ThemeHelper.ThemeBrush(icon, "TextFillColorPrimaryBrush");
         return icon;
     }
 }

@@ -72,7 +72,11 @@ internal sealed class AppAppearance
             background = systemColors.GetColorValue(UIColorType.Background);
             accent = foreground;
         }
-        Color onAccent = highContrast ? background : ThemeHelper.ContrastingForeground(accent);
+        Color onAccent = highContrast
+            ? background
+            : (!dark && ThemeHelper.Contrast(accent, Microsoft.UI.Colors.White) >= 4.5)
+                ? Microsoft.UI.Colors.White
+                : ThemeHelper.ContrastingForeground(accent);
         Color header = Settings.AccentEnabled || highContrast ? accent : Rgb(dark ? 57 : 233);
         Color onHeader = Settings.AccentEnabled || highContrast ? onAccent : foreground;
         Color textAccent = accent;
@@ -80,9 +84,10 @@ internal sealed class AppAppearance
         for (int i = 0; i < 12 && ThemeHelper.Contrast(textAccent, background) < 4.5; i++)
             textAccent = ThemeHelper.Mix(textAccent, foreground, .18);
 
+        Color stateTarget = dark ? background : foreground;
         SetBrush("AccentFillColorDefaultBrush", accent);
-        SetBrush("AccentFillColorSecondaryBrush", ThemeHelper.StateColor(accent, background, .10, onAccent));
-        SetBrush("AccentFillColorTertiaryBrush", ThemeHelper.StateColor(accent, background, .20, onAccent));
+        SetBrush("AccentFillColorSecondaryBrush", ThemeHelper.StateColor(accent, stateTarget, .10, onAccent));
+        SetBrush("AccentFillColorTertiaryBrush", ThemeHelper.StateColor(accent, stateTarget, .20, onAccent));
         SetBrush("TextOnAccentFillColorPrimaryBrush", onAccent);
         SetBrush("TextOnAccentFillColorSecondaryBrush", onAccent);
         SetBrush("TextOnAccentFillColorSelectedTextBrush", onAccent);
@@ -97,7 +102,7 @@ internal sealed class AppAppearance
         SetBrush("VmGpuChartFillBrush", textAccent, .4);
         SetBrush("VmHeaderCheckedBrush", header);
         SetBrush("VmHeaderCheckedHoverBrush", ThemeHelper.StateColor(header, foreground, .07, onHeader));
-        SetBrush("VmHeaderCheckedPressedBrush", ThemeHelper.StateColor(header, background, .15, onHeader));
+        SetBrush("VmHeaderCheckedPressedBrush", ThemeHelper.StateColor(header, stateTarget, .15, onHeader));
         SetBrush("VmHeaderForegroundBrush", onHeader);
 
         // These WinUI control aliases are StaticResources in the built-in dictionary.

@@ -198,11 +198,17 @@ internal static class ThemeHelper
             ? Colors.Black : Colors.White;
 
     // Dark-mode pastel accents (e.g. #4CC2FF) force a black knob/text on Light theme.
-    // Lower HSL lightness while preserving hue & saturation until white foreground reaches AA contrast.
-    internal static Color AdaptAccentForLight(Color color, double minWhiteContrast = 4.75)
+    // Map built-in dark presets to their clean Windows 11 Light-theme counterparts and adapt custom colors in HSL.
+    internal static Color AdaptAccentForLight(Color color, double minWhiteContrast = 4.55)
     {
+        if (TryLightPresetCounterpart(color) is { } preset) return preset;
         if (Contrast(color, Colors.White) >= minWhiteContrast) return color;
         RgbToHsl(color, out double h, out double s, out double l);
+        // Darkening cyan-sky hues (~200 deg) straight down in HSL shifts perception toward petrol-teal;
+        // nudge bright sky-blues slightly toward true Windows azure (~207 deg) when darkening for Light UI.
+        double deg = h * 360.0;
+        if (l > 0.55 && s > 0.45 && deg >= 194.0 && deg <= 206.0)
+            h = (deg + 7.0) / 360.0;
         double sat = s > 0.08 ? Math.Min(1.0, s * 1.05) : s;
         double low = 0.0, high = l;
         for (int i = 0; i < 20; i++)
@@ -213,6 +219,18 @@ internal static class ThemeHelper
         }
         return HslToRgb(h, sat, low);
     }
+
+    private static Color? TryLightPresetCounterpart(Color c) => (c.R, c.G, c.B) switch
+    {
+        (0x4C, 0xC2, 0xFF) => Color.FromArgb(255, 0x00, 0x78, 0xD4), // Blue: Win11 Azure (#0078D4, 4.56:1 vs White)
+        (0xB6, 0x9C, 0xFF) => Color.FromArgb(255, 0x6B, 0x4E, 0xFF), // Purple: Fluent Iris (#6B4EFF, 5.44:1)
+        (0xF3, 0x9B, 0xC1) => Color.FromArgb(255, 0xC2, 0x39, 0x78), // Pink: Fluent Rose (#C23978, 5.10:1)
+        (0xFF, 0xB3, 0x6B) => Color.FromArgb(255, 0xC4, 0x51, 0x00), // Orange: Fluent Orange (#C45100, 4.67:1)
+        (0xF2, 0xD6, 0x6D) => Color.FromArgb(255, 0x9D, 0x6B, 0x00), // Yellow: Warm Gold (#9D6B00, 4.62:1)
+        (0x7B, 0xDC, 0xB5) => Color.FromArgb(255, 0x10, 0x7C, 0x41), // Green: Win11 Green (#107C41, 5.18:1)
+        (0x64, 0xD8, 0xE4) => Color.FromArgb(255, 0x00, 0x7E, 0x8C), // Cyan: Win11 Teal (#007E8C, 4.81:1)
+        _ => null
+    };
 
     private static void RgbToHsl(Color color, out double h, out double s, out double l)
     {

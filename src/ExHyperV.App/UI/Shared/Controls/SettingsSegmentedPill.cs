@@ -244,6 +244,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
         thumb.BorderThickness = thumbActive ? new Thickness(0) : new Thickness(1);
         thumb.Opacity = thumbActive ? 1.0 : 0.55;
 
+        bool isLight = ActualTheme == ElementTheme.Light;
         foreach (var item in items)
         {
             bool effectiveEnabled = activeControl && item.Enabled;
@@ -253,7 +254,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
             item.Text.Foreground = !effectiveEnabled
                 ? (active ? secondaryFg : disabledFg)
                 : active ? activeFg
-                : item.IsHovered ? primaryFg : secondaryFg;
+                : (isLight || item.IsHovered) ? primaryFg : secondaryFg;
             item.Text.FontWeight = FontWeights.Normal;
         }
     }
