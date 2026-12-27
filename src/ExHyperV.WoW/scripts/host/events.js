@@ -637,7 +637,9 @@ export function initHostPage(options = {}) {
       }
     });
     document.addEventListener('keydown', (e) => {
-      const target = /** @type {HTMLElement | null} */ (e.target instanceof HTMLElement ? e.target : null);
+      const target = /** @type {HTMLElement | null} */ (
+        typeof HTMLElement !== 'undefined' && e.target instanceof HTMLElement ? e.target : null
+      );
       const isTextInput = Boolean(
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
       );
