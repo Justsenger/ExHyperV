@@ -79,6 +79,15 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     protected override bool HasPendingEdits =>
         !string.Equals(resolution.Text.Trim(), appliedResolutionText, StringComparison.Ordinal);
 
+    internal override bool HasUnsavedDraft => HasPendingEdits;
+    internal override bool CanApplyUnsavedDraft => !IsBusy && !IsStopped && applyResolution.IsEnabled;
+    internal override async Task<bool> TryApplyUnsavedDraftAsync()
+    {
+        if (!CanApplyUnsavedDraft) return false;
+        await SubmitResolutionAsync();
+        return !HasUnsavedDraft;
+    }
+
     protected override bool CanRevalidateOnFocus => !HasPendingEdits;
 
     private readonly Section activeSection;

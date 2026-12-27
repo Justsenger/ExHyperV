@@ -57,6 +57,14 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     internal bool IsDirtyForSync => HasPendingEdits;
 
     protected override bool HasPendingEdits => dragPointer != null || HasUnknownOperation(VmId) || revert.IsEnabled;
+    internal override bool HasUnsavedDraft => revert.IsEnabled;
+    internal override bool CanApplyUnsavedDraft => !IsBusy && !IsStopped && save.IsEnabled;
+    internal override async Task<bool> TryApplyUnsavedDraftAsync()
+    {
+        if (!CanApplyUnsavedDraft) return false;
+        await RunAsync(SaveAsync);
+        return !HasUnsavedDraft;
+    }
     protected override bool CanRevalidate => !HasPendingEdits;
     protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Affinity);
     protected override bool CanRevalidateOnFocus => !HasPendingEdits;

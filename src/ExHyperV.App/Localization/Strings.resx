@@ -4253,6 +4253,11 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="VmList_ConfirmPurge" xml:space="preserve"><value>Delete permanently</value></data>
   <data name="VmList_InspectingFiles" xml:space="preserve"><value>Inspecting associated disks and config files…</value></data>
   <data name="VmList_NoFiles" xml:space="preserve"><value>No dedicated disk or config files found to delete</value></data>
+  <data name="VmList_RetainedDisksHeader" xml:space="preserve"><value>Retained shared or parent disks (not deleted)</value></data>
+  <data name="Settings_UnsavedTitle" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Settings_UnsavedMessage" xml:space="preserve"><value>This page has unapplied changes. Apply them before leaving, or discard them?</value></data>
+  <data name="Settings_UnsavedApply" xml:space="preserve"><value>Apply and continue</value></data>
+  <data name="Settings_UnsavedDiscard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="VmList_DeleteFailed" xml:space="preserve"><value>Cannot delete virtual machine “{0}”</value></data>
   <data name="VmList_EmptyHint" xml:space="preserve"><value>No VMs yet, click + in the top-left corner to add one!</value></data>
   <data name="VmList_DefaultGroup" xml:space="preserve"><value>New group {0}</value></data>
@@ -4380,7 +4385,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Host_Net_Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Host_Net_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Host_Net_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Host_Net_ModeIsolatedShort" xml:space="preserve"><value>Internal</value></data>
+  <data name="Host_Net_ModeIsolatedShort" xml:space="preserve"><value>Private</value></data>
   <data name="Host_Net_SocketVmTip" xml:space="preserve"><value>Drag to connect or switch, drop on canvas to disconnect</value></data>
   <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>Drag to connect to a VM adapter or Host OS</value></data>
   <data name="Host_Net_SocketSwInTip" xml:space="preserve"><value>Drag to rebind upstream physical NIC</value></data>

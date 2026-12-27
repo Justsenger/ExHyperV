@@ -139,7 +139,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u4EBA\u4F53\u5B66\u8F93\u5165\u8BBE\u5907": "HID",
   "\u4EC5 E \u6838": "E-cores only",
   "\u4EC5 P \u6838": "P-cores only",
-  "\u4EC5\u5185\u7F51": "Internal",
+  "\u4EC5\u5185\u7F51": "Private",
   "\u4EC5\u5BF9\u6302\u8F7D\u5230\u865A\u62DF SCSI \u63A7\u5236\u5668\u7684\u7269\u7406\u76F4\u901A\u78C1\u76D8\u751F\u6548\uFF0C\u5BF9\u666E\u901A VHDX \u865A\u62DF\u78C1\u76D8\u548C PCIe \u8BBE\u5907\u76F4\u901A\u65E0\u6548\u3002\u5173\u95ED\u547D\u4EE4\u8FC7\u6EE4\u540E\uFF0C\u53EF\u4F9B\u865A\u62DF\u673A\u8BFB\u53D6 SMART \u4FE1\u606F\u6216\u4F7F\u7528\u9635\u5217\u7B49\u5B58\u50A8\u7BA1\u7406\u5DE5\u5177\uFF0C\u5E73\u65F6\u5EFA\u8BAE\u4FDD\u6301\u5173\u95ED\u3002": "Applies only to physical pass-through disks attached to a virtual SCSI controller, not VHDX virtual disks or PCIe pass-through. Disabling command filtering allows the guest to read SMART data or use storage management tools. Keep this off unless needed.",
   "\u4EC5\u652F\u6301 Windows": "Windows only",
   "\u4EC5\u652F\u6301 Windows Build 19041 \u53CA\u4EE5\u4E0A\u7CFB\u7EDF": "Requires Windows Build 19041 or later",

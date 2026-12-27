@@ -145,7 +145,7 @@ public sealed partial class VmDashboardView
         PageTabs.SetIcons(
             new("\uE9D9"),
             new("\uF58E", Rotation: 90),
-            new("\uEEA0"),
+            new(AppFonts.MemoryGlyph),
             new("\uF0E2"),
             new("\uE1DF", AppFonts.FluentSystemName),
             new("\uEC7A"));
@@ -209,6 +209,9 @@ public sealed partial class VmDashboardView
         bool accepted = false;
         try
         {
+            if (!await ConfirmLeaveUnsavedDraftAsync()
+                || version != selectionVersion || !ReferenceEquals(vm, current))
+                return;
             if (!await TryCloseSettingsAsync(keepSettingsAreaVisible: index > 0 && activeTopKey != "overview")
                 || version != selectionVersion || !ReferenceEquals(vm, current))
                 return;
@@ -294,6 +297,12 @@ public sealed partial class VmDashboardView
         int version = selectionVersion;
         try
         {
+            if (!await ConfirmLeaveUnsavedDraftAsync()
+                || version != selectionVersion || !ReferenceEquals(vm, current))
+            {
+                RevertActiveSubSelection();
+                return;
+            }
             if (activeTopKey is "devices" or "advanced" && !IsExtensionDevice(subKey) && !IsExtensionDevice(activeDeviceSubKey))
             {
                 if (version != selectionVersion || !ReferenceEquals(vm, current)) return;
@@ -945,6 +954,46 @@ public sealed partial class VmDashboardView
         StopDeviceAccess();
         activeTopKey = "overview";
         UpdateSettingsAreaLayout();
+    }
+
+    private VmSettingsView? GetActiveUnsavedSettingsView()
+    {
+        if (sectionedSettings is { HasUnsavedDraft: true })
+            return sectionedSettings;
+        if (activeSubView?.View is { HasUnsavedDraft: true } subView)
+            return subView;
+        if (SettingsHost.Content is VmSettingsView hosted && hosted.HasUnsavedDraft)
+            return hosted;
+        return null;
+    }
+
+    internal async Task<bool> ConfirmLeaveUnsavedDraftAsync()
+    {
+        var dirty = GetActiveUnsavedSettingsView();
+        if (dirty == null || XamlRoot is not { } xamlRoot)
+            return true;
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = xamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = L10n.Get("Settings_UnsavedTitle"),
+            Content = L10n.Get("Settings_UnsavedBody"),
+            SecondaryButtonText = L10n.Get("Settings_UnsavedDiscard"),
+            CloseButtonText = L10n.Get("Common_Cancel"),
+            DefaultButton = dirty.CanApplyUnsavedDraft ? ContentDialogButton.Primary : ContentDialogButton.Close
+        };
+        if (dirty.CanApplyUnsavedDraft)
+            dialog.PrimaryButtonText = L10n.Get("Settings_UnsavedApply");
+
+        ContentDialogResult choice;
+        _activeConfirmationDialog = dialog;
+        try { choice = await dialog.ShowAsync(); }
+        finally { if (ReferenceEquals(_activeConfirmationDialog, dialog)) _activeConfirmationDialog = null; }
+
+        if (choice == ContentDialogResult.Primary)
+            return await dirty.TryApplyUnsavedDraftAsync();
+        return choice == ContentDialogResult.Secondary;
     }
 
     public async Task<bool> TryCloseSettingsAsync(bool keepSettingsAreaVisible = false)

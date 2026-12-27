@@ -33,6 +33,34 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
     protected override bool HasPendingEdits =>
         uncertain || fields.Any(f => f.Editor.HasPendingEdit) || (affinityView != null && affinityView.IsDirtyForSync);
 
+    internal override bool HasUnsavedDraft =>
+        fields.Any(f => f.Editor.HasPendingEdit) || (affinityView != null && affinityView.HasUnsavedDraft);
+
+    internal override bool CanApplyUnsavedDraft =>
+        !IsBusy && !IsStopped && snapshot != null && !uncertain
+        && !fields.Any(f => f.Editor.HasPendingEdit && f.Editor.InvalidNumber)
+        && (affinityView == null || !affinityView.HasUnsavedDraft || affinityView.CanApplyUnsavedDraft);
+
+    internal override async Task<bool> TryApplyUnsavedDraftAsync()
+    {
+        if (!CanApplyUnsavedDraft) return false;
+        var dirtyFields = fields.Select(f => f.Editor).Where(f => f.HasPendingEdit).ToArray();
+        if (dirtyFields.Length > 0)
+        {
+            await RunAsync(async () =>
+            {
+                if (await ApplyAsync(dirtyFields))
+                    ShowAppliedToast(L10n.Get("Cpu_Applied"));
+            });
+            if (fields.Any(f => f.Editor.HasPendingEdit)) return false;
+        }
+        if (affinityView is { HasUnsavedDraft: true })
+        {
+            if (!await affinityView.TryApplyUnsavedDraftAsync()) return false;
+        }
+        return !HasUnsavedDraft;
+    }
+
     private bool showingAffinity;
     protected override bool CanRevalidate => !HasPendingEdits;
     protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Processor)

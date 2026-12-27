@@ -25,6 +25,10 @@ public partial class App : Microsoft.UI.Xaml.Application
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void SetResourceDirectory()
     {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+        {
+            ShowUnsupportedOsAndExit();
+        }
         // MRT must resolve resources.pri and ms-appx URIs in the extracted bundle.
         Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
         Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY_PID",
@@ -32,11 +36,26 @@ public partial class App : Microsoft.UI.Xaml.Application
         ConsoleAppShortcutService.InitializeHostProcessAppUserModelId();
     }
 
+    private static void ShowUnsupportedOsAndExit()
+    {
+        bool isZh = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
+            .Equals("zh", StringComparison.OrdinalIgnoreCase);
+        string message = isZh
+            ? "ExHyperV 桌面端需要 Windows 10 1809（内部版本 17763）或更高版本，当前系统版本不受支持。"
+            : "ExHyperV requires Windows 10 version 1809 (Build 17763) or later. The current Windows version is not supported.";
+        if (Environment.UserInteractive)
+        {
+            _ = MessageBoxW(0, message, "ExHyperV", 0x00000010u);
+        }
+        _ = TerminateProcess((nint)(-1), 1);
+    }
+
     private MainWindow? window;
     private SingleInstanceCoordinator? singleInstance;
     private AppearanceSettings settings;
     private readonly ConsoleIpcClient ipcClient;
     private int shutdownRequested;
+    private int earlyShutdownWatchdogArmed;
     private bool launchedSilentlyForShortcut;
     private bool mainWindowEverShown;
     private bool shortcutTrayAvailable;
@@ -321,6 +340,21 @@ public partial class App : Microsoft.UI.Xaml.Application
         AttachSingleInstanceListener();
     }
 
+    internal void ArmEarlyShutdownWatchdog()
+    {
+        if (Interlocked.Exchange(ref earlyShutdownWatchdogArmed, 1) != 0) return;
+        var watchdog = new Thread(() =>
+        {
+            Thread.Sleep(2500);
+            TerminateProcess((nint)(-1), 0);
+        })
+        {
+            IsBackground = true,
+            Name = "ExHyperV early shutdown guard"
+        };
+        watchdog.Start();
+    }
+
     internal void Shutdown()
     {
         if (Interlocked.Exchange(ref shutdownRequested, 1) != 0) return;
@@ -347,4 +381,8 @@ public partial class App : Microsoft.UI.Xaml.Application
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")]
     private static partial int TerminateProcess(nint process, uint exitCode);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBoxW(nint hWnd, string text, string caption, uint type);
 }

@@ -561,6 +561,7 @@ public sealed partial class MainWindow : Window
                 });
             ((App)Application.Current).ReleaseSingleInstance();
             AppWindow.Hide();
+            ((App)Application.Current).ArmEarlyShutdownWatchdog();
             await Task.WhenAll(active.Select(page => page.StopAsync()));
             await Task.WhenAll(hostPages.Select(page => page.StopAsync()));
             await ConsoleWindow.CloseAllAsync();

@@ -51,6 +51,43 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     protected override bool HasPendingEdits =>
         uncertain || fields.Any(f => f.HasPendingEdit) || mmioFields.Any(f => f.HasPendingEdit);
 
+    internal override bool HasUnsavedDraft =>
+        fields.Any(f => f.HasPendingEdit) || mmioFields.Any(f => f.HasPendingEdit);
+
+    internal override bool CanApplyUnsavedDraft =>
+        !IsBusy && !IsStopped && !uncertain
+        && (!fields.Any(f => f.HasPendingEdit) || (snapshot != null
+            && !fields.Any(f => f.HasPendingEdit && (f.InvalidNumber || IsLiveMaximumDecrease(f)))
+            && !NeedsAlignmentConfirmation(fields.Where(f => f.HasPendingEdit).ToArray())))
+        && (!mmioFields.Any(f => f.HasPendingEdit) || (mmioSnapshot != null
+            && !mmioFields.Any(f => f.HasPendingEdit && f.InvalidNumber)));
+
+    internal override async Task<bool> TryApplyUnsavedDraftAsync()
+    {
+        if (!CanApplyUnsavedDraft) return false;
+        var dirtyMem = fields.Where(f => f.HasPendingEdit).ToArray();
+        if (dirtyMem.Length > 0)
+        {
+            await RunAsync(async () =>
+            {
+                if (await ApplyMemoryAsync(dirtyMem))
+                    ShowAppliedToast();
+            });
+            if (fields.Any(f => f.HasPendingEdit)) return false;
+        }
+        var dirtyMmio = mmioFields.Where(f => f.HasPendingEdit).ToArray();
+        if (dirtyMmio.Length > 0)
+        {
+            await RunAsync(async () =>
+            {
+                if (await ApplyMmioAsync(dirtyMmio))
+                    ShowAppliedToast();
+            });
+            if (mmioFields.Any(f => f.HasPendingEdit)) return false;
+        }
+        return !HasUnsavedDraft;
+    }
+
     protected override bool CanRevalidate => !HasPendingEdits;
     protected override bool FormNeedsRefresh => !SettingsCache.IsFresh(VmId, VmSettingsCache.Memory)
         || !SettingsCache.IsFresh(VmId, VmSettingsCache.Mmio)

@@ -316,10 +316,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         };
     }
 
-    internal Task PrepareCloseAsync() =>
-        stopSettings == null && closingSettings is not { IsCompleted: false }
-            ? Task.CompletedTask
-            : CloseSettings();
+    internal async Task PrepareCloseAsync()
+    {
+        if (!await ConfirmLeaveUnsavedDraftAsync())
+            throw new OperationCanceledException();
+        if (stopSettings != null || closingSettings is { IsCompleted: false })
+            await CloseSettings();
+    }
 
     public void Stop()
     {
@@ -369,6 +372,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         int sectionIndex = SettingsNavigation.SelectedIndex;
         string deviceSub = activeDeviceSubKey;
         string advSub = activeAdvancedSubKey;
+        if (!await ConfirmLeaveUnsavedDraftAsync()) return false;
         if (!await TryCloseSettingsAsync()) return false;
         if (stopped) return false;
         if (version == selectionVersion)
@@ -419,6 +423,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         ToolTipService.SetToolTip(VmName, vm.Id.ToString());
         OsText.Text = VersionText.Text = "";
         GuidText.Text = vm.Id.ToString("D").ToUpperInvariant();
+        ToolTipService.SetToolTip(GuidBadgeButton, GuidText.Text);
         GenerationPanel.Visibility = Visibility.Collapsed;
         VersionPanel.Visibility = Visibility.Collapsed;
         hasGpu = gpuDriverBound = null;

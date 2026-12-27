@@ -4254,6 +4254,11 @@
   <data name="VmList_ConfirmPurge" xml:space="preserve"><value>确认彻底删除</value></data>
   <data name="VmList_InspectingFiles" xml:space="preserve"><value>正在检查关联磁盘与配置文件…</value></data>
   <data name="VmList_NoFiles" xml:space="preserve"><value>未检测到可删除的专属磁盘或配置文件</value></data>
+  <data name="VmList_RetainedDisksHeader" xml:space="preserve"><value>以下共享或父级磁盘将保留（不会被删除）</value></data>
+  <data name="Settings_UnsavedTitle" xml:space="preserve"><value>有未保存的更改</value></data>
+  <data name="Settings_UnsavedMessage" xml:space="preserve"><value>当前页面有尚未应用的更改，离开前是否应用，或放弃这些更改？</value></data>
+  <data name="Settings_UnsavedApply" xml:space="preserve"><value>应用并继续</value></data>
+  <data name="Settings_UnsavedDiscard" xml:space="preserve"><value>放弃更改</value></data>
   <data name="VmList_DeleteFailed" xml:space="preserve"><value>无法删除虚拟机“{0}”</value></data>
   <data name="VmList_EmptyHint" xml:space="preserve"><value>看起来还没有虚拟机，在左上角点击 + 添加吧！</value></data>
   <data name="VmList_DefaultGroup" xml:space="preserve"><value>新建分组 {0}</value></data>

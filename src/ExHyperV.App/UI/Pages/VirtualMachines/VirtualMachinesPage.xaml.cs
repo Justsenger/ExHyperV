@@ -902,10 +902,16 @@ public sealed partial class VirtualMachinesPage : Page
                 return;
             }
             var paths = preview.Data!.DiskFiles.Concat(preview.Data.ConfigFiles).ToArray();
-            if (paths.Length == 0)
+            var retained = preview.Data!.RetainedDiskFiles;
+            var depIssues = preview.Data!.DiskDependencyIssues;
+            if (paths.Length == 0 && retained.Count == 0 && depIssues.Count == 0)
             {
                 previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_NoFiles"), FontSize = 12, Opacity = 0.7 });
                 return;
+            }
+            if (paths.Length == 0)
+            {
+                previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_NoFiles"), FontSize = 12, Opacity = 0.7 });
             }
             foreach (var p in paths)
             {
@@ -923,6 +929,40 @@ public sealed partial class VirtualMachinesPage : Page
                 row.Children.Add(pathTb);
                 row.Children.Add(sizeTb);
                 previewList.Children.Add(row);
+            }
+            if (retained.Count > 0)
+            {
+                previewList.Children.Add(new TextBlock
+                {
+                    Text = L10n.Get("VmList_RetainedDisksHeader"),
+                    FontSize = 12,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, paths.Length > 0 ? 8 : 4, 0, 2),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                foreach (var p in retained)
+                {
+                    var pathTb = new TextBlock
+                    {
+                        Text = p,
+                        FontSize = 12,
+                        Opacity = 0.75,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    };
+                    ToolTipService.SetToolTip(pathTb, p);
+                    previewList.Children.Add(pathTb);
+                }
+            }
+            foreach (var issue in depIssues)
+            {
+                previewList.Children.Add(new TextBlock
+                {
+                    Text = CoreMessageResolver.CleanDisplayText(issue),
+                    FontSize = 12,
+                    Opacity = 0.75,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    TextWrapping = TextWrapping.Wrap
+                });
             }
         }, ShowNotice);
 

@@ -931,7 +931,6 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "最高带宽": "Maximum bandwidth",
   "有效 VHDX": "Valid VHDX",
   "有未保存更改": "Unsaved changes",
-  "有未保存的更改": "Unsaved changes",
   "有线以太网，支持 Bridge / NAT": "Wired Ethernet, supports Bridge / NAT",
   "有线物理网口，支持外部桥接": "Wired physical port, supports external bridging",
   "服务在线（ExHyperV.Server {0}）": "Service online (ExHyperV.Server {0})",

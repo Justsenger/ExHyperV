@@ -1,5 +1,6 @@
 <UserControl x:Class="ExHyperV.App.UI.Pages.VirtualMachines.Dashboard.VmDashboardView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:ExHyperV.App.UI.Shared.Controls"
  xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback">
  <UserControl.Resources>
   <Style x:Key="BadgeStyle" TargetType="Border">
@@ -83,7 +84,7 @@
       <TextBlock x:Name="VmName" Grid.Row="0" Grid.Column="0" FontSize="24" Margin="0,-2,0,2"
                  TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
 
-      <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <controls:WrapPanel Grid.Row="1" Grid.Column="0" Spacing="8" Margin="0,0,0,8">
        <Border Style="{StaticResource BadgeStyle}">
         <StackPanel Orientation="Horizontal" Spacing="8">
          <FontIcon Glyph="&#xE9DD;" FontFamily="ms-appx:///Assets/Fonts/FluentSystemIcons-Regular.ttf#FluentSystemIcons-Regular" FontSize="14"/>
@@ -108,10 +109,14 @@
          <TextBlock x:Name="VersionText" Style="{StaticResource BadgeText}" Typography.NumeralAlignment="Tabular"/>
         </StackPanel>
        </Border>
-      </StackPanel>
+      </controls:WrapPanel>
 
-      <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" Spacing="8">
-       <Button x:Name="OsBadgeButton" Click="OnOpenOsPicker"
+      <Grid Grid.Row="2" Grid.Column="0" ColumnSpacing="8">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+       </Grid.ColumnDefinitions>
+       <Button x:Name="OsBadgeButton" Grid.Column="0" Click="OnOpenOsPicker"
                Background="{ThemeResource VmBadgeBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
                BorderThickness="1" CornerRadius="4" Padding="10,4">
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -120,13 +125,13 @@
          <FontIcon Glyph="&#xE70D;" FontSize="10" Opacity="0.72" VerticalAlignment="Center"/>
         </StackPanel>
        </Button>
-       <Border x:Name="GuidBadgeButton"
+       <Border x:Name="GuidBadgeButton" Grid.Column="1" HorizontalAlignment="Left"
                Background="{ThemeResource VmBadgeBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
                BorderThickness="1" CornerRadius="4" Padding="10,4" VerticalAlignment="Center">
         <TextBlock x:Name="GuidText" Style="{StaticResource BadgeText}" Typography.NumeralAlignment="Tabular"
                    TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True"/>
        </Border>
-      </StackPanel>
+      </Grid>
 
       <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Spacing="8" VerticalAlignment="Center" MinWidth="110">
        <Grid x:Name="PowerActions">

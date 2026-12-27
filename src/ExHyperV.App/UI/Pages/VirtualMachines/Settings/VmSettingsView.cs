@@ -40,6 +40,9 @@ public abstract partial class VmSettingsView : UserControl
     protected virtual bool CanRevalidate => false;
     protected virtual bool CanRevalidateOnFocus => CanRevalidate;
     protected virtual bool HasPendingEdits => false;
+    internal virtual bool HasUnsavedDraft => false;
+    internal virtual bool CanApplyUnsavedDraft => false;
+    internal virtual Task<bool> TryApplyUnsavedDraftAsync() => Task.FromResult(false);
     protected virtual TimeSpan? PeriodicRevalidateInterval => CanRevalidate ? TimeSpan.FromSeconds(15) : null;
     private int? silentVersion;
     protected bool IsSilentLoading => silentVersion == operationVersion;
