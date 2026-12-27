@@ -62,8 +62,8 @@ public sealed partial class ConsoleWindow
         Tip(CapsuleFps, L10n.Get("Console_FpsTip"));
         Tip(Pin, L10n.Get("Console_Pin"));
         FpsButtonLabel.Text = CapsuleFpsLabel.Text = L10n.Get("Console_Fps");
-        ConnectingText.Text = L10n.Get("Console_Connecting");
-        SwitchConnectingText.Text = ConnectingText.Text;
+        ConnectingText.Text = L10n.Get(ResolveConnectingTextKey());
+        SwitchConnectingText.Text = L10n.Get("Console_Connecting");
     }
 
     private void Render()
@@ -81,7 +81,7 @@ public sealed partial class ConsoleWindow
         PowerIcon.FontFamily = CapsulePowerIcon.FontFamily = running ? AppFonts.FluentSystem : AppFonts.FluentFilled;
         PowerIcon.Glyph = CapsulePowerIcon.Glyph = !running ? "\uF610" : SavePrimary ? "\uF680" : "\uF60F";
         bool turnOffPending = busyPower && activePowerAction == VmPowerAction.TurnOff;
-        Power.IsEnabled = !busyPower && powerState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.Running;
+        Power.IsEnabled = !busyPower && (ConsoleTransitionPolicy.IsActionableStartState(powerState) || powerState == VmState.Running);
         PowerDrop.IsEnabled = running && !turnOffPending;
         CapsulePower.IsEnabled = running ? PowerDrop.IsEnabled : Power.IsEnabled;
         string powerTip = L10n.Get(!running ? "Dash_Power_Start" : SavePrimary ? "Dash_Power_SaveState" : "Dash_Power_ShutDown");
@@ -164,24 +164,19 @@ public sealed partial class ConsoleWindow
         Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting);
         Connecting.Visibility = ShowWhen(connecting && !freezeCoversConnecting);
         Spinner.IsActive = connecting && !freezeCoversConnecting;
+        ConnectingText.Text = L10n.Get(ResolveConnectingTextKey());
         bool showingState = !connecting && !connected;
         Viewport.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         Overlay.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         TitleStrip.Background = showingState || Root.ActualTheme == ElementTheme.Light ? TransparentBackdrop : TitleChromeBackdrop;
         StateCard.Visibility = ShowWhen(showingState);
-        bool isResumeState = view == View.Stopped && powerState is VmState.Saved or VmState.Suspended;
+        bool isResumeState = view == View.Stopped && ConsoleTransitionPolicy.IsResumeFromState(powerState);
         StateIcon.Opacity = view == View.Disabled ? 0.45 : 1.0;
         StateTitle.Text = L10n.Get(view switch
         {
             View.Disconnected => "Console_Disconnected",
             View.Disabled => "Console_Disabled",
-            _ => powerState switch
-            {
-                VmState.PoweredOff => "Console_PoweredOff",
-                VmState.Saved => "Console_Saved",
-                VmState.Suspended => "Console_Paused",
-                _ => "Console_Stopped"
-            }
+            _ => ConsoleTransitionPolicy.ResolveStoppedTitleKey(powerState)
         });
         StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled);
         bool showGuestToolsBtn = view == View.Disconnected && extensionStatus && extensionGuestNotReady &&
@@ -1045,7 +1040,11 @@ public sealed partial class ConsoleWindow
     {
         busyPower = true;
         activePowerAction = action;
-        Render();
+        activePowerFromState = powerState;
+        if (action == VmPowerAction.Start && view != View.Connected)
+            SetView(View.Connecting);
+        else
+            Render();
         bool CurrentOperation() => generation == powerGeneration && !closing && vm.Id == id;
         try
         {
@@ -1110,7 +1109,12 @@ public sealed partial class ConsoleWindow
                 confirmation = null;
                 busyPower = false;
                 activePowerAction = null;
-                if (!closing) Render();
+                activePowerFromState = null;
+                if (!closing)
+                {
+                    Render();
+                    RefreshSoon();
+                }
             }
         }
     }

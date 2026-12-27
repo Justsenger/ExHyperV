@@ -7,6 +7,7 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.Backend;
 using ExHyperV.App.Backend.Local;
 using ExHyperV.ConsoleIpc;
+using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -388,6 +389,53 @@ public sealed partial class DesktopConsoleTests
     }
 
     [TestMethod]
+    public void ConsoleTransitionPolicyMapsAllSevenTransitionsAndStationaryStates()
+    {
+        Assert.AreEqual("Console_Starting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Starting, null, null));
+        Assert.AreEqual("Console_Starting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.WaitingToStart, null, null));
+        Assert.AreEqual("Console_Resuming", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Resuming, null, null));
+        Assert.AreEqual("Console_Restarting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.ForceRestarting, null, null));
+        Assert.AreEqual("Console_ShuttingDown", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.ShuttingDown, null, null));
+        Assert.AreEqual("Console_ShuttingDown", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.ForceShuttingDown, null, null));
+        Assert.AreEqual("Console_ShuttingDown", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Stopping, null, null));
+        Assert.AreEqual("Console_Saving", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Saving, null, null));
+        Assert.AreEqual("Console_Saving", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.FastSaving, null, null));
+        Assert.AreEqual("Console_Suspending", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Suspending, null, null));
+        Assert.AreEqual("Console_Connecting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, null, null));
+
+        // Dashboard/console in-flight power handoff before WMI state flips
+        Assert.AreEqual("Console_Starting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.PoweredOff, VmPowerAction.Start, VmState.PoweredOff));
+        Assert.AreEqual("Console_Resuming", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Saved, VmPowerAction.Start, VmState.Saved));
+        Assert.AreEqual("Console_Resuming", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.FastSaved, VmPowerAction.Start, VmState.FastSaved));
+        Assert.AreEqual("Console_Resuming", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Suspended, VmPowerAction.Start, VmState.Suspended));
+        Assert.AreEqual("Console_Resuming", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Hibernated, VmPowerAction.Start, VmState.Hibernated));
+        Assert.AreEqual("Console_Connecting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, VmPowerAction.Start, VmState.PoweredOff));
+        Assert.AreEqual("Console_Restarting", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, VmPowerAction.Restart, VmState.Running));
+        Assert.AreEqual("Console_Saving", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, VmPowerAction.Save, VmState.Running));
+        Assert.AreEqual("Console_Suspending", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, VmPowerAction.Suspend, VmState.Running));
+        Assert.AreEqual("Console_ShuttingDown", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, VmPowerAction.Stop, VmState.Running));
+        Assert.AreEqual("Console_ShuttingDown", ConsoleTransitionPolicy.ResolveConnectingTextKey(VmState.Running, VmPowerAction.TurnOff, VmState.Running));
+
+        Assert.IsTrue(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.Starting, null));
+        Assert.IsTrue(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.ShuttingDown, null));
+        Assert.IsTrue(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.Saving, null));
+        Assert.IsTrue(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.Suspending, null));
+        Assert.IsTrue(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.PoweredOff, VmPowerAction.Start));
+        Assert.IsFalse(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.PoweredOff, VmPowerAction.Stop));
+        Assert.IsFalse(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.Saved, VmPowerAction.Save));
+        Assert.IsFalse(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.Suspended, VmPowerAction.Suspend));
+        Assert.IsFalse(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.MergingDisks, null));
+        Assert.IsFalse(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(VmState.Processing, null));
+
+        Assert.AreEqual("Console_PoweredOff", ConsoleTransitionPolicy.ResolveStoppedTitleKey(VmState.PoweredOff));
+        Assert.AreEqual("Console_Saved", ConsoleTransitionPolicy.ResolveStoppedTitleKey(VmState.Saved));
+        Assert.AreEqual("Console_Saved", ConsoleTransitionPolicy.ResolveStoppedTitleKey(VmState.FastSaved));
+        Assert.AreEqual("Console_Hibernated", ConsoleTransitionPolicy.ResolveStoppedTitleKey(VmState.Hibernated));
+        Assert.AreEqual("Console_Paused", ConsoleTransitionPolicy.ResolveStoppedTitleKey(VmState.Suspended));
+        Assert.AreEqual("Console_Stopped", ConsoleTransitionPolicy.ResolveStoppedTitleKey(VmState.MergingDisks));
+    }
+
+    [TestMethod]
     public void ExtensionsStartHiddenAndOnlyResetTheirOwnDefaultsOnClose()
     {
         var type = DesktopJson.Default.AppearanceSettings;
@@ -469,11 +517,32 @@ public sealed partial class DesktopConsoleTests
             .WithVmEnhancedQuality(vmA, ConsoleEnhancedQuality.Quality)
             .WithVmEnhancedQuality(vmB, ConsoleEnhancedQuality.Balanced);
         Assert.AreSame(updated, updated.WithVmEnhancedQuality(vmA, ConsoleEnhancedQuality.Quality));
+        Assert.AreSame(updated, updated.WithVmEnhancedQuality(vmB, ConsoleEnhancedQuality.Quality));
 
         var roundTrip = JsonSerializer.Deserialize(JsonSerializer.Serialize(updated, type), type)!;
         Assert.AreEqual(ConsoleEnhancedQuality.Quality, roundTrip.GetEnhancedQuality(vmA));
-        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, roundTrip.GetEnhancedQuality(vmB));
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, roundTrip.GetEnhancedQuality(vmB));
         Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, roundTrip.GetEnhancedQuality(Guid.NewGuid()));
+
+        // Legacy Balanced preferences normalize to Quality (Sharp) while resolving cleanly by GPU presence.
+        var legacy = new AppearanceSettings
+        {
+            EnhancedQuality = ConsoleEnhancedQuality.Balanced,
+            VmConsolePreferences = new(StringComparer.OrdinalIgnoreCase)
+            {
+                [AppearanceSettings.FormatVmPreferenceKey(vmA)] = new() { EnhancedQuality = ConsoleEnhancedQuality.Balanced }
+            }
+        };
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, legacy.GetEnhancedQuality(vmA));
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, legacy.GetEnhancedQuality(Guid.NewGuid()));
+
+        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.FrameRate, hasDisplayGpu: false));
+        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.FrameRate, hasDisplayGpu: true));
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Quality, hasDisplayGpu: false));
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Quality, hasDisplayGpu: true));
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Balanced, hasDisplayGpu: false));
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, ConsoleDisplayPolicy.ResolveEnhancedQuality(ConsoleEnhancedQuality.Balanced, hasDisplayGpu: true));
+        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, ConsoleDisplayPolicy.ResolveEnhancedQuality((ConsoleEnhancedQuality)99, hasDisplayGpu: true));
 
         var validOptions = new ConsoleConnectionOptions { VmId = vmA, EnhancedQuality = ConsoleEnhancedQuality.Quality };
         validOptions.Validate();

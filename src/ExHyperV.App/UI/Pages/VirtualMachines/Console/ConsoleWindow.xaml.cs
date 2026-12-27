@@ -249,6 +249,7 @@ public sealed partial class ConsoleWindow : Window
         busyEnableConsole = false;
         consoleEnablePending = false;
         activePowerAction = null;
+        activePowerFromState = null;
         confirmation?.Hide();
         Switcher.IsEnabled = false;
         SetView(View.Connecting);
@@ -306,6 +307,7 @@ public sealed partial class ConsoleWindow : Window
         busyEnableConsole = false;
         consoleEnablePending = false;
         activePowerAction = null;
+        activePowerFromState = null;
         confirmation?.Hide();
         Root.IsHitTestVisible = false;
         if (fullscreen) AppWindow.SetPresenter(windowed);

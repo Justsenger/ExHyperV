@@ -8,16 +8,15 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace ExHyperV.App.UI.Pages.Settings;
 
 public sealed partial class SettingsPage
 {
-    private Button ActionButton(string key, Func<Task> action, string? glyph = null)
+    private Button ActionButton(string key, Func<Task> action, string? glyph = null, double fontSize = 13.5, double spacing = 7, bool medium = true)
     {
         string title = L10n.Get(key);
-        var button = new Button { Content = glyph == null ? title : AboutIconLabel(glyph, title) };
+        var button = new Button { Content = glyph == null ? title : AboutIconLabel(glyph, title, fontSize, spacing, medium) };
         AutomationProperties.SetName(button, title);
         button.Click += async (_, _) =>
         {
@@ -36,11 +35,17 @@ public sealed partial class SettingsPage
         return button;
     }
 
-    private static StackPanel AboutIconLabel(string glyph, string text)
+    private static StackPanel AboutIconLabel(string glyph, string text, double fontSize = 13.5, double spacing = 7, bool medium = true)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 13 });
-        panel.Children.Add(new TextBlock { Text = text, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing, VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 13 });
+        panel.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = fontSize,
+            FontWeight = medium ? Microsoft.UI.Text.FontWeights.Medium : Microsoft.UI.Text.FontWeights.Normal,
+            VerticalAlignment = VerticalAlignment.Center
+        });
         return panel;
     }
 
@@ -57,20 +62,26 @@ public sealed partial class SettingsPage
     private void BuildAbout()
     {
         VersionBadge.Text = AppUpdates.CurrentVersion;
-        ToolTipService.SetToolTip(VersionCopyButton, L10n.Get("Settings_CopyVersionTip"));
-        AutomationProperties.SetName(VersionCopyButton, L10n.Get("Settings_CopyVersionTip"));
         AutoUpdateLabel.Text = L10n.Get("Settings_AutoUpdate");
-        AutomationProperties.SetName(AutoUpdate, AutoUpdateLabel.Text);
+        AutomationProperties.SetName(AutoUpdateChip, AutoUpdateLabel.Text);
+
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var chipHoverBg = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush");
+        var chipHoverBorder = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush");
+        AutoUpdateChip.Resources["ButtonBackground"] = transparent;
+        AutoUpdateChip.Resources["ButtonBorderBrush"] = transparent;
+        AutoUpdateChip.Resources["ButtonBackgroundPointerOver"] = chipHoverBg;
+        AutoUpdateChip.Resources["ButtonBorderBrushPointerOver"] = chipHoverBorder;
+        AutoUpdateChip.Resources["ButtonBackgroundPressed"] = chipHoverBg;
+        AutoUpdateChip.Resources["ButtonBorderBrushPressed"] = chipHoverBorder;
 
         var check = ActionButton("Settings_CheckUpdate", CheckUpdateAsync, "\uE72C");
         check.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        check.Height = 32;
-        check.CornerRadius = new(16);
-        check.Padding = new(16, 0, 16, 0);
-        var updateActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        updateActions.Children.Add(ActionButton("Settings_ViewRelease", () => AppUpdates.OpenLinkAsync(AppUpdates.ReleasePage)));
-        updateActions.Children.Add(check);
-        AboutCheckUpdateHost.Child = updateActions;
+        check.Height = 36;
+        check.CornerRadius = new(18);
+        check.Padding = new(22, 0, 22, 0);
+        check.HorizontalAlignment = HorizontalAlignment.Center;
+        AboutCheckUpdateHost.Child = check;
 
         BindAboutBadge(AboutDocsButton, AboutDocsLabel, "Settings_Docs", "https://exhyperv.com");
         BindAboutBadge(AboutGithubButton, AboutGithubLabel, "Settings_GitHub", AppUpdates.Repository);
@@ -99,6 +110,26 @@ public sealed partial class SettingsPage
         AboutFeedbackIcon.Foreground = new SolidColorBrush(light ? Windows.UI.Color.FromArgb(0xFF, 0x9D, 0x5D, 0x00) : Windows.UI.Color.FromArgb(0xFF, 0xF6, 0xB8, 0x4C));
         AboutSponsorIcon.Foreground = new SolidColorBrush(light ? Windows.UI.Color.FromArgb(0xFF, 0xD1, 0x34, 0x4B) : Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x5C, 0x6C));
 
+        var chipHoverBg = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush");
+        var chipHoverBorder = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush");
+        AutoUpdateChip.Resources["ButtonBackgroundPointerOver"] = chipHoverBg;
+        AutoUpdateChip.Resources["ButtonBorderBrushPointerOver"] = chipHoverBorder;
+        AutoUpdateChip.Resources["ButtonBackgroundPressed"] = chipHoverBg;
+        AutoUpdateChip.Resources["ButtonBorderBrushPressed"] = chipHoverBorder;
+
+        bool autoOn = appearance.Settings.AutoCheckUpdate;
+        Brush accentFill = appearance.TryGetBrush("AccentFillColorDefaultBrush", out var fillBrush) && fillBrush != null
+            ? fillBrush
+            : ThemeHelper.ThemeBrush(this, "AccentFillColorDefaultBrush");
+        Brush onAccent = appearance.TryGetBrush("TextOnAccentFillColorPrimaryBrush", out var fgBrush) && fgBrush != null
+            ? fgBrush
+            : ThemeHelper.ThemeBrush(this, "TextOnAccentFillColorPrimaryBrush");
+        AutoUpdateDot.Background = autoOn ? accentFill : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        AutoUpdateDot.BorderBrush = autoOn ? accentFill : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+        AutoUpdateCheck.Foreground = onAccent;
+        AutoUpdateCheck.Visibility = autoOn ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetItemStatus(AutoUpdateChip, L10n.Get(autoOn ? "Settings_Selected" : "Settings_Unselected"));
+
         var glow = new RadialGradientBrush
         {
             Center = new Windows.Foundation.Point(0.5, 0.5),
@@ -115,27 +146,13 @@ public sealed partial class SettingsPage
         AboutLogoGlow.Fill = glow;
     }
 
-    private void OnCopyVersion(object sender, RoutedEventArgs e)
-    {
-        var package = new DataPackage();
-        package.SetText($"ExHyperV {AppUpdates.CurrentVersion}");
-        try
-        {
-            Clipboard.SetContent(package);
-            ShowSuccess(L10n.Get("Settings_VersionCopied"));
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-        }
-    }
-
     private async Task CheckUpdateAsync()
     {
         string? update;
         try { update = await AppUpdates.CheckAsync(); }
         catch (OperationCanceledException) { throw new TimeoutException(L10n.Get("Settings_UpdateTimeout")); }
         if (!IsLoaded || AboutSection.Visibility != Visibility.Visible) return;
-        if (update == null) Notice.Show(L10n.Format("Settings_UpToDate", AppUpdates.CurrentVersion), InfoBarSeverity.Informational);
+        if (update == null) Notice.Show(L10n.Get("Settings_UpToDate"), InfoBarSeverity.Informational);
         else Notice.Show(L10n.Format("Settings_UpdateFound", update), InfoBarSeverity.Informational);
     }
 }

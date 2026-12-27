@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace ExHyperV.App.UI.Pages.Settings;
 
@@ -16,12 +15,13 @@ public sealed partial class SettingsPage : Page
 {
     private readonly AppAppearance appearance = ((App)Application.Current).Appearance;
     private readonly ComboBox language = new() { Width = 220 };
-    private readonly ComboBox theme = new() { Width = 220 };
+    private readonly SettingsSegmentedPill theme = new() { MinWidth = 264 };
     private enum LoggingMode { Off, Basic, Detailed }
-    private readonly ToggleSwitch accent = Switch();
     private readonly SettingsSegmentedPill logging = new() { MinWidth = 264 };
     private readonly SettingsSegmentedPill startup = new() { MinWidth = 264 }, close = new() { MinWidth = 220 };
     private readonly Button exportLogs;
+    private Button graySwatch = null!;
+    private FontIcon grayCheck = null!;
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
     private bool updating = true;
@@ -32,24 +32,24 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
-        AddCategory("Settings_General", "\uE713", GeneralSection);
+        AddCategory("Settings_General", "\uE9E9", GeneralSection);
         AddCategory("Settings_Extensions", "\uE74C", ExtensionsSection);
         AddCategory("Settings_About", "\uE946", AboutSection);
         AutomationProperties.SetName(Categories, L10n.Get("Settings_Title"));
-        Categories.ItemContainerTransitions.Clear();
         Categories.SelectedIndex = 0;
 
         foreach (string key in new[] { "Settings_Language_System", "Settings_Language_ZhCn", "Settings_Language_En" })
             language.Items.Add(L10n.Get(key));
-        foreach (string key in new[] { "Settings_Theme_System", "Settings_Theme_Light", "Settings_Theme_Dark" })
-            theme.Items.Add(L10n.Get(key));
+        theme.SetOptions((SettingOption[])[Option(ElementTheme.Default, "Settings_Theme_System"),
+            Option(ElementTheme.Light, "Settings_Theme_Light"), Option(ElementTheme.Dark, "Settings_Theme_Dark")]);
         AppearanceTitle.Text = L10n.Get("Settings_Appearance");
         SystemTitle.Text = L10n.Get("Settings_System");
         LogsTitle.Text = L10n.Get("Settings_Diagnostics");
-        AppearanceSection.Children.Insert(0, Card("Settings_Language", "Settings_LanguageHelp", language));
-        AppearanceSection.Children.Insert(1, Card("Settings_Theme", "Settings_ThemeHelp", theme));
-        AccentRows.Children.Insert(0, Row("Settings_Accent", "Settings_ColorHint", accent));
         BuildPalette();
+        AppearanceSection.Children.Clear();
+        AppearanceSection.Children.Add(Card("Settings_Language", "Settings_LanguageHelp", language));
+        AppearanceSection.Children.Add(Card("Settings_Theme", "Settings_ThemeHelp", theme));
+        AppearanceSection.Children.Add(Card("Settings_Accent", "Settings_ColorHint", Palette));
 
         startup.SetOptions((SettingOption[])[Option(StartupMode.Off, "Common_Off"), Option(StartupMode.Normal, "Settings_NormalStart"),
             Option(StartupMode.Silent, "Settings_SilentStart")]);
@@ -58,18 +58,21 @@ public sealed partial class SettingsPage : Page
         SystemSection.Children.Add(Card("Settings_OnClose", "Settings_OnCloseHelp", close));
         logging.SetOptions((SettingOption[])[Option(LoggingMode.Off, "Common_Off"), Option(LoggingMode.Basic, "Settings_LogBasic"),
             Option(LoggingMode.Detailed, "Settings_LogDetailed")]);
-        LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logging));
-        exportLogs = ActionButton("Settings_ExportLogs", ExportLogsAsync);
-        exportLogs.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        exportLogs.MinWidth = 96;
-        exportLogs.Height = 32;
-        LogsSection.Children.Add(Card("Settings_LogExport", "Settings_LogExportHelp", exportLogs));
+        exportLogs = ActionButton("Settings_ExportLogs", ExportLogsAsync, "\uE896", fontSize: 13, spacing: 6, medium: false);
+        exportLogs.MinWidth = 0;
+        exportLogs.Height = 38;
+        exportLogs.CornerRadius = new(6);
+        exportLogs.Padding = new(14, 0, 14, 0);
+        ToolTipService.SetToolTip(exportLogs, L10n.Get("Settings_LogExportHelp"));
+        var logControls = new WrapPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        logControls.Children.Add(logging);
+        logControls.Children.Add(exportLogs);
+        LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logControls));
+        AutomationProperties.SetName(logging, L10n.Get("Settings_EnableLogging"));
         BuildAbout();
 
         language.SelectionChanged += OnLanguageChanged;
-        theme.SelectionChanged += (_, _) => Apply(appearance.Settings with
-            { Theme = theme.SelectedIndex switch { 1 => ElementTheme.Light, 2 => ElementTheme.Dark, _ => ElementTheme.Default } });
-        accent.Toggled += (_, _) => Apply(appearance.Settings with { AccentEnabled = accent.IsOn });
+        theme.SelectionChanged += value => Apply(appearance.Settings with { Theme = (ElementTheme)value! });
         startup.SelectionChanged += value =>
         {
             if (updating) return;
@@ -219,15 +222,14 @@ public sealed partial class SettingsPage : Page
         updating = true;
         var prefs = appearance.Settings;
         language.SelectedIndex = prefs.Language switch { "zh-CN" => 1, "en" => 2, _ => 0 };
-        theme.SelectedIndex = prefs.Theme switch { ElementTheme.Light => 1, ElementTheme.Dark => 2, _ => 0 };
-        accent.IsOn = prefs.AccentEnabled;
+        theme.SelectedValue = prefs.Theme;
         startup.SelectedValue = startupUnavailable ? StartupMode.Off : prefs.AutoStart;
         close.SelectedValue = prefs.CloseBehavior;
         logging.SelectedValue = !prefs.LoggingEnabled ? LoggingMode.Off
             : prefs.VerboseDiagnostics ? LoggingMode.Detailed : LoggingMode.Basic;
         exportLogs.IsEnabled = prefs.LoggingEnabled;
-        AutoUpdate.IsOn = prefs.AutoCheckUpdate;
         RefreshPalette();
+        RefreshAboutTheme();
         updating = false;
     }
 
@@ -261,7 +263,8 @@ public sealed partial class SettingsPage : Page
         finally { Refresh(); }
     });
 
-    private void OnAutoUpdate(object sender, RoutedEventArgs e) => Apply(appearance.Settings with { AutoCheckUpdate = AutoUpdate.IsOn });
+    private void OnAutoUpdate(object sender, RoutedEventArgs e) =>
+        Apply(appearance.Settings with { AutoCheckUpdate = !appearance.Settings.AutoCheckUpdate });
 
     private void ShowSuccess(string text)
     {
@@ -270,6 +273,16 @@ public sealed partial class SettingsPage : Page
 
     private void BuildPalette()
     {
+        grayCheck = new FontIcon { Glyph = "\uE73E", FontSize = 14 };
+        graySwatch = new Button
+        {
+            Content = grayCheck, Width = 30, Height = 30, MinWidth = 0, MinHeight = 0,
+            CornerRadius = new(15), Padding = new(0), BorderThickness = new(1)
+        };
+        graySwatch.Click += (_, _) => Apply(appearance.Settings with { AccentEnabled = false });
+        NameButton(graySwatch, "Settings_Gray");
+        Swatches.Children.Insert(0, graySwatch);
+
         foreach (var (name, hex) in new[] { ("Blue", "#4CC2FF"), ("Purple", "#B69CFF"), ("Pink", "#F39BC1"),
             ("Orange", "#FFB36B"), ("Yellow", "#F2D66D"), ("Green", "#7BDCB5"), ("Cyan", "#64D8E4") })
         {
@@ -280,9 +293,9 @@ public sealed partial class SettingsPage : Page
                 CornerRadius = new(15), Padding = new(0), BorderThickness = new(1), Background = fill };
             button.Resources["ButtonBackgroundPointerOver"] = fill;
             button.Resources["ButtonBackgroundPressed"] = fill;
-            button.Click += (_, _) => Apply(appearance.Settings with { AccentColor = hex });
+            button.Click += (_, _) => Apply(appearance.Settings with { AccentEnabled = true, AccentColor = hex });
             NameButton(button, "Settings_Color_" + name);
-            Swatches.Children.Insert(colors.Count, button);
+            Swatches.Children.Insert(1 + colors.Count, button);
             colors.Add((hex, button, check));
         }
         AutomationProperties.SetName(Swatches, L10n.Get("Settings_ColorPaletteName"));
@@ -301,35 +314,57 @@ public sealed partial class SettingsPage : Page
     private void RefreshPalette()
     {
         var prefs = appearance.Settings;
+        bool isLight = ActualTheme == ElementTheme.Light;
         var outline = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
-        var subtleStroke = new SolidColorBrush(ActualTheme == ElementTheme.Light
+        var subtleStroke = new SolidColorBrush(isLight
             ? Windows.UI.Color.FromArgb(0x24, 0, 0, 0)
             : Windows.UI.Color.FromArgb(0x29, 0xFF, 0xFF, 0xFF));
+
+        var grayFill = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(0xFF, 0x5A, 0x5A, 0x5A)
+            : Windows.UI.Color.FromArgb(0xFF, 0xBE, 0xBE, 0xBE));
+        bool graySelected = !prefs.AccentEnabled;
+        graySwatch.Background = grayFill;
+        graySwatch.Resources["ButtonBackgroundPointerOver"] = grayFill;
+        graySwatch.Resources["ButtonBackgroundPressed"] = grayFill;
+        graySwatch.BorderBrush = graySelected ? outline : subtleStroke;
+        graySwatch.BorderThickness = new(graySelected ? 2 : 1);
+        grayCheck.Foreground = new SolidColorBrush(isLight ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black);
+        grayCheck.Visibility = graySelected ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetItemStatus(graySwatch, L10n.Get(graySelected ? "Settings_Selected" : "Settings_Unselected"));
+
         bool preset = false;
         foreach (var (hex, button, check) in colors)
         {
-            bool selected = hex.Equals(prefs.AccentColor, StringComparison.OrdinalIgnoreCase);
-            preset |= selected;
+            bool match = hex.Equals(prefs.AccentColor, StringComparison.OrdinalIgnoreCase);
+            preset |= match;
+            bool selected = prefs.AccentEnabled && match;
+            AppearanceSettings.TryParseColor(hex, out var swatchRaw);
+            var swatchDisplay = ThemeHelper.AdaptAccent(swatchRaw, !isLight);
+            var swatchFill = new SolidColorBrush(swatchDisplay);
+            button.Background = swatchFill;
+            button.Resources["ButtonBackgroundPointerOver"] = swatchFill;
+            button.Resources["ButtonBackgroundPressed"] = swatchFill;
+            check.Foreground = new SolidColorBrush(ThemeHelper.AccentForeground(swatchDisplay, !isLight));
             button.BorderBrush = selected ? outline : subtleStroke;
             button.BorderThickness = new(selected ? 2 : 1);
             check.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
             AutomationProperties.SetItemStatus(button, L10n.Get(selected ? "Settings_Selected" : "Settings_Unselected"));
-            button.IsEnabled = prefs.AccentEnabled;
         }
         AppearanceSettings.TryParseColor(prefs.AccentColor, out var color);
-        var fill = new SolidColorBrush(color);
-        CustomColor.BorderBrush = preset ? subtleStroke : outline;
-        CustomColor.BorderThickness = new(preset ? 1 : 2);
-        Brush customBg = preset ? CustomGradient() : fill;
+        var adapted = ThemeHelper.AdaptAccent(color, !isLight);
+        var fill = new SolidColorBrush(adapted);
+        bool customSelected = prefs.AccentEnabled && !preset;
+        CustomColor.BorderBrush = customSelected ? outline : subtleStroke;
+        CustomColor.BorderThickness = new(customSelected ? 2 : 1);
+        Brush customBg = customSelected ? fill : CustomGradient();
         CustomColor.Background = customBg;
         CustomColor.Resources["ButtonBackgroundPointerOver"] = customBg;
         CustomColor.Resources["ButtonBackgroundPressed"] = customBg;
-        CustomGlyph.Foreground = new SolidColorBrush(preset ? Microsoft.UI.Colors.White : ThemeHelper.ContrastingForeground(color));
-        CustomColor.IsEnabled = prefs.AccentEnabled;
-        AutomationProperties.SetItemStatus(CustomColor, L10n.Get(preset ? "Settings_Unselected" : "Settings_Selected"));
-        Hex.Text = prefs.AccentEnabled ? prefs.AccentColor.ToUpperInvariant() : L10n.Get("Settings_Gray");
+        CustomGlyph.Foreground = new SolidColorBrush(customSelected ? ThemeHelper.AccentForeground(adapted, !isLight) : Microsoft.UI.Colors.White);
+        AutomationProperties.SetItemStatus(CustomColor, L10n.Get(customSelected ? "Settings_Selected" : "Settings_Unselected"));
+        Hex.Text = prefs.AccentEnabled ? AppearanceSettings.ToHex(adapted) : L10n.Get("Settings_Gray");
         ColorDot.Fill = prefs.AccentEnabled ? fill : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
-        Palette.Opacity = prefs.AccentEnabled ? 1 : .42;
     }
 
     private static LinearGradientBrush CustomGradient()
@@ -344,12 +379,12 @@ public sealed partial class SettingsPage : Page
     private void OnChooseColor(object sender, object e)
     {
         AppearanceSettings.TryParseColor(appearance.Settings.AccentColor, out var color);
-        AccentPicker.Color = color;
+        AccentPicker.Color = ThemeHelper.AdaptAccent(color, ActualTheme != ElementTheme.Light);
     }
 
     private void OnApplyColor(object sender, RoutedEventArgs e)
     {
-        Apply(appearance.Settings with { AccentColor = AppearanceSettings.ToHex(AccentPicker.Color) });
+        Apply(appearance.Settings with { AccentEnabled = true, AccentColor = AppearanceSettings.ToHex(AccentPicker.Color) });
         ColorFlyout.Hide();
     }
 

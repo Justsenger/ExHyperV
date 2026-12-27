@@ -28,7 +28,42 @@ public sealed partial class ConsoleWindow
     private const int StartupRetryLimit = 6;
     private VmState? powerState;
     private VmPowerAction? activePowerAction;
+    private VmState? activePowerFromState;
     private long powerGeneration;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (VmPowerAction Action, VmState? FromState)> ExternalPowerActions = new();
+
+    internal static void NotifyExternalPowerAction(Guid vmId, VmPowerAction? action, VmState? fromState = null)
+    {
+        if (action is { } active) ExternalPowerActions[vmId] = (active, fromState);
+        else ExternalPowerActions.TryRemove(vmId, out _);
+        if (WindowsByVm.TryGetValue(vmId, out var window))
+        {
+            window.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (window.closing || window.closed || window.vm.Id != vmId) return;
+                window.Render();
+                window.RefreshSoon();
+            });
+        }
+    }
+
+    private (VmPowerAction? Action, VmState? FromState) GetPendingPowerTransition(Guid id, VmState? currentState)
+    {
+        if (busyPower && activePowerAction is { } localAction)
+            return (localAction, activePowerFromState);
+        if (ExternalPowerActions.TryGetValue(id, out var external))
+            return (external.Action, external.FromState);
+        if (autoStartWhenStopped && ConsoleTransitionPolicy.IsActionableStartState(currentState))
+            return (VmPowerAction.Start, currentState);
+        return (null, null);
+    }
+
+    private string ResolveConnectingTextKey()
+    {
+        var effectiveState = powerState ?? vm.PowerState;
+        var (pendingAction, pendingFromState) = GetPendingPowerTransition(vm.Id, effectiveState);
+        return ConsoleTransitionPolicy.ResolveConnectingTextKey(effectiveState, pendingAction, pendingFromState);
+    }
     private readonly ConsoleSessionState sessionState = new();
     private readonly IHyperVBackend backend = AppBackend.Current;
     private Backend.IConsoleBackend ConsoleBackend => backend.Console;
@@ -133,20 +168,28 @@ public sealed partial class ConsoleWindow
             Preferences[id] = remembered with { Mode = mode };
     }
 
-    internal static void SyncEnhancedQuality(Guid id)
+    internal static bool IsEnhancedSessionActive(Guid id)
     {
-        if (!WindowsByVm.TryGetValue(id, out var window)) return;
-        window.DispatcherQueue.TryEnqueue(() =>
+        if (!WindowsByVm.TryGetValue(id, out var window)) return false;
+        if (window.closing || window.closed || window.vm.Id != id || window.powerState != VmState.Running) return false;
+        return window.view switch
         {
-            if (window.closing || window.vm.Id != id || window.powerState != VmState.Running) return;
-            if (window.IsEnhanced && window.view is View.Connected or View.WaitingForFrame or View.Connecting)
-            {
-                var nextQuality = Appearance.Settings.GetEnhancedQuality(id);
-                if (window.connection is { State: ConsoleConnectionState.Connected } active &&
-                    active.Video?.SetEnhancedQuality(nextQuality) == true) return;
-                window.SwitchSessionMode(ConsoleSessionMode.RdpEnhanced, forceReconnect: true);
-            }
-        });
+            View.Connected or View.WaitingForFrame => window.IsEnhanced,
+            View.Connecting => window.IsEnhanced || window.sessionState.Target == ConsoleSessionMode.RdpEnhanced,
+            _ => false
+        };
+    }
+
+    private static bool HasDisplayGpuPartition(VmQueryRow settings)
+    {
+        var gpuAssignments = settings.GetCollection(VmQueryCollection.GpuAssignments);
+        if (gpuAssignments.Rows.Count == 0) return false;
+        foreach (var row in gpuAssignments.Rows)
+        {
+            if (row.Get(VmGpuFields.DeviceKind) is not { HasValue: true, Value: GpuDeviceKind.Npu })
+                return true;
+        }
+        return false;
     }
 
     private static ConsoleSessionMode PreferredMode(Guid id)
@@ -260,6 +303,7 @@ public sealed partial class ConsoleWindow
         var request = new VmQueryRequest((VmQueryField[])[VmIdentityFields.State, VmIdentityFields.Generation,
             VmConsoleFields.BasicEnabled, VmConsoleFields.EnhancedAvailable, VmSecurityFields.Shielded,
             VmConsoleFields.EnhancedClipboard, VmConsoleFields.EnhancedAudioOutput, VmConsoleFields.EnhancedAudioInput,
+            VmGpuFields.DeviceKind,
             VmMetadataFields.Key, VmMetadataFields.Value], (Guid[])[id]);
         var stateOnly = new VmQueryRequest((VmQueryField[])[VmIdentityFields.State, VmConsoleFields.EnhancedAvailable], (Guid[])[id]);
         try
@@ -368,7 +412,10 @@ public sealed partial class ConsoleWindow
                         sessionState.ResetFallback();
                         powerState = state.Value;
                         reconnect = true;
-                        SetView(View.Stopped);
+                        var (livePendingAction, _) = GetPendingPowerTransition(id, state.Value);
+                        SetView(ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(state.Value, livePendingAction)
+                            ? View.Connecting
+                            : View.Stopped);
                         continue;
                     }
                     if (row.Get(VmIdentityFields.Generation) is not { HasValue: true } generation)
@@ -418,13 +465,14 @@ public sealed partial class ConsoleWindow
                         }
                         else if (autoStartWhenStopped)
                         {
-                            if (powerState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated)
+                            if (ConsoleTransitionPolicy.IsActionableStartState(powerState))
                             {
                                 autoStartWhenStopped = false;
                                 SetView(View.Connecting);
-                                RunPower(VmPowerAction.Start);
+                                if (!ExternalPowerActions.TryGetValue(id, out var ext) || ext.Action != VmPowerAction.Start)
+                                    RunPower(VmPowerAction.Start);
                             }
-                            else if (powerState is VmState.Starting or VmState.Resuming or VmState.WaitingToStart)
+                            else if (ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(powerState, GetPendingPowerTransition(id, powerState).Action))
                             {
                                 SetView(View.Connecting);
                             }
@@ -434,8 +482,7 @@ public sealed partial class ConsoleWindow
                                 SetView(View.Stopped);
                             }
                         }
-                        else if ((busyPower && activePowerAction == VmPowerAction.Start) ||
-                            powerState is VmState.Starting or VmState.Resuming or VmState.WaitingToStart)
+                        else if (ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(powerState, GetPendingPowerTransition(id, powerState).Action))
                         {
                             SetView(View.Connecting);
                         }
@@ -511,7 +558,9 @@ public sealed partial class ConsoleWindow
                         }
                     }
                 }
-                await refresh.WaitAsync(TimeSpan.FromSeconds(3), token);
+                var (pollPendingAction, _) = GetPendingPowerTransition(id, powerState);
+                bool fastPoll = ConsoleTransitionPolicy.ShouldShowSpinnerWhenNotRunning(powerState, pollPendingAction);
+                await refresh.WaitAsync(fastPoll ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromSeconds(3), token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -553,7 +602,13 @@ public sealed partial class ConsoleWindow
         if (mode == ConsoleSessionMode.RdpEnhanced) requestedSize = initialSize;
         uint initialScale = mode == ConsoleSessionMode.RdpEnhanced ? EffectiveDesktopScale(initialSize.Width) : 100u;
         appliedGuestScale = initialScale;
-        var enhancedQuality = mode == ConsoleSessionMode.RdpEnhanced ? Appearance.Settings.GetEnhancedQuality(id) : ConsoleEnhancedQuality.FrameRate;
+        bool hasDisplayGpu = mode == ConsoleSessionMode.RdpEnhanced && HasDisplayGpuPartition(settings);
+        var enhancedQualityPreference = mode == ConsoleSessionMode.RdpEnhanced
+            ? Appearance.Settings.GetEnhancedQuality(id)
+            : ConsoleEnhancedQuality.FrameRate;
+        var enhancedQuality = mode == ConsoleSessionMode.RdpEnhanced
+            ? ConsoleDisplayPolicy.ResolveEnhancedQuality(enhancedQualityPreference, hasDisplayGpu)
+            : ConsoleEnhancedQuality.FrameRate;
         long preferredAdapterLuid = mode == ConsoleSessionMode.RdpEnhanced
             ? ExHyperV.ConsoleIpc.ConsoleGpuAdapter.TryGetAdapterLuidForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this))
             : 0;
@@ -568,7 +623,8 @@ public sealed partial class ConsoleWindow
             PreferredAdapterLuid = preferredAdapterLuid
         };
         if (mode == ConsoleSessionMode.RdpEnhanced)
-            Diagnostics.AppDiagnostics.Write("Console", "EnhancedConnect", $"vmId={id:D} quality={enhancedQuality} adapterLuid=0x{preferredAdapterLuid:X}");
+            Diagnostics.AppDiagnostics.Write("Console", "EnhancedConnect",
+                $"vmId={id:D} pref={enhancedQualityPreference} quality={enhancedQuality} hasGpu={hasDisplayGpu} adapterLuid=0x{preferredAdapterLuid:X}");
         if (mode == ConsoleSessionMode.RdpEnhanced) options = options with { ConnectTimeout = EnhancedHandshakeLimit };
         IConsoleConnection session;
         try { session = await sessions.OpenAsync(t => ConsoleBackend.ConnectAsync(backend, options, t), attempt); }
@@ -708,8 +764,12 @@ public sealed partial class ConsoleWindow
                     disconnectHint = info.ErrorCode == 0xfffffffe ? "Console_EnhancedTimeout" :
                         info.ErrorCode == 0x00010005 ? "Console_EnhancedTakenOver" :
                         guestEstablished ? "Console_EnhancedEnded" : null;
-                extensionStatus = snapshot != null;
-                if (snapshot != null && !retryPending)
+                var (disconnectPendingAction, _) = GetPendingPowerTransition(id, powerState);
+                bool keepSpinnerForTransition = !manual && ConsoleTransitionPolicy.IsPendingTransition(powerState, disconnectPendingAction);
+                extensionStatus = snapshot != null && !keepSpinnerForTransition;
+                if (keepSpinnerForTransition)
+                    SetView(View.Connecting);
+                else if (snapshot != null && !retryPending)
                     ShowExternalFailure(latest ?? ConsoleBackend.InspectExtension(id), failure == ConsoleBackendFailure.ViewDenied ? "Console_ExternalViewDenied" : null);
                 else SetView(snapshot != null ? View.Connecting : View.Disconnected);
             }

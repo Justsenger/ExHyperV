@@ -1,3 +1,6 @@
+using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.Services;
+
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 internal readonly record struct CursorScaleMetrics(
@@ -75,6 +78,14 @@ internal static class ConsoleDisplayPolicy
     private const int ReferenceDesktopWidth = 960;
     private const ulong MaxFrameBufferBytes = 64UL * 1024 * 1024 - 64;
     private static readonly int[] ScaleSteps = [300, 250, 225, 200, 175, 150, 125, 100];
+
+    internal static ConsoleEnhancedQuality NormalizeEnhancedQualityPreference(ConsoleEnhancedQuality preference) =>
+        AppearanceSettings.NormalizeEnhancedQualityPreference(preference);
+
+    internal static ConsoleEnhancedQuality ResolveEnhancedQuality(ConsoleEnhancedQuality preference, bool hasDisplayGpu) =>
+        NormalizeEnhancedQualityPreference(preference) == ConsoleEnhancedQuality.Quality
+            ? (hasDisplayGpu ? ConsoleEnhancedQuality.Quality : ConsoleEnhancedQuality.Balanced)
+            : ConsoleEnhancedQuality.FrameRate;
 
     internal static int HostDisplayScalePercent(double rasterizationScale)
     {

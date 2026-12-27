@@ -91,13 +91,20 @@ internal sealed partial record AppearanceSettings
         return mode;
     }
 
+    internal static ConsoleEnhancedQuality NormalizeEnhancedQualityPreference(ConsoleEnhancedQuality preference) =>
+        preference switch
+        {
+            ConsoleEnhancedQuality.Quality or ConsoleEnhancedQuality.Balanced => ConsoleEnhancedQuality.Quality,
+            _ => ConsoleEnhancedQuality.FrameRate
+        };
+
     internal ConsoleEnhancedQuality GetEnhancedQuality(Guid vmId)
     {
-        ConsoleEnhancedQuality quality = Enum.IsDefined(EnhancedQuality) ? EnhancedQuality : ConsoleEnhancedQuality.FrameRate;
+        ConsoleEnhancedQuality quality = NormalizeEnhancedQualityPreference(EnhancedQuality);
         if (vmId != Guid.Empty && TryGetVmConsolePreference(vmId, out var pref)
             && pref.EnhancedQuality is { } vmQuality && Enum.IsDefined(vmQuality))
         {
-            quality = vmQuality;
+            quality = NormalizeEnhancedQualityPreference(vmQuality);
         }
         return quality;
     }
@@ -159,10 +166,13 @@ internal sealed partial record AppearanceSettings
 
     internal AppearanceSettings WithVmEnhancedQuality(Guid vmId, ConsoleEnhancedQuality quality)
     {
-        if (!Enum.IsDefined(quality)) quality = ConsoleEnhancedQuality.FrameRate;
+        quality = NormalizeEnhancedQualityPreference(quality);
         if (vmId == Guid.Empty) return this with { EnhancedQuality = quality };
         string key = FormatVmPreferenceKey(vmId);
-        if (TryGetVmConsolePreference(vmId, out var current) && current.EnhancedQuality == quality) return this;
+        if (TryGetVmConsolePreference(vmId, out var current)
+            && current.EnhancedQuality is { } existing
+            && NormalizeEnhancedQualityPreference(existing) == quality)
+            return this;
         var map = CloneVmPreferences();
         map[key] = (current ?? new VmConsolePreference()) with { EnhancedQuality = quality };
         return this with { VmConsolePreferences = map };
@@ -187,7 +197,9 @@ internal sealed partial record AppearanceSettings
             ConsoleSessionMode? mode = rawValue.DefaultConsoleSession is { } m && Enum.IsDefined(m)
                 ? (!allowExternal && m == ConsoleSessionMode.External ? ConsoleSessionMode.RdpBasic : m)
                 : null;
-            ConsoleEnhancedQuality? quality = rawValue.EnhancedQuality is { } q && Enum.IsDefined(q) ? q : null;
+            ConsoleEnhancedQuality? quality = rawValue.EnhancedQuality is { } q && Enum.IsDefined(q)
+                ? NormalizeEnhancedQualityPreference(q)
+                : null;
             if (!rawValue.AutoOpenConsole.HasValue && !mode.HasValue && !quality.HasValue &&
                 !rawValue.AudioMuted.HasValue && !rawValue.MicrophoneEnabled.HasValue) continue;
             result ??= new Dictionary<string, VmConsolePreference>(StringComparer.OrdinalIgnoreCase);

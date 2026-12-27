@@ -1,8 +1,65 @@
 using ExHyperV.App.Backend;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.Models;
 using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
+
+internal static class ConsoleTransitionPolicy
+{
+    internal static bool IsTransitionalState(VmState? state) => state is
+        VmState.Starting or VmState.WaitingToStart or VmState.Resuming or VmState.ForceRestarting or
+        VmState.ShuttingDown or VmState.ForceShuttingDown or VmState.Stopping or
+        VmState.Saving or VmState.FastSaving or VmState.Suspending;
+
+    internal static bool IsResumeFromState(VmState? state) => state is
+        VmState.Saved or VmState.FastSaved or VmState.Suspended or VmState.Hibernated;
+
+    internal static bool IsActionableStartState(VmState? state) => state is
+        VmState.PoweredOff or VmState.Saved or VmState.FastSaved or VmState.Suspended or VmState.Hibernated;
+
+    internal static bool IsPendingTransition(VmState? state, VmPowerAction? pendingAction) => pendingAction switch
+    {
+        VmPowerAction.Start => state != VmState.Running,
+        VmPowerAction.Restart => true,
+        VmPowerAction.Save => state is not (VmState.Saved or VmState.FastSaved),
+        VmPowerAction.Suspend => state != VmState.Suspended,
+        VmPowerAction.Stop or VmPowerAction.TurnOff => state != VmState.PoweredOff,
+        _ => false
+    };
+
+    internal static bool ShouldShowSpinnerWhenNotRunning(VmState? state, VmPowerAction? pendingAction) =>
+        IsTransitionalState(state) || IsPendingTransition(state, pendingAction);
+
+    internal static string ResolveConnectingTextKey(VmState? state, VmPowerAction? pendingAction, VmState? pendingFromState) => state switch
+    {
+        VmState.Starting or VmState.WaitingToStart => "Console_Starting",
+        VmState.Resuming => "Console_Resuming",
+        VmState.ForceRestarting => "Console_Restarting",
+        VmState.ShuttingDown or VmState.ForceShuttingDown or VmState.Stopping => "Console_ShuttingDown",
+        VmState.Saving or VmState.FastSaving => "Console_Saving",
+        VmState.Suspending => "Console_Suspending",
+        _ => pendingAction switch
+        {
+            VmPowerAction.Start when state != VmState.Running =>
+                IsResumeFromState(pendingFromState ?? state) ? "Console_Resuming" : "Console_Starting",
+            VmPowerAction.Restart => "Console_Restarting",
+            VmPowerAction.Save when state is not (VmState.Saved or VmState.FastSaved) => "Console_Saving",
+            VmPowerAction.Suspend when state != VmState.Suspended => "Console_Suspending",
+            VmPowerAction.Stop or VmPowerAction.TurnOff when state != VmState.PoweredOff => "Console_ShuttingDown",
+            _ => "Console_Connecting"
+        }
+    };
+
+    internal static string ResolveStoppedTitleKey(VmState? state) => state switch
+    {
+        VmState.PoweredOff => "Console_PoweredOff",
+        VmState.Saved or VmState.FastSaved => "Console_Saved",
+        VmState.Hibernated => "Console_Hibernated",
+        VmState.Suspended => "Console_Paused",
+        _ => "Console_Stopped"
+    };
+}
 
 // Public disconnect categories for the local connector. HvRDP codes are interpreted separately.
 internal enum ConsoleBackendFailure : uint

@@ -54,6 +54,17 @@ public sealed partial class SettingsPage
             };
         }
         Categories.SelectedIndex = sections.IndexOf(section);
+        if (section == GeneralSection)
+        {
+            updating = true;
+            language.SelectedIndex = 0;
+            theme.SelectedValue = ElementTheme.Default;
+            startup.SelectedValue = UI.Shared.Appearance.StartupMode.Off;
+            close.SelectedValue = UI.Shared.Appearance.WindowCloseBehavior.Exit;
+            logging.SelectedValue = LoggingMode.Basic;
+            exportLogs.IsEnabled = true;
+            updating = false;
+        }
         if (section == ExtensionsSection) RenderExtensions();
         UpdateLayout();
         await Task.Delay(120);
