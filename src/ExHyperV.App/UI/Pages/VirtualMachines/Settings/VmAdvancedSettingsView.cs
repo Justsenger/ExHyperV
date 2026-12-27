@@ -9,6 +9,7 @@ using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 using Windows.System;
 
@@ -52,9 +53,9 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     private readonly ToggleSwitch fullScsi = Switch();
     private readonly ToggleSwitch battery = Switch();
     private readonly Button presetButton;
+    private readonly Border resolutionFrame;
     private readonly TextBox resolution = new()
     {
-        BorderThickness = new Thickness(0),
         CornerRadius = new CornerRadius(4, 0, 0, 4)
     };
     private readonly Button applyResolution = new() { Content = L10n.Get("Common_Apply"), IsEnabled = false };
@@ -124,16 +125,19 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         Grid.SetColumn(presetButton, 1);
         resolutionField.Children.Add(resolution);
         resolutionField.Children.Add(presetButton);
+        SettingFieldEditor.MakeBorderlessTransparent(resolution, clearInteractive: true);
         AutomationProperties.SetName(resolution, L10n.Get("Advanced_DefaultResolution"));
         var resolutionEditor = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        resolutionEditor.Children.Add(new Border
+        resolutionFrame = new Border
         {
-            Background = Brush("TextControlBackground"),
-            BorderBrush = Brush("TextControlBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Child = resolutionField
-        });
+        };
+        resolutionFrame.Loaded += (_, _) => UpdateResolutionFrameVisuals();
+        resolutionFrame.ActualThemeChanged += (_, _) => UpdateResolutionFrameVisuals();
+        UpdateResolutionFrameVisuals();
+        resolutionEditor.Children.Add(resolutionFrame);
         resolutionEditor.Children.Add(applyResolution);
         applyResolution.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
 
@@ -509,6 +513,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 var resMeta = cardMeta[resolution];
                 bool canEditResolution = knownResolution && resCondition.CanModify;
                 resolutionCanEdit = canEditResolution;
+                UpdateResolutionFrameVisuals();
                 UpdateResolutionApplyEnabled();
                 string? typeError = string.IsNullOrWhiteSpace(type.Error)
                     ? null
@@ -635,6 +640,20 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     }
 
     private bool resolutionCanEdit;
+
+    private void UpdateResolutionFrameVisuals()
+    {
+        var theme = resolutionFrame.ActualTheme;
+        string bgKey = resolutionCanEdit ? "TextControlBackground" : "ControlFillColorDisabledBrush";
+        var bg = ThemeHelper.ThemeBrush(theme, bgKey);
+        var border = ThemeHelper.ThemeBrush(theme, "TextControlBorderBrush");
+        resolutionFrame.Background = bg is SolidColorBrush bgSolid
+            ? new SolidColorBrush(bgSolid.Color) { Opacity = bgSolid.Opacity }
+            : bg;
+        resolutionFrame.BorderBrush = border is SolidColorBrush borderSolid
+            ? new SolidColorBrush(borderSolid.Color) { Opacity = borderSolid.Opacity }
+            : border;
+    }
 
     private void UpdateResolutionApplyEnabled() =>
         applyResolution.IsEnabled = resolutionCanEdit &&

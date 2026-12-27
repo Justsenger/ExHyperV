@@ -97,9 +97,9 @@ internal static class ThemeHelper
         resources.ThemeDictionaries.TryGetValue(theme, out var entry) && entry is ResourceDictionary dictionary
             && dictionary.TryGetValue(key, out var value) ? value : null;
 
-    private static Brush? FindThemedBrush(ResourceDictionary resources, string theme, string key, bool skipSystemResources)
+    private static Brush? FindThemedBrush(ResourceDictionary resources, string theme, string key, bool skipSystemResources, bool isMerged = false)
     {
-        if (skipSystemResources && resources is Microsoft.UI.Xaml.Controls.XamlControlsResources)
+        if (skipSystemResources && (resources is Microsoft.UI.Xaml.Controls.XamlControlsResources || (isMerged && resources.Source == null)))
             return null;
         var value = ThemeValue(resources, theme, key);
         if (value == null && theme == "Dark") value = ThemeValue(resources, "Default", key);
@@ -109,7 +109,7 @@ internal static class ThemeHelper
         // Later merged dictionaries override earlier ones (Styles.xaml over WinUI).
         for (int index = resources.MergedDictionaries.Count - 1; index >= 0; index--)
         {
-            var brush = FindThemedBrush(resources.MergedDictionaries[index], theme, key, skipSystemResources);
+            var brush = FindThemedBrush(resources.MergedDictionaries[index], theme, key, skipSystemResources, isMerged: true);
             if (brush != null) return brush;
         }
         return null;

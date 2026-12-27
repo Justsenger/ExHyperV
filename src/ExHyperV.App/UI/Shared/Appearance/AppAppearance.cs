@@ -60,6 +60,7 @@ internal sealed class AppAppearance
     {
         dark = theme == ElementTheme.Dark;
         if (useHighContrast.HasValue) highContrast = useHighContrast.Value;
+        ThemeHelper.UpdateResourceTheme(theme);
         AppearanceSettings.TryParseColor(Settings.AccentColor, out var selected);
         Color foreground = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
         Color background = Rgb(dark ? 32 : 255);
