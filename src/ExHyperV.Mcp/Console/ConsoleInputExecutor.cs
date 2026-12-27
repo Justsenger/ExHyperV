@@ -376,7 +376,7 @@ public sealed class ConsoleInputExecutor
             new(13, null, Encoding.Unicode.GetBytes(text + "\0"))
         };
         if (!string.IsNullOrEmpty(html))
-            formats.Add(new(0, "HTML Format", Encoding.UTF8.GetBytes(html + "\0")));
+            formats.Add(new(0xC001, "HTML Format", Encoding.UTF8.GetBytes(html + "\0")));
 
         if (!clipboard.SetClipboard(new ConsoleClipboardData(formats)))
             throw new InvalidOperationException(L.Get("Clip_SendFailed"));

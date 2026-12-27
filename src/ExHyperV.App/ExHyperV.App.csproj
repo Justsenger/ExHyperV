@@ -32,6 +32,8 @@
     <RestoreLockedMode Condition="'$(Configuration)' != 'Release' Or '$(PublishAot)' == 'false'">false</RestoreLockedMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <!-- Win10 19041 + CET CPUs crash CoreCLR (0x80131506) when managed apphost advertises CET_COMPAT. -->
+    <CetCompat Condition="'$(PublishAot)' != 'true'">false</CetCompat>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
@@ -58,6 +60,10 @@
   </PropertyGroup>
   <!-- Match packages.lock.json even when the build host selects a newer SDK patch. -->
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <KnownFrameworkReference Update="Microsoft.NETCore.App">
+      <DefaultRuntimeFrameworkVersion Condition="'%(TargetFramework)' == 'net11.0'">11.0.0</DefaultRuntimeFrameworkVersion>
+      <LatestRuntimeFrameworkVersion Condition="'%(TargetFramework)' == 'net11.0'">11.0.0</LatestRuntimeFrameworkVersion>
+    </KnownFrameworkReference>
     <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
       <ILCompilerPackVersion Condition="'%(TargetFramework)' == 'net11.0'">11.0.0</ILCompilerPackVersion>
     </KnownILCompilerPack>
