@@ -92,7 +92,7 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
 {
     private readonly object gate = new();
     private (int Width, int Height, uint Scale)? latest;
-    private bool rejected;
+    private bool needReplay;
     private bool clipboardReady = !waitForClipboard;
     private volatile bool awaitingFrame;
     private bool frameSeen;
@@ -106,7 +106,7 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
             // next transition. Do not spend the previous frame on it.
             frameSeen = false;
             latest = (width, height, scale);
-            rejected = false;
+            needReplay = false;
             return true;
         }
     }
@@ -115,7 +115,7 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
     {
         lock (gate)
         {
-            rejected = error == 21 && latest.HasValue;
+            needReplay = error == 21 && latest.HasValue;
             // The dispatcher can deliver the frame before draining DISP events.
             TryReplay();
         }
@@ -130,7 +130,9 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
         }
     }
 
-    internal void FrameReceived()
+    internal void FrameReceived() => FrameReceived(0, 0);
+
+    internal void FrameReceived(int width, int height)
     {
         if (!awaitingFrame) return;
         lock (gate)
@@ -138,6 +140,10 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
             if (!awaitingFrame) return;
             awaitingFrame = false;
             frameSeen = true;
+            // A silently ignored layout has no ERROR_NOT_READY notification. Only inspect the first desktop frame.
+            if (width > 0 && height > 0 && latest is { } target &&
+                (width != (target.Width & ~1) || height != target.Height))
+                needReplay = true;
             TryReplay();
         }
     }
@@ -153,10 +159,10 @@ internal sealed class LoginDisplayRetry(Func<int, int, uint, bool> resize, bool 
 
     private void TryReplay()
     {
-        if (!rejected || !frameSeen || !clipboardReady || latest is not { } size) return;
+        if (!needReplay || !frameSeen || !clipboardReady || latest is not { } size) return;
         // Consume before enqueueing so a repeated rejection cannot rearm this request.
         latest = null;
-        rejected = false;
+        needReplay = false;
         resize(size.Width, size.Height, size.Scale);
     }
 }
@@ -197,7 +203,7 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
         session.GfxCapsConfirmed += version => notify(17, [], version, 0);
         session.FrameReceived += frame =>
         {
-            display.FrameReceived();
+            display.FrameReceived(frame.Width, frame.Height);
             using var lease = Wrap(frame);
             deliver(lease);
         };
@@ -359,7 +365,7 @@ internal sealed partial class HvRdpTransport : IConsoleRdpSession
         {
             return new(frame.Width, frame.Height, frame.Stride, frame.PixelPointer, frame.ByteLength, lease,
                 frame.Sequence, frame.BaseSequence, (ConsoleFrameUpdateKind)frame.UpdateKind,
-                Array.AsReadOnly(dirty), Array.AsReadOnly(moves));
+                Array.AsReadOnly(dirty), Array.AsReadOnly(moves), frame.IsRefinement);
         }
         catch { lease.Dispose(); throw; }
     }

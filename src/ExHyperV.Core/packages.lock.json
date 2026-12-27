@@ -4,9 +4,9 @@
     "net11.0-windows7.0": {
       "HvRDP": {
         "type": "Direct",
-        "requested": "[0.1.3, )",
-        "resolved": "0.1.3",
-        "contentHash": "FyhxLysuRPJBLlF9zUjT4sUW0FWStiyGbjiKIlW0E+ILgJw7F91VzhhYHvumOxHGhci3Irbfa62AEQozTBoV3g=="
+        "requested": "[0.1.4, )",
+        "resolved": "0.1.4",
+        "contentHash": "j1clsu97w4zCvdKtAD50T6j6s69e6TWpZ5KbfvW3zc0GieJxpkgGoJ6NVpaE/LPklGdNrb2EG4uxkNqsdRVEjA=="
       },
       "Microsoft.NETFramework.ReferenceAssemblies.net48": {
         "type": "Direct",

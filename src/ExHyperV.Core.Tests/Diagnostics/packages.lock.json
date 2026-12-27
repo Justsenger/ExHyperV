@@ -13,8 +13,8 @@
       },
       "HvRDP": {
         "type": "Transitive",
-        "resolved": "0.1.3",
-        "contentHash": "FyhxLysuRPJBLlF9zUjT4sUW0FWStiyGbjiKIlW0E+ILgJw7F91VzhhYHvumOxHGhci3Irbfa62AEQozTBoV3g=="
+        "resolved": "0.1.4",
+        "contentHash": "j1clsu97w4zCvdKtAD50T6j6s69e6TWpZ5KbfvW3zc0GieJxpkgGoJ6NVpaE/LPklGdNrb2EG4uxkNqsdRVEjA=="
       },
       "Microsoft.Win32.SystemEvents": {
         "type": "Transitive",
@@ -56,7 +56,7 @@
       "exhyperv.core": {
         "type": "Project",
         "dependencies": {
-          "HvRDP": "[0.1.3, )",
+          "HvRDP": "[0.1.4, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Diagnostics.PerformanceCounter": "[8.0.0, )"
         }

@@ -219,7 +219,10 @@ public sealed partial class ConsoleWindow
                 {
                     if (closingToken.IsCancellationRequested || closing || !CanDisplay) return;
                     if (created != null && ReferenceEquals(gpuRenderer, created) && created.TryFlushPendingPresent())
-                        RecordPresentedFrame();
+                    {
+                        if (Interlocked.Exchange(ref pendingDeferredFpsContent, 0) != 0)
+                            RecordPresentedFrame();
+                    }
                 });
             });
         return created;
@@ -370,7 +373,15 @@ public sealed partial class ConsoleWindow
         gpuRenderer ??= CreateRenderer();
         if (!gpuRenderer.IsDisabled && gpuRenderer.TryPresent(frame, damage, dipWidth, dipHeight))
         {
-            if (!gpuRenderer.IsPresentPending) RecordPresentedFrame();
+            if (!gpuRenderer.IsPresentPending)
+            {
+                if (!frame.IsRefinement || Interlocked.Exchange(ref pendingDeferredFpsContent, 0) != 0)
+                    RecordPresentedFrame();
+            }
+            else if (!frame.IsRefinement)
+            {
+                Volatile.Write(ref pendingDeferredFpsContent, 1);
+            }
             NotifyResizeFrameActivity();
             if (!renderUiSwapChain)
             {
@@ -426,7 +437,15 @@ public sealed partial class ConsoleWindow
                 lastGpuAdapterByVm[vmId] = frame.AdapterLuid;
             }
         }
-        if (!gpuRenderer.IsPresentPending) RecordPresentedFrame();
+        if (!gpuRenderer.IsPresentPending)
+        {
+            if (!frame.IsRefinement || Interlocked.Exchange(ref pendingDeferredFpsContent, 0) != 0)
+                RecordPresentedFrame();
+        }
+        else if (!frame.IsRefinement)
+        {
+            Volatile.Write(ref pendingDeferredFpsContent, 1);
+        }
         NotifyResizeFrameActivity();
         if (!renderUiSwapChain)
         {
@@ -604,11 +623,14 @@ public sealed partial class ConsoleWindow
 
         if (!ReferenceEquals(Screen.Source, bitmap)) Screen.Source = bitmap;
         bitmapSequence = frame.Sequence;
-        RecordPresentedFrame();
+        if (!frame.IsRefinement) RecordPresentedFrame();
     }
+
+    private int pendingDeferredFpsContent;
 
     private void ClearFrame()
     {
+        Volatile.Write(ref pendingDeferredFpsContent, 0);
         ResetPointerPacers();
         blankFrameRevealTimer.Stop();
         blankRevealTimerSource = null;

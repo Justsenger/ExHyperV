@@ -116,6 +116,9 @@ public sealed class ConsoleFrame : IDisposable
     /// <fielddoc><meaning>无变化帧为 false。</meaning></fielddoc>
     public bool HasChanges => UpdateKind != ConsoleFrameUpdateKind.Unchanged;
 
+    /// <summary>是否为仅含 Progressive 渐进清晰度升级（RFX_PROGRESSIVE_TILE_UPGRADE）的细化帧。</summary>
+    internal bool IsRefinement { get; }
+
     /// <summary>移动完成后从当前快照覆盖的矩形，读取期间保持租约有效。Dirty pixel rectangles.</summary>
     /// <fielddoc><meaning>完整帧包含整个桌面，无变化帧为空。</meaning></fielddoc>
     public IReadOnlyList<ConsoleFrameRegion> DirtyRegions { get; }
@@ -202,14 +205,15 @@ public sealed class ConsoleFrame : IDisposable
 
     internal ConsoleFrame(int width, int height, int stride, nint pixels, int byteLength, SafeHandle owner,
         long sequence, long baseSequence, ConsoleFrameUpdateKind kind,
-        IReadOnlyList<ConsoleFrameRegion> dirty, IReadOnlyList<ConsoleFrameMove> moves)
+        IReadOnlyList<ConsoleFrameRegion> dirty, IReadOnlyList<ConsoleFrameMove> moves, bool isRefinement = false)
         : this(new SharedPixels(pixels, byteLength, owner), width, height, stride, byteLength, sequence,
-            baseSequence, kind, dirty, moves) { }
+            baseSequence, kind, dirty, moves, isRefinement) { }
 
     private ConsoleFrame(SharedPixels pixels, int width, int height, int stride, int byteLength, long sequence,
-        long baseSequence, ConsoleFrameUpdateKind kind, IReadOnlyList<ConsoleFrameRegion> dirty, IReadOnlyList<ConsoleFrameMove> moves)
+        long baseSequence, ConsoleFrameUpdateKind kind, IReadOnlyList<ConsoleFrameRegion> dirty,
+        IReadOnlyList<ConsoleFrameMove> moves, bool isRefinement = false)
         : this(pixels, width, height, stride, byteLength, sequence, baseSequence, kind,
-            ValidateDamage(width, height, sequence, baseSequence, kind, dirty, moves), dirty, moves) { }
+            ValidateDamage(width, height, sequence, baseSequence, kind, dirty, moves), dirty, moves, isRefinement) { }
 
     private static ConsoleFrameRegion ValidateDamage(int width, int height, long sequence, long baseSequence,
         ConsoleFrameUpdateKind kind, IReadOnlyList<ConsoleFrameRegion> dirty, IReadOnlyList<ConsoleFrameMove> moves)
@@ -246,7 +250,7 @@ public sealed class ConsoleFrame : IDisposable
 
     private ConsoleFrame(SharedPixels pixels, int width, int height, int stride, int byteLength, long sequence,
         long baseSequence, ConsoleFrameUpdateKind kind, ConsoleFrameRegion damage,
-        IReadOnlyList<ConsoleFrameRegion> dirty, IReadOnlyList<ConsoleFrameMove> moves)
+        IReadOnlyList<ConsoleFrameRegion> dirty, IReadOnlyList<ConsoleFrameMove> moves, bool isRefinement = false)
     {
         this.pixels = pixels;
         Width = width; Height = height; Stride = stride; ByteLength = byteLength;
@@ -256,6 +260,7 @@ public sealed class ConsoleFrame : IDisposable
         Damage = damage;
         DirtyRegions = dirty;
         MoveRegions = moves;
+        IsRefinement = isRefinement;
     }
 
     /// <summary>保留这帧画面，供回调结束后继续使用，不复制像素。</summary>
@@ -268,7 +273,7 @@ public sealed class ConsoleFrame : IDisposable
     {
         var shared = GetPixels();
         shared.Retain();
-        try { return new(shared, Width, Height, Stride, ByteLength, Sequence, BaseSequence, UpdateKind, Damage, DirtyRegions, MoveRegions); }
+        try { return new(shared, Width, Height, Stride, ByteLength, Sequence, BaseSequence, UpdateKind, Damage, DirtyRegions, MoveRegions, IsRefinement); }
         catch { shared.Release(); throw; }
     }
 

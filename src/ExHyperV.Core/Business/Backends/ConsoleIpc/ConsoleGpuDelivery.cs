@@ -22,7 +22,7 @@ internal interface IConsoleGpuLeaseToken : IDisposable
 }
 
 internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, long Sequence, int Width, int Height,
-    SafeFileHandle Texture, ulong ReadKey, ulong ReturnKey) : IDisposable
+    SafeFileHandle Texture, ulong ReadKey, ulong ReturnKey, bool IsRefinement = false) : IDisposable
 {
     private sealed class CallbackLease(Action callback) : IConsoleGpuLeaseToken
     {

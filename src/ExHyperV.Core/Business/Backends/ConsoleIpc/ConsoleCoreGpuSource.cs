@@ -48,7 +48,8 @@ internal sealed partial class ConsoleCoreGpuSource : IConsoleGpuSource
             int slot = (ushort)(f.SlotDims & 0xFFFFu);
             int width = (int)((f.SlotDims >> 16) & 0xFFFFu);
             int height = (int)((f.SlotDims >> 32) & 0xFFFFu);
-            var frame = new ConsoleGpuFrame(f.Adapter, f.Epoch, slot, f.Sequence, width, height, f.Handle, f.ReadKey, f.ReturnKey);
+            bool isRefinement = (f.SlotDims & (1UL << 48)) != 0;
+            var frame = new ConsoleGpuFrame(f.Adapter, f.Epoch, slot, f.Sequence, width, height, f.Handle, f.ReadKey, f.ReturnKey, isRefinement);
             if (f.ReadKey != f.ReturnKey && !f.Handle.IsInvalid && !f.Handle.IsClosed && mutexGuard.TryRetain())
             {
                 frame.SetDisposeFallback(() => mutexGuard.ReturnIfUnclaimedAndRelease(frame));
