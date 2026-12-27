@@ -137,7 +137,7 @@
     <value>Custom color</value>
   </data>
   <data name="Settings_ColorHint" xml:space="preserve">
-    <value>Expanded monitoring cards use the accent color, or gray when off</value>
+    <value>Set the accent color for the app interface</value>
   </data>
   <data name="Settings_Gray" xml:space="preserve"><value>Neutral gray</value></data>
   <data name="Settings_Selected" xml:space="preserve">
@@ -243,9 +243,6 @@
   <data name="Cond_UnsupportedTrackingPerNuma" xml:space="preserve">
     <value>Per-NUMA memory access tracking is not supported yet</value>
   </data>
-  <data name="Err_VmmsCrashedCxlRecovered" xml:space="preserve">
-    <value>Failed to enable CXL: not supported on this host</value>
-  </data>
   <data name="Err_VmmsCrashedRecovered" xml:space="preserve">
     <value>Changes not applied: the Hyper-V service stopped unexpectedly</value>
   </data>
@@ -350,9 +347,6 @@
   </data>
   <data name="Suspect_SGX" xml:space="preserve">
     <value>SGX</value>
-  </data>
-  <data name="Suspect_CXL" xml:space="preserve">
-    <value>CXL memory expansion</value>
   </data>
   <data name="Suspect_HugePages1Gb" xml:space="preserve">
     <value>Huge backing pages (1 GB)</value>
@@ -623,12 +617,6 @@ View kept open so you can review before leaving.</value>
   </data>
   <data name="Dash_Sub_Other" xml:space="preserve">
     <value>Other</value>
-  </data>
-  <data name="Pcie_Emulation" xml:space="preserve">
-    <value>PCIe emulation</value>
-  </data>
-  <data name="Pcie_PermanentConfirmation" xml:space="preserve">
-    <value>Once enabled, PCIe emulation cannot be disabled through the Hyper-V management interface. Continue?</value>
   </data>
   <data name="Pcie_Boot" xml:space="preserve">
     <value>Boot from PCIe devices</value>
@@ -1439,12 +1427,6 @@ If no such option exists in BIOS, this device does not support passthrough.</val
   <data name="Mem_Tracking_Huge" xml:space="preserve">
     <value>Huge</value>
   </data>
-  <data name="Mem_Cxl_Title" xml:space="preserve">
-    <value>CXL memory expansion</value>
-  </data>
-  <data name="Mem_Cxl_Desc" xml:space="preserve">
-    <value>Experimental setting, requires CXL hardware on the host</value>
-  </data>
   <data name="Mem_Link_VirtualNo1Gb" xml:space="preserve">
     <value>Virtual backing does not support 1 GB huge pages, switched to 2 MB large pages</value>
   </data>
@@ -2080,10 +2062,10 @@ Fixed tries to hold the target MHz.</value>
     <value>PCIe Passthrough Requirements</value>
   </data>
   <data name="Host_Env_SmmuStatus" xml:space="preserve">
-    <value>SMMU Status</value>
+    <value>SMMU</value>
   </data>
   <data name="Host_Env_IommuStatus" xml:space="preserve">
-    <value>IOMMU Status</value>
+    <value>IOMMU</value>
   </data>
   <data name="Host_Env_PendingRestart" xml:space="preserve">
     <value>Restart pending</value>
@@ -2092,43 +2074,43 @@ Fixed tries to hold the target MHz.</value>
     <value>Start service</value>
   </data>
   <data name="Host_Env_CpuInfo_Ready" xml:space="preserve">
-    <value>Hardware virtualization is enabled. The CPU can run Hyper-V virtual machines.</value>
+    <value>Hardware virtualization is enabled</value>
   </data>
   <data name="Host_Env_CpuInfo_Unavailable" xml:space="preserve">
     <value>Hardware virtualization was not detected. Enable virtualization in BIOS or UEFI. If this host is a virtual machine, enable nested virtualization.</value>
   </data>
   <data name="Host_Env_HvInfo_Ready" xml:space="preserve">
-    <value>The hypervisor and Hyper-V Management service are running normally</value>
+    <value>Hyper-V service is running normally</value>
   </data>
   <data name="Host_Env_HvInfo_PendingEnable" xml:space="preserve">
-    <value>Hyper-V is configured to start. Restart the host to finish enabling it.</value>
+    <value>Hyper-V is configured to enable and will take effect after restarting the host</value>
   </data>
   <data name="Host_Env_HvInfo_PendingDisable" xml:space="preserve">
-    <value>The hypervisor is still running. It will be disabled when the host restarts.</value>
+    <value>Hyper-V is configured to disable and will take effect after restarting the host</value>
   </data>
   <data name="Host_Env_HvInfo_Unknown" xml:space="preserve">
-    <value>The current Hyper-V status could not be determined</value>
+    <value>Unable to determine Hyper-V status</value>
   </data>
   <data name="Host_Env_HvInfo_Inactive" xml:space="preserve">
-    <value>The hypervisor is not running. Enable Hyper-V to configure the required Windows features and boot settings.</value>
+    <value>Hyper-V is not enabled. Click Enable to configure the required components</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsStopped" xml:space="preserve">
-    <value>The Hyper-V Management service is not running. Start the service to restore management.</value>
+    <value>Hyper-V Management service is not running. Click Enable to start the service</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsDisabled" xml:space="preserve">
-    <value>The Hyper-V Management service is disabled. Change its startup type before starting the service.</value>
+    <value>Hyper-V Management service is disabled. Change its startup type first</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsExeMissing" xml:space="preserve">
-    <value>The Hyper-V Management service executable is missing. Repair the Hyper-V components.</value>
+    <value>Hyper-V Management service file was not found. Repair the Hyper-V components</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsExeMissingPath" xml:space="preserve">
-    <value>The Hyper-V Management service executable is missing from {0}. Repair the Hyper-V components.</value>
+    <value>Hyper-V Management service file was not found at {0}. Repair the Hyper-V components</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsMissing" xml:space="preserve">
-    <value>The Hyper-V Management service is not installed. Enable Hyper-V to install the required components.</value>
+    <value>Hyper-V Management service was not found. Click Enable to install the components</value>
   </data>
   <data name="Host_Env_HvInfo_WmiError" xml:space="preserve">
-    <value>The Hyper-V Management service is running, but the management interface is unavailable</value>
+    <value>Hyper-V Management service is running, but the management interface is unavailable</value>
   </data>
   <data name="Host_Env_Notice_PendingEnable" xml:space="preserve">
     <value>Hyper-V will be enabled after the host restarts</value>
@@ -2146,10 +2128,31 @@ Fixed tries to hold the target MHz.</value>
     <value>This OS is below the GPU-PV minimum of Windows 10 version 1803 (build 17134)</value>
   </data>
   <data name="Host_Env_IommuInfo_Ready" xml:space="preserve">
-    <value>The host reports hardware DMA protection for PCIe device passthrough</value>
+    <value>Hardware IOMMU is enabled</value>
+  </data>
+  <data name="Host_Env_SmmuInfo_Ready" xml:space="preserve">
+    <value>Hardware SMMU is enabled</value>
   </data>
   <data name="Host_Env_IommuInfo_Unavailable" xml:space="preserve">
-    <value>Hardware DMA protection was not detected. Enable IOMMU or SMMU support in the host firmware.</value>
+    <value>Hardware IOMMU was not detected. Enable VT-d or AMD-Vi in BIOS or UEFI</value>
+  </data>
+  <data name="Host_Env_SmmuInfo_Unavailable" xml:space="preserve">
+    <value>Hardware SMMU was not detected. Enable SMMU in the host firmware</value>
+  </data>
+  <data name="Host_Env_IommuInfo_DisabledByPolicy" xml:space="preserve">
+    <value>IOMMU is disabled by boot configuration. Check the hypervisoriommupolicy setting</value>
+  </data>
+  <data name="Host_Env_IommuInfo_NoInterruptRemapping" xml:space="preserve">
+    <value>Chipset does not support interrupt remapping and cannot be used for PCIe passthrough</value>
+  </data>
+  <data name="Host_Env_IommuInfo_NoDmaRemapping" xml:space="preserve">
+    <value>Chipset does not support DMA remapping and cannot be used for PCIe passthrough</value>
+  </data>
+  <data name="Host_Env_IommuInfo_FirmwareTableError" xml:space="preserve">
+    <value>The firmware IOMMU table contains errors. Try updating the motherboard BIOS</value>
+  </data>
+  <data name="Host_Env_IommuInfo_DisabledByErrata" xml:space="preserve">
+    <value>IOMMU was disabled by Hyper-V due to known chipset hardware errata</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
     <value>CPU Scheduler</value>
@@ -2158,7 +2161,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Scheduler type</value>
   </data>
   <data name="Host_Set_Sched_Desc" xml:space="preserve">
-    <value>Choose Classic, Core, or Root Hyper-V CPU scheduling mode. Changes take effect after a host restart.</value>
+    <value>Choose the right scheduler type for your workload</value>
   </data>
   <data name="Host_Set_Sched_PendingMismatch" xml:space="preserve">
     <value>Currently using the {0}. The {1} will take effect after the host restarts.</value>
@@ -2169,20 +2172,41 @@ Fixed tries to hold the target MHz.</value>
   <data name="Host_Set_Sched_SavedNotice" xml:space="preserve">
     <value>Scheduler settings saved</value>
   </data>
-  <data name="Host_Set_Sched_ClassicBody" xml:space="preserve">
-    <value>Scheduled by the Hypervisor across all logical threads cleanly, so multiple VMs may share the same hardware thread. Best for general performance, and supports CPU groups, cap, weight, and reserve.</value>
+  <data name="Host_Set_Sched_OwnerHypervisor" xml:space="preserve">
+    <value>Scheduled by the hypervisor</value>
   </data>
-  <data name="Host_Set_Sched_CoreBody" xml:space="preserve">
-    <value>Scheduled by the Hypervisor so sibling SMT threads of a physical core belong exclusively to the same VM. Best for isolation, and supports CPU groups, cap, weight, and reserve.</value>
+  <data name="Host_Set_Sched_OwnerKernel" xml:space="preserve">
+    <value>Scheduled by the OS kernel</value>
   </data>
-  <data name="Host_Set_Sched_RootBody" xml:space="preserve">
-    <value>Scheduled by the Windows kernel scheduler with full hybrid P/E core awareness and dynamic power scaling. CPU groups, cap, weight, and reserve are unsupported, and affinity uses process pinning.</value>
+  <data name="Host_Set_Sched_ClassicMode" xml:space="preserve">
+    <value>Logical-core scheduling, performance first</value>
+  </data>
+  <data name="Host_Set_Sched_CoreMode" xml:space="preserve">
+    <value>Physical-core scheduling, isolation first</value>
+  </data>
+  <data name="Host_Set_Sched_RootMode" xml:space="preserve">
+    <value>Dynamic load scheduling, efficiency first</value>
+  </data>
+  <data name="Host_Set_Sched_QuotaSupported" xml:space="preserve">
+    <value>Supports reserve, limit, and weight</value>
+  </data>
+  <data name="Host_Set_Sched_QuotaUnsupported" xml:space="preserve">
+    <value>No reserve, limit, or weight support</value>
+  </data>
+  <data name="Host_Set_Sched_ClassicFit" xml:space="preserve">
+    <value>Best for advanced users</value>
+  </data>
+  <data name="Host_Set_Sched_CoreFit" xml:space="preserve">
+    <value>Best for multi-tenant setups</value>
+  </data>
+  <data name="Host_Set_Sched_RootFit" xml:space="preserve">
+    <value>Best for everyday users</value>
   </data>
   <data name="Host_Set_Numa_Title" xml:space="preserve">
     <value>Allow NUMA spanning</value>
   </data>
   <data name="Host_Set_Numa_Desc" xml:space="preserve">
-    <value>Allows virtual machines to allocate memory across physical NUMA nodes</value>
+    <value>Allows VMs to use CPU and memory across physical NUMA nodes when enabled, or avoids cross-node latency when disabled. Applies only to multi-node hosts.</value>
   </data>
   <data name="Host_Set_Power_ExpandAll" xml:space="preserve">
     <value>Expand All</value>
@@ -2198,24 +2222,6 @@ Fixed tries to hold the target MHz.</value>
   </data>
   <data name="Host_Set_Browse" xml:space="preserve">
     <value>Select</value>
-  </data>
-  <data name="Host_Set_AutoMount_Title" xml:space="preserve">
-    <value>Automatically assign drive letters to new volumes</value>
-  </data>
-  <data name="Host_Set_AutoMount_Desc" xml:space="preserve">
-    <value>Controls whether Windows automatically assigns drive letters when new disks or partitions attach. Disable to keep new volumes offline until manually mounted.</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Title" xml:space="preserve">
-    <value>Host Native NVMe</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Desc" xml:space="preserve">
-    <value>Uses the native NVMe storage driver to bypass SCSI translation. Takes effect after a host restart. Some devices may be incompatible.</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
-    <value>NVMe driver settings changed. Restart the host to apply the changes</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Unsupported" xml:space="preserve">
-    <value>Requires Windows Build 26100 or later</value>
   </data>
   <data name="Host_Set_Mac_Title" xml:space="preserve">
     <value>Dynamic MAC address range</value>
@@ -3940,7 +3946,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Settings_Feedback" xml:space="preserve"><value>Report an issue</value></data>
   <data name="Settings_GitHub" xml:space="preserve"><value>GitHub</value></data>
   <data name="Settings_Sponsor" xml:space="preserve"><value>Sponsor</value></data>
-  <data name="Settings_UpToDate" xml:space="preserve"><value>No newer stable release is available. Current version: {0}</value></data>
+  <data name="Settings_UpToDate" xml:space="preserve"><value>Already up to date</value></data>
   <data name="Settings_UpdateFound" xml:space="preserve"><value>Version {0} is available</value></data>
   <data name="Settings_ViewRelease" xml:space="preserve"><value>View release</value></data>
   <data name="Settings_UnknownRelease" xml:space="preserve"><value>Could not read the published version number</value></data>
@@ -3950,6 +3956,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Console_Stopped" xml:space="preserve"><value>Virtual machine is not running</value></data>
   <data name="Console_PoweredOff" xml:space="preserve"><value>Virtual machine is off</value></data>
   <data name="Console_Saved" xml:space="preserve"><value>Virtual machine is saved</value></data>
+  <data name="Console_Hibernated" xml:space="preserve"><value>Virtual machine is hibernated</value></data>
   <data name="Console_Paused" xml:space="preserve"><value>Virtual machine is paused</value></data>
   <data name="Console_Enable" xml:space="preserve"><value>Enable</value></data>
   <data name="Console_Disabled" xml:space="preserve"><value>Console is disabled</value></data>
@@ -3958,6 +3965,12 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Console_EnhancedEnded" xml:space="preserve"><value>The enhanced session connected and then disconnected. Retry or switch to a basic session.</value></data>
   <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>This session was taken over by another connection. Retry or switch to a basic session.</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Console_Starting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="Console_Resuming" xml:space="preserve"><value>Resuming…</value></data>
+  <data name="Console_Restarting" xml:space="preserve"><value>Restarting…</value></data>
+  <data name="Console_ShuttingDown" xml:space="preserve"><value>Shutting down…</value></data>
+  <data name="Console_Saving" xml:space="preserve"><value>Saving…</value></data>
+  <data name="Console_Suspending" xml:space="preserve"><value>Pausing…</value></data>
   <data name="Console_ExternalChecking" xml:space="preserve"><value>Checking…</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>Extreme session is currently unavailable</value></data>
   <data name="Console_ExternalExtensionRequired" xml:space="preserve"><value>Install the extension first</value></data>
@@ -4013,10 +4026,10 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Advanced_EnhancedClipboard" xml:space="preserve"><value>Enhanced session clipboard</value></data>
   <data name="Advanced_EnhancedClipboardHelp" xml:space="preserve"><value>Synchronize clipboard content with the VM during enhanced sessions (takes effect on next connect or reconnect)</value></data>
   <data name="Advanced_EnhancedQuality" xml:space="preserve"><value>Image quality</value></data>
-  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>Balance frame rate and text sharpness (reconnects to apply)</value></data>
-  <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>Frame rate</value></data>
-  <data name="Advanced_EnhancedQualityBalanced" xml:space="preserve"><value>Balanced</value></data>
-  <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>Quality</value></data>
+  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>Balance smoothness and text sharpness (takes effect on next connect or reconnect)</value></data>
+  <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>Smooth</value></data>
+  <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>Sharp</value></data>
+  <data name="Advanced_EnhancedQualityPendingReconnect" xml:space="preserve"><value>Saved, takes effect on next connect or reconnect</value></data>
   <data name="Advanced_EnhancedGen1Unsupported" xml:space="preserve"><value>Generation 1 virtual machines only support basic sessions</value></data>
   <data name="Advanced_EnhancedConsoleDisabled" xml:space="preserve"><value>Console support is disabled, enable Console first to configure enhanced session features</value></data>
   <data name="Console_TabGeneral" xml:space="preserve"><value>General</value></data>
@@ -4146,6 +4159,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Host_Net_Disconnected" xml:space="preserve"><value>Disconnected</value></data>
   <data name="Host_Net_DisconnectedTarget" xml:space="preserve"><value>Disconnected ({0})</value></data>
   <data name="Host_Net_Metric" xml:space="preserve"><value>Metric {0}</value></data>
+  <data name="Host_Net_PrimaryExit" xml:space="preserve"><value>Default exit</value></data>
   <data name="Host_Net_PrimaryMetric" xml:space="preserve"><value>Default exit / metric {0}</value></data>
   <data name="Host_Net_Legacy" xml:space="preserve"><value>Legacy network adapter</value></data>
   <data name="Host_Net_Synthetic" xml:space="preserve"><value>Hyper-V network adapter</value></data>
@@ -4255,7 +4269,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="VmList_NoFiles" xml:space="preserve"><value>No dedicated disk or config files found to delete</value></data>
   <data name="VmList_RetainedDisksHeader" xml:space="preserve"><value>Retained shared or parent disks (not deleted)</value></data>
   <data name="Settings_UnsavedTitle" xml:space="preserve"><value>Unsaved changes</value></data>
-  <data name="Settings_UnsavedMessage" xml:space="preserve"><value>This page has unapplied changes. Apply them before leaving, or discard them?</value></data>
+  <data name="Settings_UnsavedBody" xml:space="preserve"><value>You have unapplied configuration changes. Do you want to apply them before leaving?</value></data>
   <data name="Settings_UnsavedApply" xml:space="preserve"><value>Apply and continue</value></data>
   <data name="Settings_UnsavedDiscard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="VmList_DeleteFailed" xml:space="preserve"><value>Cannot delete virtual machine “{0}”</value></data>
@@ -4387,7 +4401,7 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="Host_Net_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Host_Net_ModeIsolatedShort" xml:space="preserve"><value>Private</value></data>
   <data name="Host_Net_SocketVmTip" xml:space="preserve"><value>Drag to connect or switch, drop on canvas to disconnect</value></data>
-  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>Drag to connect to a VM adapter or Host OS</value></data>
+  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>Drag to connect to a VM adapter</value></data>
   <data name="Host_Net_SocketSwInTip" xml:space="preserve"><value>Drag to rebind upstream physical NIC</value></data>
   <data name="Host_Net_SocketNicTip" xml:space="preserve"><value>Drag to bridge to a virtual switch</value></data>
   <data name="VmList_NoMatchingVm" xml:space="preserve"><value>No matching virtual machines</value></data>
@@ -4474,42 +4488,60 @@ Check whether the operation finished and verify the current state of the disks a
   <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>Needs verification</value></data>
   <data name="VmList_RemovedCleanup" xml:space="preserve"><value>Virtual machine “{0}” was removed, but some files could not be cleaned up</value></data>
   <data name="Host_Iov_Title" xml:space="preserve">
-    <value>Enable PCIe Passthrough (IOV)</value>
+    <value>System passthrough policy</value>
+  </data>
+  <data name="Host_Iov_Desc" xml:space="preserve">
+    <value>Enables Hyper-V IOV support on client editions of Windows for PCIe device passthrough, takes effect after restarting the host</value>
   </data>
   <data name="Host_Iov_Restart" xml:space="preserve">
     <value>Restart the host for this change to take effect</value>
   </data>
   <data name="Host_Iov_Native" xml:space="preserve">
-    <value>This host runs Windows Server with native IOV support.</value>
+    <value>This host runs Windows Server with native support</value>
   </data>
   <data name="Host_Iov_Unsupported" xml:space="preserve">
-    <value>Not supported on this Windows version or architecture.</value>
+    <value>Not supported on this Windows version or architecture</value>
   </data>
   <data name="Host_Iov_ReadFailed" xml:space="preserve">
-    <value>Could not read the IOV configuration</value>
+    <value>Could not read system passthrough policy</value>
   </data>
   <data name="Host_Iov_Label" xml:space="preserve">
-    <value>PCIe Passthrough (IOV)</value>
+    <value>System passthrough policy</value>
   </data>
   <data name="Host_Iov_Server" xml:space="preserve">
-    <value>Windows Server supports PCIe passthrough (IOV) natively</value>
+    <value>Natively supported by Windows Server</value>
   </data>
   <data name="Host_Iov_Pending" xml:space="preserve">
-    <value>Configured to enable PCIe passthrough after the host restarts</value>
+    <value>Configured to enable and will take effect after restarting the host</value>
+  </data>
+  <data name="Host_Iov_PendingDisable" xml:space="preserve">
+    <value>Configured to disable and will take effect after restarting the host</value>
   </data>
   <data name="Host_Iov_Registry" xml:space="preserve">
-    <value>PCIe passthrough (IOV) is enabled through the registry</value>
+    <value>Enabled via registry</value>
   </data>
   <data name="Host_Iov_Bcd" xml:space="preserve">
-    <value>PCIe passthrough (IOV) is enabled through the boot entry</value>
+    <value>Enabled via boot configuration</value>
   </data>
   <data name="Host_Iov_Disabled" xml:space="preserve">
-    <value>PCIe passthrough (IOV) is off. Enable it in Settings → Advanced.</value>
+    <value>Not enabled. Enable it in Settings → Advanced</value>
   </data>
   <data name="Host_Iov_Unavailable" xml:space="preserve">
-    <value>This Windows version or architecture does not support PCIe passthrough (IOV)</value>
+    <value>Not supported on this Windows version or architecture</value>
   </data>
   <data name="Host_Snapshot_OsCaption" xml:space="preserve">
     <value>Windows 11 Pro for Workstations (Build 28000)</value>
   </data>
+  <data name="Host_Net_UndoConnected" xml:space="preserve"><value>Undone, connected {0} / {1} to {2}</value></data>
+  <data name="Host_Net_UndoDisconnected" xml:space="preserve"><value>Undone, disconnected {0} / {1}</value></data>
+  <data name="Host_Net_UndoBatch" xml:space="preserve"><value>Undid {0} connection change(s)</value></data>
+  <data name="Host_Net_UndoBatchPartial" xml:space="preserve"><value>Undid {0} connection change(s), skipped {1} invalid item(s)</value></data>
+  <data name="Host_Net_UndoMissingSwitch" xml:space="preserve"><value>Switch “{0}” no longer exists, cannot undo</value></data>
+  <data name="Host_Net_UndoMissingAdapter" xml:space="preserve"><value>Target VM network adapter no longer exists, cannot undo</value></data>
+  <data name="Host_Net_RedoConnected" xml:space="preserve"><value>Redone, connected {0} / {1} to {2}</value></data>
+  <data name="Host_Net_RedoDisconnected" xml:space="preserve"><value>Redone, disconnected {0} / {1}</value></data>
+  <data name="Host_Net_RedoBatch" xml:space="preserve"><value>Redid {0} connection change(s)</value></data>
+  <data name="Host_Net_RedoBatchPartial" xml:space="preserve"><value>Redid {0} connection change(s), skipped {1} invalid item(s)</value></data>
+  <data name="Host_Net_RedoMissingSwitch" xml:space="preserve"><value>Switch “{0}” no longer exists, cannot redo</value></data>
+  <data name="Host_Net_RedoMissingAdapter" xml:space="preserve"><value>Target VM network adapter no longer exists, cannot redo</value></data>
 </root>

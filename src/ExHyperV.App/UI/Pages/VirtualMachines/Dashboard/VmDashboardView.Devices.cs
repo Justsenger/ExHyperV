@@ -70,7 +70,7 @@ public sealed partial class VmDashboardView
             && !string.IsNullOrWhiteSpace(GuestDriverVersion)
             && !string.Equals(DriverVersion.Trim(), GuestDriverVersion.Trim(), StringComparison.OrdinalIgnoreCase);
         public string InstanceId { get; init; } = MissingText;
-        public string ReadingText { get; set; } = "--";
+        public string ReadingText { get; set; } = "";
         public bool? EngineBound { get; set; }
         public ulong? DedicatedUsedBytes { get; set; }
         public ulong? SharedUsedBytes { get; set; }
@@ -274,9 +274,8 @@ public sealed partial class VmDashboardView
             Details = details,
             Rate = rate,
             HeaderReadingText = headerReading,
-            RailStatText = state == VmState.Running ? "--" : ""
+            RailStatText = ""
         };
-        if (state == VmState.Running) rate.SetUnavailable();
         diskRates[row.Key] = rate;
         if (!optical && !isPhysical && capacityBytes.HasValue && fileSizeBytes.HasValue)
         {
@@ -383,9 +382,8 @@ public sealed partial class VmDashboardView
             KvCard = kvCard,
             Mac = mac,
             Rate = rate,
-            RailStatText = state == VmState.Running && isConnected ? "--" : ""
+            RailStatText = ""
         };
-        if (state == VmState.Running && isConnected) rate.SetUnavailable();
         networkRates[row.Key] = rate;
         details.Children.Add(rate.Charts);
         if (!preview) details.Children.Add(kvCard);
@@ -478,7 +476,7 @@ public sealed partial class VmDashboardView
             DriverVersion = Text(row, VmGpuFields.DriverVersion),
             GuestDriverVersion = guestVer,
             InstanceId = instanceId,
-            ReadingText = prev?.ReadingText ?? "--",
+            ReadingText = prev?.ReadingText ?? "",
             EngineBound = prev?.EngineBound,
             DedicatedUsedBytes = prev?.DedicatedUsedBytes,
             SharedUsedBytes = prev?.SharedUsedBytes,

@@ -37,7 +37,7 @@ public sealed partial class VmDashboardView
         foreach (var pair in themedBrushes) pair.Value.Color = ThemeColor(pair.Key);
         lastPowerAppearance = null;
         RefreshMonitorFrameBrush();
-        if (state != null) UpdatePowerAppearance();
+        if (current != null) UpdatePowerAppearance();
     }
 
     private void LayoutCoreCharts()
@@ -119,6 +119,7 @@ public sealed partial class VmDashboardView
     {
         foreach (var gpu in gpuEntries)
         {
+            gpu.ReadingText = "";
             Array.Clear(gpu.Values);
             foreach (var chart in gpu.Charts) chart.Clear();
         }

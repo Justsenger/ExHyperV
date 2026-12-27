@@ -582,7 +582,7 @@ public sealed class AppStructureTests
             Assert.AreEqual("仅第 2 代虚拟机支持", ExHyperV.Properties.SR.Common_Gen2VmOnly);
             Assert.AreEqual("光驱", VmBootService.CreateGen1(1).Name);
             Assert.AreEqual("未连接", new VmNetworkAdapter().SwitchName);
-            Assert.AreEqual("主机", HostPcieService.GetAssignmentDisplayName(HostPcieService.HostKey));
+            Assert.AreEqual("宿主机", HostPcieService.GetAssignmentDisplayName(HostPcieService.HostKey));
         }
         finally
         {

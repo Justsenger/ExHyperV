@@ -407,32 +407,12 @@ public sealed partial class VmDashboardView
             return;
         }
 
-        // PCIe stages + permanent emulation confirm dialog
-        if (key is "vm-dev-pcie" or "vm-pcie-picker" or "vm-pcie-poweroff" or "vm-pcie-workflow" or "vm-pcie-permanent-confirm")
+        // PCIe stages
+        if (key is "vm-dev-pcie" or "vm-pcie-picker" or "vm-pcie-poweroff" or "vm-pcie-workflow")
         {
             await ShowTabForSnapshotAsync("devices", "pcie");
             if (UnwrapSettingsView<VmPcieSettingsView>() is { } pcieView)
-                await pcieView.ApplyDebugSnapshotStageAsync(key == "vm-pcie-permanent-confirm" ? "vm-dev-pcie" : key);
-            if (key == "vm-pcie-permanent-confirm" && XamlRoot != null)
-            {
-                var dlg = new ContentDialog
-                {
-                    XamlRoot = XamlRoot,
-                    RequestedTheme = ActualTheme,
-                    Title = L10n.Get("Pcie_Emulation"),
-                    Content = new TextBlock
-                    {
-                        Text = L10n.Get("Pcie_PermanentConfirmation"),
-                        TextWrapping = TextWrapping.Wrap
-                    },
-                    PrimaryButtonText = L10n.Get("Common_Confirm"),
-                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
-                    CloseButtonText = L10n.Get("Common_Cancel"),
-                    DefaultButton = ContentDialogButton.None
-                };
-                _ = dlg.ShowAsync();
-                await Task.Delay(180);
-            }
+                await pcieView.ApplyDebugSnapshotStageAsync(key);
             return;
         }
 

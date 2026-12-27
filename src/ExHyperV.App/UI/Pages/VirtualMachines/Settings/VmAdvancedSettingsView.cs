@@ -40,7 +40,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         IsEnabled = true
     };
     private readonly SettingsSegmentedPill defaultSessionPill = new() { MinWidth = 288 };
-    private readonly SettingsSegmentedPill enhancedQualityPill = new() { MinWidth = 288 };
+    private readonly SettingsSegmentedPill enhancedQualityPill = new() { MinWidth = 220 };
     private readonly ToggleSwitch console = Switch();
     private readonly ToggleSwitch numLock = Switch();
     private readonly ToggleSwitch lockOnDisconnect = Switch();
@@ -163,7 +163,6 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             SettingOption[] qualityOptions =
             [
                 new(ConsoleEnhancedQuality.FrameRate, L10n.Get("Advanced_EnhancedQualityFps")),
-                new(ConsoleEnhancedQuality.Balanced, L10n.Get("Advanced_EnhancedQualityBalanced")),
                 new(ConsoleEnhancedQuality.Quality, L10n.Get("Advanced_EnhancedQualitySharp"))
             ];
             enhancedQualityPill.SetOptions(qualityOptions);
@@ -287,7 +286,15 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         enhancedQualityPill.SelectionChanged += value =>
         {
             if (value is not ConsoleEnhancedQuality quality) return;
-            SaveConsolePreference(prefs => prefs.WithVmEnhancedQuality(VmId, quality), () => ConsoleWindow.SyncEnhancedQuality(VmId));
+            SaveConsolePreference(
+                prefs => prefs.WithVmEnhancedQuality(VmId, quality),
+                () =>
+                {
+                    if (ConsoleWindow.IsEnhancedSessionActive(VmId))
+                        ShowInformation(L10n.Get("Advanced_EnhancedQualityPendingReconnect"));
+                    else
+                        ShowAppliedToast();
+                });
         };
         console.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetConsoleSupportAsync(VmId, console.IsOn));
         lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));

@@ -414,15 +414,16 @@ public sealed partial class VmDashboardView
         {
             VmState.Running when cpuUsagePercent.HasValue => $"{cpuUsagePercent.Value:N1}%",
             VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated => "0%",
-            _ => "--"
+            _ => ""
         };
+        if (string.IsNullOrEmpty(usage)) return "";
         return cpuCoreCount.HasValue ? L10n.Format("Overview_CpuUsageWithCores", usage, cpuCoreCount.Value) : usage;
     }
 
     private string FormatMemoryHeaderReading()
     {
         long? capacityMiB = memAssignedMiB ?? memStartupMiB;
-        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "--";
+        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "";
         bool running = (state ?? current?.PowerState) == VmState.Running;
         if (running && !memUsedPercent.HasValue) return FormatMemoryCapacity(capacityMiB.Value);
         double usedMiB = running && memUsedPercent.HasValue
@@ -434,7 +435,7 @@ public sealed partial class VmDashboardView
     private string FormatMemoryRailStat()
     {
         long? capacityMiB = memAssignedMiB ?? memStartupMiB;
-        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "--";
+        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "";
         bool running = (state ?? current?.PowerState) == VmState.Running;
         if (running && !memUsedPercent.HasValue) return FormatMemoryCapacity(capacityMiB.Value);
         double usedPct = running && memUsedPercent.HasValue ? memUsedPercent.Value : 0;

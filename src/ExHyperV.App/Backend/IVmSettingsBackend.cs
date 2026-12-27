@@ -21,8 +21,6 @@ internal interface IVmSettingsBackend
         PcieDeviceInfo device,
         IEnumerable<PcieDeviceInfo> devices,
         PcieAssignmentTarget target);
-    IVmPcieChangeSession CreateVmPcieChangeSession(VmPcieChangeKind kind, Guid vmId, bool emulationEnabled,
-        ushort topology, VmPcieDeviceSetting? device = null, VmPcieGuestMode deviceMode = VmPcieGuestMode.Paravirtualized);
     Task<BackendResult<List<BootOrderItem>>> GetBootOrderAsync(Guid vmId);
     VmModificationCondition GetBootOrderModificationCondition(int generation, VmState state);
     Task<BackendResult> SetBootNumLockAsync(Guid vmId, bool enable);

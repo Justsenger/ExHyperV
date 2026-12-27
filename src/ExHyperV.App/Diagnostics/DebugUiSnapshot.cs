@@ -237,7 +237,6 @@ internal static partial class DebugUiSnapshot
         "vm-pcie-picker",
         "vm-pcie-poweroff",
         "vm-pcie-workflow",
-        "vm-pcie-permanent-confirm",
         "vm-dev-camera",
         "vm-dev-usb",
         "vm-usb-picker",

@@ -22,15 +22,10 @@ public sealed partial class VmPcieSettingsView
             ClassType = "Net",
             Vendor = "Intel Corporation",
             DeviceInstanceId = @"PCI\VEN_8086&DEV_125C&SUBSYS_00008086\6&3B912A&0&0010",
-            Path = @"PCIROOT(0)#PCI(0201)#PCI(0000)",
-            GuestModeAvailable = true,
-            GuestMode = VmPcieGuestMode.Paravirtualized,
-            AppliedGuestMode = VmPcieGuestMode.Paravirtualized
+            Path = @"PCIROOT(0)#PCI(0201)#PCI(0000)"
         };
         settings = new VmPcieSettings
         {
-            SystemSettingsAvailable = true,
-            EmulationEnabled = true,
             BootPciExpressAvailable = true,
             BootPciExpress = false,
             Devices = [assignedDev]

@@ -330,11 +330,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 400, span2: true,
             description: L10n.Get("Mem_TrackingPolicy_Desc"));
 
-        var cxl = MemToggle(L10n.Get("Mem_Cxl_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.CxlEnabled))!,
-            L10n.Get("Mem_Cxl_Desc"));
-        SettingsFieldPanel.SetSpan2(cxl, true);
-
-        AddPanelGroup(L10n.Get("Mem_Group_Extensions"), isMmio: false, trackingState, trackingPolicy, cxl);
+        AddPanelGroup(L10n.Get("Mem_Group_Extensions"), isMmio: false, trackingState, trackingPolicy);
     }
 
     private void AddPanelGroup(string title, bool isMmio, params Grid[] rows)

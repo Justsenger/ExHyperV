@@ -137,7 +137,7 @@
     <value>自定义颜色</value>
   </data>
   <data name="Settings_ColorHint" xml:space="preserve">
-    <value>展开的监控卡片使用主题色，关闭后使用灰色</value>
+    <value>设置应用界面的主题色</value>
   </data>
   <data name="Settings_Gray" xml:space="preserve"><value>中性灰</value></data>
   <data name="Settings_Selected" xml:space="preserve">
@@ -243,9 +243,6 @@
   <data name="Cond_UnsupportedTrackingPerNuma" xml:space="preserve">
     <value>暂不支持按 NUMA 节点配置内存访问跟踪</value>
   </data>
-  <data name="Err_VmmsCrashedCxlRecovered" xml:space="preserve">
-    <value>CXL 开启失败：当前系统不支持</value>
-  </data>
   <data name="Err_VmmsCrashedRecovered" xml:space="preserve">
     <value>修改未生效：Hyper-V 服务异常中断，请重试</value>
   </data>
@@ -350,9 +347,6 @@
   </data>
   <data name="Suspect_SGX" xml:space="preserve">
     <value>SGX</value>
-  </data>
-  <data name="Suspect_CXL" xml:space="preserve">
-    <value>CXL 内存扩展</value>
   </data>
   <data name="Suspect_HugePages1Gb" xml:space="preserve">
     <value>1 GB 巨大页</value>
@@ -623,12 +617,6 @@
   </data>
   <data name="Dash_Sub_Other" xml:space="preserve">
     <value>其他</value>
-  </data>
-  <data name="Pcie_Emulation" xml:space="preserve">
-    <value>PCIe 仿真</value>
-  </data>
-  <data name="Pcie_PermanentConfirmation" xml:space="preserve">
-    <value>PCIe 仿真启用后，无法通过 Hyper-V 管理接口关闭。是否继续？</value>
   </data>
   <data name="Pcie_Boot" xml:space="preserve">
     <value>PCIe 设备引导</value>
@@ -1439,12 +1427,6 @@
   <data name="Mem_Tracking_Huge" xml:space="preserve">
     <value>巨大</value>
   </data>
-  <data name="Mem_Cxl_Title" xml:space="preserve">
-    <value>CXL 内存扩展</value>
-  </data>
-  <data name="Mem_Cxl_Desc" xml:space="preserve">
-    <value>实验性设置，需要宿主机具备对应的 CXL 硬件支持</value>
-  </data>
   <data name="Mem_Link_VirtualNo1Gb" xml:space="preserve">
     <value>虚拟后备不支持 1 GB 巨页，已切换为 2 MB 大页</value>
   </data>
@@ -2081,10 +2063,10 @@
     <value>PCIe 直通要求</value>
   </data>
   <data name="Host_Env_SmmuStatus" xml:space="preserve">
-    <value>SMMU 状态</value>
+    <value>SMMU</value>
   </data>
   <data name="Host_Env_IommuStatus" xml:space="preserve">
-    <value>IOMMU 状态</value>
+    <value>IOMMU</value>
   </data>
   <data name="Host_Env_PendingRestart" xml:space="preserve">
     <value>待重启</value>
@@ -2093,40 +2075,40 @@
     <value>启动服务</value>
   </data>
   <data name="Host_Env_CpuInfo_Ready" xml:space="preserve">
-    <value>硬件虚拟化已启用，CPU 支持运行 Hyper-V 虚拟机</value>
+    <value>硬件虚拟化已启用</value>
   </data>
   <data name="Host_Env_CpuInfo_Unavailable" xml:space="preserve">
     <value>未检测到硬件虚拟化支持。请在 BIOS 或 UEFI 中启用虚拟化。如果宿主机本身是虚拟机，请启用嵌套虚拟化。</value>
   </data>
   <data name="Host_Env_HvInfo_Ready" xml:space="preserve">
-    <value>虚拟机监控程序与 Hyper-V 管理服务均运行正常</value>
+    <value>Hyper-V 服务运行正常</value>
   </data>
   <data name="Host_Env_HvInfo_PendingEnable" xml:space="preserve">
     <value>已配置启用 Hyper-V，重启宿主机后生效</value>
   </data>
   <data name="Host_Env_HvInfo_PendingDisable" xml:space="preserve">
-    <value>虚拟机监控程序仍在运行，重启宿主机后将停用</value>
+    <value>已配置禁用 Hyper-V，重启宿主机后生效</value>
   </data>
   <data name="Host_Env_HvInfo_Unknown" xml:space="preserve">
-    <value>无法确认当前 Hyper-V 状态</value>
+    <value>无法确认 Hyper-V 状态</value>
   </data>
   <data name="Host_Env_HvInfo_Inactive" xml:space="preserve">
-    <value>虚拟机监控程序未运行。启用 Hyper-V 可配置所需的 Windows 功能和引导设置。</value>
+    <value>Hyper-V 未启用，点击启用以配置所需组件</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsStopped" xml:space="preserve">
-    <value>Hyper-V 管理服务未运行，可尝试启动服务以恢复管理功能</value>
+    <value>Hyper-V 管理服务未运行，点击启用以启动服务</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsDisabled" xml:space="preserve">
-    <value>Hyper-V 管理服务已禁用。请先更改启动类型，再启动服务。</value>
+    <value>Hyper-V 管理服务已禁用，请先更改服务启动类型</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsExeMissing" xml:space="preserve">
-    <value>未找到 Hyper-V 管理服务程序文件，请修复 Hyper-V 组件</value>
+    <value>未找到 Hyper-V 管理服务文件，请修复 Hyper-V 组件</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsExeMissingPath" xml:space="preserve">
-    <value>未在 {0} 找到 Hyper-V 管理服务程序文件，请修复 Hyper-V 组件</value>
+    <value>未在 {0} 找到 Hyper-V 管理服务文件，请修复 Hyper-V 组件</value>
   </data>
   <data name="Host_Env_HvInfo_VmmsMissing" xml:space="preserve">
-    <value>未找到 Hyper-V 管理服务，请启用 Hyper-V 以安装所需组件</value>
+    <value>未找到 Hyper-V 管理服务，点击启用以安装组件</value>
   </data>
   <data name="Host_Env_HvInfo_WmiError" xml:space="preserve">
     <value>Hyper-V 管理服务已运行，但管理接口暂不可用</value>
@@ -2147,10 +2129,31 @@
     <value>当前系统版本低于 GPU-PV 所需的 Windows 10 1803 (Build 17134)</value>
   </data>
   <data name="Host_Env_IommuInfo_Ready" xml:space="preserve">
-    <value>宿主机检测到硬件 DMA 保护，满足 PCIe 设备直通的地址隔离要求</value>
+    <value>硬件 IOMMU 已启用</value>
+  </data>
+  <data name="Host_Env_SmmuInfo_Ready" xml:space="preserve">
+    <value>硬件 SMMU 已启用</value>
   </data>
   <data name="Host_Env_IommuInfo_Unavailable" xml:space="preserve">
-    <value>未检测到硬件 DMA 保护，请在宿主机固件中启用 IOMMU 或 SMMU</value>
+    <value>未检测到硬件 IOMMU，请在 BIOS 或 UEFI 中启用 VT-d 或 AMD-Vi</value>
+  </data>
+  <data name="Host_Env_SmmuInfo_Unavailable" xml:space="preserve">
+    <value>未检测到硬件 SMMU，请在宿主机固件中启用 SMMU</value>
+  </data>
+  <data name="Host_Env_IommuInfo_DisabledByPolicy" xml:space="preserve">
+    <value>当前引导配置已禁用 IOMMU，请检查 hypervisoriommupolicy 设置</value>
+  </data>
+  <data name="Host_Env_IommuInfo_NoInterruptRemapping" xml:space="preserve">
+    <value>芯片组不支持中断重映射，无法用于 PCIe 直通</value>
+  </data>
+  <data name="Host_Env_IommuInfo_NoDmaRemapping" xml:space="preserve">
+    <value>芯片组不支持 DMA 重映射，无法用于 PCIe 直通</value>
+  </data>
+  <data name="Host_Env_IommuInfo_FirmwareTableError" xml:space="preserve">
+    <value>固件 IOMMU 表存在错误，请尝试更新主板 BIOS</value>
+  </data>
+  <data name="Host_Env_IommuInfo_DisabledByErrata" xml:space="preserve">
+    <value>芯片组存在已知硬件勘误，IOMMU 已被 Hyper-V 预防性禁用</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
     <value>CPU 调度</value>
@@ -2159,7 +2162,7 @@
     <value>调度器类型</value>
   </data>
   <data name="Host_Set_Sched_Desc" xml:space="preserve">
-    <value>经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主机生效</value>
+    <value>根据工作负载选择合适的调度器类型</value>
   </data>
   <data name="Host_Set_Sched_PendingMismatch" xml:space="preserve">
     <value>当前使用{0}，重启宿主机后将使用{1}</value>
@@ -2170,20 +2173,41 @@
   <data name="Host_Set_Sched_SavedNotice" xml:space="preserve">
     <value>已保存调度器设置</value>
   </data>
-  <data name="Host_Set_Sched_ClassicBody" xml:space="preserve">
-    <value>由 Hypervisor 调度，可自由分配所有线程，多个虚拟机可能会共用同一个线程。适合个人高性能场景，支持 CPU 组、CPU 配额、权重和预留。</value>
+  <data name="Host_Set_Sched_OwnerHypervisor" xml:space="preserve">
+    <value>由 Hypervisor 调度</value>
   </data>
-  <data name="Host_Set_Sched_CoreBody" xml:space="preserve">
-    <value>由 Hypervisor 调度，同一个物理核心的所有线程只分给同一台虚拟机。适合多机隔离、服务器场景，支持 CPU 组、CPU 配额、权重和预留。</value>
+  <data name="Host_Set_Sched_OwnerKernel" xml:space="preserve">
+    <value>由系统内核调度</value>
   </data>
-  <data name="Host_Set_Sched_RootBody" xml:space="preserve">
-    <value>由系统内核调度，能识别大小核并动态调节功耗与性能。不支持 CPU 组、CPU 配额、权重和预留，核心绑定通过宿主机进程亲和性实现。</value>
+  <data name="Host_Set_Sched_ClassicMode" xml:space="preserve">
+    <value>按逻辑核心调度，性能优先</value>
+  </data>
+  <data name="Host_Set_Sched_CoreMode" xml:space="preserve">
+    <value>按物理核心调度，隔离优先</value>
+  </data>
+  <data name="Host_Set_Sched_RootMode" xml:space="preserve">
+    <value>按负载动态调度，能效优先</value>
+  </data>
+  <data name="Host_Set_Sched_QuotaSupported" xml:space="preserve">
+    <value>支持预留、限制与权重</value>
+  </data>
+  <data name="Host_Set_Sched_QuotaUnsupported" xml:space="preserve">
+    <value>不支持预留、限制与权重</value>
+  </data>
+  <data name="Host_Set_Sched_ClassicFit" xml:space="preserve">
+    <value>适合进阶用户</value>
+  </data>
+  <data name="Host_Set_Sched_CoreFit" xml:space="preserve">
+    <value>适合多租户</value>
+  </data>
+  <data name="Host_Set_Sched_RootFit" xml:space="preserve">
+    <value>适合普通用户</value>
   </data>
   <data name="Host_Set_Numa_Title" xml:space="preserve">
     <value>允许 NUMA 跨越</value>
   </data>
   <data name="Host_Set_Numa_Desc" xml:space="preserve">
-    <value>开启后虚拟机可跨物理节点分配内存</value>
+    <value>开启后允许虚拟机跨物理 NUMA 节点使用 CPU 和内存，关闭可避免跨节点延迟。仅多节点主机生效。</value>
   </data>
   <data name="Host_Set_Power_ExpandAll" xml:space="preserve">
     <value>全部展开</value>
@@ -2199,24 +2223,6 @@
   </data>
   <data name="Host_Set_Browse" xml:space="preserve">
     <value>选择</value>
-  </data>
-  <data name="Host_Set_AutoMount_Title" xml:space="preserve">
-    <value>自动为新卷分配盘符</value>
-  </data>
-  <data name="Host_Set_AutoMount_Desc" xml:space="preserve">
-    <value>控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Title" xml:space="preserve">
-    <value>主机原生 NVMe</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Desc" xml:space="preserve">
-    <value>绕过 SCSI 转换层，使用原生 NVMe 存储驱动。重启后生效，部分设备可能不兼容。</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
-    <value>NVMe 驱动设置已更改，请重启宿主机生效</value>
-  </data>
-  <data name="Host_Set_NativeNvme_Unsupported" xml:space="preserve">
-    <value>仅支持 Windows Build 26100 及以上系统</value>
   </data>
   <data name="Host_Set_Mac_Title" xml:space="preserve">
     <value>动态 MAC 地址范围</value>
@@ -3941,7 +3947,7 @@
   <data name="Settings_Feedback" xml:space="preserve"><value>问题反馈</value></data>
   <data name="Settings_GitHub" xml:space="preserve"><value>GitHub</value></data>
   <data name="Settings_Sponsor" xml:space="preserve"><value>赞助支持</value></data>
-  <data name="Settings_UpToDate" xml:space="preserve"><value>当前版本为 {0}，暂无更新的稳定版</value></data>
+  <data name="Settings_UpToDate" xml:space="preserve"><value>已是最新版本</value></data>
   <data name="Settings_UpdateFound" xml:space="preserve"><value>发现新版本 {0}</value></data>
   <data name="Settings_ViewRelease" xml:space="preserve"><value>查看版本</value></data>
   <data name="Settings_UnknownRelease" xml:space="preserve"><value>无法识别发布版本号</value></data>
@@ -3951,6 +3957,7 @@
   <data name="Console_Stopped" xml:space="preserve"><value>虚拟机未运行</value></data>
   <data name="Console_PoweredOff" xml:space="preserve"><value>虚拟机已关机</value></data>
   <data name="Console_Saved" xml:space="preserve"><value>虚拟机已保存</value></data>
+  <data name="Console_Hibernated" xml:space="preserve"><value>虚拟机已休眠</value></data>
   <data name="Console_Paused" xml:space="preserve"><value>虚拟机已暂停</value></data>
   <data name="Console_Enable" xml:space="preserve"><value>启用</value></data>
   <data name="Console_Disabled" xml:space="preserve"><value>控制台已被禁用</value></data>
@@ -3959,6 +3966,12 @@
   <data name="Console_EnhancedEnded" xml:space="preserve"><value>增强会话已连接，随后连接中断。可以重试或切换到基本会话。</value></data>
   <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>会话已被其他连接接管。可以重新连接或切换到基本会话。</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>正在连接…</value></data>
+  <data name="Console_Starting" xml:space="preserve"><value>正在启动…</value></data>
+  <data name="Console_Resuming" xml:space="preserve"><value>正在恢复…</value></data>
+  <data name="Console_Restarting" xml:space="preserve"><value>正在重启…</value></data>
+  <data name="Console_ShuttingDown" xml:space="preserve"><value>正在关机…</value></data>
+  <data name="Console_Saving" xml:space="preserve"><value>正在保存…</value></data>
+  <data name="Console_Suspending" xml:space="preserve"><value>正在暂停…</value></data>
   <data name="Console_ExternalChecking" xml:space="preserve"><value>正在检查…</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>极致会话暂时不可用</value></data>
   <data name="Console_ExternalExtensionRequired" xml:space="preserve"><value>需要先安装扩展</value></data>
@@ -3993,7 +4006,7 @@
   <data name="Console_AudioFailed" xml:space="preserve"><value>无法播放虚拟机音频</value></data>
   <data name="Console_SessionMode" xml:space="preserve"><value>切换会话模式</value></data>
   <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>当前不可用</value></data>
-  <data name="Console_EnhancedHostDisabled" xml:space="preserve"><value>宿主未开启增强会话模式</value></data>
+  <data name="Console_EnhancedHostDisabled" xml:space="preserve"><value>宿主机未开启增强会话模式</value></data>
   <data name="Console_EnhancedGuestUnavailable" xml:space="preserve"><value>虚拟机未就绪或不支持</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>“{0}”未能正常重启，已强制重启</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>无法正常关闭 {0}</value></data>
@@ -4014,10 +4027,10 @@
   <data name="Advanced_EnhancedClipboard" xml:space="preserve"><value>增强会话剪贴板共享</value></data>
   <data name="Advanced_EnhancedClipboardHelp" xml:space="preserve"><value>允许在增强会话中与虚拟机同步剪贴板内容，修改将在下次连接或重连增强会话时生效</value></data>
   <data name="Advanced_EnhancedQuality" xml:space="preserve"><value>画质偏好</value></data>
-  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>在流畅度与文字锐度之间权衡，切换后重连生效</value></data>
-  <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>帧率优先</value></data>
-  <data name="Advanced_EnhancedQualityBalanced" xml:space="preserve"><value>平衡</value></data>
-  <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>画质优先</value></data>
+  <data name="Advanced_EnhancedQualityHelp" xml:space="preserve"><value>在流畅度与文字锐度之间权衡，修改将在下次连接或重连增强会话时生效</value></data>
+  <data name="Advanced_EnhancedQualityFps" xml:space="preserve"><value>流畅</value></data>
+  <data name="Advanced_EnhancedQualitySharp" xml:space="preserve"><value>清晰</value></data>
+  <data name="Advanced_EnhancedQualityPendingReconnect" xml:space="preserve"><value>已保存，将在下次连接或重连增强会话时生效</value></data>
   <data name="Advanced_EnhancedGen1Unsupported" xml:space="preserve"><value>第 1 代虚拟机仅支持基本会话，无法配置增强会话资源</value></data>
   <data name="Advanced_EnhancedConsoleDisabled" xml:space="preserve"><value>已关闭“启用控制台”，开启控制台后才可使用增强会话</value></data>
   <data name="Console_TabGeneral" xml:space="preserve"><value>通用</value></data>
@@ -4138,7 +4151,7 @@
   <data name="Host_Net_Private" xml:space="preserve"><value>隔离</value></data>
   <data name="Host_Net_Unknown" xml:space="preserve"><value>未知</value></data>
   <data name="Host_Net_Error" xml:space="preserve"><value>读取异常</value></data>
-  <data name="Host_Net_Host" xml:space="preserve"><value>宿主机 OS</value></data>
+  <data name="Host_Net_Host" xml:space="preserve"><value>宿主机系统</value></data>
   <data name="Host_Net_VirtualNic" xml:space="preserve"><value>虚拟网卡</value></data>
   <data name="Host_Net_EmptyVm" xml:space="preserve"><value>未添加网卡</value></data>
   <data name="Host_Net_EmptyHost" xml:space="preserve"><value>无宿主机网络接口</value></data>
@@ -4147,6 +4160,7 @@
   <data name="Host_Net_Disconnected" xml:space="preserve"><value>已断开</value></data>
   <data name="Host_Net_DisconnectedTarget" xml:space="preserve"><value>已断开（{0}）</value></data>
   <data name="Host_Net_Metric" xml:space="preserve"><value>跃点 {0}</value></data>
+  <data name="Host_Net_PrimaryExit" xml:space="preserve"><value>默认出口</value></data>
   <data name="Host_Net_PrimaryMetric" xml:space="preserve"><value>默认出口 跃点 {0}</value></data>
   <data name="Host_Net_Legacy" xml:space="preserve"><value>传统网卡</value></data>
   <data name="Host_Net_Synthetic" xml:space="preserve"><value>Hyper-V 网卡</value></data>
@@ -4256,7 +4270,7 @@
   <data name="VmList_NoFiles" xml:space="preserve"><value>未检测到可删除的专属磁盘或配置文件</value></data>
   <data name="VmList_RetainedDisksHeader" xml:space="preserve"><value>以下共享或父级磁盘将保留（不会被删除）</value></data>
   <data name="Settings_UnsavedTitle" xml:space="preserve"><value>有未保存的更改</value></data>
-  <data name="Settings_UnsavedMessage" xml:space="preserve"><value>当前页面有尚未应用的更改，离开前是否应用，或放弃这些更改？</value></data>
+  <data name="Settings_UnsavedBody" xml:space="preserve"><value>当前页面有尚未应用的配置更改，离开前是否立即应用？</value></data>
   <data name="Settings_UnsavedApply" xml:space="preserve"><value>应用并继续</value></data>
   <data name="Settings_UnsavedDiscard" xml:space="preserve"><value>放弃更改</value></data>
   <data name="VmList_DeleteFailed" xml:space="preserve"><value>无法删除虚拟机“{0}”</value></data>
@@ -4377,7 +4391,7 @@
   <data name="Host_Net_WireDisconnected" xml:space="preserve"><value>已断开“{0}”的“{1}”连接</value></data>
   <data name="Host_Net_SwitchBridged" xml:space="preserve"><value>已将“{0}”桥接到物理网卡“{1}”</value></data>
   <data name="Host_Net_HostAttached" xml:space="preserve"><value>宿主机已连接到虚拟交换机“{0}”</value></data>
-  <data name="Host_Net_DropAttachHost" xml:space="preserve"><value>松手接入宿主机 OS</value></data>
+  <data name="Host_Net_DropAttachHost" xml:space="preserve"><value>松手接入宿主机系统</value></data>
   <data name="Host_Net_SwitchCreated" xml:space="preserve"><value>已创建虚拟交换机“{0}”</value></data>
   <data name="Host_Net_SwitchSaved" xml:space="preserve"><value>已保存</value></data>
   <data name="Host_Net_SwitchDeleted" xml:space="preserve"><value>已删除虚拟交换机“{0}”</value></data>
@@ -4388,7 +4402,7 @@
   <data name="Host_Net_Close" xml:space="preserve"><value>关闭</value></data>
   <data name="Host_Net_ModeIsolatedShort" xml:space="preserve"><value>仅内网</value></data>
   <data name="Host_Net_SocketVmTip" xml:space="preserve"><value>拖拽端点接入或更换交换机，拉空拆线</value></data>
-  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>拖拽端点连接到虚拟机网卡或宿主机 OS</value></data>
+  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>拖拽端点连接到虚拟机网卡</value></data>
   <data name="Host_Net_SocketSwInTip" xml:space="preserve"><value>拖拽端点更换桥接物理网卡</value></data>
   <data name="Host_Net_SocketNicTip" xml:space="preserve"><value>拖拽端点桥接到虚拟交换机</value></data>
   <data name="VmList_NoMatchingVm" xml:space="preserve"><value>未找到匹配的虚拟机</value></data>
@@ -4475,42 +4489,60 @@
   <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>待核实</value></data>
   <data name="VmList_RemovedCleanup" xml:space="preserve"><value>虚拟机“{0}”已移除，但部分文件未能清理</value></data>
   <data name="Host_Iov_Title" xml:space="preserve">
-    <value>启用 PCIe 设备直通 (IOV)</value>
+    <value>系统直通策略</value>
+  </data>
+  <data name="Host_Iov_Desc" xml:space="preserve">
+    <value>为桌面版 Windows 启用 Hyper-V 底层 IOV 支持以开放 PCIe 设备直通，修改后需重启宿主机生效</value>
   </data>
   <data name="Host_Iov_Restart" xml:space="preserve">
     <value>修改后需重启宿主机生效</value>
   </data>
   <data name="Host_Iov_Native" xml:space="preserve">
-    <value>当前已是 Windows Server，原生支持 IOV。</value>
+    <value>当前已是 Windows Server，原生支持</value>
   </data>
   <data name="Host_Iov_Unsupported" xml:space="preserve">
-    <value>当前系统版本或架构不支持。</value>
+    <value>当前系统版本或架构不支持</value>
   </data>
   <data name="Host_Iov_ReadFailed" xml:space="preserve">
-    <value>无法读取 IOV 配置</value>
+    <value>无法读取系统直通策略</value>
   </data>
   <data name="Host_Iov_Label" xml:space="preserve">
-    <value>PCIe 设备直通 (IOV)</value>
+    <value>系统直通策略</value>
   </data>
   <data name="Host_Iov_Server" xml:space="preserve">
-    <value>Windows Server 原生支持 PCIe 设备直通 (IOV)</value>
+    <value>Windows Server 原生支持</value>
   </data>
   <data name="Host_Iov_Pending" xml:space="preserve">
     <value>已配置启用，重启宿主机后生效</value>
   </data>
+  <data name="Host_Iov_PendingDisable" xml:space="preserve">
+    <value>已配置禁用，重启宿主机后生效</value>
+  </data>
   <data name="Host_Iov_Registry" xml:space="preserve">
-    <value>已通过注册表启用 PCIe 设备直通 (IOV)</value>
+    <value>已通过注册表启用</value>
   </data>
   <data name="Host_Iov_Bcd" xml:space="preserve">
-    <value>已通过启动项启用 PCIe 设备直通 (IOV)</value>
+    <value>已通过启动项启用</value>
   </data>
   <data name="Host_Iov_Disabled" xml:space="preserve">
-    <value>未启用，可在“设置 → 高级”中启用 PCIe 设备直通 (IOV)</value>
+    <value>未启用，可在“设置 → 高级”中启用</value>
   </data>
   <data name="Host_Iov_Unavailable" xml:space="preserve">
-    <value>当前系统版本或架构不支持 PCIe 设备直通 (IOV)</value>
+    <value>当前系统版本或架构不支持</value>
   </data>
   <data name="Host_Snapshot_OsCaption" xml:space="preserve">
     <value>Windows 11 专业工作站版 (Build 28000)</value>
   </data>
+  <data name="Host_Net_UndoConnected" xml:space="preserve"><value>已撤回，已将“{0}”的“{1}”连接到“{2}”</value></data>
+  <data name="Host_Net_UndoDisconnected" xml:space="preserve"><value>已撤回，已断开“{0}”的“{1}”连接</value></data>
+  <data name="Host_Net_UndoBatch" xml:space="preserve"><value>已撤回 {0} 条连线</value></data>
+  <data name="Host_Net_UndoBatchPartial" xml:space="preserve"><value>已撤回 {0} 条连线，跳过 {1} 条失效项</value></data>
+  <data name="Host_Net_UndoMissingSwitch" xml:space="preserve"><value>原交换机“{0}”已不存在，无法撤回</value></data>
+  <data name="Host_Net_UndoMissingAdapter" xml:space="preserve"><value>对应虚拟机网卡已不存在，无法撤回</value></data>
+  <data name="Host_Net_RedoConnected" xml:space="preserve"><value>已重做，已将“{0}”的“{1}”连接到“{2}”</value></data>
+  <data name="Host_Net_RedoDisconnected" xml:space="preserve"><value>已重做，已断开“{0}”的“{1}”连接</value></data>
+  <data name="Host_Net_RedoBatch" xml:space="preserve"><value>已重做 {0} 条连线</value></data>
+  <data name="Host_Net_RedoBatchPartial" xml:space="preserve"><value>已重做 {0} 条连线，跳过 {1} 条失效项</value></data>
+  <data name="Host_Net_RedoMissingSwitch" xml:space="preserve"><value>目标交换机“{0}”已不存在，无法重做</value></data>
+  <data name="Host_Net_RedoMissingAdapter" xml:space="preserve"><value>对应虚拟机网卡已不存在，无法重做</value></data>
 </root>

@@ -53,9 +53,9 @@ public sealed partial class VmDashboardView
     private long? memSmartPagingMiB;
 
     // Primary readings formatted for header & rail
-    private string cpuReadingText = "--";
-    private string memReadingText = "--";
-    private string gpuReadingText = "--";
+    private string cpuReadingText = "";
+    private string memReadingText = "";
+    private string gpuReadingText = "";
 
     private static Color CategoryColor(OverviewCategory category) => category switch
     {
@@ -182,11 +182,11 @@ public sealed partial class VmDashboardView
         memDynamicEnabled = null;
         memUsedPercent = null;
         memPressurePercent = null;
-        cpuReadingText = memReadingText = gpuReadingText = "--";
+        cpuReadingText = memReadingText = gpuReadingText = "";
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
-            item.StatText.Text = "--";
+            item.StatText.Text = "";
         }
         ClearGpuMemoryMetrics();
         RenderCpuKvCard();
@@ -202,36 +202,28 @@ public sealed partial class VmDashboardView
         memAssignedMiB = memDemandMiB = memSmartPagingMiB = null;
         memUsedPercent = null;
         memPressurePercent = null;
-        cpuReadingText = "--";
+        cpuReadingText = "";
         memReadingText = FormatMemoryHeaderReading();
-        gpuReadingText = "--";
+        gpuReadingText = "";
         foreach (var chart in charts.Values) chart.Clear();
         memoryChart.Clear();
         ClearAllGpuCharts();
         foreach (var rate in diskRates.Values)
-        {
             rate.Clear();
-            rate.SetUnavailable();
-        }
-        foreach (var (key, rate) in networkRates)
-        {
+        foreach (var rate in networkRates.Values)
             rate.Clear();
-            if (networkByKey.TryGetValue(key, out var net) && net.Connected)
-                rate.SetUnavailable();
-        }
-        foreach (var disk in diskEntries) disk.RailStatText = "--";
-        foreach (var net in networkEntries) net.RailStatText = net.Connected ? "--" : "";
+        foreach (var disk in diskEntries) disk.RailStatText = "";
+        foreach (var net in networkEntries) net.RailStatText = "";
+        foreach (var gpu in gpuEntries) gpu.ReadingText = "";
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
             if (item.Key == "cpu") item.StatText.Text = FormatCpuRailStat();
             else if (item.Key == "mem") item.StatText.Text = FormatMemoryRailStat();
-            else if (item.Key.StartsWith("disk:", StringComparison.Ordinal)) item.StatText.Text = "--";
-            else if (item.Key.StartsWith("net:", StringComparison.Ordinal))
-            {
-                string netKey = item.Key["net:".Length..];
-                item.StatText.Text = networkByKey.TryGetValue(netKey, out var net) && net.Connected ? "--" : "";
-            }
+            else if (item.Key.StartsWith("disk:", StringComparison.Ordinal) ||
+                     item.Key.StartsWith("net:", StringComparison.Ordinal) ||
+                     item.Key.StartsWith("gpu:", StringComparison.Ordinal))
+                item.StatText.Text = "";
         }
         ClearGpuMemoryMetrics();
         RenderMemoryKvCard();
@@ -305,13 +297,13 @@ public sealed partial class VmDashboardView
         memMaxMiB = row.Get(VmMemoryFields.Maximum) is { HasValue: true } max ? max.Value : null;
 
         bool inactive = state is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated;
-        if (inactive || cpuReadingText == "--")
+        if (inactive || string.IsNullOrEmpty(cpuReadingText))
         {
             cpuReadingText = inactive ? "0%" : cpuReadingText;
             if (overviewRailByKey.TryGetValue("cpu", out var cpuRail))
                 cpuRail.StatText.Text = FormatCpuRailStat();
         }
-        if (inactive || memReadingText == "--")
+        if (inactive || string.IsNullOrEmpty(memReadingText))
         {
             memReadingText = FormatMemoryHeaderReading();
             if (overviewRailByKey.TryGetValue("mem", out var memRail))

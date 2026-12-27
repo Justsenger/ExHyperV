@@ -42,10 +42,6 @@ internal sealed class LocalVmSettingsBackend : IVmSettingsBackend
         PcieAssignmentTarget target) =>
         BackendMapping.Run(() => new LocalPcieAssignmentSession(new PcieAssignmentSession(device, devices, target)));
 
-    public IVmPcieChangeSession CreateVmPcieChangeSession(VmPcieChangeKind kind, Guid vmId, bool emulationEnabled,
-        ushort topology, VmPcieDeviceSetting? device = null, VmPcieGuestMode deviceMode = VmPcieGuestMode.Paravirtualized) =>
-        BackendMapping.Run(() => new LocalVmPcieChangeSession(new VmPcieChangeSession(kind, vmId, emulationEnabled, topology, device, deviceMode)));
-
     public Task<BackendResult<List<BootOrderItem>>> GetBootOrderAsync(Guid vmId) =>
         BackendMapping.MapAsync(() => VmBootService.GetBootOrderAsync(vmId));
 
