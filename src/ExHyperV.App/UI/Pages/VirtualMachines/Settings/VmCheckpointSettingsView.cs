@@ -32,7 +32,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
     private sealed record PendingWrite(string Detail, BackendErrorKind Kind, CheckpointNode? Mount);
     private static readonly Dictionary<Guid, PendingWrite> PendingWrites = new();
-    private static WriteableBitmap? sharedBrandMatte;
+    private static WriteableBitmap? sharedDarkBrandMatte;
+    private static WriteableBitmap? sharedLightBrandMatte;
 
     private readonly Guid vmId;
     private readonly Grid layout = new();
@@ -93,7 +94,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private FloatingNoticeBanner? standaloneNotice;
     private Button? retryButton;
     private readonly Dictionary<string, Point> positions = [];
-    private readonly Dictionary<string, (Border Card, Button Host, bool IsCurrent, bool IsHistoricalDiskMounted)> cardVisuals = [];
+    private readonly Dictionary<string, (Border Card, Button Host, Border ArtLayer, Image ArtImage, Border? CurrentBadge, bool IsCurrent, bool IsHistoricalDiskMounted)> cardVisuals = [];
     private List<CheckpointNode> nodes = [];
     private CheckpointNode? selected;
     private Task operation = Task.CompletedTask;
@@ -166,6 +167,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         Content = layout;
         ProtectedCursor = ContextMenuHelper.CreateArrowCursor();
         PreviewKeyDown += OnPreviewKeyDown;
+        ActualThemeChanged += (_, _) => RefreshCardThemes();
         Loaded += (_, _) => { if (!started) { started = true; operation = RunAsync(() => LoadAsync()); } };
         Unloaded += (_, _) => ResetPointerState();
     }
@@ -820,6 +822,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     {
         bool isSelected = selected?.Id == node.Id;
         bool isCurrent = node.NodeType == CheckpointNodeType.Current;
+        bool isLight = ActualTheme == ElementTheme.Light;
 
         var cardGrid = new Grid();
         cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
@@ -828,15 +831,16 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         var artLayer = new Border
         {
             CornerRadius = new CornerRadius(7, 7, 0, 0),
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 17, 20, 26))
+            Background = new SolidColorBrush(BrandMatteBaseColor(isLight))
         };
-        var artContent = new Grid();
-        artContent.Children.Add(new Image
+        var artImage = new Image
         {
-            Source = GetBrandMatteBitmap(),
+            Source = GetBrandMatteBitmap(isLight),
             Stretch = Stretch.UniformToFill,
             IsHitTestVisible = false
-        });
+        };
+        var artContent = new Grid();
+        artContent.Children.Add(artImage);
         artContent.Children.Add(new Image
         {
             Width = 32,
@@ -846,11 +850,12 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             IsHitTestVisible = false,
             Source = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.png")) { DecodePixelWidth = 64 }
         });
+        Border? currentBadge = null;
         if (isCurrent)
         {
-            artContent.Children.Add(new Border
+            currentBadge = new Border
             {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 22, 156, 84)),
+                Background = new SolidColorBrush(CurrentBadgeColor(isLight)),
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(6, 2, 6, 2),
                 Margin = new Thickness(8, 6, 0, 0),
@@ -863,7 +868,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Colors.White)
                 }
-            });
+            };
+            artContent.Children.Add(currentBadge);
         }
         artLayer.Child = artContent;
         cardGrid.Children.Add(artLayer);
@@ -874,6 +880,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             Text = node.Name,
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
+            Foreground = Brush("TextFillColorPrimaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
             TextWrapping = TextWrapping.NoWrap
@@ -890,6 +897,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             CornerRadius = new CornerRadius(0, 0, 7, 7),
             Padding = new Thickness(9, 4, 9, 4),
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
+            BorderBrush = Brush("CardStrokeColorDefaultBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = infoPanel
         };
         Grid.SetRow(infoBar, 1);
@@ -945,7 +954,25 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         Canvas.SetTop(button, point.Y - CardHeight / 2);
         Canvas.SetZIndex(button, isSelected ? 100 : isCurrent ? 80 : 50);
         canvas.Children.Add(button);
-        cardVisuals[node.Id] = (cardBorder, button, isCurrent, node.IsHistoricalDiskMounted);
+        cardVisuals[node.Id] = (cardBorder, button, artLayer, artImage, currentBadge, isCurrent, node.IsHistoricalDiskMounted);
+    }
+
+    private void RefreshCardThemes()
+    {
+        if (stopped || cardVisuals.Count == 0) return;
+        bool isLight = ActualTheme == ElementTheme.Light;
+        var baseBrush = new SolidColorBrush(BrandMatteBaseColor(isLight));
+        var matte = GetBrandMatteBitmap(isLight);
+        var badgeBrush = new SolidColorBrush(CurrentBadgeColor(isLight));
+        foreach (var entry in cardVisuals)
+        {
+            bool isSel = selected != null && string.Equals(entry.Key, selected.Id, StringComparison.OrdinalIgnoreCase);
+            var (card, _, artLayer, artImage, currentBadge, isCur, isMounted) = entry.Value;
+            artLayer.Background = baseBrush;
+            artImage.Source = matte;
+            if (currentBadge != null) currentBadge.Background = badgeBrush;
+            card.BorderBrush = ResolveCardBorderBrush(isSel, isCur, isMounted);
+        }
     }
 
     private void SelectNodeInPlace(CheckpointNode node)
@@ -956,7 +983,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         foreach (var entry in cardVisuals)
         {
             bool isSel = string.Equals(entry.Key, selected.Id, StringComparison.OrdinalIgnoreCase);
-            var (card, host, isCur, isMounted) = entry.Value;
+            var (card, host, _, _, _, isCur, isMounted) = entry.Value;
             card.BorderBrush = ResolveCardBorderBrush(isSel, isCur, isMounted);
             card.BorderThickness = new Thickness(isCur || isMounted ? 2 : isSel ? 1.5 : 1);
             Canvas.SetZIndex(host, isSel ? 100 : isCur ? 80 : 50);
@@ -1353,13 +1380,20 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         lastPinchDistance = 0;
     }
 
-    private static WriteableBitmap GetBrandMatteBitmap()
+    private static Windows.UI.Color BrandMatteBaseColor(bool isLight) =>
+        isLight ? Windows.UI.Color.FromArgb(255, 237, 242, 248) : Windows.UI.Color.FromArgb(255, 17, 20, 26);
+
+    private static Windows.UI.Color CurrentBadgeColor(bool isLight) =>
+        isLight ? Windows.UI.Color.FromArgb(255, 16, 124, 65) : Windows.UI.Color.FromArgb(255, 22, 156, 84);
+
+    private static WriteableBitmap GetBrandMatteBitmap(bool isLight)
     {
-        if (sharedBrandMatte != null) return sharedBrandMatte;
+        ref WriteableBitmap? cache = ref (isLight ? ref sharedLightBrandMatte : ref sharedDarkBrandMatte);
+        if (cache != null) return cache;
 
         const int w = 352;
         const int h = 136;
-        const double cx = 186.0;
+        const double cx = 176.0;
         const double cy = 67.0;
         var bitmap = new WriteableBitmap(w, h);
         byte[] bgra = new byte[w * h * 4];
@@ -1372,23 +1406,46 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                 double d2 = dx * dx + dy * dy;
                 double halo = Math.Exp(-d2 * 1.25);
 
-                double r = 17.0 + halo * 9.0;
-                double g = 20.0 + halo * 22.0;
-                double b = 26.0 + halo * 44.0;
-
+                double r, g, b;
                 double sdx = (x - cx) / 28.0;
                 double sdy = (y - (cy + 31.0)) / 9.0;
-                double drop = Math.Exp(-(sdx * sdx + sdy * sdy) * 1.4) * 0.42;
-                r *= 1.0 - drop;
-                g *= 1.0 - drop;
-                b *= 1.0 - drop;
-
-                if (x % 14 == 6 && y % 14 == 6)
+                if (isLight)
                 {
-                    double dotFade = Math.Exp(-d2 * 0.60) * 0.34;
-                    r += dotFade * 70.0;
-                    g += dotFade * 116.0;
-                    b += dotFade * 168.0;
+                    r = 232.0 + halo * 16.0;
+                    g = 239.0 + halo * 12.0;
+                    b = 247.0 + halo * 8.0;
+
+                    double drop = Math.Exp(-(sdx * sdx + sdy * sdy) * 1.4) * 0.13;
+                    r *= 1.0 - drop;
+                    g *= 1.0 - drop * 0.92;
+                    b *= 1.0 - drop * 0.80;
+
+                    if (x % 14 == 6 && y % 14 == 6)
+                    {
+                        double dotFade = Math.Exp(-d2 * 0.60) * 0.42;
+                        r -= dotFade * 54.0;
+                        g -= dotFade * 40.0;
+                        b -= dotFade * 22.0;
+                    }
+                }
+                else
+                {
+                    r = 17.0 + halo * 9.0;
+                    g = 20.0 + halo * 22.0;
+                    b = 26.0 + halo * 44.0;
+
+                    double drop = Math.Exp(-(sdx * sdx + sdy * sdy) * 1.4) * 0.42;
+                    r *= 1.0 - drop;
+                    g *= 1.0 - drop;
+                    b *= 1.0 - drop;
+
+                    if (x % 14 == 6 && y % 14 == 6)
+                    {
+                        double dotFade = Math.Exp(-d2 * 0.60) * 0.34;
+                        r += dotFade * 70.0;
+                        g += dotFade * 116.0;
+                        b += dotFade * 168.0;
+                    }
                 }
 
                 int idx = (y * w + x) * 4;
@@ -1401,7 +1458,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         using var stream = bitmap.PixelBuffer.AsStream();
         stream.Write(bgra, 0, bgra.Length);
         bitmap.Invalidate();
-        sharedBrandMatte = bitmap;
+        cache = bitmap;
         return bitmap;
     }
 

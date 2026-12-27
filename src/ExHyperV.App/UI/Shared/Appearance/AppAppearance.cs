@@ -25,7 +25,7 @@ internal sealed class AppAppearance
     public AppAppearance(AppearanceSettings settings)
     {
         Settings = settings;
-        UpdatePalette(ElementTheme.Dark);
+        UpdatePalette(settings.Theme == ElementTheme.Light ? ElementTheme.Light : ElementTheme.Dark);
     }
 
     public string? Set(AppearanceSettings settings, bool repairStartup = false)
@@ -63,7 +63,9 @@ internal sealed class AppAppearance
         AppearanceSettings.TryParseColor(Settings.AccentColor, out var selected);
         Color foreground = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
         Color background = Rgb(dark ? 32 : 255);
-        Color accent = Settings.AccentEnabled ? selected : Rgb(dark ? 190 : 90);
+        Color accent = Settings.AccentEnabled
+            ? (!dark && !highContrast ? ThemeHelper.AdaptAccentForLight(selected) : selected)
+            : Rgb(dark ? 190 : 90);
         if (highContrast)
         {
             foreground = systemColors.GetColorValue(UIColorType.Foreground);

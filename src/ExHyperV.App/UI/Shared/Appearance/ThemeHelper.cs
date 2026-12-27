@@ -197,6 +197,61 @@ internal static class ThemeHelper
         Contrast(background, Colors.Black) >= Contrast(background, Colors.White)
             ? Colors.Black : Colors.White;
 
+    // Dark-mode pastel accents (e.g. #4CC2FF) force a black knob/text on Light theme.
+    // Lower HSL lightness while preserving hue & saturation until white foreground reaches AA contrast.
+    internal static Color AdaptAccentForLight(Color color, double minWhiteContrast = 4.75)
+    {
+        if (Contrast(color, Colors.White) >= minWhiteContrast) return color;
+        RgbToHsl(color, out double h, out double s, out double l);
+        double sat = s > 0.08 ? Math.Min(1.0, s * 1.05) : s;
+        double low = 0.0, high = l;
+        for (int i = 0; i < 20; i++)
+        {
+            double mid = (low + high) * 0.5;
+            if (Contrast(HslToRgb(h, sat, mid), Colors.White) >= minWhiteContrast) low = mid;
+            else high = mid;
+        }
+        return HslToRgb(h, sat, low);
+    }
+
+    private static void RgbToHsl(Color color, out double h, out double s, out double l)
+    {
+        double r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+        l = (max + min) * 0.5;
+        double d = max - min;
+        if (d < 1e-6) { h = 0; s = 0; return; }
+        s = l > 0.5 ? d / (2.0 - max - min) : d / (max + min);
+        if (max == r) h = ((g - b) / d + (g < b ? 6.0 : 0.0)) / 6.0;
+        else if (max == g) h = ((b - r) / d + 2.0) / 6.0;
+        else h = ((r - g) / d + 4.0) / 6.0;
+    }
+
+    private static Color HslToRgb(double h, double s, double l)
+    {
+        if (s < 1e-6)
+        {
+            byte gray = (byte)Math.Clamp(Math.Round(l * 255.0), 0, 255);
+            return Color.FromArgb(255, gray, gray, gray);
+        }
+        double q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
+        double p = 2.0 * l - q;
+        static double Channel(double p, double q, double t)
+        {
+            if (t < 0) t += 1;
+            if (t > 1) t -= 1;
+            if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+            if (t < 0.5) return q;
+            if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+            return p;
+        }
+        return Color.FromArgb(
+            255,
+            (byte)Math.Clamp(Math.Round(Channel(p, q, h + 1.0 / 3.0) * 255.0), 0, 255),
+            (byte)Math.Clamp(Math.Round(Channel(p, q, h) * 255.0), 0, 255),
+            (byte)Math.Clamp(Math.Round(Channel(p, q, h - 1.0 / 3.0) * 255.0), 0, 255));
+    }
+
     internal static Color StateColor(Color original, Color target, double amount, Color foreground)
     {
         var candidate = Mix(original, target, amount);
