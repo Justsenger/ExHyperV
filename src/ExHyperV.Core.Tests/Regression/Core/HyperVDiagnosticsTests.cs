@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -9,30 +10,54 @@ namespace ExHyperV.Core.Tests;
 public sealed class HyperVDiagnosticsTests
 {
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    [DataRow(null)]
-    public async Task LegacyArm64DoesNotCallWhp(bool? present)
+    public void OnlyPhysicalRootIsActiveAndKernelRoleWinsOverCpuId()
     {
-        int calls = 0;
-        var result = await HypervisorPlatformInfo.ReadAsync(false,
-            () => throw new AssertFailedException("WHP is unavailable"),
-            () => { calls++; return Task.FromResult(present); });
-        Assert.AreEqual(1, calls);
-        Assert.AreEqual(present, result);
+        foreach (var arch in new[] { Architecture.X64, Architecture.Arm64 })
+        foreach (var role in Enum.GetValues<HypervisorPartitionRole>())
+        {
+            var observed = HypervisorPlatformInfo.ReadRole(new(role, 0, 0, arch), arch, true,
+                () => throw new AssertFailedException(), () => throw new AssertFailedException());
+            Assert.AreEqual(role, observed);
+            Assert.AreEqual(role == HypervisorPartitionRole.HyperVRoot, HypervisorPlatformInfo.IsRootPartition(observed));
+        }
     }
 
     [TestMethod]
-    public async Task NativeWhpResultTakesPriorityOverGuestPresence()
+    public void MissingKernelDetailAllowsOnlyNativeX64CpuIdFallback()
     {
-        Assert.AreEqual(false, await HypervisorPlatformInfo.ReadAsync(true, () => (0, 4, 0), () => Task.FromResult<bool?>(true)));
-        Assert.IsNull(await HypervisorPlatformInfo.ReadAsync(true, () => (-1, 0, 0), () => Task.FromResult<bool?>(true)));
+        static bool? Active(Architecture arch, bool supported, bool present, bool root) =>
+            HypervisorPlatformInfo.IsRootPartition(HypervisorPlatformInfo.ReadRole(null, arch, supported, () => present, () => root));
+        Assert.IsNull(Active(Architecture.Arm64, true, true, true));
+        Assert.IsNull(Active(Architecture.X64, false, true, true));
+        Assert.AreEqual(false, Active(Architecture.X64, true, false, true));
+        Assert.AreEqual(false, Active(Architecture.X64, true, true, false));
+        Assert.AreEqual(true, Active(Architecture.X64, true, true, true));
+    }
+
+    [TestMethod]
+    public void Arm64VirtualizationQueriesFirmwareOnlyOnBareMetal()
+    {
+        static bool Forbidden() => throw new AssertFailedException();
+        Assert.IsTrue(HyperVHostService.IsVirtualizationEnabled(HypervisorPartitionRole.HyperVRoot, Forbidden));
+        Assert.IsTrue(HyperVHostService.IsVirtualizationEnabled(HypervisorPartitionRole.NestedL1Guest, Forbidden));
+        Assert.IsFalse(HyperVHostService.IsVirtualizationEnabled(HypervisorPartitionRole.GuestOrOtherHypervisor, Forbidden));
+        Assert.IsFalse(HyperVHostService.IsVirtualizationEnabled(null, Forbidden));
+        Assert.IsFalse(HyperVHostService.IsVirtualizationEnabled(HypervisorPartitionRole.NoHypervisor, () => false));
+        Assert.IsTrue(HyperVHostService.IsVirtualizationEnabled(HypervisorPartitionRole.NoHypervisor, () => true));
+    }
+
+    [TestMethod]
+    public void X64GuestRequiresExposedVirtualizationExtensions()
+    {
+        const HypervisorPartitionRole guest = HypervisorPartitionRole.GuestOrOtherHypervisor;
+        Assert.IsFalse(HyperVHostService.IsVirtualizationEnabled(guest, () => true, () => false));
+        Assert.IsTrue(HyperVHostService.IsVirtualizationEnabled(guest, () => false, () => true));
     }
 
     [TestMethod]
     [DataRow(true, HyperVCheckStage.Vmms)]
     [DataRow(false, HyperVCheckStage.Hypervisor)]
-    public async Task LegacyArm64ChecksForEnablePathWithoutChangingRuntimeState(bool present, HyperVCheckStage stage)
+    public async Task Arm64ChecksForEnablePathWithoutChangingRuntimeState(bool present, HyperVCheckStage stage)
     {
         var backend = new DiagnosticsBackend
         {
@@ -222,41 +247,6 @@ public sealed class HyperVDiagnosticsTests
         Assert.AreEqual((true, false), HyperVFeatureInstaller.ResolveEdition("LanmanNT", "ServerStandard"));
         Assert.AreEqual((true, false), HyperVFeatureInstaller.ResolveEdition("ServerNT", ""));
         Assert.ThrowsExactly<InvalidOperationException>(() => HyperVFeatureInstaller.ResolveEdition("Unknown", "Professional"));
-    }
-
-    [TestMethod]
-    [DataRow("ServerDatacenter")]
-    [DataRow("ServerStandard")]
-    [DataRow("Core")]
-    [DataRow("Professional")]
-    [DataRow("Enterprise")]
-    [DataRow("")]
-    public void ProductTypeSwitch_RejectsInapplicableEditionsBeforeAcquiringLock(string editionId)
-    {
-        var backend = new RejectOnlyProductTypeBackend(editionId);
-        var result = HostProductTypeService.ApplySwitchCore(toServer: true, backend);
-        Assert.IsFalse(result.Success);
-        Assert.AreEqual(HostProductTypeSwitchState.Failed, result.State);
-        Assert.AreEqual(ApiErrorKind.Unsupported, result.Response.ErrorKind);
-        Assert.AreEqual(0, backend.AcquireCalls);
-    }
-
-    private sealed class RejectOnlyProductTypeBackend(string editionId) : IHostProductTypeBackend
-    {
-        internal int AcquireCalls;
-        public string ReadEditionId() => editionId;
-        public ApiResponse<IDisposable> TryAcquire() { AcquireCalls++; throw new AssertFailedException("Should not acquire lock for inapplicable edition"); }
-        public ApiResponse<HostProductTypePendingSwitch> ReadPending() => throw new AssertFailedException();
-        public HostProductTypeSwitchResult RunWithPrivileges(Func<HostProductTypeSwitchResult> operation) => throw new AssertFailedException();
-        public HostProductTypeWork CreateWork() => throw new AssertFailedException();
-        public ApiResponse SaveHive(string hivePath) => throw new AssertFailedException();
-        public ApiResponse LoadHive(string mountKey, string hivePath) => throw new AssertFailedException();
-        public ApiResponse<int> ReadCurrentControlSet(string mountKey) => throw new AssertFailedException();
-        public ApiResponse WriteProductType(string mountKey, int controlSet, string target) => throw new AssertFailedException();
-        public ApiResponse UnloadHive(string mountKey) => throw new AssertFailedException();
-        public ApiResponse ReplaceHive(string hivePath, string backupPath) => throw new AssertFailedException();
-        public ApiResponse ApplyShutdownEventTracker(bool toServer) => throw new AssertFailedException();
-        public ApiResponse MarkPending(string target, HostProductTypeWork work) => throw new AssertFailedException();
     }
 
     private sealed class DiagnosticsBackend : HyperVEnvironmentInspector.IBackend

@@ -24,7 +24,8 @@ internal sealed record LogicalProcessorTopologyItem(
 internal sealed record ProcessSnapshotItem(
     int ProcessId,
     int ParentProcessId,
-    string ImageName);
+    string ImageName,
+    Guid? VmOwnerId = null);
 
 internal sealed record ProcessThreadSnapshot(
     IReadOnlyDictionary<int, ProcessSnapshotItem> Processes,
@@ -39,12 +40,15 @@ internal sealed record EtwHarvestWindow(
     IReadOnlyDictionary<int, long> IdleTicksByLp,
     IReadOnlyDictionary<(int Lp, uint Pid), long> PidTicksByLp,
     IReadOnlyDictionary<(int Lp, uint Tid), long> UnresolvedTidTicksByLp,
-    IReadOnlyDictionary<uint, uint> ObservedThreadToPid);
+    IReadOnlyDictionary<uint, uint> ObservedThreadToPid,
+    IReadOnlyDictionary<int, ProcessSnapshotItem>? ObservedProcesses = null);
 
 internal interface IKernelThreadTrace : IDisposable
 {
     bool ProcessTopologyDirty { get; }
+    event Action? VmProcessTopologyChanged;
     void ClearProcessTopologyDirty();
+    void SeedProcesses(IReadOnlyDictionary<int, ProcessSnapshotItem> processes);
     void SeedThreads(IReadOnlyDictionary<int, int> threadToPid);
     EtwHarvestWindow HarvestWindow();
 }
@@ -73,6 +77,8 @@ internal static unsafe partial class HostCpuEtwNative
     private const uint ProcessTraceModeRealTime = 0x00000100;
     internal const uint ProcessTraceModeRawTimestamp = 0x00001000;
     private const uint ProcessTraceModeEventRecord = 0x10000000;
+    internal const ushort EventHeaderFlag32BitHeader = 0x0020;
+    internal const ushort EventHeaderFlag64BitHeader = 0x0040;
     private const ushort EventHeaderFlagProcessorIndex = 0x0200;
 
     internal static readonly Guid ProcessProviderGuid = new("3d6fa8d0-fe05-11d0-9dda-00c04fd7ba7c");
@@ -498,6 +504,112 @@ internal static unsafe partial class HostCpuEtwNative
         return new ProcessThreadSnapshot(processes, threads);
     }
 
+    internal static bool TryParseVirtualMachineSid(ReadOnlySpan<byte> sidBytes, out Guid vmId)
+    {
+        // NT VIRTUAL MACHINE\<VmGuid> uses S-1-5-83-1-<d0>-<d1>-<d2>-<d3> (Revision=1, SubAuthorityCount=6,
+        // NT Authority=5, SubAuth[0]=83, SubAuth[1]=1), where SubAuth[2..5] store the 16-byte Windows GUID directly.
+        if (sidBytes.Length >= 32
+            && sidBytes[0] == 1
+            && sidBytes[1] == 6
+            && sidBytes[2] == 0 && sidBytes[3] == 0 && sidBytes[4] == 0
+            && sidBytes[5] == 0 && sidBytes[6] == 0 && sidBytes[7] == 5
+            && BinaryPrimitives.ReadUInt32LittleEndian(sidBytes.Slice(8, 4)) == 83
+            && BinaryPrimitives.ReadUInt32LittleEndian(sidBytes.Slice(12, 4)) == 1)
+        {
+            var parsed = new Guid(sidBytes.Slice(16, 16));
+            if (parsed != Guid.Empty)
+            {
+                vmId = parsed;
+                return true;
+            }
+        }
+
+        vmId = Guid.Empty;
+        return false;
+    }
+
+    internal static bool TryParseProcessEvent(
+        byte version,
+        ushort headerFlags,
+        ReadOnlySpan<byte> userData,
+        out ProcessSnapshotItem process)
+    {
+        process = default!;
+        if (version is < 1 or > 4)
+            return false;
+
+        int ptrSize = (headerFlags & EventHeaderFlag64BitHeader) != 0
+            ? 8
+            : (headerFlags & EventHeaderFlag32BitHeader) != 0
+                ? 4
+                : IntPtr.Size;
+
+        // Process_TypeGroup1:
+        // V1: PageDirectoryBase(ptr), ProcessId(4), ParentId(4), SessionId(4), UserSID, ImageFileName
+        // V2: UniqueProcessKey(ptr),  ProcessId(4), ParentId(4), SessionId(4), ExitStatus(4), UserSID, ImageFileName
+        // V3: + DirectoryTableBase(ptr)
+        // V4: + Flags(4)
+        int off = ptrSize;
+        int fixedAfterIds = version switch
+        {
+            1 => 4,
+            2 => 8,
+            3 => 8 + ptrSize,
+            4 => 12 + ptrSize,
+            _ => -1
+        };
+        if (fixedAfterIds < 0 || off + 8 + fixedAfterIds > userData.Length)
+            return false;
+
+        uint rawPid = BinaryPrimitives.ReadUInt32LittleEndian(userData.Slice(off, 4));
+        uint rawPpid = BinaryPrimitives.ReadUInt32LittleEndian(userData.Slice(off + 4, 4));
+        if (rawPid > int.MaxValue)
+            return false;
+
+        int pid = (int)rawPid;
+        int ppid = rawPpid <= int.MaxValue ? (int)rawPpid : 0;
+        off += 8 + fixedAfterIds;
+
+        Guid? vmOwnerId = null;
+        if (off + 4 > userData.Length)
+            return false;
+
+        uint sidMarker = BinaryPrimitives.ReadUInt32LittleEndian(userData.Slice(off, 4));
+        if (sidMarker == 0)
+        {
+            off += 4;
+        }
+        else
+        {
+            // Non-null UserSID in kernel ETW is serialized as TOKEN_USER (2 * ptrSize) immediately followed by SID.
+            off += ptrSize * 2;
+            if (off + 8 > userData.Length)
+                return false;
+            byte revision = userData[off];
+            byte subAuthCount = userData[off + 1];
+            int sidLen = 8 + subAuthCount * 4;
+            if (revision != 1 || subAuthCount > 15 || off + sidLen > userData.Length)
+                return false;
+            if (TryParseVirtualMachineSid(userData.Slice(off, sidLen), out var parsedVmId))
+                vmOwnerId = parsedVmId;
+            off += sidLen;
+        }
+
+        if (off >= userData.Length)
+            return false;
+
+        int nulIndex = userData[off..].IndexOf((byte)0);
+        if (nulIndex <= 0)
+            return false;
+
+        string imageName = Encoding.Latin1.GetString(userData.Slice(off, nulIndex)).Trim();
+        if (string.IsNullOrEmpty(imageName))
+            return false;
+
+        process = new ProcessSnapshotItem(pid, ppid, imageName, vmOwnerId);
+        return true;
+    }
+
     internal static Guid? TryReadVirtualMachineTokenOwner(int processId)
     {
         if (processId <= 4) return null;
@@ -522,6 +634,13 @@ internal static unsafe partial class HostCpuEtwNative
                     IntPtr sidPtr = Marshal.ReadIntPtr(buf);
                     if (sidPtr == IntPtr.Zero) return null;
                     var sid = new SecurityIdentifier(sidPtr);
+                    if (sid.BinaryLength >= 32)
+                    {
+                        byte[] sidBytes = new byte[sid.BinaryLength];
+                        sid.GetBinaryForm(sidBytes, 0);
+                        if (TryParseVirtualMachineSid(sidBytes, out var directVmId))
+                            return directVmId;
+                    }
                     if (!sid.Value.StartsWith("S-1-5-83-", StringComparison.Ordinal)) return null;
                     var account = sid.Translate(typeof(NTAccount)).Value;
                     int slash = account.IndexOf('\\');
@@ -612,12 +731,19 @@ internal static unsafe partial class HostCpuEtwNative
         private Dictionary<(int Lp, uint Tid), long> _unresolvedTidTicks = new();
         private readonly Dictionary<uint, uint> _tidToPid = new(8192);
         private readonly HashSet<uint> _idleTids = new() { 0 };
+        private HashSet<uint> _endedTidsCurrent = [];
+        private HashSet<uint> _endedTidsPrevious = [];
+        private readonly Dictionary<int, ProcessSnapshotItem> _processes = new(512);
+        private HashSet<int> _endedPidsCurrent = [];
+        private HashSet<int> _endedPidsPrevious = [];
 
         private int _processTopologyDirty = 1;
         private int _buffersProcessed;
         private int _disposed;
         private volatile string? _consumerFailure;
         private uint _previousEventsLost, _previousBuffersLost;
+
+        public event Action? VmProcessTopologyChanged;
 
         internal RealTimeKernelThreadTrace(string sessionName, int lpCount, long qpcFrequency,
             StartSession startSession, StopSession stopSession)
@@ -641,6 +767,27 @@ internal static unsafe partial class HostCpuEtwNative
 
         public void ClearProcessTopologyDirty() => Interlocked.Exchange(ref _processTopologyDirty, 0);
 
+        public void SeedProcesses(IReadOnlyDictionary<int, ProcessSnapshotItem> processes)
+        {
+            if (processes == null || processes.Count == 0) return;
+            lock (_syncRoot)
+            {
+                foreach (var kv in processes)
+                {
+                    if (kv.Key <= 0 || string.IsNullOrWhiteSpace(kv.Value.ImageName)) continue;
+                    if (!_processes.TryGetValue(kv.Key, out var existing))
+                    {
+                        _processes[kv.Key] = kv.Value;
+                    }
+                    else if (string.IsNullOrWhiteSpace(existing.ImageName)
+                        || (existing.VmOwnerId is null && kv.Value.VmOwnerId is not null))
+                    {
+                        _processes[kv.Key] = kv.Value with { VmOwnerId = kv.Value.VmOwnerId ?? existing.VmOwnerId };
+                    }
+                }
+            }
+        }
+
         public void SeedThreads(IReadOnlyDictionary<int, int> threadToPid)
         {
             if (threadToPid == null || threadToPid.Count == 0) return;
@@ -651,8 +798,11 @@ internal static unsafe partial class HostCpuEtwNative
                     if (kv.Key <= 0 || kv.Value < 0) continue;
                     uint tid = checked((uint)kv.Key);
                     uint pid = checked((uint)kv.Value);
-                    _tidToPid.TryAdd(tid, pid);
-                    if (pid == 0) _idleTids.Add(tid);
+                    if (_tidToPid.TryAdd(tid, pid))
+                    {
+                        if (pid == 0) _idleTids.Add(tid);
+                        FlushUnresolvedTidLocked(tid, pid);
+                    }
                 }
             }
         }
@@ -741,6 +891,7 @@ internal static unsafe partial class HostCpuEtwNative
             _consumerThread = new Thread(RunProcessTrace)
             {
                 IsBackground = true,
+                Priority = ThreadPriority.AboveNormal,
                 Name = "ExHyperV-ETW-CpuTrace"
             };
             _consumerThread.Start();
@@ -789,20 +940,77 @@ internal static unsafe partial class HostCpuEtwNative
                     uint tid = payload[1];
                     RecordThreadStart(tid, pid);
                 }
-                else if (opcode is 2 or 4 && record->UserDataLength >= 8 && record->UserData != IntPtr.Zero)
+                else if (opcode == 2 && record->UserDataLength >= 8 && record->UserData != IntPtr.Zero)
                 {
                     uint* payload = (uint*)record->UserData;
+                    uint pid = payload[0];
                     uint tid = payload[1];
-                    RecordThreadEnd(tid);
+                    RecordThreadEnd(tid, pid);
+                }
+                else if (opcode == 4 && record->UserDataLength >= 8 && record->UserData != IntPtr.Zero)
+                {
+                    uint* payload = (uint*)record->UserData;
+                    uint pid = payload[0];
+                    uint tid = payload[1];
+                    RecordThreadStart(tid, pid);
                 }
             }
             else if (header.ProviderId == ProcessProviderGuid && header.EventDescriptor.Opcode is 1 or 2 or 3 or 4)
             {
                 Interlocked.Exchange(ref _processTopologyDirty, 1);
+                if (record->UserData != IntPtr.Zero && record->UserDataLength > 0)
+                {
+                    var span = new ReadOnlySpan<byte>((void*)record->UserData, record->UserDataLength);
+                    if (TryParseProcessEvent(header.EventDescriptor.Version, header.Flags, span, out var parsed))
+                    {
+                        RecordProcessEvent(header.EventDescriptor.Opcode, parsed);
+                    }
+                }
             }
         }
 
-        private void RecordThreadStart(uint tid, uint pid)
+        internal void RecordProcessEvent(byte opcode, ProcessSnapshotItem process)
+        {
+            if (process.ProcessId <= 0) return;
+
+            bool notifyVm = false;
+            lock (_syncRoot)
+            {
+                if (opcode is 1 or 3)
+                {
+                    _processes[process.ProcessId] = process;
+                    _endedPidsCurrent.Remove(process.ProcessId);
+                    _endedPidsPrevious.Remove(process.ProcessId);
+                    notifyVm = opcode == 1 && (process.VmOwnerId is not null || HostCpuThreadAggregator.IsVmHostProcessImage(process.ImageName));
+                }
+                else if (opcode == 2)
+                {
+                    if (!_processes.TryGetValue(process.ProcessId, out var existing))
+                    {
+                        _processes[process.ProcessId] = process;
+                    }
+                    else if (existing.VmOwnerId is null && process.VmOwnerId is not null)
+                    {
+                        _processes[process.ProcessId] = existing with { VmOwnerId = process.VmOwnerId };
+                    }
+                    _endedPidsCurrent.Add(process.ProcessId);
+                    notifyVm = process.VmOwnerId is not null || HostCpuThreadAggregator.IsVmHostProcessImage(process.ImageName);
+                }
+                else if (opcode == 4)
+                {
+                    if (!_processes.ContainsKey(process.ProcessId))
+                        _processes[process.ProcessId] = process;
+                }
+            }
+
+            if (notifyVm)
+            {
+                try { VmProcessTopologyChanged?.Invoke(); }
+                catch (Exception ex) { CoreDiagnostics.Report("VmTopologyNotifyFailed", TraceEventType.Verbose, error: ex); }
+            }
+        }
+
+        internal void RecordThreadStart(uint tid, uint pid)
         {
             if (tid == 0) return;
             lock (_syncRoot)
@@ -810,37 +1018,65 @@ internal static unsafe partial class HostCpuEtwNative
                 _tidToPid[tid] = pid;
                 if (pid == 0) _idleTids.Add(tid);
                 else _idleTids.Remove(tid);
+                _endedTidsCurrent.Remove(tid);
+                _endedTidsPrevious.Remove(tid);
+                FlushUnresolvedTidLocked(tid, pid);
             }
         }
 
-        private void RecordThreadEnd(uint tid)
+        internal void RecordThreadEnd(uint tid, uint? eventPid = null)
         {
             if (tid == 0) return;
             lock (_syncRoot)
             {
-                // Flush any unresolved slices accumulated before ThreadStart was processed.
-                if (_tidToPid.TryGetValue(tid, out uint pid))
+                uint pid;
+                bool hasPid = false;
+                if (eventPid is uint ep && ep != uint.MaxValue)
                 {
-                    for (int lp = 0; lp < _lpCount; lp++)
-                    {
-                        var key = (lp, tid);
-                        if (_unresolvedTidTicks.Remove(key, out long dt) && dt > 0)
-                        {
-                            if (pid == 0) _idleTicks[lp] += dt;
-                            else
-                            {
-                                var pidKey = (lp, pid);
-                                _pidTicks[pidKey] = _pidTicks.TryGetValue(pidKey, out long cur) ? cur + dt : dt;
-                            }
-                        }
-                    }
-                    _tidToPid.Remove(tid);
+                    pid = ep;
+                    hasPid = true;
+                    _tidToPid[tid] = pid;
+                    if (pid == 0) _idleTids.Add(tid);
+                    else _idleTids.Remove(tid);
                 }
-                _idleTids.Remove(tid);
+                else if (_tidToPid.TryGetValue(tid, out uint existingPid))
+                {
+                    pid = existingPid;
+                    hasPid = true;
+                }
+                else
+                {
+                    pid = 0;
+                }
+
+                if (hasPid)
+                {
+                    FlushUnresolvedTidLocked(tid, pid);
+                    // Defer removal until after HarvestWindow() drains any trailing CSwitch events for this TID.
+                    _endedTidsCurrent.Add(tid);
+                }
             }
         }
 
-        private void RecordContextSwitch(int lp, long qpc, uint oldTid, uint newTid)
+        private void FlushUnresolvedTidLocked(uint tid, uint pid)
+        {
+            if (_unresolvedTidTicks.Count == 0) return;
+            for (int lp = 0; lp < _lpCount; lp++)
+            {
+                var key = (lp, tid);
+                if (_unresolvedTidTicks.Remove(key, out long dt) && dt > 0)
+                {
+                    if (pid == 0) _idleTicks[lp] += dt;
+                    else
+                    {
+                        var pidKey = (lp, pid);
+                        _pidTicks[pidKey] = _pidTicks.TryGetValue(pidKey, out long cur) ? cur + dt : dt;
+                    }
+                }
+            }
+        }
+
+        internal void RecordContextSwitch(int lp, long qpc, uint oldTid, uint newTid)
         {
             if ((uint)lp >= (uint)_lpCount) return;
             lock (_syncRoot)
@@ -907,7 +1143,7 @@ internal static unsafe partial class HostCpuEtwNative
             }
 
             // Wait briefly for the ProcessTrace consumer thread to drain flushed kernel buffers.
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 10; i++)
             {
                 Thread.Sleep(2);
                 int current = Volatile.Read(ref _buffersProcessed);
@@ -915,7 +1151,20 @@ internal static unsafe partial class HostCpuEtwNative
                 beforeFlush = current;
             }
 
-            long harvestQpc = QueryQpc();
+            return HarvestWindowAt(QueryQpc(), eventsLost, rtBuffersLost);
+        }
+
+        internal void SetWindowStartQpc(long startQpc)
+        {
+            lock (_syncRoot)
+            {
+                _windowStartQpc = startQpc;
+                for (int i = 0; i < _lpCount; i++) _lastSwitchQpc[i] = startQpc;
+            }
+        }
+
+        internal EtwHarvestWindow HarvestWindowAt(long harvestQpc, uint eventsLost = 0, uint rtBuffersLost = 0)
+        {
             lock (_syncRoot)
             {
                 long startQpc = _windowStartQpc;
@@ -945,6 +1194,32 @@ internal static unsafe partial class HostCpuEtwNative
                 _unresolvedTidTicks = new Dictionary<(int Lp, uint Tid), long>(unresolvedCopy.Count);
 
                 var tidMapCopy = new Dictionary<uint, uint>(_tidToPid);
+                var processesCopy = new Dictionary<int, ProcessSnapshotItem>(_processes);
+
+                // Two-generation retirement: keep ended TIDs/PIDs across the harvest boundary so
+                // processes/threads that exited inside this window (or whose final CSwitch trails End)
+                // still attribute accurately, then evict cleanly on the next harvest.
+                foreach (uint deadTid in _endedTidsPrevious)
+                {
+                    if (!_endedTidsCurrent.Contains(deadTid))
+                    {
+                        _tidToPid.Remove(deadTid);
+                        _idleTids.Remove(deadTid);
+                    }
+                }
+                _endedTidsPrevious = _endedTidsCurrent;
+                _endedTidsCurrent = [];
+
+                foreach (int deadPid in _endedPidsPrevious)
+                {
+                    if (!_endedPidsCurrent.Contains(deadPid))
+                    {
+                        _processes.Remove(deadPid);
+                    }
+                }
+                _endedPidsPrevious = _endedPidsCurrent;
+                _endedPidsCurrent = [];
+
                 _windowStartQpc = endQpc;
 
                 return new EtwHarvestWindow(
@@ -956,7 +1231,8 @@ internal static unsafe partial class HostCpuEtwNative
                     idleCopy,
                     pidCopy,
                     unresolvedCopy,
-                    tidMapCopy);
+                    tidMapCopy,
+                    processesCopy);
             }
         }
 

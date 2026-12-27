@@ -413,8 +413,6 @@ internal static partial class SR
     internal static string Err_Unsupported => Get(nameof(Err_Unsupported));
     /// <summary>虚拟机网卡绑定的虚拟交换机已不存在，请检查网卡配置后重试</summary>
     internal static string Err_VirtualSwitchNotFound => Get(nameof(Err_VirtualSwitchNotFound));
-    /// <summary>CXL 开启失败：当前系统不支持</summary>
-    internal static string Err_VmmsCrashedCxlRecovered => Get(nameof(Err_VmmsCrashedCxlRecovered));
     /// <summary>修改未生效：Hyper-V 服务异常中断，请重试</summary>
     internal static string Err_VmmsCrashedRecovered => Get(nameof(Err_VmmsCrashedRecovered));
     /// <summary>修改未生效，且虚拟 NUMA 未能恢复，请刷新核对</summary>
@@ -455,8 +453,6 @@ internal static partial class SR
     internal static string Error_Gpu_OptFail => Get(nameof(Error_Gpu_OptFail));
     /// <summary>等待虚拟机关机超时</summary>
     internal static string Error_Gpu_PowerOffTimeout => Get(nameof(Error_Gpu_PowerOffTimeout));
-    /// <summary>Windows 未应用请求的卷自动挂载状态</summary>
-    internal static string Error_Host_AutoMountStateMismatch => Get(nameof(Error_Host_AutoMountStateMismatch));
     /// <summary>无法打开 Hyper-V 虚拟化注册表项</summary>
     internal static string Error_Host_AzureFeatureSetRegistryUnavailable => Get(nameof(Error_Host_AzureFeatureSetRegistryUnavailable));
     /// <summary>请输入两个有效的 MAC 地址，每个地址须包含 12 位十六进制字符</summary>
@@ -1077,8 +1073,6 @@ internal static partial class SR
     internal static string HostStorage_MountedDiskNumberUnavailable => Get(nameof(HostStorage_MountedDiskNumberUnavailable));
     /// <summary>未能定位已挂载映像，未执行卸载。</summary>
     internal static string HostStorage_MountedImageNotFound => Get(nameof(HostStorage_MountedImageNotFound));
-    /// <summary>无法打开原生 NVMe 的主机配置项。</summary>
-    internal static string HostStorage_NativeNvmeConfigKeyOpenFailed => Get(nameof(HostStorage_NativeNvmeConfigKeyOpenFailed));
     /// <summary>不是可核实的常规目录：</summary>
     internal static string HostStorage_NotVerifiableDirectory => Get(nameof(HostStorage_NotVerifiableDirectory));
     /// <summary>分区未提供有效身份。</summary>
@@ -1239,12 +1233,6 @@ internal static partial class SR
     internal static string Infra_HostPropertyUnavailable(object? arg0) => Format(nameof(Infra_HostPropertyUnavailable), arg0);
     /// <summary>无法复制当前有效身份。</summary>
     internal static string Infra_IdentityDuplicateFailed => Get(nameof(Infra_IdentityDuplicateFailed));
-    /// <summary>修改卷自动挂载策略</summary>
-    internal static string Infra_ModifyVolumeAutoMountPolicy => Get(nameof(Infra_ModifyVolumeAutoMountPolicy));
-    /// <summary>Mount Manager 返回的自动挂载状态或数据长度无效。</summary>
-    internal static string Infra_MountManagerResponseInvalid => Get(nameof(Infra_MountManagerResponseInvalid));
-    /// <summary>打开 Mount Manager</summary>
-    internal static string Infra_OpenMountManager => Get(nameof(Infra_OpenMountManager));
     /// <summary>无法查找特权 {0}</summary>
     internal static string Infra_PrivilegeLookupFailed(object? arg0) => Format(nameof(Infra_PrivilegeLookupFailed), arg0);
     /// <summary>特权名称不能为空。</summary>
@@ -1253,8 +1241,6 @@ internal static partial class SR
     internal static string Infra_PrivilegeNotHeld(object? arg0) => Format(nameof(Infra_PrivilegeNotHeld), arg0);
     /// <summary>无法读取当前进程身份。</summary>
     internal static string Infra_ProcessIdentityReadFailed => Get(nameof(Infra_ProcessIdentityReadFailed));
-    /// <summary>读取卷自动挂载策略</summary>
-    internal static string Infra_ReadVolumeAutoMountPolicy => Get(nameof(Infra_ReadVolumeAutoMountPolicy));
     /// <summary>RegSetValueEx 已写入 {0}，但 RegFlushKey 失败。</summary>
     internal static string Infra_RegistryFlushFailed(object? arg0) => Format(nameof(Infra_RegistryFlushFailed), arg0);
     /// <summary>注册表值 {0} 不是有效的 DWORD。</summary>
@@ -1363,8 +1349,6 @@ internal static partial class SR
     internal static string Memory_LiveMaximumDecrease => Get(nameof(Memory_LiveMaximumDecrease));
     /// <summary>动态内存最小值不能大于最大值。</summary>
     internal static string Memory_DynamicMinimumExceedsMaximum => Get(nameof(Memory_DynamicMinimumExceedsMaximum));
-    /// <summary>开启 CXL 失败，Hyper-V 服务已自动恢复且配置未发生变更。</summary>
-    internal static string Memory_EnableCxlFailedServiceRecovered => Get(nameof(Memory_EnableCxlFailedServiceRecovered));
     /// <summary>不支持的内存加密策略编码。</summary>
     internal static string Memory_EncryptionPolicyCodeUnsupported => Get(nameof(Memory_EncryptionPolicyCodeUnsupported));
     /// <summary>不支持单独修改内存字段 {0}。</summary>
@@ -1633,8 +1617,6 @@ internal static partial class SR
     internal static string Pcie_DeviceLocationOrOwnerChanged => Get(nameof(Pcie_DeviceLocationOrOwnerChanged));
     /// <summary>PCIe 设备不存在或身份不唯一，请重新查询。</summary>
     internal static string Pcie_DeviceMissingOrNotUnique => Get(nameof(Pcie_DeviceMissingOrNotUnique));
-    /// <summary>设备已不属于此虚拟机，请重新查询。</summary>
-    internal static string Pcie_DeviceNotOwnedByVm => Get(nameof(Pcie_DeviceNotOwnedByVm));
     /// <summary>同一 PCIe 设备出现多个虚拟机归属，未执行分配。</summary>
     internal static string Pcie_DeviceOwnedByMultipleVms => Get(nameof(Pcie_DeviceOwnedByMultipleVms));
     /// <summary>设备 PnP 身份和位置路径不能为空。</summary>
@@ -1651,32 +1633,20 @@ internal static partial class SR
     internal static string Pcie_DiskOnlineRestoreFailed(object? arg0, object? arg1) => Format(nameof(Pcie_DiskOnlineRestoreFailed), arg0, arg1);
     /// <summary>磁盘 #{0} 恢复失败：{1}</summary>
     internal static string Pcie_DiskRestoreFailed(object? arg0, object? arg1) => Format(nameof(Pcie_DiskRestoreFailed), arg0, arg1);
-    /// <summary>PCIe 仿真启用后不能关闭。</summary>
-    internal static string Pcie_EmulationCannotBeDisabled => Get(nameof(Pcie_EmulationCannotBeDisabled));
     /// <summary>{0} 设备恢复失败：{1}</summary>
     internal static string Pcie_ErrorWithDeviceRestoreFailed(object? arg0, object? arg1) => Format(nameof(Pcie_ErrorWithDeviceRestoreFailed), arg0, arg1);
-    /// <summary>此设备不支持修改来宾模式。</summary>
-    internal static string Pcie_GuestModeModifyUnsupported => Get(nameof(Pcie_GuestModeModifyUnsupported));
-    /// <summary>无效的 PCIe 修改请求。</summary>
-    internal static string Pcie_ModifyRequestInvalid => Get(nameof(Pcie_ModifyRequestInvalid));
     /// <summary>待脱机磁盘已变化，请重新确认后分配。</summary>
     internal static string Pcie_OfflineDisksChanged => Get(nameof(Pcie_OfflineDisksChanged));
     /// <summary>未知 PCIe 操作类型。</summary>
     internal static string Pcie_OperationTypeUnknown => Get(nameof(Pcie_OperationTypeUnknown));
     /// <summary>PCIe 当前虚拟机归属缺少有效 GUID，请重新查询。</summary>
     internal static string Pcie_OwnerVmGuidInvalid => Get(nameof(Pcie_OwnerVmGuidInvalid));
-    /// <summary>用户未确认永久启用 PCIe 模拟。</summary>
-    internal static string Pcie_PermanentEmulationNotConfirmed => Get(nameof(Pcie_PermanentEmulationNotConfirmed));
-    /// <summary>请使用查询返回的 PCIe 设备。</summary>
-    internal static string Pcie_QueriedDeviceRequired => Get(nameof(Pcie_QueriedDeviceRequired));
     /// <summary>查询没有提供所需数据。</summary>
     internal static string Pcie_QueryDataMissing => Get(nameof(Pcie_QueryDataMissing));
     /// <summary>当前虚拟机未提供此 PCIe 设置。</summary>
     internal static string Pcie_SettingUnavailableForVm => Get(nameof(Pcie_SettingUnavailableForVm));
     /// <summary>未知的 PCIe 设置。</summary>
     internal static string Pcie_SettingUnknown => Get(nameof(Pcie_SettingUnknown));
-    /// <summary>此虚拟机不支持 PCIe 系统设置。</summary>
-    internal static string Pcie_SystemSettingsUnsupported => Get(nameof(Pcie_SystemSettingsUnsupported));
     /// <summary>PCIe 目标必须是宿主或虚拟机 GUID，不能使用旧显示名称。</summary>
     internal static string Pcie_TargetMustBeHostOrVmGuid => Get(nameof(Pcie_TargetMustBeHostOrVmGuid));
     /// <summary>目标虚拟机配置已不存在。</summary>
@@ -1685,8 +1655,6 @@ internal static partial class SR
     internal static string Pcie_VmConfigChangedDuringQuery => Get(nameof(Pcie_VmConfigChangedDuringQuery));
     /// <summary>无法确认虚拟机配置身份，未执行 PCIe 分配。</summary>
     internal static string Pcie_VmConfigIdentityUnconfirmed => Get(nameof(Pcie_VmConfigIdentityUnconfirmed));
-    /// <summary>虚拟机 GUID、设备或 PCIe 来宾模式无效。</summary>
-    internal static string Pcie_VmDeviceOrGuestModeInvalid => Get(nameof(Pcie_VmDeviceOrGuestModeInvalid));
     /// <summary>PCIe 虚拟机归属必须是 GUID，不能使用旧显示名称。</summary>
     internal static string Pcie_VmTargetMustBeGuid => Get(nameof(Pcie_VmTargetMustBeGuid));
     /// <summary>不支持指定的虚拟机电源动作。</summary>
@@ -2053,30 +2021,10 @@ internal static partial class SR
     internal static string Processor_WmiVmBindingReadIncompletePrefix => Get(nameof(Processor_WmiVmBindingReadIncompletePrefix));
     /// <summary>写入没有返回结果，无法确认是否已经提交。</summary>
     internal static string Processor_WriteResultMissing => Get(nameof(Processor_WriteResultMissing));
-    /// <summary>无法确认离线 SYSTEM 的当前 ControlSet，已停止修改。</summary>
-    internal static string ProductType_OfflineControlSetUnconfirmed => Get(nameof(ProductType_OfflineControlSetUnconfirmed));
-    /// <summary>无法写入待重启记录。</summary>
-    internal static string ProductType_PendingRebootRecordWriteFailed => Get(nameof(ProductType_PendingRebootRecordWriteFailed));
-    /// <summary>无法确定持久恢复材料目录。</summary>
-    internal static string ProductType_RecoveryDirectoryUnknown => Get(nameof(ProductType_RecoveryDirectoryUnknown));
     /// <summary>EnableIov 回读校验失败。</summary>
     internal static string ProductType_IovRegistryVerificationFailed => Get(nameof(ProductType_IovRegistryVerificationFailed));
     /// <summary>当前平台不支持配置 IOV。</summary>
     internal static string ProductType_IovUnsupportedPlatform => Get(nameof(ProductType_IovUnsupportedPlatform));
-    /// <summary>恢复文件仍被占用，无法确认是否存在待重启替换，请先核对。</summary>
-    internal static string ProductType_RecoveryFileInUse => Get(nameof(ProductType_RecoveryFileInUse));
-    /// <summary>无法打开关机事件跟踪策略。</summary>
-    internal static string ProductType_ShutdownTrackerPolicyOpenFailed => Get(nameof(ProductType_ShutdownTrackerPolicyOpenFailed));
-    /// <summary>另一个进程正在处理系统产品类型切换。</summary>
-    internal static string ProductType_SwitchInProgressByAnotherProcess => Get(nameof(ProductType_SwitchInProgressByAnotherProcess));
-    /// <summary>SYSTEM 替换已提交，但后续步骤未完成。策略：{0} 挂起记录：{1}</summary>
-    internal static string ProductType_SystemReplacedPostStepsIncomplete(object? arg0, object? arg1) => Format(nameof(ProductType_SystemReplacedPostStepsIncomplete), arg0, arg1);
-    /// <summary>临时 hive 卸载失败：</summary>
-    internal static string ProductType_TemporaryHiveUnloadFailed => Get(nameof(ProductType_TemporaryHiveUnloadFailed));
-    /// <summary>临时 hive 卸载失败，未提交替换：</summary>
-    internal static string ProductType_TemporaryHiveUnloadFailedNotCommitted => Get(nameof(ProductType_TemporaryHiveUnloadFailedNotCommitted));
-    /// <summary>临时特权清理失败：</summary>
-    internal static string ProductType_TemporaryPrivilegesCleanupFailed => Get(nameof(ProductType_TemporaryPrivilegesCleanupFailed));
     /// <summary>基本信息</summary>
     internal static string QueryCategory_BasicInfo => Get(nameof(QueryCategory_BasicInfo));
     /// <summary>引导</summary>
@@ -2373,8 +2321,6 @@ internal static partial class SR
     internal static string Query_Memory_BackingType => Get(nameof(Query_Memory_BackingType));
     /// <summary>内存缓冲比例</summary>
     internal static string Query_Memory_Buffer => Get(nameof(Query_Memory_Buffer));
-    /// <summary>CXL 开关</summary>
-    internal static string Query_Memory_CxlEnabled => Get(nameof(Query_Memory_CxlEnabled));
     /// <summary>内存需求</summary>
     internal static string Query_Memory_DemandMiB => Get(nameof(Query_Memory_DemandMiB));
     /// <summary>动态内存操作对齐</summary>
@@ -2525,8 +2471,6 @@ internal static partial class SR
     internal static string Query_PcieDevice_ClassType => Get(nameof(Query_PcieDevice_ClassType));
     /// <summary>PCIe 设备身份</summary>
     internal static string Query_PcieDevice_DeviceInstanceId => Get(nameof(Query_PcieDevice_DeviceInstanceId));
-    /// <summary>PCIe 来宾模式</summary>
-    internal static string Query_PcieDevice_GuestMode => Get(nameof(Query_PcieDevice_GuestMode));
     /// <summary>PCIe 设备名称</summary>
     internal static string Query_PcieDevice_Name => Get(nameof(Query_PcieDevice_Name));
     /// <summary>PCIe 设备位置</summary>
@@ -2535,10 +2479,6 @@ internal static partial class SR
     internal static string Query_PcieDevice_Vendor => Get(nameof(Query_PcieDevice_Vendor));
     /// <summary>PCIe 启动支持</summary>
     internal static string Query_Pcie_BootPciExpress => Get(nameof(Query_Pcie_BootPciExpress));
-    /// <summary>PCIe 模拟开关</summary>
-    internal static string Query_Pcie_EmulationEnabled => Get(nameof(Query_Pcie_EmulationEnabled));
-    /// <summary>PCIe 拓扑</summary>
-    internal static string Query_Pcie_Topology => Get(nameof(Query_Pcie_Topology));
     /// <summary>物理磁盘没有磁盘文件占用。</summary>
     internal static string Query_PhysicalDiskNoFileUsage => Get(nameof(Query_PhysicalDiskNoFileUsage));
     /// <summary>虚拟电池开关</summary>
@@ -3255,8 +3195,6 @@ internal static partial class SR
     internal static string Storage_VmGuidAndPhysicalDiskRequired => Get(nameof(Storage_VmGuidAndPhysicalDiskRequired));
     /// <summary>x64 中断控制器模式</summary>
     internal static string Suspect_ApicMode => Get(nameof(Suspect_ApicMode));
-    /// <summary>CXL 内存扩展</summary>
-    internal static string Suspect_CXL => Get(nameof(Suspect_CXL));
     /// <summary>1 GB 巨大页</summary>
     internal static string Suspect_HugePages1Gb => Get(nameof(Suspect_HugePages1Gb));
     /// <summary>硬件隔离扩展</summary>

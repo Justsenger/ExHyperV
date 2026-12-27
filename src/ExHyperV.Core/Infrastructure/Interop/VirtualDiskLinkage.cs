@@ -133,7 +133,9 @@ internal static partial class VirtualDiskLinkage
     private static bool TryReadVhdxMetadata(Stream stream, string imagePath, bool resolveParent, out VirtualDiskBinaryMetadata metadata)
     {
         metadata = default;
-        ReadHeader(stream);
+        var header = ReadHeader(stream);
+        // vhdmp replays the log before reading regions or the parent locator.
+        if (header.Log != Guid.Empty) return false;
         byte[]? regionTable = null;
         foreach (long regOffset in new[] { 192L * 1024, 256L * 1024 })
         {

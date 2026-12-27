@@ -195,7 +195,7 @@ internal static class Win32Api
         if (cr != NativeMethods.CR_SUCCESS)
             return ApiResponse.Fail(
                 $"CM_Locate_DevNode failed for '{instanceId}'",
-                cr, ApiErrorSource.Win32);
+                MapConfigRetToWin32(cr), ApiErrorSource.Win32);
 
         cr = enable
             ? NativeMethods.CM_Enable_DevNode(devInst, 0)
@@ -209,7 +209,7 @@ internal static class Win32Api
             {
                 return ApiResponse.Fail(
                     $"CM_Disable_DevNode requires restart for '{instanceId}'",
-                    NativeMethods.CR_NEED_RESTART, ApiErrorSource.Win32, kind: ApiErrorKind.Conflict);
+                    MapConfigRetToWin32(NativeMethods.CR_NEED_RESTART), ApiErrorSource.Win32, kind: ApiErrorKind.Conflict);
             }
             return ApiResponse.Ok();
         }
@@ -217,16 +217,29 @@ internal static class Win32Api
         // 设备本身不可禁用（USB4 主机路由器、板载老式 PCI 设备等）→ 无法从主机分离直通。
         // 给出「不支持」提示，而非裸 CM_Disable_DevNode 失败名。
         if (!enable && cr == NativeMethods.CR_NOT_DISABLEABLE)
-            return ApiResponse.Fail(SR.Error_DeviceNotAssignable, cr, ApiErrorSource.Win32);
+            return ApiResponse.Fail(SR.Error_DeviceNotAssignable, MapConfigRetToWin32(cr), ApiErrorSource.Win32);
 
         if (!enable && cr is NativeMethods.CR_REMOVE_VETOED or NativeMethods.CR_NEED_RESTART)
             return ApiResponse.Fail(
                 $"CM_Disable_DevNode busy for '{instanceId}'",
-                cr, ApiErrorSource.Win32, kind: ApiErrorKind.Conflict);
+                MapConfigRetToWin32(cr), ApiErrorSource.Win32, kind: ApiErrorKind.Conflict);
 
         return ApiResponse.Fail(
             $"{(enable ? "CM_Enable_DevNode" : "CM_Disable_DevNode")} failed for '{instanceId}'",
-            cr, ApiErrorSource.Win32);
+            MapConfigRetToWin32(cr), ApiErrorSource.Win32);
+    }
+
+    internal static int MapConfigRetToWin32(int cr)
+    {
+        const uint ERROR_GEN_FAILURE = 31; // winerror.h
+        return unchecked((int)NativeMethods.CM_MapCrToWin32Err(cr, ERROR_GEN_FAILURE));
+    }
+
+    internal static bool MatchesPcipHardwareSegment(string id, string hardwareSegment)
+    {
+        var idParts = id.Split('\\');
+        return idParts.Length == 3 && idParts[0].Equals("PCIP", StringComparison.OrdinalIgnoreCase)
+            && idParts[1].Equals(hardwareSegment, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>清理已断开连接（非在位）的残留 PCIP 虚拟化设备节点。</summary>
@@ -240,6 +253,7 @@ internal static class Win32Api
             var parts = targetInstanceId.Split('\\');
             if (parts.Length >= 2 && !string.IsNullOrWhiteSpace(parts[1]))
                 hardwareSegment = parts[1];
+            else return 0;
         }
 
         var allPcipIds = GetDeviceIdList(NativeMethods.CM_GETIDLIST_FILTER_ENUMERATOR, "PCIP");
@@ -250,10 +264,10 @@ internal static class Win32Api
         {
             if (string.IsNullOrWhiteSpace(id)) continue;
             // 仅清理非在位幽灵节点，绝不动任何正在运行的 PCIP 设备。
-            if (NativeMethods.CM_Locate_DevNode(out _, id, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) == NativeMethods.CR_SUCCESS)
+            if (NativeMethods.CM_Locate_DevNode(out _, id, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_NO_SUCH_DEVNODE)
                 continue;
             if (!string.IsNullOrEmpty(hardwareSegment)
-                && !id.Contains(hardwareSegment, StringComparison.OrdinalIgnoreCase))
+                && !MatchesPcipHardwareSegment(id, hardwareSegment))
                 continue;
             if (NativeMethods.CM_Locate_DevNode(out uint phantomInst, id, NativeMethods.CM_LOCATE_DEVNODE_PHANTOM) != NativeMethods.CR_SUCCESS)
                 continue;
@@ -1156,17 +1170,19 @@ internal static partial class NativeMethods
     public const int CR_BUFFER_SMALL = 0x0000001A;
     public const int CR_NO_SUCH_VALUE = 0x00000025;
     public const int CR_NOT_DISABLEABLE = 0x00000028; // 设备不可禁用
-    public const int CR_NEED_RESTART = 0x00000038;
+    public const int CR_NEED_RESTART = 0x00000022; // cfgmgr32.h:4731, 0x38 is CR_INVALID_REFERENCE_STRING
     public const uint CM_LOCATE_DEVNODE_NORMAL = 0x00000000;
     public const uint CM_LOCATE_DEVNODE_PHANTOM = 0x00000001;
     public const uint CM_DISABLE_UI_NOT_OK = 0x00000004;
     public const uint CM_GETIDLIST_FILTER_NONE = 0x00000000;
     public const uint CM_GETIDLIST_FILTER_PRESENT = 0x00000100;
-    public const uint CM_GETIDLIST_FILTER_ENUMERATOR = 0x00000002;
+    public const uint CM_GETIDLIST_FILTER_ENUMERATOR = 0x00000001; // Windows Kits\10\Include\10.0.26100.0\um\cfgmgr32.h:965, 0x2 is CM_GETIDLIST_FILTER_SERVICE
     public const uint DN_NEED_RESTART = 0x00000100;
     public const uint DN_HAS_PROBLEM = 0x00000400;
     public const uint DN_DISABLEABLE = 0x00002000;
 
+    [LibraryImport("cfgmgr32.dll")] // cfgmgr32.h:4682
+    public static partial uint CM_MapCrToWin32Err(int CmReturnCode, uint DefaultErr);
     [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Locate_DevNodeW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int CM_Locate_DevNode(out uint pdnDevInst, string pDeviceID, uint ulFlags);
     [LibraryImport("cfgmgr32.dll")]

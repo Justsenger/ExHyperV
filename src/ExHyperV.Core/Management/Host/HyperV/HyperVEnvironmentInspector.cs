@@ -26,7 +26,7 @@ internal static class HyperVEnvironmentInspector
     internal static async Task<HyperVEnvironmentStatus> GetAsync(Func<Task<bool?>> hypervisor)
     {
         var status = await GetAsync(new WindowsBackend(hypervisor), DefaultTimeout).ConfigureAwait(false);
-        if (!HypervisorPlatformInfo.LegacyArm64) return status;
+        if (RuntimeInformation.OSArchitecture != Architecture.Arm64) return status;
         return await CheckEnableSupportAsync(status,
             () => FeatureFlight.Run(HyperVFeatureInstaller.GetEnableBlockReasonAsync)).ConfigureAwait(false);
     }

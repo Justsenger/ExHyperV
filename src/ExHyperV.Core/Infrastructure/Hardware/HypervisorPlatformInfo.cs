@@ -1,77 +1,32 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace ExHyperV.Tools;
 
-// 查询本机 Windows Hypervisor Platform 的运行可用性，不读取下次启动的 BCD 配置。
-// ARM64 的 WHP 接口从 26100.3915 起受支持。较早的系统仍可查询 WMI。
 internal static partial class HypervisorPlatformInfo
 {
-    internal static bool LegacyArm64 => RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
-        !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915);
+    // 宿主诊断和调度器只认物理根分区。嵌套 L1 的分区创建权只用于判断虚拟化能力。
+    internal static bool? IsRootPartition() => IsRootPartition(ReadRole(HypervisorDetailInfo.TryRead()));
 
-    // 来宾也可能报告 HypervisorPresent。管理能力仍须由 VMMS 和 WMI 分别确认。
-    internal static Task<bool?> ReadAsync() => ReadAsync(
-        !LegacyArm64 && RuntimeInformation.OSArchitecture == RuntimeInformation.ProcessArchitecture,
-        Query, TryReadWmiHypervisorPresentAsync);
+    internal static bool? IsRootPartition(HypervisorPartitionRole? role)
+        => role.HasValue ? role == HypervisorPartitionRole.HyperVRoot : null;
 
-    internal static async Task<bool?> ReadAsync(bool canUseWhp, Func<(int Status, uint Written, ulong Value)> query,
-        Func<Task<bool?>> fallback)
+    internal static HypervisorPartitionRole? ReadRole(HypervisorDetail? detail)
+        => ReadRole(detail, RuntimeInformation.OSArchitecture, CpuId.Supported,
+            CpuId.HypervisorPresent, CpuId.IsHyperVRootPartition);
+
+    internal static HypervisorPartitionRole? ReadRole(HypervisorDetail? detail, Architecture arch,
+        bool cpuIdSupported, Func<bool> present, Func<bool> isRoot)
     {
-        if (!canUseWhp) return await fallback().ConfigureAwait(false);
-        try
-        {
-            var result = query();
-            // HypervisorPresent 输出为 Windows BOOL（4 字节），其他长度或值不作推断。
-            if (result.Status != 0 || result.Written != sizeof(int) || result.Value > 1)
-                return null;
-            return result.Value == 1;
-        }
-        catch (Exception error) when (error is BadImageFormatException or DllNotFoundException)
-        {
-            CoreDiagnostics.Report("PlatformQueryUnavailable", error: error);
-            return await fallback().ConfigureAwait(false);
-        }
-        catch (Exception error)
-        {
-            CoreDiagnostics.Report("PlatformQueryUnavailable", error: error);
-            return null;
-        }
+        if (detail.HasValue) return detail.Value.Role;
+        if (arch != Architecture.X64 || !cpuIdSupported) return null;
+        if (!present()) return HypervisorPartitionRole.NoHypervisor;
+        return isRoot() ? HypervisorPartitionRole.HyperVRoot : HypervisorPartitionRole.GuestOrOtherHypervisor;
     }
 
-    private static async Task<bool?> TryReadWmiHypervisorPresentAsync()
-    {
-        try
-        {
-            var response = await WmiApi.QueryAsync(
-                "SELECT HypervisorPresent FROM Win32_ComputerSystem",
-                obj => obj["HypervisorPresent"] as bool?,
-                WmiScope.CimV2).ConfigureAwait(false);
-            if (!response.Success || response.Data is null)
-                return null;
-            foreach (bool? present in response.Data)
-            {
-                if (present.HasValue)
-                    return present.Value;
-            }
-            return null;
-        }
-        catch (Exception error)
-        {
-            CoreDiagnostics.Report("PlatformQueryUnavailable", error: error);
-            return null;
-        }
-    }
-
-    private static (int, uint, ulong) Query()
-    {
-        ulong value = 0;
-        int status = WHvGetCapability(0, ref value, sizeof(ulong), out uint written);
-        return (status, written, value);
-    }
+    // winnt.h PF_VIRT_FIRMWARE_ENABLED
+    internal static bool FirmwareVirtualizationEnabled() => IsProcessorFeaturePresent(0x15) != 0;
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [LibraryImport("WinHvPlatform.dll")]
-    private static partial int WHvGetCapability(int capabilityCode, ref ulong capabilityBuffer,
-        uint capabilityBufferSizeInBytes, out uint writtenSizeInBytes);
+    [LibraryImport("kernel32.dll")]
+    private static partial int IsProcessorFeaturePresent(uint processorFeature);
 }

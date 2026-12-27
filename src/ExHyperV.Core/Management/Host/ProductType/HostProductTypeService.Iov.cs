@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using ExHyperV.Tools;
 using Microsoft.Win32;
@@ -19,10 +20,60 @@ public enum HostIovState
     Disabled
 }
 
+internal enum HostIovPendingKind
+{
+    None,
+    Enable,
+    Disable
+}
+
 public static partial class HostProductTypeService
 {
     private const string HypervisorPath = @"SYSTEM\CurrentControlSet\Control\Hypervisor";
     private const string IovValue = "EnableIov";
+
+    // 当且仅当 x64 宿主机运行于 Hyper-V 根分区且硬件 IOMMU 就绪时，
+    // 通过 CPUID 0x40000006 EAX bit 4（DMA Remapping）判断本次启动中系统直通策略是否已生效。
+    // 当 IOMMU 不可用、Hyper-V 未运行或平台为 ARM64 时返回 null，避免误判为待重启。
+    internal static bool? TryGetIovRuntimeActive(bool iommuAvailable)
+    {
+        if (!iommuAvailable || RuntimeInformation.OSArchitecture != Architecture.X64 || !CpuId.Supported)
+            return null;
+        try
+        {
+            if (!CpuId.HypervisorPresent() || !CpuId.IsHyperVRootPartition())
+                return null;
+            return CpuId.IsHypervisorDmaRemappingAvailable();
+        }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("IommuProbeFailed", TraceEventType.Verbose, error: ex);
+            return null;
+        }
+    }
+
+    internal static HostIovPendingKind ResolveIovPending(
+        HostIovState? configuredState,
+        bool? runtimeActive,
+        HostIovPendingKind sessionPending)
+    {
+        return configuredState switch
+        {
+            HostIovState.EnabledViaRegistry or HostIovState.EnabledViaBcd => runtimeActive switch
+            {
+                false => HostIovPendingKind.Enable,
+                true => HostIovPendingKind.None,
+                null => sessionPending == HostIovPendingKind.Enable ? HostIovPendingKind.Enable : HostIovPendingKind.None
+            },
+            HostIovState.Disabled => runtimeActive switch
+            {
+                true => HostIovPendingKind.Disable,
+                false => HostIovPendingKind.None,
+                null => sessionPending == HostIovPendingKind.Disable ? HostIovPendingKind.Disable : HostIovPendingKind.None
+            },
+            _ => HostIovPendingKind.None
+        };
+    }
 
     internal static HostIovState IovRoute(Architecture architecture, bool supportedBuild, bool modernBuild, string? product)
     {
@@ -81,13 +132,14 @@ public static partial class HostProductTypeService
             var route = CurrentRoute();
             if (route is HostIovState.Unsupported or HostIovState.NativeServer)
                 return ChangeIov(route, enabled, WriteIovValue, WriteIovBcd);
-            var acquired = Backend.TryAcquire();
-            if (!acquired.HasData) return ApiResponse.FromFailure(acquired);
-            using var lease = acquired.Data;
-            var pending = GetPendingSwitch();
-            if (!pending.Success) return ApiResponse.FromFailure(pending);
-            if (pending.HasData) return ApiResponse.Fail(SR.ProductType_RecoveryFileInUse, kind: ApiErrorKind.Conflict);
-            return ChangeIov(route, enabled, WriteIovValue, WriteIovBcd);
+
+            using var mutex = new Mutex(false, @"Global\ExHyperV.HostIov");
+            bool acquired;
+            try { acquired = mutex.WaitOne(0); }
+            catch (AbandonedMutexException) { acquired = true; }
+            if (!acquired) return ApiResponse.Fail(SR.Common_HostSharedLockAcquireFailed, kind: ApiErrorKind.Conflict);
+            try { return ChangeIov(route, enabled, WriteIovValue, WriteIovBcd); }
+            finally { mutex.ReleaseMutex(); }
         }
         catch (Exception ex) { return FailureFromException(ex); }
     }

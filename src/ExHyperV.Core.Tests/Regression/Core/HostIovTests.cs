@@ -87,6 +87,36 @@ public sealed class HostIovTests
         Assert.AreEqual(ApiErrorKind.InvalidArgument, BcdStoreClient.SetString("other", () => session).ErrorKind);
     }
 
+    [TestMethod]
+    public void ResolveIovPending_UsesRuntimeStateWhenAvailableAndFallsBackSafely()
+    {
+        // Cross-restart runtime active check (x64 + Hyper-V + IOMMU available).
+        Assert.AreEqual(HostIovPendingKind.Enable,
+            ResolveIovPending(EnabledViaRegistry, runtimeActive: false, HostIovPendingKind.None));
+        Assert.AreEqual(HostIovPendingKind.None,
+            ResolveIovPending(EnabledViaRegistry, runtimeActive: true, HostIovPendingKind.Enable));
+        Assert.AreEqual(HostIovPendingKind.Disable,
+            ResolveIovPending(Disabled, runtimeActive: true, HostIovPendingKind.None));
+        Assert.AreEqual(HostIovPendingKind.None,
+            ResolveIovPending(Disabled, runtimeActive: false, HostIovPendingKind.Disable));
+
+        // When IOMMU is unavailable or on ARM64 (runtimeActive == null), never falsely report pending unless toggled in session.
+        Assert.AreEqual(HostIovPendingKind.None,
+            ResolveIovPending(EnabledViaRegistry, runtimeActive: null, HostIovPendingKind.None));
+        Assert.AreEqual(HostIovPendingKind.Enable,
+            ResolveIovPending(EnabledViaBcd, runtimeActive: null, HostIovPendingKind.Enable));
+        Assert.AreEqual(HostIovPendingKind.None,
+            ResolveIovPending(Disabled, runtimeActive: null, HostIovPendingKind.Enable));
+        Assert.AreEqual(HostIovPendingKind.Disable,
+            ResolveIovPending(Disabled, runtimeActive: null, HostIovPendingKind.Disable));
+
+        // NativeServer and Unsupported never show pending restart.
+        Assert.AreEqual(HostIovPendingKind.None,
+            ResolveIovPending(NativeServer, runtimeActive: false, HostIovPendingKind.Enable));
+        Assert.AreEqual(HostIovPendingKind.None,
+            ResolveIovPending(Unsupported, runtimeActive: true, HostIovPendingKind.Disable));
+    }
+
     private sealed class Session : BcdStoreClient.ISession
     {
         internal string? Value;

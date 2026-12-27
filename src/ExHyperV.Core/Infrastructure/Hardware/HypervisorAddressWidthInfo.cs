@@ -8,13 +8,12 @@ namespace ExHyperV.Tools;
 // 老版本系统不支持 0x100A 时，回退到 WinHvPlatform.dll 与 vmwp.exe 同源的 vid.dll!VidGetPartitionProperty(-1, 0x00060006)。
 internal static partial class HypervisorAddressWidthInfo
 {
-    private const int WhvCapabilityCodePhysicalAddressWidth = 0x0000100A;
+    private const int WhvCapabilityCodePhysicalAddressWidth = 0x0000100A; // WinHvPlatformDefs.h
     private const ulong HvPartitionPropertyPhysicalAddressWidth = 0x00060006UL;
     private static readonly nint InvalidPartitionHandle = -1;
 
     internal const uint MinValidPhysicalAddressWidth = 32;
     internal const uint MaxValidPhysicalAddressWidth = 52;
-    internal const uint MaxVmwpGpaAddressWidth = 48;
 
     internal static uint? ReadPhysicalAddressWidth() => ReadPhysicalAddressWidth(QueryWhv, QueryVid);
 
@@ -33,9 +32,19 @@ internal static partial class HypervisorAddressWidthInfo
         if (!IsValidPhysicalAddressWidth(physicalAddressWidth))
             return null;
 
-        // vmwp.exe 对现代 Gen 2（>= 9.2）虚拟机的 GPA 空间硬封顶为 48 位（256 TiB = 268435456 MiB）。
-        uint clampedWidth = Math.Min(physicalAddressWidth, MaxVmwpGpaAddressWidth);
-        return 1UL << (int)(clampedWidth - 20);
+        // 宿主缓存仅保存物理上限，不能把某台虚拟机的 vmwp 限制带给其他虚拟机。
+        return 1UL << (int)(physicalAddressWidth - 20);
+    }
+
+    // vmwp!MemoryManager::CreateGpaLayout 的页数上限。缺少代数或版本时用最低一档。
+    internal static uint GetVmwpMaxGpaBits(Architecture arch, int hostBuild, int generation,
+        Version? configVersion, bool allowGen1VmScaleUp = false)
+    {
+        if (configVersion is null || configVersion.Major < 8) return 40;
+        if (generation == 1) return allowGen1VmScaleUp ? 42u : 40u;
+        if (generation != 2) return 40;
+        if (configVersion < new Version(9, 2)) return 44;
+        return arch == Architecture.X64 && hostBuild >= 20348 ? 52u : 48u;
     }
 
     internal static bool IsValidPhysicalAddressWidth(ulong width) =>
@@ -43,10 +52,7 @@ internal static partial class HypervisorAddressWidthInfo
 
     private static uint? TryReadFromWhv(Func<(int Status, uint Written, uint Value)> whvQuery)
     {
-        if (RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
-            !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100, 3915))
-            return null;
-
+        // ARM64 26100 已提供此能力。旧 x64 返回 WHV_E_UNKNOWN_CAPABILITY 时继续查 VID。
         try
         {
             var result = whvQuery();

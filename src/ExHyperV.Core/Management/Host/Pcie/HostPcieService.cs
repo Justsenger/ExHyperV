@@ -10,6 +10,8 @@ namespace ExHyperV.Services
     /// <remarks>变更需要管理员、Hyper-V 和设备管理权限，可能关闭 VM、禁用宿主设备或改变设备归属。交互式操作优先使用 PcieAssignmentSession 获取确认步骤。</remarks>
     public static class HostPcieService
     {
+        internal static bool ShouldRewriteShutdownActionForDda(ushort? action) => action == 3;
+
         internal static PcieAssignmentTarget FromInternalStatus(string status)
         {
             string normalized = NormalizeAssignmentStatus(status);
@@ -1042,7 +1044,7 @@ namespace ExHyperV.Services
         /// <param name="progress">可选的人类可读进度接收器。</param>
         /// <returns>步骤执行结果，失败可能发生在部分步骤已完成后；应刷新设备实际归属。</returns>
         /// <remarks>
-        /// <para>分配给 VM 时将宿主关机动作设为 TurnOff；GuestControlledCacheTypes 关闭时，先强制关闭 VM 再启用该设置。已完成的 VM 配置和电源变化会保留。卸除宿主设备时，RequireAcsSupport 与 RequireDeviceMitigations 均为 false。</para>
+        /// <para>分配给 VM 时，宿主关机动作为保存（Save）时改为关闭电源（TurnOff），保留已有的关机（ShutDown）配置。GuestControlledCacheTypes 关闭时，先强制关闭 VM 再启用该设置。已完成的 VM 配置和电源变化会保留。卸除宿主设备时，RequireAcsSupport 与 RequireDeviceMitigations 均为 false。</para>
         /// <para>同一控制器及关联盘的操作跨 Core 进程排队。联机数据盘须先脱机。失败且原归属或目标为宿主时，尝试归还宿主并恢复同一磁盘的原联机、只读状态，覆盖期间的外部修改。OutcomeUnknown 时先核实，恢复失败为 CleanupRequired。归还后的设备归属通过重新查询确认。</para>
         /// </remarks>
         public static Task<ApiResponse> ExecutePCIeOperationAsync(PcieAssignmentTarget target,
@@ -1719,13 +1721,15 @@ namespace ExHyperV.Services
             if (targetKey != HostKey)
             {
                 var cacheResp = await WmiApi.QueryAsync(
-                    $"SELECT GuestControlledCacheTypes FROM Msvm_VirtualSystemSettingData " +
+                    $"SELECT GuestControlledCacheTypes, AutomaticShutdownAction FROM Msvm_VirtualSystemSettingData " +
                     $"WHERE {VmIdentity.SettingsPredicate(Guid.Parse(targetKey))}",
-                    obj => obj["GuestControlledCacheTypes"] is bool b && b,
+                    obj => (CacheEnabled: obj["GuestControlledCacheTypes"] is true, Shutdown: obj["AutomaticShutdownAction"] as ushort?),
                     WmiScope.HyperV).ConfigureAwait(false);
                 if (!cacheResp.Success) throw new InvalidOperationException(cacheResp.Error);
                 if (cacheResp.Data is not { Count: > 0 }) throw new InvalidOperationException(SR.Pcie_TargetVmConfigNotFound);
-                guestCacheAlreadySet = cacheResp.Data.Any(x => x);
+                guestCacheAlreadySet = cacheResp.Data.Any(x => x.CacheEnabled);
+                if (cacheResp.Data.All(x => ShouldRewriteShutdownActionForDda(x.Shutdown)))
+                    ops.Add(SetAutoStop(Guid.Parse(targetKey)));
             }
 
             if (currentKey == DismountedKey && targetKey == HostKey)
@@ -1736,14 +1740,12 @@ namespace ExHyperV.Services
             }
             else if (currentKey == DismountedKey && targetKey != HostKey)
             {
-                ops.Add(SetAutoStop(Guid.Parse(targetKey)));
                 ops.Add(AlignDynamicMemory(Guid.Parse(targetKey)));
                 if (!guestCacheAlreadySet) ops.Add(SetGuestCache(Guid.Parse(targetKey)));
                 ops.Add(AddDevice(instanceId, path, Guid.Parse(targetKey)));
             }
             else if (currentKey == HostKey)
             {
-                ops.Add(SetAutoStop(Guid.Parse(targetKey)));
                 ops.Add(AlignDynamicMemory(Guid.Parse(targetKey)));
                 if (!guestCacheAlreadySet) ops.Add(SetGuestCache(Guid.Parse(targetKey)));
                 ops.Add(new(SR.Status_DisablingDevice, PCIeOpType.PnpDisable));
@@ -1752,7 +1754,6 @@ namespace ExHyperV.Services
             }
             else if (targetKey != HostKey && currentKey != HostKey)
             {
-                ops.Add(SetAutoStop(Guid.Parse(targetKey)));
                 ops.Add(AlignDynamicMemory(Guid.Parse(targetKey)));
                 if (!guestCacheAlreadySet) ops.Add(SetGuestCache(Guid.Parse(targetKey)));
                 ops.Add(RemoveDevice(instanceId, path, Guid.Parse(currentKey)));

@@ -271,7 +271,7 @@
     <value>HCS CPU 分组身份缺失或重复。</value>
   </data>
   <data name="Common_Host" xml:space="preserve">
-    <value>主机</value>
+    <value>宿主机</value>
   </data>
   <data name="Common_HostLockOrderViolation" xml:space="preserve">
     <value>宿主资源锁不能重复或逆序嵌套，应预先一次取得资源集合，或调用已持锁的内部实现。</value>
@@ -621,9 +621,6 @@
   <data name="Err_VirtualSwitchNotFound" xml:space="preserve">
     <value>虚拟机网卡绑定的虚拟交换机已不存在，请检查网卡配置后重试</value>
   </data>
-  <data name="Err_VmmsCrashedCxlRecovered" xml:space="preserve">
-    <value>CXL 开启失败：当前系统不支持</value>
-  </data>
   <data name="Err_VmmsCrashedRecovered" xml:space="preserve">
     <value>修改未生效：Hyper-V 服务异常中断，请重试</value>
   </data>
@@ -683,9 +680,6 @@
   </data>
   <data name="Error_Gpu_PowerOffTimeout" xml:space="preserve">
     <value>等待虚拟机关机超时</value>
-  </data>
-  <data name="Error_Host_AutoMountStateMismatch" xml:space="preserve">
-    <value>Windows 未应用请求的卷自动挂载状态</value>
   </data>
   <data name="Error_Host_AzureFeatureSetRegistryUnavailable" xml:space="preserve">
     <value>无法打开 Hyper-V 虚拟化注册表项</value>
@@ -1623,9 +1617,6 @@
   <data name="HostStorage_MountedImageNotFound" xml:space="preserve">
     <value>未能定位已挂载映像，未执行卸载。</value>
   </data>
-  <data name="HostStorage_NativeNvmeConfigKeyOpenFailed" xml:space="preserve">
-    <value>无法打开原生 NVMe 的主机配置项。</value>
-  </data>
   <data name="HostStorage_NotVerifiableDirectory" xml:space="preserve">
     <value>不是可核实的常规目录：</value>
   </data>
@@ -1866,15 +1857,6 @@
   <data name="Infra_IdentityDuplicateFailed" xml:space="preserve">
     <value>无法复制当前有效身份。</value>
   </data>
-  <data name="Infra_ModifyVolumeAutoMountPolicy" xml:space="preserve">
-    <value>修改卷自动挂载策略</value>
-  </data>
-  <data name="Infra_MountManagerResponseInvalid" xml:space="preserve">
-    <value>Mount Manager 返回的自动挂载状态或数据长度无效。</value>
-  </data>
-  <data name="Infra_OpenMountManager" xml:space="preserve">
-    <value>打开 Mount Manager</value>
-  </data>
   <data name="Infra_PrivilegeLookupFailed" xml:space="preserve">
     <value>无法查找特权 {0}</value>
   </data>
@@ -1886,9 +1868,6 @@
   </data>
   <data name="Infra_ProcessIdentityReadFailed" xml:space="preserve">
     <value>无法读取当前进程身份。</value>
-  </data>
-  <data name="Infra_ReadVolumeAutoMountPolicy" xml:space="preserve">
-    <value>读取卷自动挂载策略</value>
   </data>
   <data name="Infra_RegistryFlushFailed" xml:space="preserve">
     <value>RegSetValueEx 已写入 {0}，但 RegFlushKey 失败。</value>
@@ -2049,9 +2028,6 @@
   <data name="Memory_LiveMaximumDecrease" xml:space="preserve"><value>运行时只能调高最大内存。请先关机再调低。</value></data>
   <data name="Memory_DynamicMinimumExceedsMaximum" xml:space="preserve">
     <value>动态内存最小值不能大于最大值。</value>
-  </data>
-  <data name="Memory_EnableCxlFailedServiceRecovered" xml:space="preserve">
-    <value>开启 CXL 失败，Hyper-V 服务已自动恢复且配置未发生变更。</value>
   </data>
   <data name="Memory_EncryptionPolicyCodeUnsupported" xml:space="preserve">
     <value>不支持的内存加密策略编码。</value>
@@ -2420,23 +2396,23 @@
 
 {0}
 
-无法直通（直通会使主机无法启动）。</value>
+无法直通（直通会使宿主机无法启动）。</value>
   </data>
   <data name="PCIePage_Msg_StorageOffline" xml:space="preserve">
     <value>该存储控制器挂着以下在线磁盘：
 
 {0}
 
-直通前需先将它们脱机（脱机后主机将无法访问这些盘）。是否继续？</value>
+直通前需先将它们脱机（脱机后宿主机将无法访问这些盘）。是否继续？</value>
   </data>
   <data name="PCIePage_Title_CompanionDevice" xml:space="preserve">
     <value>关联设备确认</value>
   </data>
   <data name="PCIePage_Title_InputDeviceWarning" xml:space="preserve">
-    <value>警告：主机可能会失去输入控制！</value>
+    <value>警告：宿主机可能会失去输入控制！</value>
   </data>
   <data name="PCIePage_Title_LastGpuWarning" xml:space="preserve">
-    <value>警告：主机可能会失去视频输出！</value>
+    <value>警告：宿主机可能会失去视频输出！</value>
   </data>
   <data name="PCIePage_Title_MmioSpaceTooSmall" xml:space="preserve">
     <value>MMIO 空间过小</value>
@@ -2483,9 +2459,6 @@
   <data name="Pcie_DeviceMissingOrNotUnique" xml:space="preserve">
     <value>PCIe 设备不存在或身份不唯一，请重新查询。</value>
   </data>
-  <data name="Pcie_DeviceNotOwnedByVm" xml:space="preserve">
-    <value>设备已不属于此虚拟机，请重新查询。</value>
-  </data>
   <data name="Pcie_DeviceOwnedByMultipleVms" xml:space="preserve">
     <value>同一 PCIe 设备出现多个虚拟机归属，未执行分配。</value>
   </data>
@@ -2511,18 +2484,9 @@
   <data name="Pcie_DiskRestoreFailed" xml:space="preserve">
     <value>磁盘 #{0} 恢复失败：{1}</value>
   </data>
-  <data name="Pcie_EmulationCannotBeDisabled" xml:space="preserve">
-    <value>PCIe 仿真启用后不能关闭。</value>
-  </data>
   <data name="Pcie_ErrorWithDeviceRestoreFailed" xml:space="preserve">
     <value>{0}
 设备恢复失败：{1}</value>
-  </data>
-  <data name="Pcie_GuestModeModifyUnsupported" xml:space="preserve">
-    <value>此设备不支持修改来宾模式。</value>
-  </data>
-  <data name="Pcie_ModifyRequestInvalid" xml:space="preserve">
-    <value>无效的 PCIe 修改请求。</value>
   </data>
   <data name="Pcie_OfflineDisksChanged" xml:space="preserve">
     <value>待脱机磁盘已变化，请重新确认后分配。</value>
@@ -2533,12 +2497,6 @@
   <data name="Pcie_OwnerVmGuidInvalid" xml:space="preserve">
     <value>PCIe 当前虚拟机归属缺少有效 GUID，请重新查询。</value>
   </data>
-  <data name="Pcie_PermanentEmulationNotConfirmed" xml:space="preserve">
-    <value>用户未确认永久启用 PCIe 模拟。</value>
-  </data>
-  <data name="Pcie_QueriedDeviceRequired" xml:space="preserve">
-    <value>请使用查询返回的 PCIe 设备。</value>
-  </data>
   <data name="Pcie_QueryDataMissing" xml:space="preserve">
     <value>查询没有提供所需数据。</value>
   </data>
@@ -2547,9 +2505,6 @@
   </data>
   <data name="Pcie_SettingUnknown" xml:space="preserve">
     <value>未知的 PCIe 设置。</value>
-  </data>
-  <data name="Pcie_SystemSettingsUnsupported" xml:space="preserve">
-    <value>此虚拟机不支持 PCIe 系统设置。</value>
   </data>
   <data name="Pcie_TargetMustBeHostOrVmGuid" xml:space="preserve">
     <value>PCIe 目标必须是宿主或虚拟机 GUID，不能使用旧显示名称。</value>
@@ -2562,9 +2517,6 @@
   </data>
   <data name="Pcie_VmConfigIdentityUnconfirmed" xml:space="preserve">
     <value>无法确认虚拟机配置身份，未执行 PCIe 分配。</value>
-  </data>
-  <data name="Pcie_VmDeviceOrGuestModeInvalid" xml:space="preserve">
-    <value>虚拟机 GUID、设备或 PCIe 来宾模式无效。</value>
   </data>
   <data name="Pcie_VmTargetMustBeGuid" xml:space="preserve">
     <value>PCIe 虚拟机归属必须是 GUID，不能使用旧显示名称。</value>
@@ -3115,41 +3067,11 @@
   <data name="Processor_WriteResultMissing" xml:space="preserve">
     <value>写入没有返回结果，无法确认是否已经提交。</value>
   </data>
-  <data name="ProductType_OfflineControlSetUnconfirmed" xml:space="preserve">
-    <value>无法确认离线 SYSTEM 的当前 ControlSet，已停止修改。</value>
-  </data>
-  <data name="ProductType_PendingRebootRecordWriteFailed" xml:space="preserve">
-    <value>无法写入待重启记录。</value>
-  </data>
-  <data name="ProductType_RecoveryDirectoryUnknown" xml:space="preserve">
-    <value>无法确定持久恢复材料目录。</value>
-  </data>
   <data name="ProductType_IovRegistryVerificationFailed" xml:space="preserve">
     <value>EnableIov 回读校验失败。</value>
   </data>
   <data name="ProductType_IovUnsupportedPlatform" xml:space="preserve">
     <value>当前平台不支持配置 IOV。</value>
-  </data>
-  <data name="ProductType_RecoveryFileInUse" xml:space="preserve">
-    <value>恢复文件仍被占用，无法确认是否存在待重启替换，请先核对。</value>
-  </data>
-  <data name="ProductType_ShutdownTrackerPolicyOpenFailed" xml:space="preserve">
-    <value>无法打开关机事件跟踪策略。</value>
-  </data>
-  <data name="ProductType_SwitchInProgressByAnotherProcess" xml:space="preserve">
-    <value>另一个进程正在处理系统产品类型切换。</value>
-  </data>
-  <data name="ProductType_SystemReplacedPostStepsIncomplete" xml:space="preserve">
-    <value>SYSTEM 替换已提交，但后续步骤未完成。策略：{0} 挂起记录：{1}</value>
-  </data>
-  <data name="ProductType_TemporaryHiveUnloadFailed" xml:space="preserve">
-    <value> 临时 hive 卸载失败：</value>
-  </data>
-  <data name="ProductType_TemporaryHiveUnloadFailedNotCommitted" xml:space="preserve">
-    <value>临时 hive 卸载失败，未提交替换：</value>
-  </data>
-  <data name="ProductType_TemporaryPrivilegesCleanupFailed" xml:space="preserve">
-    <value>临时特权清理失败：</value>
   </data>
   <data name="QueryCategory_BasicInfo" xml:space="preserve">
     <value>基本信息</value>
@@ -3595,9 +3517,6 @@
   <data name="Query_Memory_Buffer" xml:space="preserve">
     <value>内存缓冲比例</value>
   </data>
-  <data name="Query_Memory_CxlEnabled" xml:space="preserve">
-    <value>CXL 开关</value>
-  </data>
   <data name="Query_Memory_DemandMiB" xml:space="preserve">
     <value>内存需求</value>
   </data>
@@ -3823,9 +3742,6 @@
   <data name="Query_PcieDevice_DeviceInstanceId" xml:space="preserve">
     <value>PCIe 设备身份</value>
   </data>
-  <data name="Query_PcieDevice_GuestMode" xml:space="preserve">
-    <value>PCIe 来宾模式</value>
-  </data>
   <data name="Query_PcieDevice_Name" xml:space="preserve">
     <value>PCIe 设备名称</value>
   </data>
@@ -3837,12 +3753,6 @@
   </data>
   <data name="Query_Pcie_BootPciExpress" xml:space="preserve">
     <value>PCIe 启动支持</value>
-  </data>
-  <data name="Query_Pcie_EmulationEnabled" xml:space="preserve">
-    <value>PCIe 模拟开关</value>
-  </data>
-  <data name="Query_Pcie_Topology" xml:space="preserve">
-    <value>PCIe 拓扑</value>
   </data>
   <data name="Query_PhysicalDiskNoFileUsage" xml:space="preserve">
     <value>物理磁盘没有磁盘文件占用。</value>
@@ -4826,7 +4736,7 @@
     <value>移除并启动</value>
   </data>
   <data name="Storage_StaleDiskMessage" xml:space="preserve">
-    <value>虚拟机“{0}”直通的物理磁盘（{1}）已被拔出或从主机移除，导致无法开机。
+    <value>虚拟机“{0}”直通的物理磁盘（{1}）已被拔出或从宿主机移除，导致无法开机。
 
 是否将其从存储中移除并重试开机？取消则可重新插入设备后再试。</value>
   </data>
@@ -4913,9 +4823,6 @@
   </data>
   <data name="Suspect_ApicMode" xml:space="preserve">
     <value>x64 中断控制器模式</value>
-  </data>
-  <data name="Suspect_CXL" xml:space="preserve">
-    <value>CXL 内存扩展</value>
   </data>
   <data name="Suspect_HugePages1Gb" xml:space="preserve">
     <value>1 GB 巨大页</value>

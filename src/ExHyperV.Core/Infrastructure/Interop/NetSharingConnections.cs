@@ -11,7 +11,7 @@ internal sealed unsafe partial class NetSharingConnections : IDisposable
 
     private const int ErrorNoSuchDevInst = unchecked((int)0x800F020B);
 
-    internal static NetSharingConnections Open()
+    internal static NetSharingConnections Open(bool requireComplete = false)
     {
         using var manager = NativeComInterface.Create(new("5C63C1AD-3956-4FF8-8486-40034758315B"),
             new("C08956B7-1CD3-11D1-B1C5-00805FC1270E"));
@@ -45,7 +45,7 @@ internal sealed unsafe partial class NetSharingConnections : IDisposable
                         }
                         catch { props.Dispose(); throw; }
                     }
-                    catch (COMException ex) when (ex.HResult == ErrorNoSuchDevInst)
+                    catch (COMException ex) when (!requireComplete && ex.HResult == ErrorNoSuchDevInst)
                     {
                         // Adapter vanished concurrently during enumeration (e.g. vEthernet teardown).
                     }

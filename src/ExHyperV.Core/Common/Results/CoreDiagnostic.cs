@@ -54,10 +54,8 @@ public enum CoreErrorCode
 {
     /// <summary>未命中预设诊断码，请使用默认或原始错误信息。</summary>
     None = 0,
-    /// <summary>写入 CXL 时 Hyper-V 服务停止，已自动恢复运行且配置未改变。</summary>
-    VmmsCrashedCxlRecovered,
     /// <summary>写入内存设置时 Hyper-V 服务异常停止，已自动恢复运行且配置未改变。</summary>
-    VmmsCrashedRecovered,
+    VmmsCrashedRecovered = 2,
     /// <summary>服务已恢复且目标设置未改变，但临时关闭的虚拟 NUMA 未能自动恢复。</summary>
     VmmsCrashedVnumaUnrestored,
     /// <summary>Hyper-V 服务停止且自动拉起失败。</summary>

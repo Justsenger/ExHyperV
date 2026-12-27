@@ -66,8 +66,6 @@ internal static class CoreErrorMessageResolver
     {
         switch (diagnosticCode)
         {
-            case CoreErrorCode.VmmsCrashedCxlRecovered:
-                return SR.Err_VmmsCrashedCxlRecovered;
             case CoreErrorCode.VmmsCrashedRecovered:
                 return SR.Err_VmmsCrashedRecovered;
             case CoreErrorCode.VmmsCrashedVnumaUnrestored:
@@ -194,7 +192,6 @@ internal static class CoreErrorMessageResolver
     private static string ResolveSuspectName(string token) => token switch
     {
         "SGX" => SR.Suspect_SGX,
-        "CXL" => SR.Suspect_CXL,
         "HugePages1Gb" => SR.Suspect_HugePages1Gb,
         "MemEncryption" => SR.Suspect_MemEncryption,
         "IntelPerfmon" => SR.Suspect_IntelPerfmon,

@@ -42,9 +42,12 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
     private readonly HyperVSchedulerType _schedulerType;
     private readonly object _gate = new();
     private readonly object _disposeGate = new();
+    private readonly object _wakeGate = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly TaskCompletionSource _initialVmReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _maintenanceTask;
+    private CancellationTokenSource? _maintainWakeCts;
+    private bool _vmRefreshPending;
 
     private IKernelThreadTrace? _trace;
     private string? _etwFallbackReason;
@@ -86,9 +89,11 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                 if (trace != null)
                 {
                     _trace = trace;
+                    _trace.VmProcessTopologyChanged += SignalVmTopologyChanged;
                     try
                     {
                         _processSnapshot = backend.SnapshotProcesses();
+                        _trace.SeedProcesses(_processSnapshot.Processes);
                         _trace.SeedThreads(_processSnapshot.ThreadToProcess);
                     }
                     catch (Exception ex)
@@ -117,7 +122,9 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         }
         catch
         {
-            Interlocked.Exchange(ref _trace, null)?.Dispose();
+            var trace = Interlocked.Exchange(ref _trace, null);
+            if (trace != null) trace.VmProcessTopologyChanged -= SignalVmTopologyChanged;
+            trace?.Dispose();
             _cts.Dispose();
             throw;
         }
@@ -238,6 +245,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             try
             {
                 _processSnapshot = _backend.SnapshotProcesses();
+                trace.SeedProcesses(_processSnapshot.Processes);
             }
             catch (Exception ex)
             {
@@ -442,6 +450,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                         if (Volatile.Read(ref _stopping) == 0)
                         {
                             _processSnapshot = snapshot;
+                            _trace?.SeedProcesses(snapshot.Processes);
                             _trace?.ClearProcessTopologyDirty();
                         }
                     }
@@ -449,13 +458,62 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
 
                 _initialVmReady.TrySetResult();
 
-                try { await _backend.Delay(TimeSpan.FromSeconds(2), token).ConfigureAwait(false); }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                bool wokeEarly = false;
+                using (var wakeCts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    lock (_wakeGate)
+                    {
+                        _maintainWakeCts = wakeCts;
+                        if (_vmRefreshPending)
+                        {
+                            _vmRefreshPending = false;
+                            wakeCts.Cancel();
+                        }
+                    }
+                    try
+                    {
+                        await _backend.Delay(TimeSpan.FromSeconds(2), wakeCts.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        wokeEarly = true;
+                    }
+                    finally
+                    {
+                        lock (_wakeGate)
+                        {
+                            if (ReferenceEquals(_maintainWakeCts, wakeCts))
+                                _maintainWakeCts = null;
+                        }
+                    }
+                }
+
+                if (wokeEarly)
+                {
+                    try { await _backend.Delay(TimeSpan.FromMilliseconds(150), token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                }
             }
         }
         finally
         {
             _initialVmReady.TrySetCanceled(token);
+        }
+    }
+
+    private void SignalVmTopologyChanged()
+    {
+        if (Volatile.Read(ref _stopping) != 0) return;
+        lock (_wakeGate)
+        {
+            if (_maintainWakeCts is { } cts)
+                cts.Cancel();
+            else
+                _vmRefreshPending = true;
         }
     }
 
@@ -481,6 +539,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                     if (Volatile.Read(ref _stopping) != 0) return;
                     _virtualMachines = snapshot;
                     _processSnapshot = procSnap;
+                    _trace?.SeedProcesses(procSnap.Processes);
                     _trace?.ClearProcessTopologyDirty();
                     _vmSnapshotValid = true;
                     _vmSnapshotError = null;
@@ -770,6 +829,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             lock (_gate)
             {
                 var trace = Interlocked.Exchange(ref _trace, null);
+                if (trace != null) trace.VmProcessTopologyChanged -= SignalVmTopologyChanged;
 
                 foreach (var c in _lpCounters.Values) c.Dispose();
                 _lpCounters.Clear();

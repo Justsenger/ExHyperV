@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ExHyperV.Models;
 using System.Diagnostics.Eventing.Reader;
+using System.Runtime.InteropServices;
 using ExHyperV.Tools;
 using Microsoft.Win32;
 
@@ -24,7 +25,7 @@ public static class HyperVSchedulerService
             kernel.Succeeded,
             kernel.Scheduler,
             ReadEventLogSinceLatestBoot,
-            IsLocalHypervisorRunningAsync);
+            () => IsLocalHypervisorRunningAsync(HypervisorPlatformInfo.IsRootPartition));
     }
 
     internal static async Task<HyperVSchedulerType> ResolveRuntimeStateAsync(
@@ -32,12 +33,27 @@ public static class HyperVSchedulerService
         bool kernelQuerySucceeded,
         byte kernelScheduler,
         Func<EventLogObservation> readEventLog,
-        Func<Task<bool>> isLocalHypervisorRunningAsync)
+        Func<Task<bool>> isLocalHypervisorRunningAsync,
+        Func<bool>? noSmt = null,
+        Func<HyperVSchedulerType>? readConfigured = null)
     {
+        HyperVSchedulerType? MapReported(ushort raw)
+        {
+            // hvix64 28000+ 在所有核心均无兄弟线程时，将 Classic 和 Core 都报告为 1。
+            // 事件 2 也有同样的歧义。BCD 可能已为下次启动修改，只作提示，保留原始码供诊断。
+            if (raw != 1 || osBuild < 28000 || !(noSmt ?? HasOnlySingleThreadedCores)())
+                return TryMapRuntimeType(raw);
+
+            var configured = (readConfigured ?? GetConfiguredSchedulerType)();
+            CoreDiagnostics.Report("SchedulerClassicOrCoreAmbiguous", TraceEventType.Information,
+                details: $"raw={raw},configured={configured}", metrics: new(State: (long)configured, Value: raw));
+            return configured == HyperVSchedulerType.Core ? HyperVSchedulerType.Core : HyperVSchedulerType.Classic;
+        }
+
         // 方式 1：内核实时查询（Build ≥ 20348，不依赖事件日志，不出现 Unreadable）
         if (kernelQuerySucceeded)
         {
-            var mapped = TryMapRuntimeType(kernelScheduler);
+            var mapped = MapReported(kernelScheduler);
             if (mapped is { } running) return running;
             // kernelScheduler == 0 表示本机 Hypervisor 未启动（含嵌套来宾内 ntPresent=1 但 L1 未启用的场景）
             return readEventLog().HasLaunchFailure
@@ -50,7 +66,7 @@ public static class HyperVSchedulerService
         {
             var ev = readEventLog();
             if (ev.HasLaunchFailure) return HyperVSchedulerType.LaunchFailed;
-            if (ev.SchedulerValue is { } val && TryMapRuntimeType(val) is { } fromEvent)
+            if (ev.SchedulerValue is { } val && MapReported(val) is { } fromEvent)
                 return fromEvent;
         }
 
@@ -117,25 +133,20 @@ public static class HyperVSchedulerService
         return new EventLogObservation(false, null);
     }
 
-    // 判断本机 Hypervisor（根分区）是否正在运行：
-    // x64 直接校验 CPUID HypervisorPresent + CreatePartitions（可精确区分嵌套虚拟机内 L1 未启用场景）；
-    // ARM64 回退校验 hvhost 服务状态。
-    private static async Task<bool> IsLocalHypervisorRunningAsync()
+    private static bool HasOnlySingleThreadedCores()
     {
-        if (CpuId.Supported)
-            return CpuId.HypervisorPresent() && CpuId.IsHyperVRootPartition();
-        try
-        {
-            var res = await WmiApi.QueryAsync(
-                "SELECT State FROM Win32_Service WHERE Name='hvhost'",
-                obj => string.Equals(obj["State"] as string, "Running", StringComparison.OrdinalIgnoreCase),
-                WmiScope.CimV2).ConfigureAwait(false);
-            return res.Success && (res.Data?.Any(x => x) ?? false);
-        }
+        if (RuntimeInformation.OSArchitecture != Architecture.X64) return false;
+        var cores = HostCpuEtwNative.ReadPhysicalCores();
+        return cores.Count > 0 && cores.All(core => core.Threads == 1);
+    }
+
+    internal static Task<bool> IsLocalHypervisorRunningAsync(Func<bool?> readRoot)
+    {
+        try { return Task.FromResult(readRoot() == true); }
         catch (Exception ex)
         {
-            CoreDiagnostics.Report("SchedulerServiceProbeFailed", error: ex);
-            return false;
+            CoreDiagnostics.Report("HypervisorStateProbeFailed", error: ex);
+            return Task.FromResult(false);
         }
     }
 
@@ -163,16 +174,25 @@ public static class HyperVSchedulerService
 
     // 仅用于未显式设置的启动配置。失败不经 IsServerSystem 的 false 值误推为客户端。
     private static HyperVSchedulerType GetDefaultSchedulerByProductType()
+        => GetDefaultSchedulerByProductType(Environment.OSVersion.Version.Build, BcdStoreClient.ReadString(),
+            static () =>
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
+                return key?.GetValue("ProductType") as string;
+            });
+
+    // winload / hvloader 优先使用当前启动项的 0x22000112。仅确认元素缺省才采用注册表值。
+    internal static HyperVSchedulerType GetDefaultSchedulerByProductType(
+        int build, ApiResponse<string> bcd, Func<string?> readRegistry)
     {
+        if (!bcd.Success) return HyperVSchedulerType.Unreadable;
         try
         {
-            using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
-            string? type = key?.GetValue("ProductType") as string;
+            string? type = bcd.IsEmpty ? readRegistry() : bcd.Data;
             if (string.Equals(type, "WinNT", StringComparison.OrdinalIgnoreCase)) return HyperVSchedulerType.Root;
             if (!string.Equals(type, "ServerNT", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(type, "LanmanNT", StringComparison.OrdinalIgnoreCase))
                 return HyperVSchedulerType.Unreadable;
-            int build = Environment.OSVersion.Version.Build;
             return build <= 0 ? HyperVSchedulerType.Unreadable
                 : build >= 17763 ? HyperVSchedulerType.Core : HyperVSchedulerType.Classic;
         }

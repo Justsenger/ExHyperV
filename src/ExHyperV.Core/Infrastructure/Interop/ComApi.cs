@@ -290,7 +290,8 @@ internal static partial class IcsCore
     // 1 = ICSSHARINGTYPE_PRIVATE （下游，虚拟机那侧）
     private const int Public = 0;
     private const int Private = 1;
-    private const int EventAllSubscribersFailed = unchecked((int)0x80040201);
+    // hnetcfg!CNetSharingConfiguration::EnableSharing (E11 §5): another connection owns this role.
+    private const int HNetErrShareTypeAlreadyEnabled = unchecked((int)0x80040201);
     private const int ErrorNoSuchDevInst = unchecked((int)0x800F020B);
 
     /// <summary>
@@ -314,7 +315,7 @@ internal static partial class IcsCore
         HashSet<Guid>? retryLiveIds = null;
         List<(Guid Id, int Type)>? retryPrevious = null;
 
-        using (var connections = NetSharingConnections.Open())
+        using (var connections = NetSharingConnections.Open(requireComplete: true))
         {
             NetSharingConnections.Connection? publicConfig = null;
             NetSharingConnections.Connection? privateConfig = null;
@@ -345,10 +346,6 @@ internal static partial class IcsCore
                         previous.Add((cfg.Id, cfg.SharingConnectionType));
                         if (!isTarget) enabledOthers.Add(cfg);
                     }
-                }
-                catch (COMException ex) when (ex.HResult == ErrorNoSuchDevInst)
-                {
-                    // Skip adapters removed concurrently while enumerating.
                 }
                 catch (Exception ex)
                 {
@@ -382,7 +379,7 @@ internal static partial class IcsCore
                     throw new IcsException("ICS readback did not match the requested connection pair.");
                 return;
             }
-            catch (COMException ex) when (allowOrphanCleanup && ex.HResult == EventAllSubscribersFailed)
+            catch (COMException ex) when (allowOrphanCleanup && ex.HResult == HNetErrShareTypeAlreadyEnabled)
             {
                 foreach (var cfg in new[] { privateConfig, publicConfig })
                 {
@@ -390,9 +387,9 @@ internal static partial class IcsCore
                 }
                 retryLiveIds = liveIds;
                 retryPrevious = restoreList;
-                int clearedHomeNet = ClearOrphanedHomeNetSharingFlags(retryLiveIds);
-                int clearedIndices = ClearStaleSharedAccessIndices();
-                if (clearedHomeNet == 0 && clearedIndices == 0)
+                int cleared = ClearStaleSharedAccessIndices(EnumerateLiveIndices, indices =>
+                    ClearOrphanedHomeNetSharingFlags(liveIds) + ResetSharedAccessIndices(indices));
+                if (cleared == 0)
                 {
                     var recoveryErrors = RestorePreviousSharing(privateConfig, publicConfig, restoreList, byId);
                     throw BuildEnableFailureException(stage, ex, recoveryErrors);
@@ -465,6 +462,7 @@ internal static partial class IcsCore
     private static int ClearOrphanedHomeNetSharingFlags(HashSet<Guid> liveConnectionIds)
     {
         int cleared = 0;
+        var candidates = new List<ManagementObject>();
         try
         {
             var scope = new ManagementScope(@"\\.\root\Microsoft\HomeNet");
@@ -473,26 +471,39 @@ internal static partial class IcsCore
                 scope,
                 new ObjectQuery("SELECT * FROM HNet_ConnectionProperties WHERE IsIcsPublic = TRUE OR IsIcsPrivate = TRUE"));
             using var results = searcher.Get();
+            // Finish enumeration before the first Put, including parsing every connection reference.
             foreach (ManagementBaseObject item in results)
             {
-                using (item)
+                if (item is not ManagementObject prop)
                 {
-                    if (item is not ManagementObject prop) continue;
-                    if (!TryParseHomeNetConnectionGuid(prop["Connection"]?.ToString(), out var guid)) continue;
-                    if (liveConnectionIds.Contains(guid)) continue;
-                    bool isPublic = prop["IsIcsPublic"] is true;
-                    bool isPrivate = prop["IsIcsPrivate"] is true;
-                    if (!isPublic && !isPrivate) continue;
-                    prop["IsIcsPublic"] = false;
-                    prop["IsIcsPrivate"] = false;
-                    prop.Put();
-                    cleared++;
+                    item.Dispose();
+                    throw new IcsException("Invalid HomeNet connection reference.");
                 }
+                candidates.Add(prop);
+                if (!TryParseHomeNetConnectionGuid(prop["Connection"]?.ToString(), out var guid) || guid == Guid.Empty)
+                    throw new IcsException("Invalid HomeNet connection reference.");
+                if (liveConnectionIds.Contains(guid) || (prop["IsIcsPublic"] is not true && prop["IsIcsPrivate"] is not true))
+                {
+                    candidates.RemoveAt(candidates.Count - 1);
+                    prop.Dispose();
+                }
+            }
+            foreach (var prop in candidates)
+            {
+                prop["IsIcsPublic"] = false;
+                prop["IsIcsPrivate"] = false;
+                prop.Put();
+                cleared++;
             }
         }
         catch (Exception ex)
         {
             CoreDiagnostics.Report("HomeNetOrphanCleanupFailed", error: ex);
+            if (cleared == 0) throw;
+        }
+        finally
+        {
+            foreach (var prop in candidates) prop.Dispose();
         }
         return cleared;
     }
@@ -507,40 +518,47 @@ internal static partial class IcsCore
         return index > int.MaxValue || !liveIndices.Contains((int)index);
     }
 
-    private static int ClearStaleSharedAccessIndices()
+    private static IEnumerable<int> EnumerateLiveIndices()
     {
-        int cleared = 0;
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            var props = ni.GetIPProperties();
+            if (ni.Supports(NetworkInterfaceComponent.IPv4)) yield return props.GetIPv4Properties().Index;
+            if (ni.Supports(NetworkInterfaceComponent.IPv6)) yield return props.GetIPv6Properties().Index;
+        }
+    }
+
+    internal static int ClearStaleSharedAccessIndices(Func<IEnumerable<int>> enumerate, Func<IReadOnlySet<int>, int> cleanup)
+    {
         try
         {
-            var liveIndices = new HashSet<int>();
-            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-            {
-                try
-                {
-                    var props = ni.GetIPProperties();
-                    if (ni.Supports(NetworkInterfaceComponent.IPv4))
-                        liveIndices.Add(props.GetIPv4Properties().Index);
-                    if (ni.Supports(NetworkInterfaceComponent.IPv6))
-                        liveIndices.Add(props.GetIPv6Properties().Index);
-                }
-                catch (Exception ex) { CoreDiagnostics.Report("NetworkInterfaceIndexProbeFailed", TraceEventType.Verbose, error: ex); }
-            }
-            if (liveIndices.Count == 0) return 0;
-
-            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedAccess", writable: true);
-            if (key == null) return 0;
-            foreach (string valueName in new[] { "PrivateIndex", "PublicIndex" })
-            {
-                if (IsStaleSharedAccessIndex(key.GetValue(valueName), liveIndices))
-                {
-                    key.DeleteValue(valueName, throwOnMissingValue: false);
-                    cleared++;
-                }
-            }
+            // No HomeNet or registry writes until all adapters and supported IP families succeeded.
+            var liveIndices = enumerate().ToHashSet();
+            return liveIndices.Count == 0 ? 0 : cleanup(liveIndices);
         }
         catch (Exception ex)
         {
             CoreDiagnostics.Report("SharedAccessIndexCleanupFailed", error: ex);
+            return 0;
+        }
+    }
+
+    private static int ResetSharedAccessIndices(IReadOnlySet<int> liveIndices)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedAccess", writable: true);
+        return key == null ? 0 : ResetSharedAccessIndices(liveIndices, key.GetValue, key.SetValue);
+    }
+
+    internal static int ResetSharedAccessIndices(IReadOnlySet<int> liveIndices, Func<string, object?> read,
+        Action<string, object, RegistryValueKind> write)
+    {
+        int cleared = 0;
+        foreach (string name in new[] { "PrivateIndex", "PublicIndex" })
+        {
+            if (read(name) is not int index || !IsStaleSharedAccessIndex(index, liveIndices)) continue;
+            // ipnathlp!ResetIcsRegistrySettings keeps both DWORD values present.
+            write(name, unchecked((int)0xFFFFFFFF), RegistryValueKind.DWord);
+            cleared++;
         }
         return cleared;
     }

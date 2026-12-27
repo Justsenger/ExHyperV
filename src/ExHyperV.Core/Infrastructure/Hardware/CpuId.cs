@@ -21,13 +21,48 @@ internal static class CpuId
         return vmx || svm;
     }
 
-    // Hyper-V 根/父分区：厂商 "Microsoft Hv" 且 0x40000003:EBX[0]=CreatePartitions。
-    // 该权限位只有根分区有，来宾没有；由 hypervisor 按分区类型下发，改 UEFI/VMCX、开嵌套都伪造不了。
+    // CPU 厂商字符串（CPUID.0:EBX/EDX/ECX，例如 "GenuineIntel"、"AuthenticAMD"）。
+    public static string VendorId()
+    {
+        var leaf = Leaf(0);
+        return DecodeVendorId(leaf[1], leaf[3], leaf[2]);
+    }
+
+    internal static string DecodeVendorId(uint ebx, uint edx, uint ecx)
+    {
+        Span<char> chars = stackalloc char[12];
+        WriteAscii(chars[0..4], ebx);
+        WriteAscii(chars[4..8], edx);
+        WriteAscii(chars[8..12], ecx);
+        return new string(chars);
+
+        static void WriteAscii(Span<char> dst, uint word)
+        {
+            dst[0] = (char)(word & 0xFF);
+            dst[1] = (char)((word >> 8) & 0xFF);
+            dst[2] = (char)((word >> 16) & 0xFF);
+            dst[3] = (char)((word >> 24) & 0xFF);
+        }
+    }
+
+    // 物理根分区独有 0x40000003:EBX[12]（总 bit 44，CpuManagement）。
+    // 嵌套 L1 来宾也可持有 EBX[0]（总 bit 32，CreatePartitions）。
     public static bool IsHyperVRootPartition()
     {
+        if (!HypervisorPresent()) return false;
         var v = Leaf(0x40000000);
         if (v[1] != 0x7263694D || v[2] != 0x666F736F || v[3] != 0x76482074) return false;   // "Microsoft Hv"
-        return (Leaf(0x40000003)[1] & 0x1u) != 0;
+        return v[0] >= 0x40000003u && HasCpuManagement(Leaf(0x40000003)[1]);
+    }
+
+    internal static bool HasCpuManagement(uint featureEbx) => (featureEbx & 0x1000u) != 0;
+
+    // Hyper-V 根分区 CPUID.40000006h:EAX[4] = DMA Remapping（hvix64 在 IOMMU 存在且启用 IOV 时置位）。
+    public static bool IsHypervisorDmaRemappingAvailable()
+    {
+        if (!IsHyperVRootPartition()) return false;
+        if (Leaf(0x40000000)[0] < 0x40000006u) return false;
+        return (Leaf(0x40000006)[0] & 0x10u) != 0;
     }
 
     private static uint[] Leaf(uint leaf, uint subleaf = 0)

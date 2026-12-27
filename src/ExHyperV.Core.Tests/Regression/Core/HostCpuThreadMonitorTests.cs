@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Text;
 using ExHyperV.Core.Tests.TestExecution;
 using ExHyperV.Models;
 using ExHyperV.Properties;
@@ -430,5 +432,252 @@ public sealed class HostCpuThreadMonitorTests
 
         // Root ETW with NO running VM and zero vmTotal -> passes (does not break idle hosts)
         HostCpuThreadMonitorApiCases.ValidateReportInvariants(NewContext(), BuildReport(HyperVSchedulerType.Root, 0), vmId, hasRunningVm: false);
+    }
+
+    [TestMethod]
+    [TestCategory("OperationQuery")]
+    public void EtwProcessEventParser_ParsesV4AndV3PayloadsWithVmSidAndNullSid()
+    {
+        static byte[] BuildVmSid(Guid vmId)
+        {
+            var sid = new byte[32];
+            sid[0] = 1; // Revision
+            sid[1] = 6; // SubAuthorityCount
+            sid[7] = 5; // NT Authority
+            BinaryPrimitives.WriteUInt32LittleEndian(sid.AsSpan(8, 4), 83);
+            BinaryPrimitives.WriteUInt32LittleEndian(sid.AsSpan(12, 4), 1);
+            Assert.IsTrue(vmId.TryWriteBytes(sid.AsSpan(16, 16)));
+            return sid;
+        }
+
+        static byte[] BuildSystemSid()
+        {
+            var sid = new byte[12];
+            sid[0] = 1;
+            sid[1] = 1;
+            sid[7] = 5;
+            BinaryPrimitives.WriteUInt32LittleEndian(sid.AsSpan(8, 4), 18); // S-1-5-18
+            return sid;
+        }
+
+        static byte[] BuildProcessPayload(byte version, uint pid, uint ppid, byte[]? sid, string imageName)
+        {
+            const int ptrSize = 8;
+            var ms = new MemoryStream();
+            void WriteZeros(int n) => ms.Write(new byte[n]);
+            void WriteU32(uint v)
+            {
+                Span<byte> b = stackalloc byte[4];
+                BinaryPrimitives.WriteUInt32LittleEndian(b, v);
+                ms.Write(b);
+            }
+
+            WriteZeros(ptrSize); // UniqueProcessKey / PageDirectoryBase
+            WriteU32(pid);
+            WriteU32(ppid);
+            WriteU32(1); // SessionId
+            if (version >= 2) WriteU32(0x103); // ExitStatus
+            if (version >= 3) WriteZeros(ptrSize); // DirectoryTableBase
+            if (version >= 4) WriteU32(0); // Flags
+
+            if (sid == null)
+            {
+                WriteU32(0);
+            }
+            else
+            {
+                // Non-zero TOKEN_USER header (2 * ptrSize) followed by binary SID
+                WriteU32(0x12345678);
+                WriteZeros(ptrSize * 2 - 4);
+                ms.Write(sid);
+            }
+
+            ms.Write(Encoding.Latin1.GetBytes(imageName));
+            ms.WriteByte(0);
+            return ms.ToArray();
+        }
+
+        var vmId = Guid.Parse("ed99b625-4441-4a93-8731-c100ceec4fa4");
+        var vmmemPayload = BuildProcessPayload(4, 9712, 28100, BuildVmSid(vmId), "vmmem");
+        Assert.IsTrue(HostCpuEtwNative.TryParseProcessEvent(4, HostCpuEtwNative.EventHeaderFlag64BitHeader, vmmemPayload, out var vmmemProc));
+        Assert.AreEqual(9712, vmmemProc.ProcessId);
+        Assert.AreEqual(28100, vmmemProc.ParentProcessId);
+        Assert.AreEqual("vmmem", vmmemProc.ImageName);
+        Assert.AreEqual(vmId, vmmemProc.VmOwnerId);
+
+        var hostPayload = BuildProcessPayload(4, 17736, 1000, BuildSystemSid(), "csc.exe");
+        Assert.IsTrue(HostCpuEtwNative.TryParseProcessEvent(4, HostCpuEtwNative.EventHeaderFlag64BitHeader, hostPayload, out var hostProc));
+        Assert.AreEqual(17736, hostProc.ProcessId);
+        Assert.AreEqual(1000, hostProc.ParentProcessId);
+        Assert.AreEqual("csc.exe", hostProc.ImageName);
+        Assert.IsNull(hostProc.VmOwnerId);
+
+        var v3NullSidPayload = BuildProcessPayload(3, 4, 0, null, "System");
+        Assert.IsTrue(HostCpuEtwNative.TryParseProcessEvent(3, HostCpuEtwNative.EventHeaderFlag64BitHeader, v3NullSidPayload, out var sysProc));
+        Assert.AreEqual(4, sysProc.ProcessId);
+        Assert.AreEqual("System", sysProc.ImageName);
+        Assert.IsNull(sysProc.VmOwnerId);
+
+        // Malformed / unsupported version payloads must safely return false.
+        Assert.IsFalse(HostCpuEtwNative.TryParseProcessEvent(5, HostCpuEtwNative.EventHeaderFlag64BitHeader, vmmemPayload, out _));
+        Assert.IsFalse(HostCpuEtwNative.TryParseProcessEvent(4, HostCpuEtwNative.EventHeaderFlag64BitHeader, vmmemPayload.AsSpan(0, 12), out _));
+    }
+
+    [TestMethod]
+    [TestCategory("OperationQuery")]
+    public void KernelTrace_ShortLivedExitedProcessAndTrailingCSwitchAfterThreadEnd_AttributeZeroUnattributed()
+    {
+        using var trace = new HostCpuEtwNative.RealTimeKernelThreadTrace(
+            "unit-test-etw",
+            lpCount: 1,
+            qpcFrequency: 10_000_000,
+            (out ulong s, string _, IntPtr _) => { s = 0; return 0; },
+            (_, _, _) => 0);
+        trace.SetWindowStartQpc(1_000_000);
+
+        // Short-lived host process 5000 starts, thread 5001 runs 30% of the window,
+        // ThreadEnd arrives BEFORE the final CSwitch out, and ProcessEnd arrives before HarvestWindow.
+        trace.RecordProcessEvent(1, new ProcessSnapshotItem(5000, 1000, "cl.exe"));
+        trace.RecordThreadStart(5001, 5000);
+        trace.RecordContextSwitch(0, 2_000_000, oldTid: 0, newTid: 5001);
+        trace.RecordThreadEnd(5001, 5000);
+        trace.RecordContextSwitch(0, 5_000_000, oldTid: 5001, newTid: 0);
+        trace.RecordProcessEvent(2, new ProcessSnapshotItem(5000, 1000, "cl.exe"));
+
+        var window1 = trace.HarvestWindowAt(11_000_000);
+        Assert.IsTrue(window1.ObservedProcesses!.ContainsKey(5000));
+        Assert.IsTrue(window1.ObservedThreadToPid.ContainsKey(5001));
+
+        // Toolhelp32 snapshot taken after exit does NOT contain PID 5000 or TID 5001.
+        var topology = new LogicalProcessorTopologyItem[] { new(0, 0, 0, CpuCoreType.Performance) };
+        var report = HostCpuThreadAggregator.BuildFromKernelContextSwitch(
+            HyperVSchedulerType.Root,
+            topology,
+            [],
+            new Dictionary<int, ProcessSnapshotItem>(),
+            new Dictionary<int, int>(),
+            window1,
+            DateTimeOffset.UtcNow);
+
+        var lp0 = report.Threads[0];
+        Assert.AreEqual(30f, lp0.HostUsagePercent!.Value, 0.05f);
+        Assert.AreEqual(0f, lp0.UnattributedUsagePercent, 0.01f);
+        Assert.AreEqual(30f, lp0.TotalUsagePercent, 0.05f);
+
+        // Two-generation retirement: retained across 2nd harvest, evicted cleanly by 3rd harvest.
+        var window2 = trace.HarvestWindowAt(21_000_000);
+        Assert.IsTrue(window2.ObservedProcesses!.ContainsKey(5000));
+        Assert.IsTrue(window2.ObservedThreadToPid.ContainsKey(5001));
+
+        var window3 = trace.HarvestWindowAt(31_000_000);
+        Assert.IsFalse(window3.ObservedProcesses!.ContainsKey(5000));
+        Assert.IsFalse(window3.ObservedThreadToPid.ContainsKey(5001));
+    }
+
+    [TestMethod]
+    [TestCategory("OperationQuery")]
+    public void RootKernelContextSwitch_VmOwnerSidAndNonWmiVmmemWslAttribution()
+    {
+        var vmBooting = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var vmUnknown = Guid.Parse("99999999-8888-7777-6666-555555555555");
+        var topology = new LogicalProcessorTopologyItem[]
+        {
+            new(0, 0, 0, CpuCoreType.Performance),
+            new(1, 0, 1, CpuCoreType.Performance)
+        };
+        // vmBooting exists in WMI inventory, but WorkerProcessId has not refreshed yet (null).
+        var vms = new[]
+        {
+            new VmProcessDescriptor(vmBooting, "booting-vm", IsRunning: false, WorkerProcessId: null, null, null)
+        };
+        var observed = new Dictionary<int, ProcessSnapshotItem>
+        {
+            [2000] = new(2000, 500, "vmwp.exe", vmBooting),
+            [2001] = new(2001, 2000, "vmmem", vmBooting),
+            [2002] = new(2002, 2000, "vmsp.exe", vmBooting),
+            [3001] = new(3001, 1, "vmmemWSL", Guid.NewGuid()),
+            [4000] = new(4000, 500, "vmwp.exe", vmUnknown),
+            [4001] = new(4001, 4000, "vmmem", vmUnknown)
+        };
+        var window = new EtwHarvestWindow(
+            0, 10_000_000, 10_000_000, 0, 0,
+            new Dictionary<int, long>(),
+            new Dictionary<(int Lp, uint Pid), long>
+            {
+                [(0, 2001)] = 4_000_000, // 40% booting-vm via ETW VmOwnerId
+                [(0, 2002)] = 1_000_000, // 10% vmsp.exe for booting-vm
+                [(0, 3001)] = 2_500_000, // 25% non-WMI vmmemWSL -> stays Host
+                [(1, 4001)] = 3_500_000  // 35% brand-new vmwp child not yet in WMI -> stays Unattributed
+            },
+            new Dictionary<(int Lp, uint Tid), long>(),
+            new Dictionary<uint, uint>(),
+            observed);
+
+        var report = HostCpuThreadAggregator.BuildFromKernelContextSwitch(
+            HyperVSchedulerType.Root,
+            topology,
+            vms,
+            new Dictionary<int, ProcessSnapshotItem>(),
+            new Dictionary<int, int>(),
+            window,
+            DateTimeOffset.UtcNow);
+
+        var lp0 = report.Threads[0];
+        Assert.AreEqual(50f, lp0.Consumers.Single(c => c.VmId == vmBooting).UsagePercent, 0.05f);
+        Assert.AreEqual(25f, lp0.HostUsagePercent!.Value, 0.05f);
+        Assert.AreEqual(0f, lp0.UnattributedUsagePercent, 0.01f);
+
+        var lp1 = report.Threads[1];
+        Assert.AreEqual(35f, lp1.UnattributedUsagePercent, 0.05f);
+        Assert.IsNull(lp1.HostUsagePercent);
+    }
+
+    [TestMethod]
+    [TestCategory("OperationResource")]
+    public async Task RootKernelContextSwitch_VmProcessEventWakesMaintainLoopImmediately()
+    {
+        var secondRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int vmReads = 0;
+        var stubTrace = new WakeSignalStubTrace();
+
+        var backend = new HostCpuThreadMonitorService.Backend(
+            SchedulerType: HyperVSchedulerType.Root,
+            ReadTopology: () => [new(0, 0, 0, CpuCoreType.Performance)],
+            StartKernelTrace: _ => (stubTrace, 0, null),
+            SnapshotProcesses: () => new ProcessThreadSnapshot(new Dictionary<int, ProcessSnapshotItem>(), new Dictionary<int, int>()),
+            TryReadVmTokenOwner: _ => null,
+            ReadVirtualMachines: _ =>
+            {
+                if (Interlocked.Increment(ref vmReads) >= 2)
+                    secondRefresh.TrySetResult();
+                return Task.FromResult<IReadOnlyList<VmProcessDescriptor>?>([ ]);
+            },
+            EnumerateCounterInstances: _ => [],
+            CreateCounter: (_, _, _) => new HostCpuThreadMonitorService.CounterHandle(() => 0f, () => { }),
+            Delay: (d, ct) => Task.Delay(d >= TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(10), ct),
+            UtcNow: () => DateTimeOffset.UtcNow);
+
+        await using var monitor = new HostCpuThreadMonitorService(backend);
+        await monitor.WaitForInitialSnapshotAsync(CancellationToken.None);
+
+        // Give MaintainLoopAsync a moment to enter the long 30s sleep, then fire VM topology event.
+        await Task.Delay(50);
+        stubTrace.RaiseVmChanged();
+
+        await secondRefresh.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.IsGreaterThanOrEqualTo(2, Volatile.Read(ref vmReads));
+    }
+
+    private sealed class WakeSignalStubTrace : IKernelThreadTrace
+    {
+        public bool ProcessTopologyDirty => false;
+        public event Action? VmProcessTopologyChanged;
+        public void RaiseVmChanged() => VmProcessTopologyChanged?.Invoke();
+        public void ClearProcessTopologyDirty() { }
+        public void SeedProcesses(IReadOnlyDictionary<int, ProcessSnapshotItem> processes) { }
+        public void SeedThreads(IReadOnlyDictionary<int, int> threadToPid) { }
+        public EtwHarvestWindow HarvestWindow() => new(0, 10_000_000, 10_000_000, 0, 0,
+            new Dictionary<int, long>(), new Dictionary<(int, uint), long>(), new Dictionary<(int, uint), long>(), new Dictionary<uint, uint>());
+        public void Dispose() { }
     }
 }

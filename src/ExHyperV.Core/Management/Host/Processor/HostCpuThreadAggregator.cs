@@ -57,7 +57,8 @@ internal static class HostCpuThreadAggregator
             .GroupBy(vm => vm.VmId)
             .ToDictionary(g => g.Key, g => g.First());
 
-        var pidToVm = ResolveVmProcessMap(virtualMachines, processes, tokenOwnerLookup);
+        var effectiveProcesses = MergeProcesses(processes, window.ObservedProcesses);
+        var pidToVm = ResolveVmProcessMap(virtualMachines, effectiveProcesses, tokenOwnerLookup);
 
         var lpCount = topology.Count;
         var unknownTicksByLp = new double[lpCount];
@@ -70,8 +71,9 @@ internal static class HostCpuThreadAggregator
             if ((uint)lp >= (uint)lpCount || ticks <= 0 || pid == 0) return;
             if (pid is int id && pidToVm.TryGetValue(id, out Guid vmId))
                 vmTicksByLp[lp][vmId] = vmTicksByLp[lp].GetValueOrDefault(vmId) + ticks;
-            else if (pid is int hostPid && processes.TryGetValue(hostPid, out var process)
-                && !string.IsNullOrWhiteSpace(process.ImageName) && !IsVmHostProcessImage(process.ImageName))
+            else if (pid is int hostPid && effectiveProcesses.TryGetValue(hostPid, out var process)
+                && !string.IsNullOrWhiteSpace(process.ImageName)
+                && !IsUnmatchedHyperVVmProcess(process, effectiveProcesses))
                 hostTicksByLp[lp] += ticks;
             else
                 unknownTicksByLp[lp] += ticks;
@@ -412,6 +414,43 @@ internal static class HostCpuThreadAggregator
         };
     }
 
+    internal static IReadOnlyDictionary<int, ProcessSnapshotItem> MergeProcesses(
+        IReadOnlyDictionary<int, ProcessSnapshotItem> snapshotProcesses,
+        IReadOnlyDictionary<int, ProcessSnapshotItem>? observedProcesses)
+    {
+        if (observedProcesses is not { Count: > 0 })
+            return snapshotProcesses;
+
+        var merged = new Dictionary<int, ProcessSnapshotItem>(Math.Max(snapshotProcesses.Count, observedProcesses.Count));
+        foreach (var kv in observedProcesses)
+        {
+            if (kv.Key > 0 && !string.IsNullOrWhiteSpace(kv.Value.ImageName))
+                merged[kv.Key] = kv.Value;
+        }
+
+        foreach (var kv in snapshotProcesses)
+        {
+            if (kv.Key <= 0 || string.IsNullOrWhiteSpace(kv.Value.ImageName)) continue;
+            if (merged.TryGetValue(kv.Key, out var etwProc))
+            {
+                // Prefer full Unicode ImageName from Toolhelp32 while retaining ETW-parsed VmOwnerId
+                // only when the snapshot entry still refers to the same process (guards against PID reuse).
+                bool sameProcess = kv.Value.ParentProcessId == etwProc.ParentProcessId
+                    || IsVmHostProcessImage(kv.Value.ImageName);
+                merged[kv.Key] = kv.Value with
+                {
+                    VmOwnerId = kv.Value.VmOwnerId ?? (sameProcess ? etwProc.VmOwnerId : null)
+                };
+            }
+            else
+            {
+                merged[kv.Key] = kv.Value;
+            }
+        }
+
+        return merged;
+    }
+
     internal static Dictionary<int, Guid> ResolveVmProcessMap(
         IReadOnlyList<VmProcessDescriptor> virtualMachines,
         IReadOnlyDictionary<int, ProcessSnapshotItem> processes,
@@ -432,23 +471,36 @@ internal static class HostCpuThreadAggregator
             }
         }
 
-        // Fast parent-child match: Root scheduler vmmem processes are spawned by vmwp.exe.
+        // Direct ETW UserSID owner (works even before WMI refreshes WorkerProcessId or after process exit).
         foreach (var proc in processes.Values)
         {
-            if (proc.ProcessId <= 4) continue;
+            if (proc.ProcessId <= 4 || map.ContainsKey(proc.ProcessId)) continue;
+            if (proc.VmOwnerId is Guid ownerVm && ownerVm != Guid.Empty && activeVmIds.Contains(ownerVm))
+            {
+                map[proc.ProcessId] = ownerVm;
+                if (IsVmWorkerProcessImage(proc.ImageName))
+                    vmwpToVm[proc.ProcessId] = ownerVm;
+            }
+        }
+
+        // Fast parent-child match: Root scheduler vmmem/vmsp processes are spawned by vmwp.exe.
+        foreach (var proc in processes.Values)
+        {
+            if (proc.ProcessId <= 4 || map.ContainsKey(proc.ProcessId)) continue;
             if (IsVmHostProcessImage(proc.ImageName) && vmwpToVm.TryGetValue(proc.ParentProcessId, out Guid parentVmId))
             {
                 map[proc.ProcessId] = parentVmId;
             }
         }
 
-        // Token SID fallback for any unmatched vmmem*/vmwp* processes (e.g., race right as WMI updates).
+        // Token SID fallback for any unmatched vmmem*/vmwp*/vmsp processes without ETW VmOwnerId.
         if (tokenOwnerLookup != null)
         {
             foreach (var proc in processes.Values)
             {
                 if (proc.ProcessId <= 4 || map.ContainsKey(proc.ProcessId)) continue;
                 if (!IsVmHostProcessImage(proc.ImageName)) continue;
+                if (proc.VmOwnerId is not null) continue;
                 if (tokenOwnerLookup(proc.ProcessId) is Guid ownerVm && ownerVm != Guid.Empty && activeVmIds.Contains(ownerVm))
                 {
                     map[proc.ProcessId] = ownerVm;
@@ -459,11 +511,38 @@ internal static class HostCpuThreadAggregator
         return map;
     }
 
-    private static bool IsVmHostProcessImage(string? imageName)
+    internal static bool IsVmHostProcessImage(string? imageName)
+        => IsVmMemoryProcessImage(imageName)
+        || IsVmWorkerProcessImage(imageName)
+        || IsVmSecurityProcessImage(imageName);
+
+    private static bool IsVmWorkerProcessImage(string? imageName)
+        => !string.IsNullOrWhiteSpace(imageName)
+        && imageName.StartsWith("vmwp", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsVmMemoryProcessImage(string? imageName)
+        => !string.IsNullOrWhiteSpace(imageName)
+        && imageName.StartsWith("vmmem", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsVmSecurityProcessImage(string? imageName)
+        => !string.IsNullOrWhiteSpace(imageName)
+        && (imageName.Equals("vmsp.exe", StringComparison.OrdinalIgnoreCase)
+            || imageName.Equals("vmsp", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsUnmatchedHyperVVmProcess(
+        ProcessSnapshotItem process,
+        IReadOnlyDictionary<int, ProcessSnapshotItem> processes)
     {
-        if (string.IsNullOrWhiteSpace(imageName)) return false;
-        return imageName.StartsWith("vmmem", StringComparison.OrdinalIgnoreCase)
-            || imageName.StartsWith("vmwp", StringComparison.OrdinalIgnoreCase);
+        // Only vmwp* and its direct vmmem*/vmsp children are guaranteed Hyper-V WMI VM processes
+        // (e.g., transient startup window before WMI returns a newly created VM). Non-WMI utility VMs
+        // such as WSL2 (vmmemWSL) have no vmwp parent and remain attributed to the host.
+        if (IsVmWorkerProcessImage(process.ImageName))
+            return true;
+        if ((IsVmMemoryProcessImage(process.ImageName) || IsVmSecurityProcessImage(process.ImageName))
+            && processes.TryGetValue(process.ParentProcessId, out var parent)
+            && IsVmWorkerProcessImage(parent.ImageName))
+            return true;
+        return false;
     }
 
     private static float ClampPercent(float value)

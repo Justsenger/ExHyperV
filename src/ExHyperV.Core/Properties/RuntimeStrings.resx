@@ -621,9 +621,6 @@
   <data name="Err_VirtualSwitchNotFound" xml:space="preserve">
     <value>A virtual switch bound to this VM network adapter no longer exists. Update the network adapter settings and try again.</value>
   </data>
-  <data name="Err_VmmsCrashedCxlRecovered" xml:space="preserve">
-    <value>Failed to enable CXL: not supported on this host.</value>
-  </data>
   <data name="Err_VmmsCrashedRecovered" xml:space="preserve">
     <value>Changes not applied: the Hyper-V service stopped unexpectedly.</value>
   </data>
@@ -683,9 +680,6 @@
   </data>
   <data name="Error_Gpu_PowerOffTimeout" xml:space="preserve">
     <value>Timed out waiting for the virtual machine to power off.</value>
-  </data>
-  <data name="Error_Host_AutoMountStateMismatch" xml:space="preserve">
-    <value>Windows did not apply the requested automatic volume mounting state.</value>
   </data>
   <data name="Error_Host_AzureFeatureSetRegistryUnavailable" xml:space="preserve">
     <value>The Hyper-V virtualization registry key could not be opened.</value>
@@ -1623,9 +1617,6 @@ Update the reference and retry?</value>
   <data name="HostStorage_MountedImageNotFound" xml:space="preserve">
     <value>Failed to locate the mounted image. Unmount was not performed.</value>
   </data>
-  <data name="HostStorage_NativeNvmeConfigKeyOpenFailed" xml:space="preserve">
-    <value>Unable to open the host configuration key for native NVMe.</value>
-  </data>
   <data name="HostStorage_NotVerifiableDirectory" xml:space="preserve">
     <value>Not a verifiable regular directory: </value>
   </data>
@@ -1866,15 +1857,6 @@ Update the reference and retry?</value>
   <data name="Infra_IdentityDuplicateFailed" xml:space="preserve">
     <value>Unable to duplicate the current effective identity.</value>
   </data>
-  <data name="Infra_ModifyVolumeAutoMountPolicy" xml:space="preserve">
-    <value>Modifying volume auto-mount policy</value>
-  </data>
-  <data name="Infra_MountManagerResponseInvalid" xml:space="preserve">
-    <value>Mount Manager returned an invalid auto-mount state or data length.</value>
-  </data>
-  <data name="Infra_OpenMountManager" xml:space="preserve">
-    <value>Opening Mount Manager</value>
-  </data>
   <data name="Infra_PrivilegeLookupFailed" xml:space="preserve">
     <value>Unable to look up privilege {0}</value>
   </data>
@@ -1886,9 +1868,6 @@ Update the reference and retry?</value>
   </data>
   <data name="Infra_ProcessIdentityReadFailed" xml:space="preserve">
     <value>Unable to read the current process identity.</value>
-  </data>
-  <data name="Infra_ReadVolumeAutoMountPolicy" xml:space="preserve">
-    <value>Reading volume auto-mount policy</value>
   </data>
   <data name="Infra_RegistryFlushFailed" xml:space="preserve">
     <value>RegSetValueEx wrote {0}, but RegFlushKey failed.</value>
@@ -2049,9 +2028,6 @@ Update the reference and retry?</value>
   <data name="Memory_LiveMaximumDecrease" xml:space="preserve"><value>Maximum memory can only be increased while running. Shut down the VM before reducing it.</value></data>
   <data name="Memory_DynamicMinimumExceedsMaximum" xml:space="preserve">
     <value>Minimum dynamic memory cannot exceed maximum dynamic memory.</value>
-  </data>
-  <data name="Memory_EnableCxlFailedServiceRecovered" xml:space="preserve">
-    <value>Failed to enable CXL. The Hyper-V service recovered automatically and the configuration was not changed.</value>
   </data>
   <data name="Memory_EncryptionPolicyCodeUnsupported" xml:space="preserve">
     <value>Unsupported memory encryption policy code.</value>
@@ -2483,9 +2459,6 @@ They must be taken offline before passthrough (the host will lose access to them
   <data name="Pcie_DeviceMissingOrNotUnique" xml:space="preserve">
     <value>The PCIe device does not exist or its identity is not unique. Please re-query.</value>
   </data>
-  <data name="Pcie_DeviceNotOwnedByVm" xml:space="preserve">
-    <value>The device no longer belongs to this VM. Please query again.</value>
-  </data>
   <data name="Pcie_DeviceOwnedByMultipleVms" xml:space="preserve">
     <value>The same PCIe device is owned by multiple VMs. Assignment was not performed.</value>
   </data>
@@ -2511,18 +2484,9 @@ Device restore failed: </value>
   <data name="Pcie_DiskRestoreFailed" xml:space="preserve">
     <value>Failed to restore disk #{0}: {1}</value>
   </data>
-  <data name="Pcie_EmulationCannotBeDisabled" xml:space="preserve">
-    <value>PCIe emulation cannot be disabled once enabled.</value>
-  </data>
   <data name="Pcie_ErrorWithDeviceRestoreFailed" xml:space="preserve">
     <value>{0}
 Device restore failed: {1}</value>
-  </data>
-  <data name="Pcie_GuestModeModifyUnsupported" xml:space="preserve">
-    <value>This device does not support modifying the guest mode.</value>
-  </data>
-  <data name="Pcie_ModifyRequestInvalid" xml:space="preserve">
-    <value>Invalid PCIe modification request.</value>
   </data>
   <data name="Pcie_OfflineDisksChanged" xml:space="preserve">
     <value>The disks to be taken offline have changed. Reconfirm before assigning.</value>
@@ -2533,12 +2497,6 @@ Device restore failed: {1}</value>
   <data name="Pcie_OwnerVmGuidInvalid" xml:space="preserve">
     <value>The current VM owner of the PCIe device lacks a valid GUID. Please re-query.</value>
   </data>
-  <data name="Pcie_PermanentEmulationNotConfirmed" xml:space="preserve">
-    <value>The user did not confirm permanently enabling PCIe emulation.</value>
-  </data>
-  <data name="Pcie_QueriedDeviceRequired" xml:space="preserve">
-    <value>Please use the PCIe device returned by the query.</value>
-  </data>
   <data name="Pcie_QueryDataMissing" xml:space="preserve">
     <value>The query did not return the required data.</value>
   </data>
@@ -2547,9 +2505,6 @@ Device restore failed: {1}</value>
   </data>
   <data name="Pcie_SettingUnknown" xml:space="preserve">
     <value>Unknown PCIe setting.</value>
-  </data>
-  <data name="Pcie_SystemSettingsUnsupported" xml:space="preserve">
-    <value>This VM does not support PCIe system settings.</value>
   </data>
   <data name="Pcie_TargetMustBeHostOrVmGuid" xml:space="preserve">
     <value>The PCIe target must be the host or a VM GUID. Legacy display names cannot be used.</value>
@@ -2562,9 +2517,6 @@ Device restore failed: {1}</value>
   </data>
   <data name="Pcie_VmConfigIdentityUnconfirmed" xml:space="preserve">
     <value>Unable to confirm the VM configuration identity. PCIe assignment was not performed.</value>
-  </data>
-  <data name="Pcie_VmDeviceOrGuestModeInvalid" xml:space="preserve">
-    <value>Invalid VM GUID, device, or PCIe guest mode.</value>
   </data>
   <data name="Pcie_VmTargetMustBeGuid" xml:space="preserve">
     <value>The PCIe VM assignment target must be a GUID, not a legacy display name.</value>
@@ -3115,41 +3067,11 @@ Device restore failed: {1}</value>
   <data name="Processor_WriteResultMissing" xml:space="preserve">
     <value>The write operation returned no result, so it could not be confirmed whether changes were committed.</value>
   </data>
-  <data name="ProductType_OfflineControlSetUnconfirmed" xml:space="preserve">
-    <value>Unable to confirm the current ControlSet of the offline SYSTEM hive. Modification was stopped.</value>
-  </data>
-  <data name="ProductType_PendingRebootRecordWriteFailed" xml:space="preserve">
-    <value>Unable to write the pending reboot record.</value>
-  </data>
-  <data name="ProductType_RecoveryDirectoryUnknown" xml:space="preserve">
-    <value>Unable to determine the persistent recovery data directory.</value>
-  </data>
   <data name="ProductType_IovRegistryVerificationFailed" xml:space="preserve">
     <value>EnableIov verification failed.</value>
   </data>
   <data name="ProductType_IovUnsupportedPlatform" xml:space="preserve">
     <value>IOV configuration is unsupported on this platform.</value>
-  </data>
-  <data name="ProductType_RecoveryFileInUse" xml:space="preserve">
-    <value>The recovery file is still in use, so it cannot be confirmed whether a pending reboot replacement exists. Please verify first.</value>
-  </data>
-  <data name="ProductType_ShutdownTrackerPolicyOpenFailed" xml:space="preserve">
-    <value>Unable to open the Shutdown Event Tracker policy.</value>
-  </data>
-  <data name="ProductType_SwitchInProgressByAnotherProcess" xml:space="preserve">
-    <value>Another process is handling the system product type switch.</value>
-  </data>
-  <data name="ProductType_SystemReplacedPostStepsIncomplete" xml:space="preserve">
-    <value>SYSTEM replacement was committed, but subsequent steps did not complete. Policy: {0} Pending record: {1}</value>
-  </data>
-  <data name="ProductType_TemporaryHiveUnloadFailed" xml:space="preserve">
-    <value> Failed to unload temporary hive: </value>
-  </data>
-  <data name="ProductType_TemporaryHiveUnloadFailedNotCommitted" xml:space="preserve">
-    <value>Failed to unload temporary hive, replacement was not committed: </value>
-  </data>
-  <data name="ProductType_TemporaryPrivilegesCleanupFailed" xml:space="preserve">
-    <value>Failed to clean up temporary privileges: </value>
   </data>
   <data name="QueryCategory_BasicInfo" xml:space="preserve">
     <value>Basic info</value>
@@ -3595,9 +3517,6 @@ Device restore failed: {1}</value>
   <data name="Query_Memory_Buffer" xml:space="preserve">
     <value>Memory buffer percentage</value>
   </data>
-  <data name="Query_Memory_CxlEnabled" xml:space="preserve">
-    <value>CXL enabled</value>
-  </data>
   <data name="Query_Memory_DemandMiB" xml:space="preserve">
     <value>Memory demand</value>
   </data>
@@ -3823,9 +3742,6 @@ Device restore failed: {1}</value>
   <data name="Query_PcieDevice_DeviceInstanceId" xml:space="preserve">
     <value>PCIe device ID</value>
   </data>
-  <data name="Query_PcieDevice_GuestMode" xml:space="preserve">
-    <value>PCIe guest mode</value>
-  </data>
   <data name="Query_PcieDevice_Name" xml:space="preserve">
     <value>PCIe device name</value>
   </data>
@@ -3837,12 +3753,6 @@ Device restore failed: {1}</value>
   </data>
   <data name="Query_Pcie_BootPciExpress" xml:space="preserve">
     <value>PCIe boot support</value>
-  </data>
-  <data name="Query_Pcie_EmulationEnabled" xml:space="preserve">
-    <value>PCIe emulation enabled</value>
-  </data>
-  <data name="Query_Pcie_Topology" xml:space="preserve">
-    <value>PCIe topology</value>
   </data>
   <data name="Query_PhysicalDiskNoFileUsage" xml:space="preserve">
     <value>Physical disks do not have disk file usage.</value>
@@ -4913,9 +4823,6 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
   </data>
   <data name="Suspect_ApicMode" xml:space="preserve">
     <value>x64 APIC interrupt mode</value>
-  </data>
-  <data name="Suspect_CXL" xml:space="preserve">
-    <value>CXL memory expansion</value>
   </data>
   <data name="Suspect_HugePages1Gb" xml:space="preserve">
     <value>Huge backing pages (1 GB)</value>
