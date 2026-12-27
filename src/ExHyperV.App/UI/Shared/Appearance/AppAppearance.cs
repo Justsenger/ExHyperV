@@ -64,7 +64,7 @@ internal sealed class AppAppearance
         Color foreground = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
         Color background = Rgb(dark ? 32 : 255);
         Color accent = Settings.AccentEnabled
-            ? (!dark && !highContrast ? ThemeHelper.AdaptAccentForLight(selected) : selected)
+            ? (!highContrast ? ThemeHelper.AdaptAccent(selected, dark) : selected)
             : Rgb(dark ? 190 : 90);
         if (highContrast)
         {
@@ -74,9 +74,7 @@ internal sealed class AppAppearance
         }
         Color onAccent = highContrast
             ? background
-            : (!dark && ThemeHelper.Contrast(accent, Microsoft.UI.Colors.White) >= 4.5)
-                ? Microsoft.UI.Colors.White
-                : ThemeHelper.ContrastingForeground(accent);
+            : ThemeHelper.AccentForeground(accent, dark);
         Color header = Settings.AccentEnabled || highContrast ? accent : Rgb(dark ? 57 : 233);
         Color onHeader = Settings.AccentEnabled || highContrast ? onAccent : foreground;
         Color textAccent = accent;

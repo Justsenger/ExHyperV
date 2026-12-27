@@ -197,77 +197,159 @@ internal static class ThemeHelper
         Contrast(background, Colors.Black) >= Contrast(background, Colors.White)
             ? Colors.Black : Colors.White;
 
-    // Dark-mode pastel accents (e.g. #4CC2FF) force a black knob/text on Light theme.
-    // Map built-in dark presets to their clean Windows 11 Light-theme counterparts and adapt custom colors in HSL.
-    internal static Color AdaptAccentForLight(Color color, double minWhiteContrast = 4.55)
+    internal static Color AccentForeground(Color background, bool dark) =>
+        !dark && Contrast(background, Colors.White) >= 4.5
+            ? Colors.White
+            : ContrastingForeground(background);
+
+    private static readonly Color DarkSurfaceReference = Color.FromArgb(255, 32, 32, 32);
+
+    // Unified bidirectional OKLCH perceptual accent adaptation for Light and Dark themes.
+    // Guarantees readable foreground/background contrast without preset lookup tables while
+    // applying continuous Bezold-Brucke hue stabilization for sky-blue and warm amber ranges.
+    internal static Color AdaptAccent(Color color, bool dark)
     {
-        if (TryLightPresetCounterpart(color) is { } preset) return preset;
-        if (Contrast(color, Colors.White) >= minWhiteContrast) return color;
-        RgbToHsl(color, out double h, out double s, out double l);
-        // Darkening cyan-sky hues (~200 deg) straight down in HSL shifts perception toward petrol-teal;
-        // nudge bright sky-blues slightly toward true Windows azure (~207 deg) when darkening for Light UI.
-        double deg = h * 360.0;
-        if (l > 0.55 && s > 0.45 && deg >= 194.0 && deg <= 206.0)
-            h = (deg + 7.0) / 360.0;
-        double sat = s > 0.08 ? Math.Min(1.0, s * 1.05) : s;
-        double low = 0.0, high = l;
+        RgbToOklch(color, out double srcL, out double srcC, out double srcH);
+        bool achromatic = srcC < 0.008;
+        double srcMaxC = Math.Max(MaxOklchChroma(srcL, srcH), 1e-4);
+        double relC = achromatic ? 0.0 : Math.Min(1.0, srcC / srcMaxC);
+
+        if (!dark)
+        {
+            if (Contrast(color, Colors.White) >= 4.55) return color;
+            double targetRelC = achromatic ? 0.0 : Math.Min(1.0, Math.Pow(relC, 0.45));
+            double low = 0.0, high = srcL;
+            Color best = color;
+            for (int i = 0; i < 22; i++)
+            {
+                double mid = (low + high) * 0.5;
+                double scale = Math.Clamp((srcL - mid) / 0.18, 0.0, 1.0);
+                double hue = achromatic
+                    ? srcH
+                    : WrapDegrees(srcH
+                        + 18.0 * HueGaussian(srcH, 236.0, 18.0) * scale
+                        - 16.0 * HueGaussian(srcH, 82.0, 22.0) * scale);
+                double chroma = achromatic ? 0.0 : MaxOklchChroma(mid, hue) * targetRelC;
+                Color candidate = OklchToRgb(mid, chroma, hue);
+                if (Contrast(candidate, Colors.White) >= 4.55)
+                {
+                    low = mid;
+                    best = candidate;
+                }
+                else
+                {
+                    high = mid;
+                }
+            }
+            return best;
+        }
+
+        if (Contrast(color, DarkSurfaceReference) >= 6.0) return color;
+        double darkRelC = achromatic ? 0.0 : Math.Min(0.95, Math.Max(relC, Math.Pow(relC, 0.70)));
+        double darkLow = srcL, darkHigh = 0.90;
+        Color darkBest = color;
+        for (int i = 0; i < 22; i++)
+        {
+            double mid = (darkLow + darkHigh) * 0.5;
+            double scale = Math.Clamp((mid - srcL) / 0.18, 0.0, 1.0);
+            double hue = achromatic
+                ? srcH
+                : WrapDegrees(srcH
+                    - 16.0 * HueGaussian(srcH, 254.0, 18.0) * scale
+                    + 14.0 * HueGaussian(srcH, 68.0, 22.0) * scale);
+            double chroma = achromatic ? 0.0 : MaxOklchChroma(mid, hue) * darkRelC;
+            Color candidate = OklchToRgb(mid, chroma, hue);
+            if (Contrast(candidate, DarkSurfaceReference) >= 6.5)
+            {
+                darkHigh = mid;
+                darkBest = candidate;
+            }
+            else
+            {
+                darkLow = mid;
+            }
+        }
+        return darkBest;
+    }
+
+    private static double WrapDegrees(double degrees)
+    {
+        double wrapped = degrees % 360.0;
+        return wrapped < 0.0 ? wrapped + 360.0 : wrapped;
+    }
+
+    private static double HueGaussian(double hue, double center, double width)
+    {
+        double diff = ((hue - center + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
+        double ratio = diff / width;
+        return Math.Exp(-0.5 * ratio * ratio);
+    }
+
+    private static double SrgbByteToLinear(byte value)
+    {
+        double c = value / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    private static byte LinearToSrgbByte(double linear)
+    {
+        double c = Math.Clamp(linear, 0.0, 1.0);
+        double srgb = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1.0 / 2.4) - 0.055;
+        return (byte)Math.Clamp(Math.Round(srgb * 255.0), 0, 255);
+    }
+
+    private static void RgbToOklch(Color color, out double l, out double c, out double h)
+    {
+        double rl = SrgbByteToLinear(color.R);
+        double gl = SrgbByteToLinear(color.G);
+        double bl = SrgbByteToLinear(color.B);
+        double lm = Math.Cbrt(0.4122214708 * rl + 0.5363325363 * gl + 0.0514459929 * bl);
+        double mm = Math.Cbrt(0.2119034982 * rl + 0.6806995451 * gl + 0.1073969566 * bl);
+        double sm = Math.Cbrt(0.0883024619 * rl + 0.2817188376 * gl + 0.6299787005 * bl);
+        l = 0.2104542553 * lm + 0.7936177850 * mm - 0.0040720468 * sm;
+        double a = 1.9779984951 * lm - 2.4285922050 * mm + 0.4505937099 * sm;
+        double b = 0.0259040371 * lm + 0.7827717662 * mm - 0.8086757660 * sm;
+        c = Math.Sqrt(a * a + b * b);
+        h = c >= 1e-4 ? WrapDegrees(Math.Atan2(b, a) * (180.0 / Math.PI)) : 0.0;
+    }
+
+    private static void OklchToLinearRgb(double l, double c, double h, out double r, out double g, out double b)
+    {
+        double rad = h * (Math.PI / 180.0);
+        double a = c * Math.Cos(rad);
+        double bComp = c * Math.Sin(rad);
+        double lm = l + 0.3963377774 * a + 0.2158037573 * bComp;
+        double mm = l - 0.1055613458 * a - 0.0638541728 * bComp;
+        double sm = l - 0.0894841775 * a - 1.2914855480 * bComp;
+        double l3 = lm * lm * lm;
+        double m3 = mm * mm * mm;
+        double s3 = sm * sm * sm;
+        r = +4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
+        g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
+        b = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3;
+    }
+
+    private static double MaxOklchChroma(double l, double h)
+    {
+        if (l <= 0.0 || l >= 1.0) return 0.0;
+        double low = 0.0, high = 0.40;
         for (int i = 0; i < 20; i++)
         {
             double mid = (low + high) * 0.5;
-            if (Contrast(HslToRgb(h, sat, mid), Colors.White) >= minWhiteContrast) low = mid;
-            else high = mid;
+            OklchToLinearRgb(l, mid, h, out double r, out double g, out double b);
+            if (r >= -1e-6 && r <= 1.0 + 1e-6 && g >= -1e-6 && g <= 1.0 + 1e-6 && b >= -1e-6 && b <= 1.0 + 1e-6)
+                low = mid;
+            else
+                high = mid;
         }
-        return HslToRgb(h, sat, low);
+        return low;
     }
 
-    private static Color? TryLightPresetCounterpart(Color c) => (c.R, c.G, c.B) switch
+    private static Color OklchToRgb(double l, double c, double h)
     {
-        (0x4C, 0xC2, 0xFF) => Color.FromArgb(255, 0x00, 0x78, 0xD4), // Blue: Win11 Azure (#0078D4, 4.56:1 vs White)
-        (0xB6, 0x9C, 0xFF) => Color.FromArgb(255, 0x6B, 0x4E, 0xFF), // Purple: Fluent Iris (#6B4EFF, 5.44:1)
-        (0xF3, 0x9B, 0xC1) => Color.FromArgb(255, 0xC2, 0x39, 0x78), // Pink: Fluent Rose (#C23978, 5.10:1)
-        (0xFF, 0xB3, 0x6B) => Color.FromArgb(255, 0xC4, 0x51, 0x00), // Orange: Fluent Orange (#C45100, 4.67:1)
-        (0xF2, 0xD6, 0x6D) => Color.FromArgb(255, 0x9D, 0x6B, 0x00), // Yellow: Warm Gold (#9D6B00, 4.62:1)
-        (0x7B, 0xDC, 0xB5) => Color.FromArgb(255, 0x10, 0x7C, 0x41), // Green: Win11 Green (#107C41, 5.18:1)
-        (0x64, 0xD8, 0xE4) => Color.FromArgb(255, 0x00, 0x7E, 0x8C), // Cyan: Win11 Teal (#007E8C, 4.81:1)
-        _ => null
-    };
-
-    private static void RgbToHsl(Color color, out double h, out double s, out double l)
-    {
-        double r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0;
-        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
-        l = (max + min) * 0.5;
-        double d = max - min;
-        if (d < 1e-6) { h = 0; s = 0; return; }
-        s = l > 0.5 ? d / (2.0 - max - min) : d / (max + min);
-        if (max == r) h = ((g - b) / d + (g < b ? 6.0 : 0.0)) / 6.0;
-        else if (max == g) h = ((b - r) / d + 2.0) / 6.0;
-        else h = ((r - g) / d + 4.0) / 6.0;
-    }
-
-    private static Color HslToRgb(double h, double s, double l)
-    {
-        if (s < 1e-6)
-        {
-            byte gray = (byte)Math.Clamp(Math.Round(l * 255.0), 0, 255);
-            return Color.FromArgb(255, gray, gray, gray);
-        }
-        double q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
-        double p = 2.0 * l - q;
-        static double Channel(double p, double q, double t)
-        {
-            if (t < 0) t += 1;
-            if (t > 1) t -= 1;
-            if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
-            if (t < 0.5) return q;
-            if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
-            return p;
-        }
-        return Color.FromArgb(
-            255,
-            (byte)Math.Clamp(Math.Round(Channel(p, q, h + 1.0 / 3.0) * 255.0), 0, 255),
-            (byte)Math.Clamp(Math.Round(Channel(p, q, h) * 255.0), 0, 255),
-            (byte)Math.Clamp(Math.Round(Channel(p, q, h - 1.0 / 3.0) * 255.0), 0, 255));
+        double clampedC = c <= 1e-4 ? 0.0 : Math.Min(c, MaxOklchChroma(l, h));
+        OklchToLinearRgb(l, clampedC, h, out double r, out double g, out double b);
+        return Color.FromArgb(255, LinearToSrgbByte(r), LinearToSrgbByte(g), LinearToSrgbByte(b));
     }
 
     internal static Color StateColor(Color original, Color target, double amount, Color foreground)
