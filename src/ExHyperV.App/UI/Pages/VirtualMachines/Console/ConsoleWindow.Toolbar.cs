@@ -104,8 +104,7 @@ public sealed partial class ConsoleWindow
         Resolution.IsEnabled = CapsuleResolution.IsEnabled = canResize;
         if (!canResize && displayedSize != null)
         {
-            ResolutionLabel.Foreground = TitleReadoutForeground;
-            CapsuleResolutionLabel.Foreground = ReadoutForeground;
+            ResolutionLabel.Foreground = CapsuleResolutionLabel.Foreground = TitleReadoutForeground;
         }
         else
         {
@@ -129,7 +128,7 @@ public sealed partial class ConsoleWindow
         SessionModeLabel.Text = CapsuleModeLabel.Text = modeText;
         Tip(SessionMode, L10n.Get("Console_SessionMode"));
         Tip(CapsuleMode, L10n.Get("Console_SessionMode"));
-        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
+        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? TitleSelectedFill : null;
         bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool basic = sessionState.ActiveBackend == ConsoleBackendIds.RdpBasic;
         Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
@@ -143,14 +142,13 @@ public sealed partial class ConsoleWindow
         bool micLive = micReady && capture!.IsEnabled;
         Mic.IsEnabled = CapsuleMic.IsEnabled = micReady;
         MicIcon.Glyph = CapsuleMicIcon.Glyph = micLive ? "\uE720" : "\uF781";
-        Mic.Background = micLive ? TitleSelectedFill : null;
-        CapsuleMic.Background = micLive ? SelectedFill : null;
+        Mic.Background = CapsuleMic.Background = micLive ? TitleSelectedFill : null;
         string micTip = L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
             : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
         Tip(Mic, micTip);
         Tip(CapsuleMic, micTip);
         Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;
-        CapsuleFps.Background = fpsVisible && connected ? SelectedFill : null;
+        CapsuleFps.Background = fpsVisible && connected ? TitleSelectedFill : null;
         ApplyFullscreenBarVisibility();
         Sas.IsEnabled = CapsuleSas.IsEnabled = connected && CanOperateInput;
         Screenshot.IsEnabled = CapsuleScreenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
@@ -160,7 +158,7 @@ public sealed partial class ConsoleWindow
         Tip(Fullscreen, L10n.Get(fullscreen ? "Console_ExitFullscreen" : "Console_Fullscreen"));
         SyncFpsTracking();
         UpdateFpsOverlay(connected);
-        Pin.Background = pinned ? SelectedFill : null;
+        Pin.Background = pinned ? TitleSelectedFill : null;
         Scroll.Visibility = ShowWhen(connected || view == View.WaitingForFrame);
         bool freezeCoversConnecting = switchFreezeActive && connecting;
         Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting);

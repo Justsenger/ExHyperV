@@ -145,24 +145,16 @@
                 </Border>
             </StackPanel>
             <feedback:FloatingNoticeBanner x:Name="Notice"/>
-            <Border x:Name="Capsule" RequestedTheme="Dark" Visibility="Collapsed" Height="36" Padding="6,0" Margin="0" VerticalAlignment="Top"
+            <Border x:Name="Capsule" Visibility="Collapsed" Height="36" Padding="6,0" Margin="0" VerticalAlignment="Top"
                     HorizontalAlignment="Center" CornerRadius="0,0,10,10" BorderThickness="1,0,1,1" BorderBrush="#26FFFFFF" Background="#E81C1C1C"
                     ContextRequested="OnCapsuleContextRequested">
-                <Border.Resources>
-                    <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="White"/>
-                    <SolidColorBrush x:Key="ButtonForeground" Color="White"/>
-                    <SolidColorBrush x:Key="SubtleButtonForeground" Color="White"/>
-                    <SolidColorBrush x:Key="SubtleButtonForegroundPointerOver" Color="White"/>
-                    <SolidColorBrush x:Key="SubtleButtonForegroundPressed" Color="White"/>
-                    <SolidColorBrush x:Key="SubtleButtonForegroundDisabled" Color="#62FFFFFF"/>
-                </Border.Resources>
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <Button x:Name="Pin" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnPin">
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE718;" FontSize="14"/>
                     </Button>
                     <Button x:Name="CapsuleSwitcher" Style="{StaticResource Tool}" Height="26" Padding="6,0" CornerRadius="5" VerticalAlignment="Center" Click="OnSwitcher">
                         <StackPanel Orientation="Horizontal" Spacing="5">
-                            <TextBlock x:Name="CapsuleName" Foreground="White" FontSize="12.5" FontWeight="SemiBold" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CapsuleName" FontSize="12.5" FontWeight="SemiBold" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                             <FontIcon Style="{StaticResource Caret}"/>
                         </StackPanel>
                     </Button>

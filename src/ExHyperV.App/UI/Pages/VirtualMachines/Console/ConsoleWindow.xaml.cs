@@ -709,12 +709,37 @@ public sealed partial class ConsoleWindow : Window
 
         var fgBrush = new SolidColorBrush(fg);
         var disabledBrush = new SolidColorBrush(disabledFg);
-        TitleStrip.Resources["SubtleButtonForeground"] = fgBrush;
-        TitleStrip.Resources["SubtleButtonForegroundPointerOver"] = fgBrush;
-        TitleStrip.Resources["SubtleButtonForegroundPressed"] = fgBrush;
-        TitleStrip.Resources["SubtleButtonForegroundDisabled"] = disabledBrush;
-        foreach (Button button in new[] { Switcher, Power, PowerDrop, Resolution, Zoom, SessionMode, Audio, Mic, Sas, Fps, Screenshot, Fullscreen })
+        foreach (var host in new FrameworkElement[] { TitleStrip, Capsule })
+        {
+            host.Resources["SubtleButtonForeground"] = fgBrush;
+            host.Resources["SubtleButtonForegroundPointerOver"] = fgBrush;
+            host.Resources["SubtleButtonForegroundPressed"] = fgBrush;
+            host.Resources["SubtleButtonForegroundDisabled"] = disabledBrush;
+        }
+        foreach (Button button in new[]
+        {
+            Switcher, Power, PowerDrop, Resolution, Zoom, SessionMode, Audio, Mic, Sas, Fps, Screenshot, Fullscreen,
+            Pin, CapsuleSwitcher, CapsulePower, CapsuleResolution, CapsuleZoom, CapsuleMode, CapsuleAudio, CapsuleMic, CapsuleSas, CapsuleFps, CapsuleScreenshot, LeaveFullscreen
+        })
+        {
             button.Foreground = fgBrush;
+        }
+        FpsBadge.Background = highContrast
+            ? ThemeHelper.ThemeBrush(Root.ActualTheme, "SolidBackgroundFillColorQuarternaryBrush")
+            : new SolidColorBrush(light ? Windows.UI.Color.FromArgb(235, 249, 249, 249) : Windows.UI.Color.FromArgb(223, 34, 34, 34));
+        FpsBadge.BorderBrush = highContrast
+            ? ThemeHelper.ThemeBrush(Root.ActualTheme, "CardStrokeColorDefaultBrush")
+            : new SolidColorBrush(light ? Windows.UI.Color.FromArgb(36, 0, 0, 0) : Windows.UI.Color.FromArgb(40, 255, 255, 255));
+        FpsText.Foreground = fgBrush;
+        Capsule.Background = highContrast
+            ? ThemeHelper.ThemeBrush(Root.ActualTheme, "SolidBackgroundFillColorQuarternaryBrush")
+            : new SolidColorBrush(light ? Windows.UI.Color.FromArgb(240, 249, 249, 249) : Windows.UI.Color.FromArgb(232, 28, 28, 28));
+        Capsule.BorderBrush = highContrast
+            ? ThemeHelper.ThemeBrush(Root.ActualTheme, "CardStrokeColorDefaultBrush")
+            : new SolidColorBrush(light ? Windows.UI.Color.FromArgb(36, 0, 0, 0) : Windows.UI.Color.FromArgb(38, 255, 255, 255));
+        CapsuleSep.Background = highContrast
+            ? ThemeHelper.ThemeBrush(Root.ActualTheme, "DividerStrokeColorDefaultBrush")
+            : new SolidColorBrush(light ? Windows.UI.Color.FromArgb(34, 0, 0, 0) : Windows.UI.Color.FromArgb(46, 255, 255, 255));
     }
 
     private void SyncNativeTheme() => NativeTheme.Sync(
